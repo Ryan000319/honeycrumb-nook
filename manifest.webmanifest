@@ -1,0 +1,18 @@
+{
+  "name": "Honeycrumb Nook",
+  "short_name": "Honeycrumb",
+  "description": "Our cozy bakery-home for two with live co-op rooms, pets, mini-games, love coupons, and keepsake memories.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#EAE0CE",
+  "theme_color": "#EAE0CE",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23FFF7E8' stroke='%234A352A' stroke-width='6'/%3E%3Cpath d='M24 62 L64 30 L104 62 V102 H24 Z' fill='%23E47A56' stroke='%234A352A' stroke-width='6' stroke-linejoin='round'/%3E%3Cpath d='M48 102 V74 C48 66 80 66 80 74 V102 Z' fill='%23FFF9F0' stroke='%234A352A' stroke-width='5'/%3E%3Cpath d='M64 56 C57 49 48 53 50 61 C52 67 64 74 64 74 C64 74 76 67 78 61 C80 53 71 49 64 56 Z' fill='%23E58195' stroke='%234A352A' stroke-width='4'/%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

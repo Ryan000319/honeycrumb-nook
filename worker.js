@@ -1,0 +1,1456 @@
+import { DurableObject } from "cloudflare:workers";
+
+const PROTOCOL_VERSION = 1;
+const ROOM_WS_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/ws$/;
+const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/ws$/;
+const MAX_CHAT_HISTORY = 40;
+const MAX_MESSAGE_BYTES = 262144;
+const MAX_STATE_BYTES = 204800;
+const DOUBLE_PET_WINDOW_MS = 3500;
+const DOUBLE_PET_COOLDOWN_MS = 2000;
+
+const CORS_NO_STORE_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Upgrade",
+  "Cache-Control": "no-store",
+};
+
+const NON_PET_ACTIONS = new Set(["rename", "move", "walk", "idle"]);
+
+const ENVELOPE_META_KEYS = new Set([
+  "v",
+  "type",
+  "roomCode",
+  "senderId",
+  "role",
+  "ts",
+  "msgId",
+  "payload",
+]);
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function sanitizeRole(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const lowered = value.trim().toLowerCase();
+  if (lowered === "you" || lowered === "her") {
+    return lowered;
+  }
+  return null;
+}
+
+function sanitizeString(value, maxLen) {
+  if (typeof value !== "string") {
+    return "";
+  }
+  return value.trim().slice(0, maxLen);
+}
+
+function sanitizeFiniteNumber(value, fallback) {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function sanitizeExtra(value) {
+  if (!isPlainObject(value)) {
+    return {};
+  }
+  try {
+    const encoded = JSON.stringify(value);
+    if (encoded.length <= 512) {
+      return JSON.parse(encoded);
+    }
+  } catch {
+    // Ignore non-serializable extra payloads
+  }
+  return {};
+}
+
+function extractMessageData(msg) {
+  const data = {};
+  if (!isPlainObject(msg)) {
+    return data;
+  }
+  for (const [key, val] of Object.entries(msg)) {
+    if (!ENVELOPE_META_KEYS.has(key)) {
+      data[key] = val;
+    }
+  }
+  if (isPlainObject(msg.payload)) {
+    Object.assign(data, msg.payload);
+  }
+  return data;
+}
+
+function isEligiblePetAction(data) {
+  if (!isPlainObject(data)) {
+    return true;
+  }
+  const actionRaw = data.action ?? data.kind ?? data.type;
+  if (typeof actionRaw !== "string" || !actionRaw.trim()) {
+    return true;
+  }
+  return !NON_PET_ACTIONS.has(actionRaw.trim().toLowerCase());
+}
+
+function sanitizeCloseCode(code) {
+  if (
+    typeof code === "number" &&
+    Number.isInteger(code) &&
+    code >= 1000 &&
+    code <= 4999 &&
+    code !== 1005 &&
+    code !== 1006 &&
+    code !== 1015
+  ) {
+    return code;
+  }
+  return 1000;
+}
+
+function mergeScrapbook(existingList, incomingList) {
+  const seen = new Set();
+  const merged = [];
+
+  for (const list of [incomingList, existingList]) {
+    if (!Array.isArray(list)) {
+      continue;
+    }
+    for (const item of list) {
+      if (!isPlainObject(item)) {
+        continue;
+      }
+      const key = typeof item.id === "string" && item.id ? item.id : null;
+      if (key) {
+        if (seen.has(key)) {
+          continue;
+        }
+        seen.add(key);
+      }
+      merged.push(item);
+      if (merged.length >= 40) {
+        return merged;
+      }
+    }
+  }
+  return merged;
+}
+
+function mergeRoomState(existing, incoming, options = {}) {
+  const replace = Boolean(options.replace);
+  const cleanIncoming = { ...incoming };
+  delete cleanIncoming.ui;
+  delete cleanIncoming.rev;
+  delete cleanIncoming.updatedAt;
+  delete cleanIncoming.updatedBy;
+
+  if (replace || !isPlainObject(existing)) {
+    const fresh = { ...cleanIncoming };
+    delete fresh.ui;
+    return fresh;
+  }
+
+  const merged = { ...existing, ...cleanIncoming };
+  delete merged.ui;
+
+  if (isPlainObject(existing.spots) || isPlainObject(cleanIncoming.spots)) {
+    const nextSpots = isPlainObject(existing.spots) ? { ...existing.spots } : {};
+    if (isPlainObject(cleanIncoming.spots)) {
+      for (const [spotId, spotVal] of Object.entries(cleanIncoming.spots)) {
+        if (!isPlainObject(spotVal)) {
+          continue;
+        }
+        const prevSpot = isPlainObject(nextSpots[spotId]) ? nextSpots[spotId] : {};
+        const prevUnlocked = Number.isInteger(prevSpot.unlockedTier) ? prevSpot.unlockedTier : 0;
+        const incomingUnlocked = Number.isInteger(spotVal.unlockedTier)
+          ? spotVal.unlockedTier
+          : prevUnlocked;
+        const unlockedTier = Math.max(prevUnlocked, incomingUnlocked);
+        const activeTier = Number.isInteger(spotVal.activeTier)
+          ? Math.max(0, Math.min(unlockedTier, spotVal.activeTier))
+          : (Number.isInteger(prevSpot.activeTier) ? prevSpot.activeTier : unlockedTier);
+        nextSpots[spotId] = {
+          ...prevSpot,
+          ...spotVal,
+          unlockedTier,
+          activeTier,
+          tier: activeTier,
+        };
+      }
+    }
+    merged.spots = nextSpots;
+  }
+
+  if (isPlainObject(existing.roomStyles) || isPlainObject(cleanIncoming.roomStyles)) {
+    const nextRoomStyles = isPlainObject(existing.roomStyles) ? { ...existing.roomStyles } : {};
+    if (isPlainObject(cleanIncoming.roomStyles)) {
+      for (const [roomId, styleVal] of Object.entries(cleanIncoming.roomStyles)) {
+        if (!isPlainObject(styleVal)) {
+          continue;
+        }
+        const prevStyle = isPlainObject(nextRoomStyles[roomId]) ? nextRoomStyles[roomId] : {};
+        nextRoomStyles[roomId] = { ...prevStyle, ...styleVal };
+      }
+    }
+    merged.roomStyles = nextRoomStyles;
+  }
+
+  if (isPlainObject(existing.avatars) || isPlainObject(cleanIncoming.avatars)) {
+    const nextAvatars = isPlainObject(existing.avatars) ? { ...existing.avatars } : {};
+    if (isPlainObject(cleanIncoming.avatars)) {
+      for (const who of ["you", "her"]) {
+        if (isPlainObject(cleanIncoming.avatars[who])) {
+          const prevLook = isPlainObject(nextAvatars[who]) ? nextAvatars[who] : {};
+          nextAvatars[who] = { ...prevLook, ...cleanIncoming.avatars[who] };
+        }
+      }
+      for (const [key, val] of Object.entries(cleanIncoming.avatars)) {
+        if (key !== "you" && key !== "her") {
+          nextAvatars[key] = val;
+        }
+      }
+    }
+    merged.avatars = nextAvatars;
+  }
+
+  if (isPlainObject(existing.dreamJar) || isPlainObject(cleanIncoming.dreamJar)) {
+    const prevJar = isPlainObject(existing.dreamJar) ? existing.dreamJar : {};
+    const nextJar = isPlainObject(cleanIncoming.dreamJar) ? cleanIncoming.dreamJar : {};
+    const mergedJar = { ...prevJar, ...nextJar };
+    if (isPlainObject(prevJar.materialsAdded) || isPlainObject(nextJar.materialsAdded)) {
+      mergedJar.materialsAdded = {
+        ...(isPlainObject(prevJar.materialsAdded) ? prevJar.materialsAdded : {}),
+        ...(isPlainObject(nextJar.materialsAdded) ? nextJar.materialsAdded : {}),
+      };
+    }
+    merged.dreamJar = mergedJar;
+  }
+
+  const unionArrayKeys = [
+    "unlockedRooms",
+    "ownedWalls",
+    "ownedFloors",
+    "ownedSkies",
+    "ownedCloset",
+    "ownedPets",
+    "ownedPetAccessories",
+    "ownedTracks",
+    "ownedPlushies",
+  ];
+  for (const key of unionArrayKeys) {
+    if (Array.isArray(existing[key]) && Array.isArray(cleanIncoming[key])) {
+      const combined = new Set();
+      for (const id of existing[key]) {
+        if (typeof id === "string") {
+          combined.add(id);
+        }
+      }
+      for (const id of cleanIncoming[key]) {
+        if (typeof id === "string") {
+          combined.add(id);
+        }
+      }
+      merged[key] = Array.from(combined);
+    }
+  }
+
+  if (Array.isArray(existing.scrapbook) && Array.isArray(cleanIncoming.scrapbook)) {
+    merged.scrapbook = mergeScrapbook(existing.scrapbook, cleanIncoming.scrapbook);
+  }
+
+  const shallowNestedKeys = [
+    "materials",
+    "minigames",
+    "partnerTrace",
+    "pet",
+    "petState",
+    "petNames",
+    "petAccessories",
+    "petCare",
+    "positions",
+    "coop",
+  ];
+  for (const key of shallowNestedKeys) {
+    if (isPlainObject(existing[key]) && isPlainObject(cleanIncoming[key])) {
+      merged[key] = { ...existing[key], ...cleanIncoming[key] };
+    }
+  }
+
+  return merged;
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
+      return new Response(null, {
+        status: 204,
+        headers: CORS_NO_STORE_HEADERS,
+      });
+    }
+
+    if (url.pathname === "/api/health") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      return Response.json(
+        {
+          ok: true,
+          service: "honeycrumb-nook",
+          mode: "do-ws",
+          ts: Date.now(),
+        },
+        {
+          status: 200,
+          headers: CORS_NO_STORE_HEADERS,
+        }
+      );
+    }
+
+    const wsMatch = url.pathname.match(ROOM_WS_ROUTE_RE);
+    if (wsMatch) {
+      if (request.method !== "GET") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const upgradeHeader = request.headers.get("Upgrade");
+      if (!upgradeHeader || upgradeHeader.toLowerCase() !== "websocket") {
+        return Response.json(
+          { ok: false, error: "Expected Upgrade: websocket" },
+          { status: 426, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const roomCode = wsMatch[1].toUpperCase();
+      const id = env.COUPLE_ROOMS.idFromName(roomCode);
+      const stub = env.COUPLE_ROOMS.get(id);
+      return stub.fetch(request);
+    }
+
+    if (ROOM_WS_PREFIX_RE.test(url.pathname)) {
+      return Response.json(
+        { ok: false, error: "Invalid room code; expected 4 to 8 alphanumeric characters" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      return Response.json(
+        { ok: false, error: "Not Found" },
+        { status: 404, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+    return new Response("Not Found", { status: 404 });
+  },
+};
+
+export class CoupleRoomDO extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sessions = new Map();
+    this.roomCode = "";
+    this.lastPet = null;
+    this.lastPetDoubleAt = 0;
+
+    this.ctx.setWebSocketAutoResponse(
+      new WebSocketRequestResponsePair("ping", "pong")
+    );
+
+    this.ctx.blockConcurrencyWhile(async () => {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS room_kv (
+          k TEXT PRIMARY KEY,
+          v TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS chat_log (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          msg_id TEXT UNIQUE,
+          who TEXT,
+          text TEXT,
+          ts INTEGER
+        );
+      `);
+
+      const savedRoomCode = this.getKV("room_code");
+      if (typeof savedRoomCode === "string" && savedRoomCode) {
+        this.roomCode = savedRoomCode;
+      }
+
+      const savedLastPet = this.getKV("last_pet");
+      if (isPlainObject(savedLastPet)) {
+        this.lastPet = savedLastPet;
+      }
+
+      const savedLastDoubleAt = this.getKV("last_pet_double_at");
+      if (typeof savedLastDoubleAt === "number" && Number.isFinite(savedLastDoubleAt)) {
+        this.lastPetDoubleAt = savedLastDoubleAt;
+      }
+
+      for (const ws of this.ctx.getWebSockets()) {
+        const attachment = ws.deserializeAttachment();
+        if (isPlainObject(attachment)) {
+          this.sessions.set(ws, { ...attachment });
+          if (!this.roomCode && typeof attachment.roomCode === "string" && attachment.roomCode) {
+            this.roomCode = attachment.roomCode;
+          }
+        }
+      }
+    });
+  }
+
+  getKV(key) {
+    const rows = this.ctx.storage.sql
+      .exec("SELECT v FROM room_kv WHERE k = ?", key)
+      .toArray();
+    if (!rows.length) {
+      return null;
+    }
+    try {
+      return JSON.parse(rows[0].v);
+    } catch {
+      return null;
+    }
+  }
+
+  setKV(key, value) {
+    this.ctx.storage.sql.exec(
+      "INSERT INTO room_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
+      key,
+      JSON.stringify(value)
+    );
+  }
+
+  getRoomState() {
+    const state = this.getKV("room_state");
+    return isPlainObject(state) ? state : null;
+  }
+
+  getRecentChat(limit = MAX_CHAT_HISTORY) {
+    const rows = this.ctx.storage.sql
+      .exec(
+        `SELECT seq, msg_id, who, text, ts
+         FROM (
+           SELECT seq, msg_id, who, text, ts
+           FROM chat_log
+           ORDER BY seq DESC
+           LIMIT ?
+         )
+         ORDER BY seq ASC`,
+        limit
+      )
+      .toArray();
+
+    return rows.map((row) => ({
+      seq: row.seq,
+      id: row.msg_id,
+      msgId: row.msg_id,
+      msg_id: row.msg_id,
+      who: row.who,
+      from: row.who,
+      role: row.who,
+      text: row.text,
+      ts: row.ts,
+    }));
+  }
+
+  syncSessions() {
+    const activeSockets = new Set(this.ctx.getWebSockets());
+
+    for (const ws of Array.from(this.sessions.keys())) {
+      if (!activeSockets.has(ws)) {
+        this.sessions.delete(ws);
+      }
+    }
+
+    for (const ws of activeSockets) {
+      if (!this.sessions.has(ws)) {
+        const attachment = ws.deserializeAttachment();
+        if (isPlainObject(attachment)) {
+          this.sessions.set(ws, { ...attachment });
+          if (!this.roomCode && typeof attachment.roomCode === "string" && attachment.roomCode) {
+            this.roomCode = attachment.roomCode;
+          }
+        }
+      }
+    }
+  }
+
+  getSession(ws) {
+    let session = this.sessions.get(ws);
+    if (!session) {
+      const attachment = ws.deserializeAttachment();
+      if (isPlainObject(attachment)) {
+        session = { ...attachment };
+        this.sessions.set(ws, session);
+      }
+    }
+    return session || null;
+  }
+
+  saveAttachment(ws, session) {
+    try {
+      ws.serializeAttachment({
+        clientId: session.clientId,
+        role: session.role,
+        name: session.name || "",
+        roomCode: session.roomCode || this.roomCode,
+        connectedAt: session.connectedAt,
+        lastSeen: session.lastSeen,
+        x: session.x,
+        y: session.y,
+        roomId: session.roomId || "bakery",
+        spotId: session.spotId ?? null,
+        facing: session.facing || "right",
+        status: session.status || "online",
+        extra: sanitizeExtra(session.extra),
+      });
+    } catch {
+      // Ignore attachment serialization errors on closing sockets
+    }
+  }
+
+  serializePeer(session) {
+    return {
+      id: session.clientId,
+      clientId: session.clientId,
+      senderId: session.clientId,
+      role: session.role,
+      name: session.name || "",
+      online: true,
+      status: session.status || "online",
+      extra: isPlainObject(session.extra) ? { ...session.extra } : {},
+      x: session.x,
+      y: session.y,
+      roomId: session.roomId || "bakery",
+      spotId: session.spotId ?? null,
+      facing: session.facing || "right",
+      connectedAt: session.connectedAt,
+      lastSeen: session.lastSeen,
+    };
+  }
+
+  listPeers(excludeWs = null) {
+    const peers = [];
+    for (const [sock, sess] of this.sessions.entries()) {
+      if (excludeWs && sock === excludeWs) {
+        continue;
+      }
+      peers.push(this.serializePeer(sess));
+    }
+    return peers;
+  }
+
+  makeEnvelope(type, senderId, role, data = {}, opts = {}) {
+    const ts = typeof opts.ts === "number" && Number.isFinite(opts.ts) ? opts.ts : Date.now();
+    const innerPayload = isPlainObject(data) ? { ...data } : {};
+    delete innerPayload.payload;
+    const topExtras = isPlainObject(opts.topLevel) ? opts.topLevel : {};
+
+    const envelope = {
+      ...innerPayload,
+      ...topExtras,
+      v: PROTOCOL_VERSION,
+      type,
+      roomCode: this.roomCode,
+      senderId,
+      role,
+      ts,
+      payload: innerPayload,
+    };
+
+    if (typeof opts.msgId === "string" && opts.msgId) {
+      envelope.msgId = opts.msgId;
+    }
+
+    return envelope;
+  }
+
+  safeSend(ws, data) {
+    try {
+      ws.send(data);
+      return true;
+    } catch {
+      this.sessions.delete(ws);
+      return false;
+    }
+  }
+
+  safeSendJson(ws, obj) {
+    return this.safeSend(ws, JSON.stringify(obj));
+  }
+
+  broadcastToPeers(senderWs, envelope) {
+    const encoded = JSON.stringify(envelope);
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === senderWs) {
+        continue;
+      }
+      this.safeSend(ws, encoded);
+    }
+  }
+
+  broadcastToAll(envelope) {
+    const encoded = JSON.stringify(envelope);
+    for (const ws of this.ctx.getWebSockets()) {
+      this.safeSend(ws, encoded);
+    }
+  }
+
+  broadcastPresence(subjectSession, status, excludeWs = null, extraMsgId = "") {
+    const now = Date.now();
+    const isOnline = status !== "offline";
+    for (const ws of this.ctx.getWebSockets()) {
+      if (excludeWs && ws === excludeWs) {
+        continue;
+      }
+      const envelope = this.makeEnvelope(
+        "presence",
+        subjectSession.clientId,
+        subjectSession.role,
+        {
+          status,
+          online: isOnline,
+          clientId: subjectSession.clientId,
+          role: subjectSession.role,
+          name: subjectSession.name || "",
+          extra: isPlainObject(subjectSession.extra) ? { ...subjectSession.extra } : {},
+          x: subjectSession.x,
+          y: subjectSession.y,
+          roomId: subjectSession.roomId || "bakery",
+          spotId: subjectSession.spotId ?? null,
+          facing: subjectSession.facing || "right",
+          peers: this.listPeers(ws),
+          onlineCount: this.sessions.size,
+        },
+        { ts: now, msgId: extraMsgId || undefined }
+      );
+      this.safeSendJson(ws, envelope);
+    }
+  }
+
+  assignRole(requestedRole, isExplicit, previousRole) {
+    if (isExplicit && requestedRole) {
+      return requestedRole;
+    }
+
+    let youCount = 0;
+    let herCount = 0;
+    for (const sess of this.sessions.values()) {
+      if (sess.role === "you") {
+        youCount += 1;
+      } else if (sess.role === "her") {
+        herCount += 1;
+      }
+    }
+
+    const preferred = requestedRole || previousRole;
+    if (preferred === "you" && youCount === 0) {
+      return "you";
+    }
+    if (preferred === "her" && herCount === 0) {
+      return "her";
+    }
+    if (youCount === 0) {
+      return "you";
+    }
+    if (herCount === 0) {
+      return "her";
+    }
+    if (preferred) {
+      return preferred;
+    }
+    return youCount <= herCount ? "you" : "her";
+  }
+
+  async fetch(request) {
+    const upgradeHeader = request.headers.get("Upgrade");
+    if (!upgradeHeader || upgradeHeader.toLowerCase() !== "websocket") {
+      return Response.json(
+        { ok: false, error: "Expected Upgrade: websocket" },
+        { status: 426, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    const url = new URL(request.url);
+    const match = url.pathname.match(ROOM_WS_ROUTE_RE);
+    if (!match) {
+      return Response.json(
+        { ok: false, error: "Invalid room path" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    const roomCode = match[1].toUpperCase();
+    if (this.roomCode !== roomCode) {
+      this.roomCode = roomCode;
+      this.setKV("room_code", roomCode);
+    }
+
+    this.syncSessions();
+
+    const rawClientId =
+      sanitizeString(url.searchParams.get("clientId"), 64) ||
+      sanitizeString(url.searchParams.get("senderId"), 64);
+    const clientId = rawClientId || crypto.randomUUID();
+    const explicitParam = url.searchParams.get("explicit");
+    const paramRole = sanitizeRole(url.searchParams.get("role"));
+    const preferredRoleParam = sanitizeRole(url.searchParams.get("preferredRole"));
+    const isExplicit =
+      explicitParam === "1" ||
+      explicitParam === "true" ||
+      (explicitParam === null && Boolean(paramRole) && Boolean(preferredRoleParam));
+    const requestedRole = paramRole || preferredRoleParam;
+    const displayName = sanitizeString(url.searchParams.get("name"), 24);
+
+    // Replace any existing stale connection for the same clientId before computing open slots
+    let previousRole = null;
+    for (const [existingWs, existingSession] of Array.from(this.sessions.entries())) {
+      if (existingSession.clientId === clientId) {
+        previousRole = existingSession.role;
+        this.sessions.delete(existingWs);
+        try {
+          existingWs.close(4000, "Replaced by newer connection");
+        } catch {
+          // Ignore close error on stale socket
+        }
+      }
+    }
+
+    const assignedRole = this.assignRole(requestedRole, isExplicit, previousRole);
+    const now = Date.now();
+
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+
+    const session = {
+      clientId,
+      role: assignedRole,
+      name: displayName,
+      roomCode,
+      connectedAt: now,
+      lastSeen: now,
+      x: assignedRole === "you" ? 38 : 62,
+      y: 68,
+      roomId: "bakery",
+      spotId: null,
+      facing: assignedRole === "you" ? "right" : "left",
+      status: "online",
+      extra: {},
+      typing: false,
+    };
+
+    this.ctx.acceptWebSocket(server, [clientId, `role:${assignedRole}`]);
+    this.sessions.set(server, session);
+    this.saveAttachment(server, session);
+
+    const roomState = this.getRoomState();
+    const recentChat = this.getRecentChat(MAX_CHAT_HISTORY);
+    const peers = this.listPeers(server);
+    const rev = roomState && Number.isInteger(roomState.rev) ? roomState.rev : 0;
+
+    const snapshot = this.makeEnvelope(
+      "snapshot",
+      "server",
+      assignedRole,
+      {
+        assignedRole,
+        roomState,
+        recentChat,
+        peers,
+        onlineCount: this.sessions.size,
+        rev,
+      },
+      { ts: now, topLevel: { state: roomState } }
+    );
+    this.safeSendJson(server, snapshot);
+
+    this.broadcastPresence(session, "online", server);
+
+    console.log(
+      JSON.stringify({
+        event: "ws_connect",
+        roomCode,
+        clientId,
+        assignedRole,
+        onlineCount: this.sessions.size,
+      })
+    );
+
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+    });
+  }
+
+  async webSocketMessage(ws, rawMessage) {
+    if (typeof rawMessage !== "string") {
+      return;
+    }
+
+    if (rawMessage === "ping") {
+      this.safeSend(ws, "pong");
+      return;
+    }
+
+    if (rawMessage.length > MAX_MESSAGE_BYTES) {
+      this.safeSendJson(
+        ws,
+        this.makeEnvelope("error", "server", null, { error: "Payload too large" })
+      );
+      return;
+    }
+
+    let msg;
+    try {
+      msg = JSON.parse(rawMessage);
+    } catch {
+      return;
+    }
+
+    if (!isPlainObject(msg) || typeof msg.type !== "string") {
+      return;
+    }
+
+    this.syncSessions();
+
+    let session = this.getSession(ws);
+    const now = Date.now();
+    if (!session) {
+      session = {
+        clientId: sanitizeString(msg.senderId, 64) || crypto.randomUUID(),
+        role: sanitizeRole(msg.role) || "you",
+        name: "",
+        roomCode: this.roomCode || sanitizeString(msg.roomCode, 8).toUpperCase(),
+        connectedAt: now,
+        lastSeen: now,
+        x: 50,
+        y: 68,
+        roomId: "bakery",
+        spotId: null,
+        facing: "right",
+        status: "online",
+        extra: {},
+        typing: false,
+      };
+      this.sessions.set(ws, session);
+      this.saveAttachment(ws, session);
+    }
+    session.lastSeen = now;
+
+    const data = extractMessageData(msg);
+    const inboundMsgId = sanitizeString(msg.msgId ?? data.msgId ?? data.msg_id, 64);
+    const inboundTs =
+      typeof msg.ts === "number" && Number.isFinite(msg.ts) ? msg.ts : now;
+
+    switch (msg.type) {
+      case "ping": {
+        this.safeSendJson(
+          ws,
+          this.makeEnvelope("pong", "server", session.role, { ts: now }, { ts: now })
+        );
+        return;
+      }
+
+      case "hello": {
+        this.handleHello(ws, session, data, inboundMsgId, now);
+        return;
+      }
+
+      case "presence": {
+        this.handlePresence(ws, session, data, inboundMsgId, now);
+        return;
+      }
+
+      case "move": {
+        this.handleMove(ws, session, data, inboundMsgId, inboundTs);
+        return;
+      }
+
+      case "emote": {
+        this.broadcastToPeers(
+          ws,
+          this.makeEnvelope(
+            "emote",
+            session.clientId,
+            session.role,
+            { ...data, role: session.role },
+            { ts: inboundTs, msgId: inboundMsgId }
+          )
+        );
+        return;
+      }
+
+      case "typing": {
+        const isTyping = Boolean(data.active ?? data.isTyping ?? data.typing);
+        session.typing = isTyping;
+        this.broadcastToPeers(
+          ws,
+          this.makeEnvelope(
+            "typing",
+            session.clientId,
+            session.role,
+            {
+              ...data,
+              active: isTyping,
+              isTyping,
+              typing: isTyping,
+              role: session.role,
+              name: session.name || "",
+            },
+            { ts: inboundTs, msgId: inboundMsgId }
+          )
+        );
+        return;
+      }
+
+      case "chat": {
+        this.handleChat(ws, session, msg, data, inboundMsgId, now);
+        return;
+      }
+
+      case "coop_action": {
+        this.broadcastToPeers(
+          ws,
+          this.makeEnvelope(
+            "coop_action",
+            session.clientId,
+            session.role,
+            { ...data, role: session.role, clientId: session.clientId },
+            { ts: inboundTs, msgId: inboundMsgId }
+          )
+        );
+        return;
+      }
+
+      case "pet_action": {
+        this.handlePetAction(ws, session, data, inboundMsgId, now);
+        return;
+      }
+
+      case "state_sync": {
+        this.handleStateSync(ws, session, msg, data, inboundMsgId, now);
+        return;
+      }
+
+      case "game_invite": {
+        this.broadcastToPeers(
+          ws,
+          this.makeEnvelope(
+            "game_invite",
+            session.clientId,
+            session.role,
+            { ...data, role: session.role, clientId: session.clientId },
+            { ts: inboundTs, msgId: inboundMsgId }
+          )
+        );
+        return;
+      }
+
+      case "game_sync": {
+        this.broadcastToPeers(
+          ws,
+          this.makeEnvelope(
+            "game_sync",
+            session.clientId,
+            session.role,
+            { ...data, role: session.role, clientId: session.clientId },
+            { ts: inboundTs, msgId: inboundMsgId }
+          )
+        );
+        return;
+      }
+
+      default:
+        return;
+    }
+  }
+
+  handleHello(ws, session, data, inboundMsgId, now) {
+    let presenceChanged = false;
+
+    const nextName = sanitizeString(data.name ?? data.displayName, 24);
+    if (nextName && nextName !== session.name) {
+      session.name = nextName;
+      presenceChanged = true;
+    }
+
+    const reqRole = sanitizeRole(data.explicitRole ?? data.role);
+    if (
+      (data.explicit === true || data.switchRole === true || Boolean(sanitizeRole(data.explicitRole))) &&
+      reqRole &&
+      reqRole !== session.role
+    ) {
+      session.role = reqRole;
+      presenceChanged = true;
+    }
+
+    if (typeof data.status === "string" && data.status.trim()) {
+      session.status = sanitizeString(data.status, 24);
+    }
+    if (isPlainObject(data.extra)) {
+      session.extra = sanitizeExtra(data.extra);
+    }
+
+    if (typeof data.x === "number" && Number.isFinite(data.x)) {
+      session.x = data.x;
+    }
+    if (typeof data.y === "number" && Number.isFinite(data.y)) {
+      session.y = data.y;
+    }
+    const nextRoomId = sanitizeString(data.roomId ?? data.room, 24);
+    if (nextRoomId) {
+      session.roomId = nextRoomId;
+    }
+    if (typeof data.spotId === "string" || data.spotId === null) {
+      session.spotId = data.spotId;
+    }
+    if (typeof data.facing === "string" && data.facing) {
+      session.facing = sanitizeString(data.facing, 12);
+    }
+
+    this.saveAttachment(ws, session);
+
+    // Seed initial room_state in SQLite if this room is brand new and hello carried a summary
+    const seedCandidate = isPlainObject(data.roomState)
+      ? data.roomState
+      : (isPlainObject(data.roomStateSummary)
+          ? data.roomStateSummary
+          : (isPlainObject(data.state) ? data.state : null));
+    if (seedCandidate && this.getRoomState() === null) {
+      const seeded = mergeRoomState(null, seedCandidate, { replace: true });
+      seeded.rev = 1;
+      seeded.updatedAt = now;
+      seeded.updatedBy = session.role;
+      const encodedSeed = JSON.stringify(seeded);
+      if (encodedSeed.length <= MAX_STATE_BYTES) {
+        this.ctx.storage.sql.exec(
+          "INSERT INTO room_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
+          "room_state",
+          encodedSeed
+        );
+      }
+    }
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope(
+        "hello",
+        session.clientId,
+        session.role,
+        {
+          ...data,
+          clientId: session.clientId,
+          role: session.role,
+          name: session.name || "",
+          status: session.status || "online",
+          extra: isPlainObject(session.extra) ? { ...session.extra } : {},
+          x: session.x,
+          y: session.y,
+          roomId: session.roomId || "bakery",
+          spotId: session.spotId,
+          facing: session.facing,
+        },
+        { ts: now, msgId: inboundMsgId }
+      )
+    );
+
+    if (presenceChanged) {
+      this.broadcastPresence(session, session.status || "online", ws);
+    }
+  }
+
+  handlePresence(ws, session, data, inboundMsgId, now) {
+    const status = sanitizeString(data.status, 24) || (data.online === false ? "offline" : "online");
+    session.status = status;
+
+    const nextName = sanitizeString(data.name ?? data.displayName, 24);
+    if (nextName) {
+      session.name = nextName;
+    }
+    if (isPlainObject(data.extra)) {
+      session.extra = sanitizeExtra(data.extra);
+    }
+
+    this.saveAttachment(ws, session);
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope(
+        "presence",
+        session.clientId,
+        session.role,
+        {
+          ...data,
+          status,
+          online: status !== "offline",
+          clientId: session.clientId,
+          role: session.role,
+          name: session.name || "",
+          extra: isPlainObject(session.extra) ? { ...session.extra } : {},
+          onlineCount: this.sessions.size,
+        },
+        { ts: now, msgId: inboundMsgId }
+      )
+    );
+  }
+
+  handleMove(ws, session, data, inboundMsgId, inboundTs) {
+    const poseObj = isPlainObject(data.pose) ? data.pose : {};
+    session.x = sanitizeFiniteNumber(data.x ?? poseObj.x, session.x);
+    session.y = sanitizeFiniteNumber(data.y ?? poseObj.y, session.y);
+
+    const nextRoomId = sanitizeString(data.roomId ?? data.room ?? poseObj.roomId ?? poseObj.room, 24);
+    if (nextRoomId) {
+      session.roomId = nextRoomId;
+    }
+    const nextSpot = data.spotId !== undefined ? data.spotId : poseObj.spotId;
+    if (typeof nextSpot === "string" || nextSpot === null) {
+      session.spotId = nextSpot;
+    }
+    const nextFacing = sanitizeString(data.facing ?? poseObj.facing, 12);
+    if (nextFacing) {
+      session.facing = nextFacing;
+    }
+    this.saveAttachment(ws, session);
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope(
+        "move",
+        session.clientId,
+        session.role,
+        {
+          ...data,
+          x: session.x,
+          y: session.y,
+          roomId: session.roomId || "bakery",
+          spotId: session.spotId,
+          facing: session.facing,
+          role: session.role,
+        },
+        { ts: inboundTs, msgId: inboundMsgId }
+      )
+    );
+  }
+
+  handleChat(ws, session, msg, data, inboundMsgId, now) {
+    const rawText = typeof data.text === "string"
+      ? data.text
+      : (typeof msg.text === "string" ? msg.text : "");
+    const text = rawText.trim().slice(0, 400);
+    if (!text) {
+      return;
+    }
+
+    const who = session.role;
+    const msgId =
+      inboundMsgId ||
+      sanitizeString(data.id, 64) ||
+      `msg_${now}_${crypto.randomUUID().slice(0, 8)}`;
+    const msgTs = Number.isFinite(data.ts)
+      ? Math.floor(data.ts)
+      : (Number.isFinite(msg.ts) ? Math.floor(msg.ts) : now);
+
+    let insertedSeq = null;
+    let isDuplicate = false;
+
+    this.ctx.storage.transactionSync(() => {
+      const existing = this.ctx.storage.sql
+        .exec("SELECT seq FROM chat_log WHERE msg_id = ?", msgId)
+        .toArray();
+      if (existing.length) {
+        isDuplicate = true;
+        insertedSeq = existing[0].seq;
+        return;
+      }
+
+      this.ctx.storage.sql.exec(
+        "INSERT INTO chat_log (msg_id, who, text, ts) VALUES (?, ?, ?, ?)",
+        msgId,
+        who,
+        text,
+        msgTs
+      );
+
+      const created = this.ctx.storage.sql
+        .exec("SELECT seq FROM chat_log WHERE msg_id = ?", msgId)
+        .toArray();
+      if (created.length) {
+        insertedSeq = created[0].seq;
+      }
+
+      this.ctx.storage.sql.exec(
+        `DELETE FROM chat_log
+         WHERE seq NOT IN (
+           SELECT seq FROM chat_log ORDER BY seq DESC LIMIT ?
+         )`,
+        MAX_CHAT_HISTORY
+      );
+    });
+
+    if (isDuplicate) {
+      return;
+    }
+
+    session.typing = false;
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope(
+        "chat",
+        session.clientId,
+        who,
+        {
+          ...data,
+          seq: insertedSeq,
+          id: msgId,
+          msgId,
+          msg_id: msgId,
+          who,
+          from: who,
+          role: who,
+          name: session.name || "",
+          text,
+          ts: msgTs,
+        },
+        { ts: msgTs, msgId }
+      )
+    );
+  }
+
+  handlePetAction(ws, session, data, inboundMsgId, now) {
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope(
+        "pet_action",
+        session.clientId,
+        session.role,
+        {
+          ...data,
+          role: session.role,
+          clientId: session.clientId,
+        },
+        { ts: now, msgId: inboundMsgId }
+      )
+    );
+
+    if (!isEligiblePetAction(data)) {
+      return;
+    }
+
+    const prev = this.lastPet || this.getKV("last_pet");
+    const lastDoubleAt = this.lastPetDoubleAt || Number(this.getKV("last_pet_double_at") || 0);
+    const isPartnerWithinWindow =
+      isPlainObject(prev) &&
+      typeof prev.ts === "number" &&
+      now - prev.ts >= 0 &&
+      now - prev.ts <= DOUBLE_PET_WINDOW_MS &&
+      now - lastDoubleAt >= DOUBLE_PET_COOLDOWN_MS &&
+      prev.role !== session.role &&
+      prev.clientId !== session.clientId;
+
+    if (isPartnerWithinWindow) {
+      const deltaMs = Math.max(0, now - prev.ts);
+      const comboId = `pd_${now.toString(36)}_${crypto.randomUUID().slice(0, 6)}`;
+      const action = sanitizeString(data.action ?? data.kind, 24) || prev.action || "pet";
+      const petId = sanitizeString(data.petId, 32) || prev.petId || null;
+
+      this.lastPet = null;
+      this.lastPetDoubleAt = now;
+      this.setKV("last_pet", null);
+      this.setKV("last_pet_double_at", now);
+
+      const doubleEnvelope = this.makeEnvelope(
+        "pet_double",
+        "server",
+        null,
+        {
+          comboId,
+          deltaMs,
+          windowMs: deltaMs,
+          maxWindowMs: DOUBLE_PET_WINDOW_MS,
+          action,
+          petId,
+          roles: [prev.role, session.role],
+          clientIds: [prev.clientId, session.clientId],
+          triggeredBy: session.role,
+          partnerRole: prev.role,
+          bonusCoins: 10,
+          bonusHearts: 2,
+          happinessBoost: 25,
+          source: "cloud",
+          ts: now,
+        },
+        { ts: now, msgId: comboId }
+      );
+
+      this.broadcastToAll(doubleEnvelope);
+
+      console.log(
+        JSON.stringify({
+          event: "pet_double",
+          roomCode: this.roomCode,
+          comboId,
+          deltaMs,
+          roles: [prev.role, session.role],
+        })
+      );
+      return;
+    }
+
+    const nextPet = {
+      clientId: session.clientId,
+      role: session.role,
+      petId: sanitizeString(data.petId, 32) || null,
+      action: sanitizeString(data.action ?? data.kind, 24) || "pet",
+      ts: now,
+    };
+    this.lastPet = nextPet;
+    this.setKV("last_pet", nextPet);
+  }
+
+  handleStateSync(ws, session, msg, data, inboundMsgId, now) {
+    let incoming = null;
+    if (isPlainObject(data.roomState)) {
+      incoming = data.roomState;
+    } else if (isPlainObject(data.state)) {
+      incoming = data.state;
+    } else if (isPlainObject(data.patch)) {
+      incoming = data.patch;
+    } else if (isPlainObject(msg.roomState)) {
+      incoming = msg.roomState;
+    } else if (isPlainObject(msg.state)) {
+      incoming = msg.state;
+    } else if (isPlainObject(msg.patch)) {
+      incoming = msg.patch;
+    } else if (isPlainObject(data)) {
+      const direct = { ...data };
+      delete direct.baseRev;
+      delete direct.reset;
+      delete direct.replace;
+      delete direct.force;
+      delete direct.reason;
+      if (Object.keys(direct).length > 0) {
+        incoming = direct;
+      }
+    }
+
+    if (!isPlainObject(incoming)) {
+      return;
+    }
+
+    const existing = this.getRoomState();
+    const replace = Boolean(data.reset || data.replace || data.force);
+    const merged = mergeRoomState(existing, incoming, { replace });
+
+    const prevRev = existing && Number.isInteger(existing.rev) ? existing.rev : 0;
+    const nextRev = prevRev + 1;
+    merged.rev = nextRev;
+    merged.updatedAt = now;
+    merged.updatedBy = session.role;
+
+    const serialized = JSON.stringify(merged);
+    if (serialized.length > MAX_STATE_BYTES) {
+      this.safeSendJson(
+        ws,
+        this.makeEnvelope(
+          "error",
+          "server",
+          session.role,
+          { error: "Room state too large" },
+          { ts: now }
+        )
+      );
+      return;
+    }
+
+    this.ctx.storage.sql.exec(
+      "INSERT INTO room_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
+      "room_state",
+      serialized
+    );
+
+    const broadcastData = {
+      rev: nextRev,
+      roomState: merged,
+    };
+    if (typeof data.reason === "string" && data.reason.trim()) {
+      broadcastData.reason = data.reason.trim().slice(0, 48);
+    }
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope("state_sync", session.clientId, session.role, broadcastData, {
+        ts: now,
+        msgId: inboundMsgId,
+        topLevel: { state: merged, patch: merged },
+      })
+    );
+  }
+
+  handleDisconnect(ws, code, reason) {
+    const trackedSession = this.sessions.get(ws) || null;
+    this.sessions.delete(ws);
+
+    try {
+      ws.close(sanitizeCloseCode(code), sanitizeString(reason, 120) || "Closed");
+    } catch {
+      // Ignore already-closed WebSocket errors
+    }
+
+    if (!trackedSession) {
+      return;
+    }
+
+    // Skip offline broadcast if the same clientId already reconnected on a newer socket
+    let stillConnected = false;
+    for (const activeSession of this.sessions.values()) {
+      if (activeSession.clientId === trackedSession.clientId) {
+        stillConnected = true;
+        break;
+      }
+    }
+
+    if (!stillConnected) {
+      this.broadcastPresence(trackedSession, "offline", ws);
+    }
+
+    console.log(
+      JSON.stringify({
+        event: "ws_disconnect",
+        roomCode: this.roomCode,
+        clientId: trackedSession.clientId,
+        role: trackedSession.role,
+        onlineCount: this.sessions.size,
+      })
+    );
+  }
+
+  async webSocketClose(ws, code, reason, wasClean) {
+    this.handleDisconnect(ws, code, reason);
+  }
+
+  async webSocketError(ws, error) {
+    console.error(
+      JSON.stringify({
+        event: "ws_error",
+        roomCode: this.roomCode,
+        error: String(error),
+      })
+    );
+    this.handleDisconnect(ws, 1011, "WebSocket error");
+  }
+}

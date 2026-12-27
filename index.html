@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-format="auto" data-view="desktop">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#EAE0CE">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Honeycrumb Nook">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FFF7E8'/%3E%3Cpath d='M12 30L32 14L52 30V52H12Z' fill='%23F7D794' stroke='%234A352A' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M32 45C32 45 22 38 22 32C22 28.5 25 26 28 26C30 26 31.3 27 32 28.4C32.7 27 34 26 36 26C39 26 42 28.5 42 32C42 38 32 45 32 45Z' fill='%23EE8A8E' stroke='%234A352A' stroke-width='3'/%3E%3C/svg%3E">
+  <title>Honeycrumb Nook: Our Cozy Bakery-Home for Two</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Inline SVG filter definitions for tactile watercolor-paper grain -->
+  <svg class="sr-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="paper-grain" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" result="noise"/>
+        <feColorMatrix type="saturate" values="0" in="noise" result="monoNoise"/>
+        <feComponentTransfer in="monoNoise">
+          <feFuncA type="table" tableValues="0 0.5"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
+
+  <main id="app-shell" class="app-shell">
+    <!-- Top Cozy Studio Bar (always docked on Mac/PC & iPad; popover on native iPhone) -->
+    <header id="studio-header" class="studio-header" aria-label="Co-Op Pairing, Format Switcher and Playtest Studio"></header>
+
+    <!-- Scaled Preview Host for Mac/PC, iPad, or iPhone Frame -->
+    <div id="viewport-host" class="viewport-host">
+      <div id="game-frame" class="game-frame">
+        <div id="game-screen" class="game-screen" data-lighting="day" data-camera="room">
+          <!-- Tactile paper-grain texture overlay -->
+          <svg class="paper-grain-overlay" aria-hidden="true" focusable="false">
+            <rect width="100%" height="100%" filter="url(#paper-grain)"/>
+          </svg>
+
+          <!-- Zero-Duplication Two-Column / Single-Column Workspace -->
+          <div id="workspace-grid" class="workspace-grid">
+            <!-- Left / Primary Living Diorama Column -->
+            <div id="stage-column" class="stage-column">
+              <!-- Top Scalloped Striped Cafe Awning -->
+              <header id="top-awning" class="top-awning" aria-label="Shared Dream Jar, Coins and Lighting"></header>
+
+              <!-- Floating Room Switcher (Bakery / Garden / Loft) + Utility Plaques -->
+              <div id="stage-controls-row" class="stage-controls-row">
+                <nav id="room-switcher" class="room-switcher" aria-label="Connected Rooms"></nav>
+                <div class="stage-utility-btns">
+                  <button
+                    id="mobile-studio-btn"
+                    class="plaque-btn mobile-studio-btn"
+                    type="button"
+                    data-action="toggle-mobile-studio"
+                    aria-expanded="false"
+                    aria-controls="studio-header"
+                    aria-label="Open Invite, Room Pairing and Format Controls"
+                    title="Invite, Room Code &amp; Format"
+                  ></button>
+                  <button
+                    id="mute-plaque"
+                    class="plaque-btn mute-plaque"
+                    type="button"
+                    data-action="toggle-mute"
+                    aria-label="Toggle sound"
+                    aria-pressed="false"
+                    title="Toggle cozy sound"
+                  ></button>
+                </div>
+              </div>
+
+              <!-- Washi-Tape Toast Notification Ribbon -->
+              <div id="toast-ribbon" class="toast-ribbon" role="status" aria-live="polite"></div>
+
+              <!-- Scalloped Live Co-Op Mini-Game Invite Ticket -->
+              <section
+                id="coop-invite-banner"
+                class="coop-invite-banner"
+                hidden
+                aria-label="Live Co-Op Mini-Game Invitation"
+              ></section>
+
+              <!-- Dream Jar Stamp Card Popover -->
+              <section
+                id="jar-popover"
+                class="jar-popover"
+                hidden
+                aria-label="Shared Dream Jar Stamp Card"
+              ></section>
+
+              <!-- Locked Room Unlock / Pin Popover -->
+              <section
+                id="room-unlock-popover"
+                class="room-unlock-popover"
+                hidden
+                aria-label="Unlock Cozy Room"
+              ></section>
+
+              <!-- Center Interactive Living Room Diorama Viewport -->
+              <section id="diorama-viewport" class="diorama-viewport" aria-label="Honeycrumb Nook Living Diorama">
+                <div id="diorama-camera" class="diorama-camera">
+                  <div id="diorama-stage" class="diorama-stage"></div>
+                  <div id="floating-fx-layer" class="floating-fx-layer" aria-hidden="true"></div>
+                </div>
+                <!-- Proximity Duet Actions Pill (Hug / Boop / High-Five / Dance / Tea) -->
+                <div id="proximity-bar" class="proximity-bar" hidden aria-label="Couple Duet Actions"></div>
+              </section>
+
+              <!-- Live Co-Op Emote (1-8) & Overhead Chat Strip -->
+              <div id="stage-social-bar" class="stage-social-bar" aria-label="Quick Emotes and Live Room Chat"></div>
+            </div>
+
+            <!-- Right Cozy Binder / Mobile Half-Sheet & Mini-Game Column -->
+            <div id="notebook-column" class="notebook-column">
+              <!-- Persistent Wooden Navigation Bar (Bottom Dock on iPhone/iPad Portrait; Binder Tabs on Mac/iPad Landscape) -->
+              <nav id="bottom-dock" class="bottom-dock" aria-label="Main Navigation"></nav>
+
+              <!-- Cafe Specials Clipboard & Live Mini-Game Canvas (never unmounted on format switch!) -->
+              <section
+                id="play-overlay"
+                class="play-overlay"
+                hidden
+                aria-label="Cafe Mini-Games"
+              ></section>
+
+              <!-- Dot-Grid Notebook Sheet (Decor / Closet / Pets / Rewards / Co-Op Chat) -->
+              <section
+                id="drawer-sheet"
+                class="drawer-sheet"
+                hidden
+                aria-label="Cozy Nook Notebook"
+              ></section>
+            </div>
+          </div>
+
+          <!-- Keepsake Polaroid Celebration & Scrapbook Lightbox -->
+          <section
+            id="celebration-overlay"
+            class="celebration-overlay"
+            hidden
+            role="dialog"
+            aria-modal="true"
+            aria-label="Keepsake Polaroid"
+          ></section>
+
+          <!-- Full-Frame Flying Bezier Tokens & Petal Confetti Layer -->
+          <div id="fx-overlay" class="fx-overlay" aria-hidden="true"></div>
+
+          <!-- Brief Polaroid Camera Flash Layer -->
+          <div id="camera-flash" class="camera-flash" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

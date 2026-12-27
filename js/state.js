@@ -1,0 +1,1110 @@
+// Honeycrumb Nook v2: Shared State, Persistence, Tri-Room Progression & Co-Op Sync
+// Safe localStorage persistence under key `honeycrumb_nook_v2` (with automatic v1 migration).
+
+import {
+  ECONOMY_CONFIG,
+  ROOMS_CATALOG,
+  ROOM_SPOTS,
+  CLOSET_CATALOG,
+  WALLPAPERS,
+  FLOORINGS,
+  SKY_VIEWS,
+  PETS_CATALOG,
+  PET_ACCESSORIES,
+  JUKEBOX_TRACKS,
+  CLAW_PLUSHIES,
+  getRoomConfig,
+  getSpotConfig,
+  getSpotTierConfig,
+} from './catalog.js';
+
+export const STORAGE_KEY = 'honeycrumb_nook_v2';
+export const LEGACY_STORAGE_KEY = 'honeycrumb_nook_v1';
+
+export const LIGHTING_CYCLE = ['day', 'golden', 'dusk'];
+export const FORMAT_MODES = ['auto', 'desktop', 'ipad', 'iphone'];
+
+export const MATERIAL_META = {
+  berries: { key: 'berries', label: 'Berries', icon: 'berries', gameId: 'durian', gameName: 'Play Durian Drop' },
+  yarn:    { key: 'yarn',    label: 'Yarn',    icon: 'yarn',    gameId: 'tiles',  gameName: 'Play 3-Tile Tray' },
+  oak:     { key: 'oak',     label: 'Oak',     icon: 'oak',     gameId: 'pantry', gameName: 'Play Pantry Sort' },
+};
+
+const ALL_FREE_CLOSET_IDS = [
+  ...CLOSET_CATALOG.hairs.filter((i) => i.coins === 0).map((i) => i.id),
+  ...CLOSET_CATALOG.outfits.filter((i) => i.coins === 0).map((i) => i.id),
+  ...CLOSET_CATALOG.hats.filter((i) => i.coins === 0).map((i) => i.id),
+  ...CLOSET_CATALOG.props.filter((i) => i.coins === 0).map((i) => i.id),
+  'out_baker_apron',
+];
+
+const ALL_FREE_WALL_IDS = WALLPAPERS.filter((w) => w.coins === 0).map((w) => w.id);
+const ALL_FREE_FLOOR_IDS = FLOORINGS.filter((f) => f.coins === 0).map((f) => f.id);
+const ALL_FREE_SKY_IDS = SKY_VIEWS.filter((s) => s.coins === 0).map((s) => s.id);
+const ALL_FREE_PET_IDS = PETS_CATALOG.filter((p) => p.coins === 0).map((p) => p.id);
+const ALL_FREE_PET_ACC_IDS = PET_ACCESSORIES.filter((a) => a.coins === 0).map((a) => a.id);
+const ALL_FREE_TRACK_IDS = JUKEBOX_TRACKS.filter((t) => t.coins === 0).map((t) => t.id);
+
+function createFallbackRoomCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i += 1) {
+    code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return code;
+}
+
+export function createInitialUI() {
+  return {
+    activeDrawer: null,      // null | 'play' | 'decor' | 'closet' | 'pets' | 'rewards' | 'coop'
+    decorSubTab: 'spots',    // 'spots' | 'walls' | 'floors' | 'skies'
+    decorFilter: 'all',      // 'all' | spotId
+    selectedSpotId: null,
+    closetWho: 'you',        // 'you' | 'her'
+    closetCategory: 'hats',  // 'hats' | 'outfits' | 'props' | 'hairs'
+    rewardsTab: 'coupons',   // 'coupons' | 'gifts' | 'jukebox' | 'scrapbook'
+    selectedTreatId: 'warm_matcha',
+    draftNote: '',
+    draftChat: '',
+    jarPopoverOpen: false,
+    mobileStudioOpen: false,
+    roomUnlockModal: null,   // null | roomId
+    roomCodeEditing: false,
+    playPhase: 'menu',       // 'menu' | 'playing' | 'reward'
+    activeGameId: null,
+    activeGameCoop: null,    // null | { enabled, role, seed, partnerName, gameId }
+    pendingInvite: null,     // null | { inviteId, gameId, gameName, fromRole, fromName, seed }
+    waitingInvite: null,     // null | { inviteId, gameId, gameName, seed }
+    gameProgress: null,
+    pendingReward: null,
+    preview: null,           // null | { type: 'decor'|'wall'|'floor'|'sky'|'closet'|'pet'|'petAcc', ... }
+    justUpgradedSpot: null,
+    avatarReactions: {
+      you: { expression: 'idle', speechText: '', anim: '' },
+      her: { expression: 'idle', speechText: '', anim: '' },
+    },
+    polaroidModal: null,     // null | { polaroid, isNewMilestone: boolean }
+    netStatus: {
+      mode: 'local',
+      partnerOnline: false,
+      peerCount: 1,
+      roomCode: '',
+    },
+  };
+}
+
+export function createDefaultState() {
+  const spots = {};
+  for (const spot of ROOM_SPOTS) {
+    spots[spot.id] = { unlockedTier: 0, activeTier: 0, tier: 0 };
+  }
+
+  const roomStyles = {};
+  for (const room of ROOMS_CATALOG) {
+    roomStyles[room.id] = {
+      wallId: room.defaultWallId,
+      floorId: room.defaultFloorId,
+      skyId: room.defaultSkyId,
+    };
+  }
+
+  const petNames = {};
+  const petAccessories = {};
+  for (const pet of PETS_CATALOG) {
+    petNames[pet.id] = pet.defaultName;
+    petAccessories[pet.id] = 'pacc_none';
+  }
+
+  return {
+    version: 2,
+    activePov: 'you',
+    partnerName: 'Maya',
+    roomCode: createFallbackRoomCode(),
+    botEnabled: true,
+    partnerBotEnabled: true,
+    formatPref: 'auto',
+    lighting: 'day',
+    coins: ECONOMY_CONFIG.starterCoins,
+    materials: {
+      berries: ECONOMY_CONFIG.starterMaterials.berries,
+      yarn: ECONOMY_CONFIG.starterMaterials.yarn,
+      oak: ECONOMY_CONFIG.starterMaterials.oak,
+    },
+    activeRoomId: 'bakery',
+    unlockedRooms: ['bakery'],
+    roomStyles,
+    ownedWalls: [...new Set(ALL_FREE_WALL_IDS)],
+    ownedFloors: [...new Set(ALL_FREE_FLOOR_IDS)],
+    ownedSkies: [...new Set(ALL_FREE_SKY_IDS)],
+    spots,
+    activeSceneSpotId: 'spot_lounge',
+    dreamJar: {
+      kind: 'spot',
+      roomId: null,
+      spotId: 'spot_window',
+      targetTier: 1,
+      youCoins: 0,
+      herCoins: 20,
+      materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+    },
+    avatars: {
+      you: {
+        skin: 'warm',
+        hairColor: 'espresso',
+        hair: 'hair_fluffy_crop',
+        outfit: 'out_cream_knit',
+        hat: 'hat_none',
+        prop: 'prop_warm_matcha',
+      },
+      her: {
+        skin: 'peach',
+        hairColor: 'chestnut',
+        hair: 'hair_wavy_bob',
+        outfit: 'out_baker_apron',
+        hat: 'hat_strawberry_clip',
+        prop: 'prop_none',
+      },
+    },
+    ownedCloset: [...new Set(ALL_FREE_CLOSET_IDS)],
+    pets: {
+      activeId: 'pet_cat',
+      owned: [...new Set(ALL_FREE_PET_IDS)],
+      names: { ...petNames },
+      accessories: { ...petAccessories },
+    },
+    activePetId: 'pet_cat',
+    ownedPets: [...new Set(ALL_FREE_PET_IDS)],
+    petNames,
+    petAccessories,
+    ownedPetAccessories: [...new Set(ALL_FREE_PET_ACC_IDS)],
+    petCare: {
+      hunger: 82,
+      affection: 78,
+      lastFedAt: 0,
+      lastPetAt: 0,
+      mood: 'happy',
+    },
+    jukebox: {
+      activeTrackId: 'track_none',
+      unlockedTracks: [...new Set(ALL_FREE_TRACK_IDS)],
+      playedBy: 'her',
+    },
+    ownedTracks: [...new Set(ALL_FREE_TRACK_IDS)],
+    activeTrackId: 'track_none',
+    vouchers: [],
+    ownedPlushies: [],
+    counterGift: null,
+    partnerTrace: {
+      from: 'her',
+      treatId: 'warm_matcha',
+      note: 'Saved you a warm matcha!',
+      timestamp: 'Earlier today',
+      unread: true,
+    },
+    scrapbook: [
+      {
+        id: 'pol_move_in',
+        roomId: 'bakery',
+        spotId: 'spot_window',
+        tier: 0,
+        title: 'Move-In Day!',
+        caption: 'Morning sunbeams in our new nook',
+        dateLabel: 'Day 1',
+        lighting: 'day',
+      },
+    ],
+    chatLog: [
+      {
+        id: 'chat_welcome',
+        from: 'her',
+        name: 'Maya',
+        kind: 'chat',
+        text: 'Pull up a stool! Tap the floor or press WASD to walk around.',
+        timeLabel: 'Now',
+      },
+    ],
+    minigames: {
+      durianHerBest: 'Coconut',
+      durianYourBest: 'Mangosteen',
+      durianHerScore: 680,
+      durianYourScore: 0,
+      tilesHerBest: 36,
+      tilesYourBest: 0,
+      pantryHerBest: 6,
+      pantryYourBest: 0,
+      teaMergeHerBest: 'Matcha Cake',
+      teaMergeYourBest: 'Milk Tea',
+      teaMergeHerScore: 480,
+      teaMergeYourScore: 0,
+      plushieClawHerBest: 2,
+      plushieClawYourBest: 0,
+      pancakeHerBest: 7,
+      pancakeYourBest: 0,
+    },
+    demoScenarioIndex: 0,
+    ui: createInitialUI(),
+  };
+}
+
+function sanitizeLoadedState(raw) {
+  const base = createDefaultState();
+  if (!raw || typeof raw !== 'object') return base;
+
+  const validRoomIds = new Set(ROOMS_CATALOG.map((r) => r.id));
+  const validWallIds = new Set(WALLPAPERS.map((w) => w.id));
+  const validFloorIds = new Set(FLOORINGS.map((f) => f.id));
+  const validSkyIds = new Set(SKY_VIEWS.map((s) => s.id));
+  const validPetIds = new Set(PETS_CATALOG.map((p) => p.id));
+  const validPetAccIds = new Set(PET_ACCESSORIES.map((a) => a.id));
+  const validTrackIds = new Set(JUKEBOX_TRACKS.map((t) => t.id));
+  const validPlushIds = new Set(CLAW_PLUSHIES.map((p) => p.id));
+
+  const merged = {
+    ...base,
+    activePov: raw.activePov === 'her' ? 'her' : 'you',
+    partnerName: typeof raw.partnerName === 'string' && raw.partnerName.trim()
+      ? raw.partnerName.trim().slice(0, 18)
+      : base.partnerName,
+    roomCode: typeof raw.roomCode === 'string' && /^[A-Z0-9]{4,8}$/i.test(raw.roomCode.trim())
+      ? raw.roomCode.trim().toUpperCase()
+      : base.roomCode,
+    botEnabled: typeof raw.partnerBotEnabled === 'boolean'
+      ? raw.partnerBotEnabled
+      : typeof raw.botEnabled === 'boolean'
+        ? raw.botEnabled
+        : base.botEnabled,
+    partnerBotEnabled: typeof raw.partnerBotEnabled === 'boolean'
+      ? raw.partnerBotEnabled
+      : typeof raw.botEnabled === 'boolean'
+        ? raw.botEnabled
+        : base.partnerBotEnabled,
+    formatPref: FORMAT_MODES.includes(raw.formatPref) ? raw.formatPref : 'auto',
+    lighting: LIGHTING_CYCLE.includes(raw.lighting) ? raw.lighting : 'day',
+    coins: Number.isFinite(raw.coins) && raw.coins >= 0 ? Math.floor(raw.coins) : base.coins,
+    materials: {
+      berries: Number.isFinite(raw.materials?.berries) ? Math.max(0, Math.floor(raw.materials.berries)) : base.materials.berries,
+      yarn:    Number.isFinite(raw.materials?.yarn)    ? Math.max(0, Math.floor(raw.materials.yarn))    : base.materials.yarn,
+      oak:     Number.isFinite(raw.materials?.oak)     ? Math.max(0, Math.floor(raw.materials.oak))     : base.materials.oak,
+    },
+    demoScenarioIndex: Number.isInteger(raw.demoScenarioIndex) ? ((raw.demoScenarioIndex % 4) + 4) % 4 : 0,
+  };
+
+  // Unlocked rooms and active room
+  const unlockedRooms = Array.isArray(raw.unlockedRooms)
+    ? [...new Set(['bakery', ...raw.unlockedRooms.filter((id) => validRoomIds.has(id))])]
+    : ['bakery'];
+  merged.unlockedRooms = unlockedRooms;
+  merged.activeRoomId = validRoomIds.has(raw.activeRoomId) && unlockedRooms.includes(raw.activeRoomId)
+    ? raw.activeRoomId
+    : 'bakery';
+
+  // Room styles
+  merged.roomStyles = { ...base.roomStyles };
+  if (raw.roomStyles && typeof raw.roomStyles === 'object') {
+    for (const room of ROOMS_CATALOG) {
+      const savedStyle = raw.roomStyles[room.id];
+      if (savedStyle && typeof savedStyle === 'object') {
+        merged.roomStyles[room.id] = {
+          wallId: validWallIds.has(savedStyle.wallId) ? savedStyle.wallId : room.defaultWallId,
+          floorId: validFloorIds.has(savedStyle.floorId) ? savedStyle.floorId : room.defaultFloorId,
+          skyId: validSkyIds.has(savedStyle.skyId) ? savedStyle.skyId : room.defaultSkyId,
+        };
+      }
+    }
+  }
+
+  merged.ownedWalls = Array.isArray(raw.ownedWalls)
+    ? [...new Set([...ALL_FREE_WALL_IDS, ...raw.ownedWalls.filter((id) => validWallIds.has(id))])]
+    : base.ownedWalls;
+  merged.ownedFloors = Array.isArray(raw.ownedFloors)
+    ? [...new Set([...ALL_FREE_FLOOR_IDS, ...raw.ownedFloors.filter((id) => validFloorIds.has(id))])]
+    : base.ownedFloors;
+  merged.ownedSkies = Array.isArray(raw.ownedSkies)
+    ? [...new Set([...ALL_FREE_SKY_IDS, ...raw.ownedSkies.filter((id) => validSkyIds.has(id))])]
+    : base.ownedSkies;
+
+  // Spots across all 3 rooms
+  merged.spots = {};
+  for (const spot of ROOM_SPOTS) {
+    const saved = raw.spots?.[spot.id];
+    const maxTier = spot.tiers.length - 1;
+    const unlockedTier = Number.isInteger(saved?.unlockedTier)
+      ? Math.max(0, Math.min(maxTier, saved.unlockedTier))
+      : 0;
+    const activeTier = Number.isInteger(saved?.activeTier)
+      ? Math.max(0, Math.min(unlockedTier, saved.activeTier))
+      : unlockedTier;
+    merged.spots[spot.id] = { unlockedTier, activeTier, tier: activeTier };
+  }
+
+  const activeRoomCfg = getRoomConfig(merged.activeRoomId);
+  merged.activeSceneSpotId = ROOM_SPOTS.some((s) => s.id === raw.activeSceneSpotId && s.roomId === merged.activeRoomId)
+    ? raw.activeSceneSpotId
+    : activeRoomCfg.defaultSceneSpotId;
+
+  // Dream Jar (spot or room)
+  if (raw.dreamJar && typeof raw.dreamJar === 'object') {
+    const isRoomKind = raw.dreamJar.kind === 'room' && validRoomIds.has(raw.dreamJar.roomId);
+    if (isRoomKind && !merged.unlockedRooms.includes(raw.dreamJar.roomId)) {
+      merged.dreamJar = {
+        kind: 'room',
+        roomId: raw.dreamJar.roomId,
+        spotId: 'spot_window',
+        targetTier: 1,
+        youCoins: Number.isFinite(raw.dreamJar.youCoins) ? Math.max(0, Math.floor(raw.dreamJar.youCoins)) : 0,
+        herCoins: Number.isFinite(raw.dreamJar.herCoins) ? Math.max(0, Math.floor(raw.dreamJar.herCoins)) : 0,
+        materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+      };
+    } else if (ROOM_SPOTS.some((s) => s.id === raw.dreamJar.spotId)) {
+      const sp = getSpotConfig(raw.dreamJar.spotId);
+      const unlocked = merged.spots[sp.id].unlockedTier;
+      const targetTier = Math.max(
+        1,
+        Math.min(sp.tiers.length - 1, Number.isInteger(raw.dreamJar.targetTier) ? raw.dreamJar.targetTier : unlocked + 1),
+      );
+      merged.dreamJar = {
+        kind: 'spot',
+        roomId: null,
+        spotId: sp.id,
+        targetTier,
+        youCoins: Number.isFinite(raw.dreamJar.youCoins) ? Math.max(0, Math.floor(raw.dreamJar.youCoins)) : 0,
+        herCoins: Number.isFinite(raw.dreamJar.herCoins) ? Math.max(0, Math.floor(raw.dreamJar.herCoins)) : 0,
+        materialsAdded: {
+          berries: Number.isFinite(raw.dreamJar.materialsAdded?.berries) ? Math.max(0, Math.floor(raw.dreamJar.materialsAdded.berries)) : 0,
+          yarn:    Number.isFinite(raw.dreamJar.materialsAdded?.yarn)    ? Math.max(0, Math.floor(raw.dreamJar.materialsAdded.yarn))    : 0,
+          oak:     Number.isFinite(raw.dreamJar.materialsAdded?.oak)     ? Math.max(0, Math.floor(raw.dreamJar.materialsAdded.oak))     : 0,
+        },
+      };
+    }
+  }
+
+  // Avatars & Closet
+  for (const who of ['you', 'her']) {
+    if (raw.avatars?.[who]) {
+      merged.avatars[who] = { ...base.avatars[who], ...raw.avatars[who] };
+    }
+  }
+  if (Array.isArray(raw.ownedCloset)) {
+    merged.ownedCloset = [...new Set([...ALL_FREE_CLOSET_IDS, ...raw.ownedCloset.filter((x) => typeof x === 'string')])];
+  }
+
+  // Pets & Accessories (syncs both state.pets and flat aliases)
+  const rawOwnedPets = Array.isArray(raw.pets?.owned) ? raw.pets.owned : raw.ownedPets;
+  merged.ownedPets = Array.isArray(rawOwnedPets)
+    ? [...new Set([...ALL_FREE_PET_IDS, ...rawOwnedPets.filter((id) => validPetIds.has(id))])]
+    : base.ownedPets;
+  const rawActivePet = raw.pets?.activeId || raw.activePetId;
+  merged.activePetId = validPetIds.has(rawActivePet) && merged.ownedPets.includes(rawActivePet)
+    ? rawActivePet
+    : merged.ownedPets[0] || 'pet_cat';
+  const rawNames = raw.pets?.names || raw.petNames;
+  if (rawNames && typeof rawNames === 'object') {
+    for (const pet of PETS_CATALOG) {
+      if (typeof rawNames[pet.id] === 'string' && rawNames[pet.id].trim()) {
+        merged.petNames[pet.id] = rawNames[pet.id].trim().slice(0, 18);
+      }
+    }
+  }
+  merged.ownedPetAccessories = Array.isArray(raw.ownedPetAccessories)
+    ? [...new Set([...ALL_FREE_PET_ACC_IDS, ...raw.ownedPetAccessories.filter((id) => validPetAccIds.has(id))])]
+    : base.ownedPetAccessories;
+  const rawAccs = raw.pets?.accessories || raw.petAccessories;
+  if (rawAccs && typeof rawAccs === 'object') {
+    for (const pet of PETS_CATALOG) {
+      const acc = rawAccs[pet.id];
+      if (validPetAccIds.has(acc) && merged.ownedPetAccessories.includes(acc)) {
+        merged.petAccessories[pet.id] = acc;
+      }
+    }
+  }
+  merged.pets = {
+    activeId: merged.activePetId,
+    owned: [...merged.ownedPets],
+    names: { ...merged.petNames },
+    accessories: { ...merged.petAccessories },
+  };
+  if (raw.petCare && typeof raw.petCare === 'object') {
+    merged.petCare = {
+      ...base.petCare,
+      hunger: Number.isFinite(raw.petCare.hunger) ? Math.max(0, Math.min(100, Math.round(raw.petCare.hunger))) : base.petCare.hunger,
+      affection: Number.isFinite(raw.petCare.affection) ? Math.max(0, Math.min(100, Math.round(raw.petCare.affection))) : base.petCare.affection,
+      lastFedAt: Number.isFinite(raw.petCare.lastFedAt) ? raw.petCare.lastFedAt : 0,
+      lastPetAt: Number.isFinite(raw.petCare.lastPetAt) ? raw.petCare.lastPetAt : 0,
+      mood: typeof raw.petCare.mood === 'string' ? raw.petCare.mood : 'happy',
+    };
+  }
+
+  // Jukebox, Vouchers, Plushies, Counter Gift, Partner Trace, Scrapbook, Chat
+  const rawTracks = Array.isArray(raw.jukebox?.unlockedTracks) ? raw.jukebox.unlockedTracks : raw.ownedTracks;
+  merged.ownedTracks = Array.isArray(rawTracks)
+    ? [...new Set([...ALL_FREE_TRACK_IDS, ...rawTracks.filter((id) => validTrackIds.has(id))])]
+    : base.ownedTracks;
+  const rawActiveTrack = raw.jukebox?.activeTrackId || raw.activeTrackId;
+  merged.activeTrackId = validTrackIds.has(rawActiveTrack) && merged.ownedTracks.includes(rawActiveTrack)
+    ? rawActiveTrack
+    : 'track_none';
+  merged.jukebox = {
+    activeTrackId: merged.activeTrackId,
+    unlockedTracks: [...merged.ownedTracks],
+    playedBy: raw.jukebox?.playedBy === 'you' ? 'you' : 'her',
+  };
+
+  if (Array.isArray(raw.vouchers)) {
+    merged.vouchers = raw.vouchers.slice(0, 40);
+  }
+  if (Array.isArray(raw.ownedPlushies)) {
+    merged.ownedPlushies = [...new Set(raw.ownedPlushies.filter((id) => validPlushIds.has(id)))];
+  }
+  if (raw.counterGift && typeof raw.counterGift === 'object') {
+    merged.counterGift = { ...raw.counterGift };
+  }
+  if (raw.partnerTrace && typeof raw.partnerTrace === 'object') {
+    merged.partnerTrace = {
+      ...base.partnerTrace,
+      ...raw.partnerTrace,
+      unread: Boolean(raw.partnerTrace.unread),
+    };
+  }
+  if (Array.isArray(raw.scrapbook) && raw.scrapbook.length > 0) {
+    merged.scrapbook = raw.scrapbook.slice(0, 36);
+  }
+  if (Array.isArray(raw.chatLog) && raw.chatLog.length > 0) {
+    merged.chatLog = raw.chatLog.slice(-40);
+  }
+
+  // Minigames records
+  if (raw.minigames && typeof raw.minigames === 'object') {
+    const m = raw.minigames;
+    merged.minigames = {
+      ...base.minigames,
+      durianHerBest: typeof m.durianHerBest === 'string' && m.durianHerBest.trim() ? m.durianHerBest.trim().slice(0, 24) : base.minigames.durianHerBest,
+      durianYourBest: typeof m.durianYourBest === 'string' && m.durianYourBest.trim() ? m.durianYourBest.trim().slice(0, 24) : base.minigames.durianYourBest,
+      durianHerScore: Number.isFinite(m.durianHerScore) && m.durianHerScore >= 0 ? Math.floor(m.durianHerScore) : base.minigames.durianHerScore,
+      durianYourScore: Number.isFinite(m.durianYourScore) && m.durianYourScore >= 0 ? Math.floor(m.durianYourScore) : base.minigames.durianYourScore,
+      tilesHerBest: Number.isFinite(m.tilesHerBest) && m.tilesHerBest >= 0 ? Math.floor(m.tilesHerBest) : base.minigames.tilesHerBest,
+      tilesYourBest: Number.isFinite(m.tilesYourBest) && m.tilesYourBest >= 0 ? Math.floor(m.tilesYourBest) : base.minigames.tilesYourBest,
+      pantryHerBest: Number.isFinite(m.pantryHerBest) && m.pantryHerBest >= 0 ? Math.floor(m.pantryHerBest) : base.minigames.pantryHerBest,
+      pantryYourBest: Number.isFinite(m.pantryYourBest) && m.pantryYourBest >= 0 ? Math.floor(m.pantryYourBest) : base.minigames.pantryYourBest,
+      teaMergeHerBest: typeof m.teaMergeHerBest === 'string' && m.teaMergeHerBest.trim() ? m.teaMergeHerBest.trim().slice(0, 24) : base.minigames.teaMergeHerBest,
+      teaMergeYourBest: typeof m.teaMergeYourBest === 'string' && m.teaMergeYourBest.trim() ? m.teaMergeYourBest.trim().slice(0, 24) : base.minigames.teaMergeYourBest,
+      teaMergeHerScore: Number.isFinite(m.teaMergeHerScore) && m.teaMergeHerScore >= 0 ? Math.floor(m.teaMergeHerScore) : base.minigames.teaMergeHerScore,
+      teaMergeYourScore: Number.isFinite(m.teaMergeYourScore) && m.teaMergeYourScore >= 0 ? Math.floor(m.teaMergeYourScore) : base.minigames.teaMergeYourScore,
+      plushieClawHerBest: Number.isFinite(m.plushieClawHerBest) && m.plushieClawHerBest >= 0 ? Math.floor(m.plushieClawHerBest) : base.minigames.plushieClawHerBest,
+      plushieClawYourBest: Number.isFinite(m.plushieClawYourBest) && m.plushieClawYourBest >= 0 ? Math.floor(m.plushieClawYourBest) : base.minigames.plushieClawYourBest,
+      pancakeHerBest: Number.isFinite(m.pancakeHerBest) && m.pancakeHerBest >= 0 ? Math.floor(m.pancakeHerBest) : base.minigames.pancakeHerBest,
+      pancakeYourBest: Number.isFinite(m.pancakeYourBest) && m.pancakeYourBest >= 0 ? Math.floor(m.pancakeYourBest) : base.minigames.pancakeYourBest,
+    };
+  }
+
+  merged.ui = createInitialUI();
+  merged.ui.closetWho = merged.activePov;
+  return merged;
+}
+
+export function loadState() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const text = window.localStorage.getItem(STORAGE_KEY)
+        || window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (text) {
+        return sanitizeLoadedState(JSON.parse(text));
+      }
+    }
+  } catch {
+    // Fallback to clean seeded state
+  }
+  return createDefaultState();
+}
+
+export function saveState(state) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const { ui: _ignoredUi, ...persistable } = state;
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
+    }
+  } catch {
+    // Ignore quota or sandboxed iframe storage errors
+  }
+}
+
+export function clearSavedState() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/* ==========================================================================
+   Co-Op Durable State Sync Extraction & Merging
+   ========================================================================== */
+
+export function extractSyncSnapshot(state) {
+  return {
+    lighting: state.lighting,
+    coins: state.coins,
+    materials: { ...state.materials },
+    activeRoomId: state.activeRoomId,
+    unlockedRooms: [...state.unlockedRooms],
+    roomStyles: JSON.parse(JSON.stringify(state.roomStyles)),
+    ownedWalls: [...state.ownedWalls],
+    ownedFloors: [...state.ownedFloors],
+    ownedSkies: [...state.ownedSkies],
+    spots: JSON.parse(JSON.stringify(state.spots)),
+    activeSceneSpotId: state.activeSceneSpotId,
+    dreamJar: JSON.parse(JSON.stringify(state.dreamJar)),
+    avatars: JSON.parse(JSON.stringify(state.avatars)),
+    ownedCloset: [...state.ownedCloset],
+    pets: JSON.parse(JSON.stringify(state.pets)),
+    activePetId: state.pets?.activeId || state.activePetId,
+    ownedPets: [...(state.pets?.owned || state.ownedPets)],
+    petNames: { ...(state.pets?.names || state.petNames) },
+    petAccessories: { ...(state.pets?.accessories || state.petAccessories) },
+    ownedPetAccessories: [...state.ownedPetAccessories],
+    petCare: { ...state.petCare },
+    jukebox: JSON.parse(JSON.stringify(state.jukebox)),
+    ownedTracks: [...(state.jukebox?.unlockedTracks || state.ownedTracks)],
+    activeTrackId: state.jukebox?.activeTrackId || state.activeTrackId,
+    vouchers: JSON.parse(JSON.stringify(state.vouchers)),
+    ownedPlushies: [...state.ownedPlushies],
+    counterGift: state.counterGift ? JSON.parse(JSON.stringify(state.counterGift)) : null,
+    partnerTrace: { ...state.partnerTrace },
+    scrapbook: JSON.parse(JSON.stringify(state.scrapbook)),
+  };
+}
+
+export function applySyncSnapshot(state, incoming) {
+  if (!incoming || typeof incoming !== 'object') return false;
+  const keepPov = state.activePov;
+  const keepPartnerName = state.partnerName;
+  const keepRoomCode = state.roomCode;
+  const keepBotEnabled = state.botEnabled;
+  const keepPartnerBotEnabled = state.partnerBotEnabled;
+  const keepFormatPref = state.formatPref;
+  const keepUi = state.ui;
+  const keepChat = state.chatLog;
+  const keepDemoIdx = state.demoScenarioIndex;
+
+  const merged = sanitizeLoadedState({
+    ...state,
+    ...incoming,
+    activePov: keepPov,
+    partnerName: keepPartnerName,
+    roomCode: keepRoomCode,
+    botEnabled: keepBotEnabled,
+    partnerBotEnabled: keepPartnerBotEnabled,
+    formatPref: keepFormatPref,
+    chatLog: keepChat,
+    demoScenarioIndex: keepDemoIdx,
+  });
+
+  Object.assign(state, merged);
+  state.ui = keepUi;
+  return true;
+}
+
+/* ==========================================================================
+   Derived Selectors & Cozy Helpers
+   ========================================================================== */
+
+export function getPartnerDisplayName(state, who) {
+  return who === 'her' ? (state.partnerName || 'Maya') : 'You';
+}
+
+export function getActiveRoom(state) {
+  return getRoomConfig(state.activeRoomId || 'bakery');
+}
+
+export function getActiveRoomSpots(state) {
+  return getActiveRoom(state).spots;
+}
+
+export function isRoomUnlocked(state, roomId) {
+  return state.unlockedRooms.includes(roomId);
+}
+
+export function getEffectiveRoomStyle(state, roomId = state.activeRoomId) {
+  const room = getRoomConfig(roomId);
+  const base = state.roomStyles?.[room.id] || {
+    wallId: room.defaultWallId,
+    floorId: room.defaultFloorId,
+    skyId: room.defaultSkyId,
+  };
+  const prev = state.ui?.preview;
+  if (!prev) return base;
+  if (prev.type === 'wall' && (!prev.roomId || prev.roomId === room.id)) {
+    return { ...base, wallId: prev.itemId };
+  }
+  if (prev.type === 'floor' && (!prev.roomId || prev.roomId === room.id)) {
+    return { ...base, floorId: prev.itemId };
+  }
+  if (prev.type === 'sky' && (!prev.roomId || prev.roomId === room.id)) {
+    return { ...base, skyId: prev.itemId };
+  }
+  return base;
+}
+
+export function getEffectiveSpotTier(state, spotId) {
+  if (state.ui?.preview?.type === 'decor' && state.ui.preview.spotId === spotId) {
+    return state.ui.preview.tier;
+  }
+  return state.spots[spotId]?.activeTier ?? 0;
+}
+
+export function getEffectiveLook(state, who) {
+  const base = state.avatars[who];
+  const prev = state.ui?.preview;
+  if (prev && prev.type === 'closet' && prev.who === who) {
+    const fieldMap = { hairs: 'hair', outfits: 'outfit', hats: 'hat', props: 'prop' };
+    const field = fieldMap[prev.category];
+    if (field) {
+      return { ...base, [field]: prev.itemId };
+    }
+  }
+  return base;
+}
+
+export function getEffectivePetState(state) {
+  const prev = state.ui?.preview;
+  const currentActive = state.pets?.activeId || state.activePetId || 'pet_cat';
+  const activePetId = prev?.type === 'pet' ? prev.petId : currentActive;
+  const petCfg = PETS_CATALOG.find((p) => p.id === activePetId) || PETS_CATALOG[0];
+  const baseAcc = state.pets?.accessories?.[petCfg.id] || state.petAccessories?.[petCfg.id] || 'pacc_none';
+  const accessoryId = prev?.type === 'petAcc' ? prev.itemId : baseAcc;
+  const name = state.pets?.names?.[petCfg.id] || state.petNames?.[petCfg.id] || petCfg.defaultName;
+  return {
+    petId: petCfg.id,
+    name,
+    species: petCfg.species,
+    accessoryId,
+    care: state.petCare,
+  };
+}
+
+export function getClosetFieldForCategory(category) {
+  const map = { hairs: 'hair', outfits: 'outfit', hats: 'hat', props: 'prop' };
+  return map[category] || 'hat';
+}
+
+export function isClosetOwned(state, itemId) {
+  return state.ownedCloset.includes(itemId);
+}
+
+export function findNextPinnedGoal(state, preferredSpotId = null) {
+  const unlockedSpots = ROOM_SPOTS.filter((s) => state.unlockedRooms.includes(s.roomId));
+  const preferred = preferredSpotId ? unlockedSpots.find((s) => s.id === preferredSpotId) : null;
+  const order = preferred
+    ? [preferred, ...unlockedSpots.filter((s) => s.id !== preferredSpotId)]
+    : unlockedSpots;
+
+  for (let tier = 1; tier <= 3; tier += 1) {
+    for (const spot of order) {
+      if ((state.spots[spot.id]?.unlockedTier ?? 0) < tier && spot.tiers[tier]) {
+        return { kind: 'spot', spotId: spot.id, targetTier: tier, roomId: null };
+      }
+    }
+  }
+
+  const nextLockedRoom = ROOMS_CATALOG.find((r) => !state.unlockedRooms.includes(r.id));
+  if (nextLockedRoom) {
+    return { kind: 'room', roomId: nextLockedRoom.id, spotId: 'spot_window', targetTier: 1 };
+  }
+  return null;
+}
+
+export function getDreamJarStatus(state) {
+  const jar = state.dreamJar || { kind: 'spot', spotId: 'spot_window', targetTier: 1, youCoins: 0, herCoins: 0, materialsAdded: {} };
+
+  if (jar.kind === 'room' && jar.roomId && !state.unlockedRooms.includes(jar.roomId)) {
+    const room = getRoomConfig(jar.roomId);
+    const coinCost = room.unlockCoins || 280;
+    const youCoins = Math.min(coinCost, jar.youCoins || 0);
+    const herCoins = Math.min(Math.max(0, coinCost - youCoins), jar.herCoins || 0);
+    const totalCoins = Math.min(coinCost, youCoins + herCoins);
+    const coinsRemaining = Math.max(0, coinCost - totalCoins);
+    const youPercent = coinCost > 0 ? Math.min(100, (youCoins / coinCost) * 100) : 0;
+    const herPercent = coinCost > 0 ? Math.min(100 - youPercent, (herCoins / coinCost) * 100) : 0;
+
+    return {
+      isAllMaxed: false,
+      kind: 'room',
+      room,
+      spot: room.spots[0],
+      tierCfg: { name: room.name, desc: room.desc, sceneTitle: `Welcome to ${room.name}!` },
+      targetTier: 1,
+      coinCost,
+      youCoins,
+      herCoins,
+      totalCoins,
+      coinsRemaining,
+      youPercent,
+      herPercent,
+      materials: [],
+      allMaterialsInJar: true,
+      allMaterialsAvailable: true,
+      isReadyToBuild: coinsRemaining === 0,
+    };
+  }
+
+  const spot = getSpotConfig(jar.spotId);
+  const unlocked = state.spots[spot.id]?.unlockedTier ?? 0;
+  const isAlreadyUnlocked = unlocked >= jar.targetTier;
+  const nextGoal = isAlreadyUnlocked
+    ? findNextPinnedGoal(state)
+    : { kind: 'spot', spotId: spot.id, targetTier: jar.targetTier };
+
+  if (!nextGoal) {
+    return {
+      isAllMaxed: true,
+      kind: 'spot',
+      room: getRoomConfig(spot.roomId),
+      spot,
+      tierCfg: spot.tiers[spot.tiers.length - 1],
+      coinCost: 0,
+      youCoins: 0,
+      herCoins: 0,
+      totalCoins: 0,
+      coinsRemaining: 0,
+      youPercent: 50,
+      herPercent: 50,
+      materials: [],
+      allMaterialsInJar: true,
+      allMaterialsAvailable: true,
+      isReadyToBuild: false,
+    };
+  }
+
+  if (nextGoal.kind === 'room') {
+    const room = getRoomConfig(nextGoal.roomId);
+    const coinCost = room.unlockCoins || 280;
+    const youCoins = Math.min(coinCost, jar.youCoins || 0);
+    const herCoins = Math.min(Math.max(0, coinCost - youCoins), jar.herCoins || 0);
+    const totalCoins = Math.min(coinCost, youCoins + herCoins);
+    const coinsRemaining = Math.max(0, coinCost - totalCoins);
+    return {
+      isAllMaxed: false,
+      kind: 'room',
+      room,
+      spot: room.spots[0],
+      tierCfg: { name: room.name, desc: room.desc, sceneTitle: `Welcome to ${room.name}!` },
+      targetTier: 1,
+      coinCost,
+      youCoins,
+      herCoins,
+      totalCoins,
+      coinsRemaining,
+      youPercent: coinCost > 0 ? Math.min(100, (youCoins / coinCost) * 100) : 0,
+      herPercent: coinCost > 0 ? Math.min(100, (herCoins / coinCost) * 100) : 0,
+      materials: [],
+      allMaterialsInJar: true,
+      allMaterialsAvailable: true,
+      isReadyToBuild: coinsRemaining === 0,
+    };
+  }
+
+  const activeSpot = getSpotConfig(nextGoal.spotId);
+  const tierCfg = getSpotTierConfig(activeSpot.id, nextGoal.targetTier);
+  const coinCost = tierCfg.cost.coins;
+  const youCoins = Math.min(coinCost, jar.youCoins || 0);
+  const herCoins = Math.min(Math.max(0, coinCost - youCoins), jar.herCoins || 0);
+  const totalCoins = Math.min(coinCost, youCoins + herCoins);
+  const coinsRemaining = Math.max(0, coinCost - totalCoins);
+
+  const youPercent = coinCost > 0 ? Math.min(100, (youCoins / coinCost) * 100) : 0;
+  const herPercent = coinCost > 0 ? Math.min(100 - youPercent, (herCoins / coinCost) * 100) : 0;
+
+  const materials = [];
+  for (const key of ['berries', 'yarn', 'oak']) {
+    const needed = tierCfg.cost[key] || 0;
+    if (needed > 0) {
+      const inJar = Math.min(needed, jar.materialsAdded?.[key] || 0);
+      const inPantry = state.materials[key] || 0;
+      const remainingNeeded = Math.max(0, needed - inJar);
+      materials.push({
+        key,
+        ...MATERIAL_META[key],
+        needed,
+        inJar,
+        inPantry,
+        remainingNeeded,
+        satisfiedInJar: inJar >= needed,
+        satisfiedWithPantry: inJar + inPantry >= needed,
+      });
+    }
+  }
+
+  const allMaterialsInJar = materials.every((m) => m.satisfiedInJar);
+  const allMaterialsAvailable = materials.every((m) => m.satisfiedWithPantry);
+  const isReadyToBuild = coinsRemaining === 0 && allMaterialsAvailable;
+
+  return {
+    isAllMaxed: false,
+    kind: 'spot',
+    room: getRoomConfig(activeSpot.roomId),
+    spot: activeSpot,
+    tierCfg,
+    targetTier: nextGoal.targetTier,
+    coinCost,
+    youCoins,
+    herCoins,
+    totalCoins,
+    coinsRemaining,
+    youPercent,
+    herPercent,
+    materials,
+    allMaterialsInJar,
+    allMaterialsAvailable,
+    isReadyToBuild,
+  };
+}
+
+export function getUpgradeCostBreakdown(state, spotId, targetTier) {
+  const tierCfg = getSpotTierConfig(spotId, targetTier);
+  const isPinned =
+    state.dreamJar.kind !== 'room' &&
+    state.dreamJar.spotId === spotId &&
+    state.dreamJar.targetTier === targetTier;
+
+  const jarCoins = isPinned ? (state.dreamJar.youCoins || 0) + (state.dreamJar.herCoins || 0) : 0;
+  const coinsNeededFromWallet = Math.max(0, tierCfg.cost.coins - jarCoins);
+  const coinsMissing = Math.max(0, coinsNeededFromWallet - state.coins);
+
+  const matChecks = [];
+  for (const key of ['berries', 'yarn', 'oak']) {
+    const totalNeeded = tierCfg.cost[key] || 0;
+    if (totalNeeded > 0) {
+      const inJar = isPinned ? (state.dreamJar.materialsAdded?.[key] || 0) : 0;
+      const stillNeeded = Math.max(0, totalNeeded - inJar);
+      const owned = state.materials[key] || 0;
+      const missing = Math.max(0, stillNeeded - owned);
+      matChecks.push({
+        key,
+        ...MATERIAL_META[key],
+        totalNeeded,
+        inJar,
+        stillNeeded,
+        owned,
+        missing,
+        met: missing === 0,
+      });
+    }
+  }
+
+  const canAfford = coinsMissing === 0 && matChecks.every((m) => m.met);
+
+  let shortcut = null;
+  if (!canAfford) {
+    const shortMat = matChecks.find((m) => !m.met);
+    if (shortMat) {
+      shortcut = {
+        gameId: shortMat.gameId,
+        label: `${shortMat.gameName} for ${shortMat.label}`,
+        icon: shortMat.icon,
+      };
+    } else {
+      shortcut = {
+        gameId: 'durian',
+        label: 'Play Durian Drop for Coins',
+        icon: 'durian',
+      };
+    }
+  }
+
+  return {
+    tierCfg,
+    isPinned,
+    jarCoins,
+    coinsNeededFromWallet,
+    coinsMissing,
+    matChecks,
+    canAfford,
+    shortcut,
+  };
+}
+
+function carryOverJarPool(state, newCap) {
+  const prevYou = state.dreamJar.youCoins || 0;
+  const prevHer = state.dreamJar.herCoins || 0;
+  const prevMats = state.dreamJar.materialsAdded || { berries: 0, yarn: 0, oak: 0 };
+
+  state.materials.berries += prevMats.berries || 0;
+  state.materials.yarn += prevMats.yarn || 0;
+  state.materials.oak += prevMats.oak || 0;
+
+  const carriedHer = Math.min(newCap, prevHer);
+  const carriedYou = Math.min(Math.max(0, newCap - carriedHer), prevYou);
+  const overflow = Math.max(0, prevYou + prevHer - (carriedYou + carriedHer));
+  if (overflow > 0) {
+    state.coins += overflow;
+  }
+  return { carriedYou, carriedHer };
+}
+
+export function pinSpotToDreamJar(state, spotId, targetTier) {
+  const newCfg = getSpotTierConfig(spotId, targetTier);
+  const { carriedYou, carriedHer } = carryOverJarPool(state, newCfg.cost.coins);
+  state.dreamJar = {
+    kind: 'spot',
+    roomId: null,
+    spotId,
+    targetTier,
+    youCoins: carriedYou,
+    herCoins: carriedHer,
+    materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+  };
+}
+
+export function pinRoomToDreamJar(state, roomId) {
+  const room = getRoomConfig(roomId);
+  const { carriedYou, carriedHer } = carryOverJarPool(state, room.unlockCoins || 280);
+  state.dreamJar = {
+    kind: 'room',
+    roomId: room.id,
+    spotId: room.spots[0]?.id || 'spot_window',
+    targetTier: 1,
+    youCoins: carriedYou,
+    herCoins: carriedHer,
+    materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+  };
+}
+
+export function unlockRoomNow(state, roomId, { free = false } = {}) {
+  const room = getRoomConfig(roomId);
+  if (!room || state.unlockedRooms.includes(room.id)) return null;
+
+  const isPinned = state.dreamJar.kind === 'room' && state.dreamJar.roomId === room.id;
+  const jarCoins = isPinned ? (state.dreamJar.youCoins || 0) + (state.dreamJar.herCoins || 0) : 0;
+  const neededFromWallet = Math.max(0, (room.unlockCoins || 0) - jarCoins);
+
+  if (!free) {
+    if (state.coins < neededFromWallet) return null;
+    state.coins -= neededFromWallet;
+  }
+
+  state.unlockedRooms.push(room.id);
+  state.activeRoomId = room.id;
+  state.activeSceneSpotId = room.defaultSceneSpotId;
+
+  // Ensure the room's default styles are owned
+  if (!state.ownedWalls.includes(room.defaultWallId)) state.ownedWalls.push(room.defaultWallId);
+  if (!state.ownedFloors.includes(room.defaultFloorId)) state.ownedFloors.push(room.defaultFloorId);
+  if (!state.ownedSkies.includes(room.defaultSkyId)) state.ownedSkies.push(room.defaultSkyId);
+
+  if (isPinned) {
+    const nextGoal = findNextPinnedGoal(state, room.defaultSceneSpotId);
+    if (nextGoal) {
+      state.dreamJar = {
+        ...nextGoal,
+        youCoins: 0,
+        herCoins: 0,
+        materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+      };
+    }
+  }
+
+  const photoNum = state.scrapbook.length + 1;
+  const polaroid = {
+    id: `pol_room_${room.id}_${Date.now()}`,
+    roomId: room.id,
+    spotId: room.defaultSceneSpotId,
+    tier: 0,
+    title: room.name,
+    caption: `Unlocked our ${room.name}!`,
+    dateLabel: `Memory #${photoNum}`,
+    lighting: state.lighting,
+  };
+  state.scrapbook.unshift(polaroid);
+
+  return {
+    room,
+    spot: getSpotConfig(room.defaultSceneSpotId),
+    tierCfg: { name: room.name, sceneTitle: `First Day in ${room.name}` },
+    polaroid,
+  };
+}
+
+export function applySpotUpgrade(state, spotId, targetTier, { free = false, captionPrefix = '' } = {}) {
+  const spot = getSpotConfig(spotId);
+  const breakdown = getUpgradeCostBreakdown(state, spotId, targetTier);
+
+  if (!free) {
+    if (!breakdown.canAfford) return null;
+    state.coins = Math.max(0, state.coins - breakdown.coinsNeededFromWallet);
+    for (const m of breakdown.matChecks) {
+      state.materials[m.key] = Math.max(0, state.materials[m.key] - m.stillNeeded);
+    }
+  }
+
+  state.spots[spotId].unlockedTier = Math.max(state.spots[spotId].unlockedTier, targetTier);
+  state.spots[spotId].activeTier = targetTier;
+  state.spots[spotId].tier = targetTier;
+  state.activeRoomId = spot.roomId;
+  state.activeSceneSpotId = spotId;
+
+  if (state.ui.preview?.type === 'decor' && state.ui.preview.spotId === spotId) {
+    state.ui.preview = null;
+  }
+
+  if (breakdown.isPinned) {
+    const nextGoal = findNextPinnedGoal(state, spotId);
+    if (nextGoal) {
+      state.dreamJar = {
+        ...nextGoal,
+        youCoins: 0,
+        herCoins: 0,
+        materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+      };
+    } else {
+      state.dreamJar = {
+        kind: 'spot',
+        roomId: null,
+        spotId,
+        targetTier,
+        youCoins: 0,
+        herCoins: 0,
+        materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+      };
+    }
+  }
+
+  const tierCfg = getSpotTierConfig(spotId, targetTier);
+  const photoNum = state.scrapbook.length + 1;
+  const polaroid = {
+    id: `pol_${spotId}_t${targetTier}_${Date.now()}`,
+    roomId: spot.roomId,
+    spotId,
+    tier: targetTier,
+    title: tierCfg.name,
+    caption: captionPrefix || tierCfg.sceneTitle,
+    dateLabel: `Memory #${photoNum}`,
+    lighting: state.lighting,
+  };
+  state.scrapbook.unshift(polaroid);
+
+  return { spot, tierCfg, polaroid };
+}
+
+export function appendChatMessage(state, entry) {
+  const now = new Date();
+  const hh = now.getHours();
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const h12 = ((hh + 11) % 12) + 1;
+  const ampm = hh >= 12 ? 'pm' : 'am';
+
+  const msg = {
+    id: entry.id || `chat_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    from: entry.from || 'you',
+    name: entry.name || getPartnerDisplayName(state, entry.from || 'you'),
+    kind: entry.kind || 'chat',
+    text: String(entry.text || '').slice(0, 120),
+    timeLabel: entry.timeLabel || `${h12}:${mm}${ampm}`,
+  };
+  state.chatLog.push(msg);
+  if (state.chatLog.length > 40) {
+    state.chatLog = state.chatLog.slice(-40);
+  }
+  return msg;
+}

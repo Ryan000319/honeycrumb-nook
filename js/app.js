@@ -1,0 +1,4456 @@
+// Honeycrumb Nook v2: Tri-Format Master App Integrator
+// Wires 3 rooms, 192 background swatches, live 2-player co-op, autonomous pets,
+// 6 mini-games with co-op invites, jukebox, love coupon gacha, and gift-wrapping.
+// Strictly emoji-free and dash-clean (no em-dashes or en-dashes).
+
+import {
+  ECONOMY_CONFIG,
+  SKIN_TONES,
+  HAIR_COLORS,
+  CLOSET_CATALOG,
+  ROOMS_CATALOG,
+  ROOM_SPOTS,
+  WALLPAPERS,
+  FLOORINGS,
+  SKY_VIEWS,
+  PETS_CATALOG,
+  PET_ACCESSORIES,
+  JUKEBOX_TRACKS,
+  CLAW_PLUSHIES,
+  EMOTES,
+  COOP_ACTIONS,
+  MINIGAMES_CATALOG,
+  COUNTER_TREATS,
+  NOTE_PRESETS,
+  getRoomConfig,
+  getSpotConfig,
+  getSpotTierConfig,
+} from './catalog.js';
+import { renderIcon } from './icons.js';
+import { RoomNet, generateRoomCode, buildPartnerInviteUrl } from './net.js';
+import { createCoopController } from './coop.js';
+import {
+  renderPetThumbnail,
+  renderPetAccessoryThumbnail,
+  renderPetStageInRoom,
+  createPetController,
+} from './art-pets.js';
+import * as artRoom from './art-room.js';
+import {
+  renderChibiAvatar,
+  renderDuoStageInRoom,
+  renderClosetThumbnail,
+  renderPolaroidSVG,
+} from './art-avatars.js';
+import { sound } from './audio.js';
+import {
+  startDurianGame,
+  startTileMatchGame,
+  startPantrySortGame,
+  startPancakeGame,
+} from './minigames.js';
+import {
+  startTeaMergeGame,
+  startPlushieClawGame,
+  renderPlushieShelfItemSVG,
+} from './minigames-extra.js';
+import {
+  ensureRewardsState,
+  ensureRewardsStyles,
+  unlockJukeboxTrack,
+  selectJukeboxTrack,
+  renderJukeboxSection,
+  rollCapsuleVoucher,
+  createCustomVoucher,
+  redeemVoucherTogether,
+  renderVoucherBoardSection,
+  wrapCounterGift,
+  wrapMysteryCareBox,
+  advanceCounterGiftTap,
+  renderGiftShopSection,
+} from './rewards.js';
+import {
+  LIGHTING_CYCLE,
+  FORMAT_MODES,
+  MATERIAL_META,
+  loadState,
+  saveState,
+  clearSavedState,
+  createDefaultState,
+  extractSyncSnapshot,
+  applySyncSnapshot,
+  getPartnerDisplayName,
+  getActiveRoom,
+  getActiveRoomSpots,
+  isRoomUnlocked,
+  getEffectiveRoomStyle,
+  getEffectiveSpotTier,
+  getEffectiveLook,
+  getEffectivePetState,
+  getClosetFieldForCategory,
+  isClosetOwned,
+  getDreamJarStatus,
+  getUpgradeCostBreakdown,
+  pinSpotToDreamJar,
+  pinRoomToDreamJar,
+  unlockRoomNow,
+  applySpotUpgrade,
+  appendChatMessage,
+} from './state.js';
+
+const AVATAR_QUIPS = {
+  you: [
+    'So cozy with you!',
+    'Best bakery home ever!',
+    'Warm tea tastes sweeter!',
+    'Love our sunlit nook!',
+  ],
+  her: [
+    'You make mornings bright!',
+    'Let us bake pancakes!',
+    'Our nook feels magical!',
+    'Saved you the sunny corner!',
+  ],
+};
+
+const CLOSET_CATEGORIES = [
+  { id: 'hats',    label: 'Hats' },
+  { id: 'outfits', label: 'Outfits' },
+  { id: 'props',   label: 'Props' },
+  { id: 'hairs',   label: 'Hair' },
+];
+
+const DEMO_SCENARIO_LABELS = [
+  'Jar + Matcha',
+  'Frog Berets',
+  'Spot Upgrade',
+  'Dream Polaroid',
+];
+
+const MINIGAME_ORDER = ['durian', 'tiles', 'pantry', 'teaMerge', 'plushieClaw', 'pancake'];
+
+const MINIGAME_DETAILS = {
+  durian: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'berries', label: 'Berries' }, { icon: 'oak', label: 'Oak' }],
+    btnTone: 'butter',
+    defaultStatus: 'Tap to drop & merge fruits toward King Durian!',
+    defaultHint: 'Aim & drop fruits, or pack your basket anytime.',
+    defaultHeadline: 'Tropical Fruit Basket Ready!',
+    defaultSummary: 'Merged juicy tropical fruits with care!',
+  },
+  tiles: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'yarn', label: 'Yarn' }, { icon: 'berries', label: 'Berries' }],
+    btnTone: 'terracotta',
+    defaultStatus: 'Tap 3 matching cafe tiles into your wooden tray!',
+    defaultHint: 'Unrushed matching, shuffle or collect anytime.',
+    defaultHeadline: 'Bakery Tray Tidied!',
+    defaultSummary: 'Matched crispy wooden cafe tiles together!',
+  },
+  pantry: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'oak', label: 'Oak' }, { icon: 'yarn', label: 'Yarn' }],
+    btnTone: 'matcha',
+    defaultStatus: 'Group 3 matching jars on a shelf to wrap gifts!',
+    defaultHint: 'Tap a jar, then tap an open shelf spot.',
+    defaultHeadline: 'Pantry Gift Boxes Wrapped!',
+    defaultSummary: 'Every pantry shelf sparkling with ribbons!',
+  },
+  teaMerge: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'berries', label: 'Berries' }, { icon: 'yarn', label: 'Yarn' }],
+    btnTone: 'blueberry',
+    defaultStatus: 'Swipe or use arrow keys to merge cafe treats!',
+    defaultHint: 'Slide the 4x4 tea cloth to serve cozy cravings.',
+    defaultHeadline: 'Tea-Table Spread Served!',
+    defaultSummary: 'Warm treats merged and served with smiles!',
+  },
+  plushieClaw: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'yarn', label: 'Yarn' }, { icon: 'claw', label: 'Plushies' }],
+    btnTone: 'lavender',
+    defaultStatus: 'Slide the brass crane and drop for plushies!',
+    defaultHint: 'Honest claw grip with golden magnet assist.',
+    defaultHeadline: 'Plushie Prize Scooped!',
+    defaultSummary: 'New cozy plushie ready for your shelf!',
+  },
+  pancake: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'berries', label: 'Berries' }],
+    btnTone: 'rose',
+    defaultStatus: 'Tap the griddle to stack warm pancakes!',
+    defaultHint: 'Soft bounce & partner spatula saves.',
+    defaultHeadline: 'Sunlit Tower Complete!',
+    defaultSummary: 'Fluffy warm pancakes stacked together!',
+  },
+};
+
+const FORMAT_PREVIEW_SIZES = {
+  desktop: { w: 1240, h: 760 },
+  ipad:    { w: 1024, h: 768 },
+  iphone:  { w: 393,  h: 852 },
+};
+
+/* ==========================================================================
+   App Runtime State & Controllers
+   ========================================================================== */
+
+let state = loadState();
+ensureRewardsState(state);
+ensureRewardsStyles();
+
+let activeGameHandle = null;
+let activeGameNetUnsub = null;
+let toastTimer = null;
+let upgradeSparkleTimer = null;
+let syncDebounceTimer = null;
+const avatarReactionTimers = { you: null, her: null };
+let quipIndex = 0;
+
+let net = null;
+let coopCtrl = null;
+let petCtrl = null;
+
+/* ==========================================================================
+   DOM References
+   ========================================================================== */
+
+const dom = {
+  appShell: document.getElementById('app-shell'),
+  studioHeader: document.getElementById('studio-header'),
+  viewportHost: document.getElementById('viewport-host'),
+  gameFrame: document.getElementById('game-frame'),
+  gameScreen: document.getElementById('game-screen'),
+  topAwning: document.getElementById('top-awning'),
+  roomSwitcher: document.getElementById('room-switcher'),
+  mobileStudioBtn: document.getElementById('mobile-studio-btn'),
+  mutePlaque: document.getElementById('mute-plaque'),
+  toastRibbon: document.getElementById('toast-ribbon'),
+  coopInviteBanner: document.getElementById('coop-invite-banner'),
+  jarPopover: document.getElementById('jar-popover'),
+  roomUnlockPopover: document.getElementById('room-unlock-popover'),
+  dioramaCamera: document.getElementById('diorama-camera'),
+  dioramaStage: document.getElementById('diorama-stage'),
+  floatingFx: document.getElementById('floating-fx-layer'),
+  proximityBar: document.getElementById('proximity-bar'),
+  stageSocialBar: document.getElementById('stage-social-bar'),
+  playOverlay: document.getElementById('play-overlay'),
+  drawerSheet: document.getElementById('drawer-sheet'),
+  bottomDock: document.getElementById('bottom-dock'),
+  celebrationOverlay: document.getElementById('celebration-overlay'),
+  fxOverlay: document.getElementById('fx-overlay'),
+  cameraFlash: document.getElementById('camera-flash'),
+};
+
+/* ==========================================================================
+   Utilities & Persistence
+   ========================================================================== */
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function resolveGameId(rawId) {
+  return MINIGAME_ORDER.includes(rawId) ? rawId : 'durian';
+}
+
+function getGameCatalogItem(gameId) {
+  const id = resolveGameId(gameId);
+  return MINIGAMES_CATALOG.find((g) => g.id === id) || MINIGAMES_CATALOG[0];
+}
+
+function getPartnerBestLabel(gameId, partnerName) {
+  const m = state.minigames;
+  if (gameId === 'durian') return `${partnerName}: ${m.durianHerBest || 'Coconut'}`;
+  if (gameId === 'tiles') return `${partnerName}: ${m.tilesHerBest} tiles`;
+  if (gameId === 'pantry') return `${partnerName}: ${m.pantryHerBest} boxes`;
+  if (gameId === 'teaMerge') return `${partnerName}: ${m.teaMergeHerBest || 'Matcha Cake'}`;
+  if (gameId === 'plushieClaw') return `${partnerName}: ${m.plushieClawHerBest} plushies`;
+  return `${partnerName}: ${m.pancakeHerBest} stack`;
+}
+
+function syncMirroredStateFields() {
+  state.partnerBotEnabled = Boolean(state.botEnabled);
+  if (!state.pets || typeof state.pets !== 'object') {
+    state.pets = {
+      activeId: state.activePetId || 'pet_cat',
+      owned: [...(state.ownedPets || ['pet_cat'])],
+      names: { ...(state.petNames || {}) },
+      accessories: { ...(state.petAccessories || {}) },
+    };
+  } else {
+    state.activePetId = state.pets.activeId;
+    state.ownedPets = [...state.pets.owned];
+    state.petNames = { ...state.pets.names };
+    state.petAccessories = { ...state.pets.accessories };
+  }
+  ensureRewardsState(state);
+  state.activeTrackId = state.jukebox.activeTrackId;
+  state.ownedTracks = [...state.jukebox.unlockedTracks];
+}
+
+function persist({ sync = false } = {}) {
+  syncMirroredStateFields();
+  saveState(state);
+  if (sync) {
+    broadcastStateSync();
+  }
+}
+
+function broadcastStateSync() {
+  if (!net) return;
+  if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+  syncDebounceTimer = setTimeout(() => {
+    syncDebounceTimer = null;
+    try {
+      net.sendStateSync(extractSyncSnapshot(state));
+    } catch {
+      // Ignore transient network errors
+    }
+  }, 60);
+}
+
+function showToast(message, { icon = 'sparkle', tone = 'default', duration = 2600 } = {}) {
+  if (toastTimer) clearTimeout(toastTimer);
+  const toneClass = tone !== 'default' ? ` toast-ribbon__card--${tone}` : '';
+  dom.toastRibbon.innerHTML = `
+    <div class="toast-ribbon__card${toneClass}">
+      <span class="icon-wrap">${renderIcon(icon, 16)}</span>
+      <span>${escapeHtml(message)}</span>
+    </div>
+  `;
+  dom.toastRibbon.classList.add('is-visible');
+  toastTimer = setTimeout(() => {
+    dom.toastRibbon.classList.remove('is-visible');
+  }, duration);
+}
+
+function bumpElement(selector) {
+  const el = document.querySelector(selector);
+  if (!el) return;
+  el.classList.remove('is-bump');
+  void el.offsetWidth;
+  el.classList.add('is-bump');
+  setTimeout(() => el.classList.remove('is-bump'), 400);
+}
+
+function triggerCameraFlash() {
+  dom.cameraFlash.classList.remove('is-flashing');
+  void dom.cameraFlash.offsetWidth;
+  dom.cameraFlash.classList.add('is-flashing');
+  setTimeout(() => dom.cameraFlash.classList.remove('is-flashing'), 460);
+}
+
+function destroyActiveGame() {
+  if (activeGameNetUnsub) {
+    try {
+      activeGameNetUnsub();
+    } catch {
+      // Ignore unsub errors
+    }
+    activeGameNetUnsub = null;
+  }
+  if (activeGameHandle) {
+    try {
+      activeGameHandle.destroy?.();
+    } catch {
+      // Ignore cleanup errors
+    }
+    activeGameHandle = null;
+  }
+  state.ui.activeGameCoop = null;
+}
+
+function isPlayingMinigameNow() {
+  return state.ui.activeDrawer === 'play' && state.ui.playPhase === 'playing' && Boolean(activeGameHandle);
+}
+
+/* ==========================================================================
+   Tri-Format Responsive Shell & iOS VisualViewport Keyboard Lift
+   ========================================================================== */
+
+function computeResolvedView(formatPref) {
+  const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  if (formatPref === 'desktop') return 'desktop';
+  if (formatPref === 'ipad') return 'ipad-landscape';
+  if (formatPref === 'iphone') return 'iphone';
+  if (w >= 1180) return 'desktop';
+  if (w >= 901) return 'ipad-landscape';
+  if (w >= 768) return 'ipad-portrait';
+  return 'iphone';
+}
+
+function isSplitStageView(view) {
+  return view === 'desktop' || view === 'ipad-landscape';
+}
+
+function updatePreviewScale(formatPref) {
+  const root = document.documentElement;
+  const w = window.innerWidth;
+  if (dom.viewportHost) {
+    dom.viewportHost.scrollTop = 0;
+    dom.viewportHost.scrollLeft = 0;
+  }
+  if (formatPref === 'auto' || (formatPref === 'iphone' && w <= 767)) {
+    root.style.setProperty('--preview-scale', '1');
+    return;
+  }
+  const target = FORMAT_PREVIEW_SIZES[formatPref];
+  if (!target || !dom.viewportHost) {
+    root.style.setProperty('--preview-scale', '1');
+    return;
+  }
+  const rect = dom.viewportHost.getBoundingClientRect();
+  const availW = Math.max(240, rect.width - 20);
+  const availH = Math.max(240, rect.height - 24);
+  const scale = Math.min(1, availW / target.w, availH / target.h);
+  root.style.setProperty('--preview-scale', scale.toFixed(4));
+}
+
+function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
+  const pref = FORMAT_MODES.includes(state.formatPref) ? state.formatPref : 'auto';
+  const view = computeResolvedView(pref);
+  const root = document.documentElement;
+  const prevView = root.dataset.view;
+
+  root.dataset.format = pref;
+  root.dataset.view = view;
+  root.dataset.drawerOpen = String(Boolean(state.ui.activeDrawer));
+
+  // On split-stage layouts, keep the right binder always showing a useful tab
+  if (isSplitStageView(view) && !state.ui.activeDrawer) {
+    state.ui.activeDrawer = 'decor';
+    root.dataset.drawerOpen = 'true';
+  }
+
+  if (fromUserSwitch || prevView !== view) {
+    renderStudioHeader();
+    renderBottomDock();
+    if (!isPlayingMinigameNow()) {
+      renderDrawerSheet();
+      renderPlayOverlay();
+    }
+    coopCtrl?.syncRoomDom?.();
+  }
+
+  // Never unmount an active mini-game canvas when switching formats!
+  updatePreviewScale(pref);
+  requestAnimationFrame(() => updatePreviewScale(pref));
+}
+
+function setupViewportListeners() {
+  window.addEventListener('resize', () => {
+    applyResponsiveFormat({ fromUserSwitch: false });
+  });
+
+  if (window.visualViewport) {
+    const syncKeyboardLift = () => {
+      const vv = window.visualViewport;
+      const kbHeight = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      document.documentElement.style.setProperty('--kb-offset', `${kbHeight}px`);
+    };
+    window.visualViewport.addEventListener('resize', syncKeyboardLift);
+    window.visualViewport.addEventListener('scroll', syncKeyboardLift);
+  }
+}
+
+/* ==========================================================================
+   Render State Adapter (Room, Swatches, Avatars, Pets & Previews)
+   ========================================================================== */
+
+function buildRenderState() {
+  const effectiveSpots = {};
+  for (const spot of ROOM_SPOTS) {
+    const base = state.spots[spot.id] || { unlockedTier: 0, activeTier: 0, tier: 0 };
+    const effectiveTier = getEffectiveSpotTier(state, spot.id);
+    effectiveSpots[spot.id] = {
+      ...base,
+      activeTier: effectiveTier,
+      tier: effectiveTier,
+      isPreview: state.ui.preview?.type === 'decor' && state.ui.preview.spotId === spot.id,
+    };
+  }
+
+  const roomStyle = getEffectiveRoomStyle(state, state.activeRoomId);
+  const effectivePet = getEffectivePetState(state);
+  const liveActors = coopCtrl?.getActors?.();
+  const liveAvatarPos = liveActors
+    ? {
+        you: {
+          x: liveActors.you.x,
+          y: liveActors.you.y,
+          facing: liveActors.you.facing < 0 ? 'left' : 'right',
+          moving: Boolean(liveActors.you.moving),
+          pose: liveActors.you.pose || 'idle',
+        },
+        her: {
+          x: liveActors.her.x,
+          y: liveActors.her.y,
+          facing: liveActors.her.facing < 0 ? 'left' : 'right',
+          moving: Boolean(liveActors.her.moving),
+          pose: liveActors.her.pose || 'idle',
+        },
+      }
+    : undefined;
+
+  return {
+    ...state,
+    activeRoomId: state.activeRoomId,
+    roomId: state.activeRoomId,
+    activeDuoSpot: state.activeSceneSpotId,
+    avatarPos: liveAvatarPos || state.avatarPos,
+    coopPositions: liveAvatarPos || state.coopPositions,
+    roomStyle,
+    roomStyles: {
+      ...state.roomStyles,
+      [state.activeRoomId]: roomStyle,
+    },
+    roomBackgrounds: {
+      [state.activeRoomId]: {
+        wall: roomStyle.wallId,
+        wallpaper: roomStyle.wallId,
+        wallId: roomStyle.wallId,
+        floor: roomStyle.floorId,
+        flooring: roomStyle.floorId,
+        floorId: roomStyle.floorId,
+        sky: roomStyle.skyId,
+        skyView: roomStyle.skyId,
+        skyId: roomStyle.skyId,
+      },
+    },
+    wallId: roomStyle.wallId,
+    wallpaperId: roomStyle.wallId,
+    wallpaper: roomStyle.wallId,
+    floorId: roomStyle.floorId,
+    flooringId: roomStyle.floorId,
+    flooring: roomStyle.floorId,
+    skyId: roomStyle.skyId,
+    skyViewId: roomStyle.skyId,
+    skyView: roomStyle.skyId,
+    spots: effectiveSpots,
+    avatars: {
+      you: getEffectiveLook(state, 'you'),
+      her: getEffectiveLook(state, 'her'),
+    },
+    pets: {
+      ...state.pets,
+      activeId: effectivePet.petId,
+      accessories: {
+        ...state.pets.accessories,
+        [effectivePet.petId]: effectivePet.accessoryId,
+      },
+    },
+    expressions: {
+      you: state.ui.avatarReactions.you.expression || 'idle',
+      her: state.ui.avatarReactions.her.expression || 'idle',
+    },
+    speech: {
+      you: state.ui.avatarReactions.you.speechText || '',
+      her: state.ui.avatarReactions.her.speechText || '',
+    },
+    ui: {
+      ...state.ui,
+      activeDrawer: state.ui.activeDrawer,
+      duoSpotId: state.activeSceneSpotId,
+      highlightSpotId: state.ui.preview?.type === 'decor' ? state.ui.preview.spotId : null,
+      selectedSpotId: state.ui.selectedSpotId || (state.ui.decorFilter !== 'all' ? state.ui.decorFilter : null),
+    },
+  };
+}
+
+function updateScreenAttributes() {
+  dom.gameScreen.dataset.lighting = state.lighting;
+  document.documentElement.dataset.drawerOpen = String(Boolean(state.ui.activeDrawer));
+
+  let camera = 'room';
+  if (state.ui.activeDrawer === 'decor') {
+    const focusSpotId =
+      state.ui.preview?.type === 'decor'
+        ? state.ui.preview.spotId
+        : state.ui.decorFilter !== 'all'
+          ? state.ui.decorFilter
+          : null;
+    if (focusSpotId) {
+      const spot = getSpotConfig(focusSpotId);
+      camera = spot.cameraFocus === 'lower' ? 'decor-lower' : 'decor-upper';
+    } else {
+      camera = 'decor';
+    }
+  } else if (state.ui.activeDrawer === 'closet') {
+    const sceneSpot = getSpotConfig(state.activeSceneSpotId);
+    camera = sceneSpot.cameraFocus === 'lower' ? 'closet-lower' : 'closet';
+  } else if (state.ui.activeDrawer === 'rewards' || state.ui.activeDrawer === 'pets' || state.ui.activeDrawer === 'coop') {
+    camera = 'notes';
+  }
+  dom.gameScreen.dataset.camera = camera;
+}
+
+/* ==========================================================================
+   Render: Top Cozy Studio Bar (#studio-header)
+   ========================================================================== */
+
+function renderStudioHeader() {
+  const stepNum = (state.demoScenarioIndex % 4) + 1;
+  const stepHint = DEMO_SCENARIO_LABELS[state.demoScenarioIndex % 4];
+  const partnerName = state.partnerName || 'Maya';
+  const partnerOnline = Boolean(state.ui.netStatus.partnerOnline);
+  const botActive = Boolean(state.botEnabled) && !partnerOnline;
+
+  dom.studioHeader.classList.toggle('is-mobile-open', Boolean(state.ui.mobileStudioOpen));
+  if (dom.mobileStudioBtn) {
+    dom.mobileStudioBtn.setAttribute('aria-expanded', String(Boolean(state.ui.mobileStudioOpen)));
+    dom.mobileStudioBtn.innerHTML = renderIcon('users', 18);
+  }
+
+  const presenceDotClass = partnerOnline ? 'is-online' : botActive ? 'is-bot' : '';
+  const presenceLabel = partnerOnline ? 'Partner Live' : botActive ? 'Bot Cozy' : 'Solo';
+
+  const roomCodeWidget = state.ui.roomCodeEditing
+    ? `
+      <form id="room-code-form" class="room-code-form">
+        <input
+          id="room-code-input"
+          class="room-code-input"
+          type="text"
+          maxlength="8"
+          value="${escapeHtml(state.roomCode)}"
+          placeholder="CODE"
+          aria-label="Enter 6-character partner room code"
+        >
+        <button type="submit" class="studio-pill-btn studio-pill-btn--matcha">Join</button>
+        <button type="button" class="studio-pill-btn" data-action="cancel-room-code">Cancel</button>
+      </form>
+    `
+    : `
+      <button
+        type="button"
+        class="room-code-pill tabular"
+        data-action="edit-room-code"
+        title="Click to enter or change a partner 6-character room code (${presenceLabel})"
+      >
+        <span class="presence-dot ${presenceDotClass}" aria-hidden="true"></span>
+        <span>Room: ${escapeHtml(state.roomCode)}</span>
+      </button>
+    `;
+
+  const formatButtons = [
+    { id: 'auto',    label: 'Auto',   icon: 'sparkle' },
+    { id: 'desktop', label: 'Mac/PC', icon: 'desktop' },
+    { id: 'ipad',    label: 'iPad',   icon: 'tablet' },
+    { id: 'iphone',  label: 'iPhone', icon: 'phone' },
+  ];
+
+  dom.studioHeader.innerHTML = `
+    <div class="studio-group">
+      <span class="studio-brand">
+        <span class="icon-wrap">${renderIcon('roomBakery', 17)}</span>
+        <span>Honeycrumb Nook</span>
+      </span>
+      ${roomCodeWidget}
+      <button
+        type="button"
+        class="studio-pill-btn studio-pill-btn--rose"
+        data-action="invite-partner"
+        title="Copy or share partner invite link"
+      >
+        <span class="icon-wrap">${renderIcon('link', 13)}</span>
+        <span>Invite Partner</span>
+      </button>
+      <button
+        type="button"
+        class="studio-pill-btn studio-pill-btn--matcha"
+        data-action="open-split-tab"
+        title="Open partner tab in 1 click to test live 2-player co-op"
+      >
+        <span class="icon-wrap">${renderIcon('users', 13)}</span>
+        <span>Split Tab</span>
+      </button>
+      <button
+        type="button"
+        class="studio-pill-btn ${state.botEnabled ? 'is-active' : ''}"
+        data-action="toggle-bot"
+        aria-pressed="${Boolean(state.botEnabled)}"
+        title="Toggle cozy solo Partner Companion Bot"
+      >
+        <span>Bot: ${state.botEnabled ? 'On' : 'Off'}</span>
+      </button>
+    </div>
+
+    <div class="studio-group">
+      <div class="segmented-switch" role="group" aria-label="Viewport Format Switcher">
+        ${formatButtons.map((f) => `
+          <button
+            type="button"
+            class="segmented-switch__opt ${state.formatPref === f.id ? 'is-active' : ''}"
+            data-action="set-format"
+            data-format-opt="${f.id}"
+            aria-pressed="${state.formatPref === f.id}"
+          >
+            ${renderIcon(f.icon, 12)}
+            <span>${f.label}</span>
+          </button>
+        `).join('')}
+      </div>
+
+      <button
+        type="button"
+        class="studio-pill-btn studio-pill-btn--terracotta"
+        data-action="simulate-visit"
+        title="Next partner visit scenario: ${escapeHtml(stepHint)}"
+      >
+        ${renderIcon('heart', 12)}
+        <span>Simulate Visit</span>
+        <span class="demo-sim-step tabular">${stepNum}/4</span>
+      </button>
+
+      <div class="segmented-switch" role="group" aria-label="Switch Partner POV">
+        <button
+          type="button"
+          class="segmented-switch__opt ${state.activePov === 'you' ? 'is-active' : ''}"
+          data-action="set-pov"
+          data-pov="you"
+          aria-pressed="${state.activePov === 'you'}"
+        >You</button>
+        <button
+          type="button"
+          class="segmented-switch__opt ${state.activePov === 'her' ? 'is-active' : ''}"
+          data-action="set-pov"
+          data-pov="her"
+          aria-pressed="${state.activePov === 'her'}"
+          title="Play as ${escapeHtml(partnerName)}"
+        >Her</button>
+      </div>
+
+      <button
+        type="button"
+        class="studio-pill-btn studio-pill-btn--butter tabular"
+        data-action="add-demo-coins"
+        title="Playtest boost: +100 Honey Coins"
+      >
+        ${renderIcon('coin', 13)}
+        <span>+100</span>
+      </button>
+
+      <button
+        type="button"
+        class="demo-reset-link"
+        data-action="reset-demo"
+        title="Reset Nook to Day 1"
+      >Reset</button>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   Render: Top Awning, Room Switcher, Mute Plaque & Live Co-Op Invite Banner
+   ========================================================================== */
+
+function renderAwningScallops() {
+  const count = 14;
+  const w = 490;
+  const step = w / count;
+  let fills = '';
+  let outline = 'M 0 0';
+  for (let i = 0; i < count; i += 1) {
+    const x0 = i * step;
+    const xm = x0 + step / 2;
+    const x1 = x0 + step;
+    const color = i % 2 === 0
+      ? (state.lighting === 'dusk' ? '#F0DFCA' : state.lighting === 'golden' ? '#FFF1D8' : '#FFF7E8')
+      : (state.lighting === 'dusk' ? '#B47986' : state.lighting === 'golden' ? '#E68E70' : '#EE9E91');
+    fills += `<path d="M ${x0.toFixed(1)} 0 L ${x1.toFixed(1)} 0 L ${x1.toFixed(1)} 3 Q ${xm.toFixed(1)} 13 ${x0.toFixed(1)} 3 Z" fill="${color}"/>`;
+    outline += ` M ${x0.toFixed(1)} 3 Q ${xm.toFixed(1)} 13 ${x1.toFixed(1)} 3`;
+  }
+  return `
+    <svg class="awning-scallops" viewBox="0 0 ${w} 14" preserveAspectRatio="none" aria-hidden="true">
+      ${fills}
+      <path d="${outline}" fill="none" stroke="#4A352A" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+  `;
+}
+
+function renderTopAwning() {
+  const jar = getDreamJarStatus(state);
+  const lightingIcon = state.lighting === 'day' ? 'sun' : state.lighting === 'golden' ? 'sunset' : 'moon';
+  const lightingLabel = state.lighting === 'day' ? 'Morning Sunlight' : state.lighting === 'golden' ? 'Golden Hour' : 'Cozy Dusk';
+
+  const jarTitle = jar.isAllMaxed ? 'Nook Complete!' : jar.tierCfg.name;
+  const jarCount = jar.isAllMaxed
+    ? 'Full!'
+    : jar.isReadyToBuild
+      ? 'Ready!'
+      : `${jar.totalCoins}/${jar.coinCost}`;
+
+  dom.topAwning.innerHTML = `
+    <div class="awning-canopy">
+      <button
+        id="dream-jar-ribbon"
+        type="button"
+        class="dream-jar-ribbon ${jar.isReadyToBuild ? 'is-ready' : ''}"
+        data-action="toggle-jar-popover"
+        aria-expanded="${Boolean(state.ui.jarPopoverOpen)}"
+        aria-controls="jar-popover"
+      >
+        <span class="dream-jar-ribbon__icon">
+          ${renderIcon(jar.isReadyToBuild || jar.isAllMaxed ? 'jarStar' : 'jar', 19)}
+        </span>
+        <span class="dream-jar-ribbon__body">
+          <span class="dream-jar-ribbon__top">
+            <span class="dream-jar-ribbon__name">${escapeHtml(jarTitle)}</span>
+            <span class="dream-jar-ribbon__count tabular">${escapeHtml(jarCount)}</span>
+          </span>
+          <span class="dual-bar" aria-hidden="true">
+            <span class="dual-bar__seg dual-bar__seg--you" style="width:${jar.youPercent.toFixed(1)}%"></span>
+            <span class="dual-bar__seg dual-bar__seg--her" style="width:${jar.herPercent.toFixed(1)}%"></span>
+          </span>
+        </span>
+      </button>
+
+      <div id="coin-pill" class="coin-pill tabular" aria-label="Honey Coins: ${state.coins}">
+        <span class="icon-wrap">${renderIcon('coin', 17)}</span>
+        <span id="coin-count">${state.coins}</span>
+      </div>
+
+      <button
+        id="lighting-btn"
+        type="button"
+        class="cozy-btn cozy-btn--sm lighting-btn"
+        data-action="cycle-lighting"
+        data-mode="${state.lighting}"
+        aria-label="Lighting: ${lightingLabel}. Tap to cycle."
+        title="${lightingLabel}"
+      >
+        ${renderIcon(lightingIcon, 18)}
+      </button>
+    </div>
+    ${renderAwningScallops()}
+  `;
+}
+
+function renderRoomSwitcher() {
+  dom.roomSwitcher.innerHTML = ROOMS_CATALOG.map((room) => {
+    const unlocked = isRoomUnlocked(state, room.id);
+    const active = state.activeRoomId === room.id;
+    return `
+      <button
+        type="button"
+        class="room-tab ${active ? 'is-active' : ''} ${unlocked ? '' : 'is-locked'}"
+        data-action="tap-room-tab"
+        data-room-id="${room.id}"
+        aria-pressed="${active}"
+        title="${escapeHtml(room.name)}"
+      >
+        ${renderIcon(unlocked ? room.icon : 'lock', 14)}
+        <span>${escapeHtml(room.shortLabel)}</span>
+        ${unlocked ? '' : `<span class="room-tab__cost tabular">${room.unlockCoins}</span>`}
+      </button>
+    `;
+  }).join('');
+}
+
+function renderMutePlaque() {
+  const muted = sound.isMuted();
+  dom.mutePlaque.setAttribute('aria-pressed', String(muted));
+  dom.mutePlaque.setAttribute('aria-label', muted ? 'Unmute cozy sound' : 'Mute cozy sound');
+  dom.mutePlaque.innerHTML = renderIcon(muted ? 'soundOff' : 'soundOn', 17);
+}
+
+function renderCoopInviteBanner() {
+  const pending = state.ui.pendingInvite;
+  const waiting = state.ui.waitingInvite;
+
+  if (!pending && !waiting) {
+    dom.coopInviteBanner.hidden = true;
+    return;
+  }
+
+  dom.coopInviteBanner.hidden = false;
+
+  if (pending) {
+    dom.coopInviteBanner.innerHTML = `
+      <div class="coop-invite-banner__info">
+        <span class="icon-wrap">${renderIcon(getGameCatalogItem(pending.gameId).icon, 24)}</span>
+        <div>
+          <div class="coop-invite-banner__text">${escapeHtml(pending.fromName)} invites you to Co-Op ${escapeHtml(pending.gameName)}!</div>
+          <div class="coop-invite-banner__sub">Live Partner Ghost Cursors &amp; 2x Harmony Bonus</div>
+        </div>
+      </div>
+      <div class="coop-invite-banner__actions">
+        <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--rose" data-action="accept-coop-invite">
+          ${renderIcon('heart', 14)}
+          <span>Join Together!</span>
+        </button>
+        <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat" data-action="decline-coop-invite">
+          <span>Later</span>
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  dom.coopInviteBanner.innerHTML = `
+    <div class="coop-invite-banner__info">
+      <span class="icon-wrap">${renderIcon(getGameCatalogItem(waiting.gameId).icon, 22)}</span>
+      <div>
+        <div class="coop-invite-banner__text">Invited ${escapeHtml(state.partnerName || 'Maya')} to Co-Op ${escapeHtml(waiting.gameName)}...</div>
+        <div class="coop-invite-banner__sub">Waiting for partner to tap Join Together!</div>
+      </div>
+    </div>
+    <div class="coop-invite-banner__actions">
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat" data-action="cancel-coop-invite">
+        <span>Cancel</span>
+      </button>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   Render: Living Diorama, Walkable Co-Op Avatars & Autonomous Pet Stage
+   ========================================================================== */
+
+function buildWalkableAvatarStageMarkup(renderState) {
+  const rawDuo = renderDuoStageInRoom(renderState);
+  if (rawDuo && rawDuo.includes('data-avatar-actor="you"')) {
+    return rawDuo;
+  }
+
+  // Wrap chibi avatars in coop.js's 60fps actor transform nodes so walking, facing flips,
+  // overhead speech bubbles, and proximity duets always run at 60fps!
+  const actors = coopCtrl?.getActors?.() || {
+    you: { x: 164, y: 346, facing: 1, moving: false, pose: 'idle', expression: 'idle' },
+    her: { x: 244, y: 346, facing: -1, moving: false, pose: 'idle', expression: 'idle' },
+  };
+
+  const order = actors.you.y <= actors.her.y ? ['you', 'her'] : ['her', 'you'];
+  const groups = order.map((who) => {
+    const actor = actors[who];
+    const look = renderState.avatars[who];
+    const reaction = state.ui.avatarReactions[who] || {};
+    const expr = reaction.expression && reaction.expression !== 'idle'
+      ? reaction.expression
+      : (actor.expression || 'idle');
+    const animCls = reaction.anim ? ` ${reaction.anim}` : '';
+    const walkCls = actor.moving ? ' is-walking' : '';
+    const facingDir = actor.facing < 0 ? -1 : 1;
+    const chibi = renderChibiAvatar(look, {
+      who,
+      expression: expr,
+      seated: false,
+      flipX: false,
+      standalone: false,
+      speechText: reaction.speechText || '',
+    });
+
+    return `
+      <g class="coop-actor duo-avatar-hit duo-avatar-${who}${walkCls}${animCls}"
+         data-avatar-actor="${who}"
+         data-action="tap-avatar"
+         data-who="${who}"
+         data-facing="${facingDir < 0 ? 'left' : 'right'}"
+         transform="translate(${actor.x.toFixed(1)}, ${actor.y.toFixed(1)}) scale(0.60)"
+         style="cursor:pointer"
+         role="button"
+         tabindex="0"
+         aria-label="${who === 'her' ? 'Tap partner avatar' : 'Tap your avatar'}">
+        <g class="coop-actor-motion">
+          <g class="chibi-walk-rig">
+            <g data-avatar-flip transform="scale(${facingDir}, 1)">
+              <g transform="translate(-60, -138)">
+                ${chibi}
+                <rect x="12" y="8" width="96" height="136" rx="28" fill="transparent" />
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    `;
+  });
+
+  return `<g class="duo-stage coop-walk-stage" data-room="${escapeHtml(state.activeRoomId)}">${groups.join('')}</g>`;
+}
+
+function renderRoom() {
+  const renderState = buildRenderState();
+  const avatarStageMarkup = buildWalkableAvatarStageMarkup(renderState);
+  const petStageMarkup = renderPetStageInRoom(renderState);
+
+  let roomSvg = artRoom.renderRoomDiorama(renderState, avatarStageMarkup, petStageMarkup);
+
+  // Defensive check: if art-room.js has not yet embedded petStageMarkup in its template, inject it cleanly
+  if (petStageMarkup && typeof roomSvg === 'string' && !roomSvg.includes('id="room-pet-stage"')) {
+    const idx = roomSvg.lastIndexOf('</svg>');
+    if (idx !== -1) {
+      roomSvg = `${roomSvg.slice(0, idx)}${petStageMarkup}${roomSvg.slice(idx)}`;
+    }
+  }
+
+  dom.dioramaStage.innerHTML = roomSvg;
+
+  // Keep 60fps walk controller and autonomous pet controller cleanly bound after SVG swap
+  coopCtrl?.syncRoomDom?.();
+  petCtrl?.syncAfterRoomRender?.();
+}
+
+/* ==========================================================================
+   Render: Stage Emote Strip (1-8) & Quick Overhead Chat Bar
+   ========================================================================== */
+
+function renderStageSocialBar() {
+  const emoteButtons = EMOTES.map((em) => `
+    <button
+      type="button"
+      class="emote-btn"
+      data-action="trigger-emote"
+      data-emote-id="${em.id}"
+      title="${escapeHtml(em.label)} (Key ${em.key})"
+      aria-label="Emote ${escapeHtml(em.label)}"
+    >
+      ${renderIcon(em.icon, 14)}
+      <span class="emote-btn__key">${em.key}</span>
+    </button>
+  `).join('');
+
+  dom.stageSocialBar.innerHTML = `
+    <div class="emote-strip" role="group" aria-label="Quick Emotes 1 to 8">
+      ${emoteButtons}
+    </div>
+    <form id="stage-chat-form" class="stage-chat-form">
+      <input
+        id="chat-input"
+        class="stage-chat-input"
+        type="text"
+        maxlength="96"
+        placeholder="Say something cozy (Enter)..."
+        value="${escapeHtml(state.ui.draftChat)}"
+        aria-label="Send overhead speech bubble chat"
+      >
+      <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--terracotta" aria-label="Send chat">
+        ${renderIcon('send', 14)}
+      </button>
+    </form>
+  `;
+}
+
+/* ==========================================================================
+   Render: Dream Jar Popover & Locked Room Unlock Popover
+   ========================================================================== */
+
+function renderJarPopover() {
+  if (!state.ui.jarPopoverOpen) {
+    dom.jarPopover.hidden = true;
+    return;
+  }
+  dom.jarPopover.hidden = false;
+
+  const jar = getDreamJarStatus(state);
+  const partnerName = state.partnerName || 'Maya';
+
+  if (jar.isAllMaxed) {
+    dom.jarPopover.innerHTML = `
+      <span class="washi-tape washi-tape--matcha" aria-hidden="true"></span>
+      <div class="jar-popover__head">
+        <div class="jar-popover__thumb">${renderIcon('jarStar', 34)}</div>
+        <div class="jar-popover__meta">
+          <div class="jar-popover__eyebrow">Dream Jar Complete</div>
+          <h2 class="jar-popover__title">Every Room &amp; Corner Is Cozy!</h2>
+          <div class="jar-popover__sub">You and ${escapeHtml(partnerName)} upgraded every nook together.</div>
+        </div>
+        <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat jar-popover__close" data-action="close-jar-popover" aria-label="Close">
+          ${renderIcon('close', 15)}
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  const matsHtml = jar.materials.length > 0
+    ? `<div class="jar-mats">
+        ${jar.materials.map((m) => {
+          const totalAvailable = m.inJar + m.inPantry;
+          const met = m.satisfiedWithPantry;
+          return `
+            <span class="cost-pill ${met ? 'is-met' : 'is-short'}">
+              ${renderIcon(m.icon, 14)}
+              <span>${Math.min(m.needed, totalAvailable)}/${m.needed} ${escapeHtml(m.label)}</span>
+              ${met ? renderIcon('check', 12) : ''}
+            </span>
+          `;
+        }).join('')}
+      </div>`
+    : '';
+
+  const shortMat = jar.materials.find((m) => !m.satisfiedWithPantry);
+  const canTossCoins = jar.coinsRemaining > 0 && state.coins > 0;
+  const canTossAnyMat = jar.materials.some((m) => !m.satisfiedInJar && m.inPantry > 0);
+  const tossStep = ECONOMY_CONFIG.dreamJarChipStep || 25;
+  const tossAmount = Math.min(tossStep, jar.coinsRemaining, state.coins);
+
+  let primaryBtnHtml = '';
+  if (jar.isReadyToBuild) {
+    primaryBtnHtml = `
+      <button type="button" class="cozy-btn cozy-btn--matcha cozy-btn--primary" data-action="claim-dream-jar">
+        ${renderIcon('sparkle', 16)}
+        <span>${jar.kind === 'room' ? 'Unlock Room &amp; Snap Photo!' : 'Build Together &amp; Snap Photo!'}</span>
+      </button>
+    `;
+  } else if (canTossCoins || canTossAnyMat) {
+    const label = canTossCoins && canTossAnyMat
+      ? `Toss +${tossAmount} Coins &amp; Materials In`
+      : canTossCoins
+        ? `Toss +${tossAmount} Coins In`
+        : 'Toss Materials In';
+    primaryBtnHtml = `
+      <button type="button" class="cozy-btn cozy-btn--terracotta cozy-btn--primary" data-action="toss-dream-jar">
+        ${renderIcon('jar', 16)}
+        <span>${label}</span>
+      </button>
+    `;
+  } else if (shortMat) {
+    primaryBtnHtml = `
+      <button type="button" class="cozy-btn cozy-btn--butter cozy-btn--primary" data-action="launch-game" data-game-id="${shortMat.gameId}">
+        ${renderIcon(shortMat.icon, 16)}
+        <span>${escapeHtml(shortMat.gameName)} for ${escapeHtml(shortMat.label)}</span>
+      </button>
+    `;
+  } else {
+    primaryBtnHtml = `
+      <button type="button" class="cozy-btn cozy-btn--butter cozy-btn--primary" data-action="open-drawer" data-drawer="play">
+        ${renderIcon('play', 16)}
+        <span>Play Mini-Games for Coins</span>
+      </button>
+    `;
+  }
+
+  const thumbHtml = jar.kind === 'room'
+    ? renderIcon(jar.room.icon, 32)
+    : artRoom.renderSpotThumbnail(jar.spot.id, jar.targetTier);
+
+  const eyebrow = jar.kind === 'room'
+    ? 'Shared Room Dream Jar'
+    : `Shared Dream Jar · Tier ${jar.targetTier}`;
+
+  dom.jarPopover.innerHTML = `
+    <span class="washi-tape" aria-hidden="true"></span>
+    <div class="jar-popover__head">
+      <div class="jar-popover__thumb">${thumbHtml}</div>
+      <div class="jar-popover__meta">
+        <div class="jar-popover__eyebrow">${escapeHtml(eyebrow)}</div>
+        <h2 class="jar-popover__title">${escapeHtml(jar.tierCfg.name)}</h2>
+        <div class="jar-popover__sub">${escapeHtml(jar.kind === 'room' ? jar.room.desc : jar.spot.name)}</div>
+      </div>
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat jar-popover__close" data-action="close-jar-popover" aria-label="Close Dream Jar">
+        ${renderIcon('close', 15)}
+      </button>
+    </div>
+
+    <div class="dual-bar" style="height: 11px;">
+      <span class="dual-bar__seg dual-bar__seg--you" style="width:${jar.youPercent.toFixed(1)}%"></span>
+      <span class="dual-bar__seg dual-bar__seg--her" style="width:${jar.herPercent.toFixed(1)}%"></span>
+    </div>
+
+    <div class="jar-split-row tabular">
+      <span class="jar-legend"><span class="jar-dot jar-dot--you"></span> You: ${jar.youCoins}</span>
+      <span class="jar-legend"><span class="jar-dot jar-dot--her"></span> ${escapeHtml(partnerName)}: ${jar.herCoins}</span>
+      <span>${jar.coinsRemaining === 0 ? 'Coins Full!' : `${jar.coinsRemaining} to go`}</span>
+    </div>
+
+    ${matsHtml}
+
+    <div class="jar-actions">
+      ${primaryBtnHtml}
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat" data-action="change-jar-goal">
+        ${renderIcon('pin', 14)}
+        <span>Change</span>
+      </button>
+    </div>
+  `;
+}
+
+function renderRoomUnlockPopover() {
+  const roomId = state.ui.roomUnlockModal;
+  if (!roomId || isRoomUnlocked(state, roomId)) {
+    dom.roomUnlockPopover.hidden = true;
+    return;
+  }
+
+  dom.roomUnlockPopover.hidden = false;
+  const room = getRoomConfig(roomId);
+  const isPinned = state.dreamJar.kind === 'room' && state.dreamJar.roomId === room.id;
+  const jarCoins = isPinned ? (state.dreamJar.youCoins || 0) + (state.dreamJar.herCoins || 0) : 0;
+  const remaining = Math.max(0, room.unlockCoins - jarCoins);
+  const canAfford = state.coins >= remaining;
+
+  dom.roomUnlockPopover.innerHTML = `
+    <span class="washi-tape washi-tape--matcha" aria-hidden="true"></span>
+    <div class="jar-popover__head">
+      <div class="jar-popover__thumb">${renderIcon(room.icon, 32)}</div>
+      <div class="jar-popover__meta">
+        <div class="jar-popover__eyebrow">Expand Your Cottage</div>
+        <h2 class="jar-popover__title">${escapeHtml(room.name)}</h2>
+        <div class="jar-popover__sub">${escapeHtml(room.desc)}</div>
+      </div>
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat jar-popover__close" data-action="close-room-unlock" aria-label="Close">
+        ${renderIcon('close', 15)}
+      </button>
+    </div>
+
+    <div class="cost-pills" style="margin-bottom: 10px;">
+      <span class="cost-pill ${canAfford ? 'is-met' : 'is-short'}">
+        ${renderIcon('coin', 14)}
+        <span>${jarCoins > 0 ? `${remaining} Coins (${jarCoins} in Jar)` : `${room.unlockCoins} Honey Coins`}</span>
+      </span>
+      <span class="cost-pill is-met">
+        ${renderIcon('decor', 14)}
+        <span>${room.spots.length} Upgradeable Spots Included</span>
+      </span>
+    </div>
+
+    <div class="jar-actions">
+      ${canAfford ? `
+        <button type="button" class="cozy-btn cozy-btn--matcha cozy-btn--primary" data-action="confirm-unlock-room" data-room-id="${room.id}">
+          ${renderIcon('sparkle', 16)}
+          <span>Unlock Room Now (${remaining})</span>
+        </button>
+      ` : `
+        <button type="button" class="cozy-btn cozy-btn--terracotta cozy-btn--primary" data-action="pin-room-dream-jar" data-room-id="${room.id}">
+          ${renderIcon('pin', 16)}
+          <span>${isPinned ? 'Pinned to Dream Jar!' : 'Pin Room to Dream Jar'}</span>
+        </button>
+      `}
+      ${canAfford && !isPinned ? `
+        <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat" data-action="pin-room-dream-jar" data-room-id="${room.id}">
+          ${renderIcon('pin', 14)}
+          <span>Pin to Jar</span>
+        </button>
+      ` : ''}
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   Render: Pantry Strip & Background Swatch Fallback Helper
+   ========================================================================== */
+
+function renderPantryStripHtml() {
+  return `
+    <div class="pantry-strip tabular" aria-label="Craft Pantry Materials">
+      <span class="pantry-chip" title="Fresh Berries">${renderIcon('berries', 14)}<span>${state.materials.berries}</span></span>
+      <span class="pantry-chip" title="Cozy Yarn">${renderIcon('yarn', 14)}<span>${state.materials.yarn}</span></span>
+      <span class="pantry-chip" title="Honey Oak">${renderIcon('oak', 14)}<span>${state.materials.oak}</span></span>
+    </div>
+  `;
+}
+
+function renderSafeBgSwatchSVG(category, item) {
+  if (typeof artRoom.renderBackgroundSwatchSVG === 'function') {
+    try {
+      const svg = artRoom.renderBackgroundSwatchSVG(category, item.id, state.lighting);
+      if (typeof svg === 'string' && svg.includes('<svg')) {
+        return svg;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  const p = item.primary || '#FFF9F0';
+  const s = item.secondary || '#EAD6B7';
+  const t = item.trim || '#C89B6E';
+  return `
+    <svg viewBox="0 0 120 75" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="120" height="75" fill="${p}"/>
+      <rect y="48" width="120" height="27" fill="${s}" opacity="0.82"/>
+      <line x1="0" y1="48" x2="120" y2="48" stroke="${t}" stroke-width="3"/>
+      <circle cx="24" cy="24" r="9" fill="${s}" opacity="0.55"/>
+      <circle cx="96" cy="22" r="6" fill="${t}" opacity="0.45"/>
+    </svg>
+  `;
+}
+
+/* ==========================================================================
+   Render: Notebook Panels (Decor / Closet / Pets / Rewards / Co-Op)
+   ========================================================================== */
+
+function renderDecorDrawer() {
+  const activeRoom = getActiveRoom(state);
+  const subTab = state.ui.decorSubTab || 'spots';
+  const roomStyle = getEffectiveRoomStyle(state, activeRoom.id);
+
+  const subTabs = [
+    { id: 'spots',  label: `Spots (${activeRoom.spots.length})`, icon: 'decor' },
+    { id: 'walls',  label: `Walls (${WALLPAPERS.length})`,       icon: 'wallpaper' },
+    { id: 'floors', label: `Floors (${FLOORINGS.length})`,       icon: 'floor' },
+    { id: 'skies',  label: `Sky (${SKY_VIEWS.length})`,          icon: 'windowView' },
+  ];
+
+  let bodyHtml = '';
+  let filterBarHtml = '';
+
+  if (subTab === 'spots') {
+    const roomSpots = getActiveRoomSpots(state);
+    const validFilter = state.ui.decorFilter === 'all' || roomSpots.some((s) => s.id === state.ui.decorFilter);
+    const activeFilter = validFilter ? state.ui.decorFilter : 'all';
+
+    const filters = [
+      { id: 'all', label: 'All' },
+      ...roomSpots.map((s) => ({ id: s.id, label: s.shortLabel })),
+    ];
+
+    filterBarHtml = `
+      <div class="drawer-subbar" role="tablist" aria-label="Filter room spots">
+        ${filters.map((f) => `
+          <button
+            type="button"
+            class="filter-pill ${activeFilter === f.id ? 'is-active' : ''}"
+            data-action="set-decor-filter"
+            data-filter="${f.id}"
+            role="tab"
+            aria-selected="${activeFilter === f.id}"
+          >${escapeHtml(f.label)}</button>
+        `).join('')}
+      </div>
+    `;
+
+    const visibleSpots = activeFilter === 'all'
+      ? roomSpots
+      : roomSpots.filter((s) => s.id === activeFilter);
+
+    bodyHtml = `<div class="decor-list">${visibleSpots.map((spot) => {
+      const spotState = state.spots[spot.id] || { unlockedTier: 0, activeTier: 0 };
+      const nextTier = spotState.unlockedTier + 1;
+      const hasNext = nextTier < spot.tiers.length;
+      const isPreviewing = state.ui.preview?.type === 'decor' && state.ui.preview.spotId === spot.id;
+
+      const unlockedPills = [];
+      for (let t = 0; t <= spotState.unlockedTier; t += 1) {
+        const equipped = spotState.activeTier === t && !isPreviewing;
+        unlockedPills.push(`
+          <button
+            type="button"
+            class="tier-chip ${equipped ? 'is-equipped' : ''}"
+            data-action="equip-spot-tier"
+            data-spot-id="${spot.id}"
+            data-tier="${t}"
+            title="${escapeHtml(spot.tiers[t].name)}"
+          >
+            ${equipped ? renderIcon('check', 11) : ''}
+            <span>T${t}</span>
+          </button>
+        `);
+      }
+
+      let upgradeSection = '';
+      if (!hasNext) {
+        upgradeSection = `
+          <div class="spot-max-badge">
+            ${renderIcon('sparkle', 16)}
+            <span>Max Cozy Reached · ${escapeHtml(spot.tiers[spotState.activeTier].name)}</span>
+          </div>
+        `;
+      } else {
+        const breakdown = getUpgradeCostBreakdown(state, spot.id, nextTier);
+        const nextCfg = breakdown.tierCfg;
+        const isPinned = breakdown.isPinned;
+        const coinMet = breakdown.coinsMissing === 0;
+        const coinLabel = breakdown.jarCoins > 0
+          ? `${breakdown.coinsNeededFromWallet} (${breakdown.jarCoins} in Jar)`
+          : `${nextCfg.cost.coins}`;
+
+        const costPills = [
+          `<span class="cost-pill ${coinMet ? 'is-met' : 'is-short'}">${renderIcon('coin', 13)}<span>${coinLabel}</span></span>`,
+          ...breakdown.matChecks.map((m) => `
+            <span class="cost-pill ${m.met ? 'is-met' : 'is-short'}">
+              ${renderIcon(m.icon, 13)}
+              <span>${Math.min(m.stillNeeded, m.owned)}/${m.stillNeeded} ${escapeHtml(m.label)}</span>
+            </span>
+          `),
+        ].join('');
+
+        let actionBtns = '';
+        if (!isPreviewing) {
+          actionBtns = `
+            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--butter" data-action="preview-spot" data-spot-id="${spot.id}" data-tier="${nextTier}">
+              ${renderIcon('sparkle', 14)}
+              <span>Preview Live</span>
+            </button>
+          `;
+        } else if (breakdown.canAfford) {
+          actionBtns = `
+            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--matcha" data-action="upgrade-spot" data-spot-id="${spot.id}" data-tier="${nextTier}">
+              ${renderIcon('check', 14)}
+              <span>Upgrade Together</span>
+            </button>
+            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat" data-action="clear-preview">Cancel</button>
+          `;
+        } else {
+          actionBtns = `
+            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--terracotta" data-action="launch-game" data-game-id="${breakdown.shortcut.gameId}">
+              ${renderIcon(breakdown.shortcut.icon, 14)}
+              <span>${escapeHtml(breakdown.shortcut.label)}</span>
+            </button>
+            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat" data-action="clear-preview">Done</button>
+          `;
+        }
+
+        upgradeSection = `
+          <div class="spot-upgrade-box">
+            <div class="spot-thumb">${artRoom.renderSpotThumbnail(spot.id, nextTier)}</div>
+            <div class="spot-upgrade-info">
+              <div class="spot-upgrade-head">
+                <div class="spot-upgrade-name">T${nextTier}: ${escapeHtml(nextCfg.name)}</div>
+                <button
+                  type="button"
+                  class="pin-toggle ${isPinned ? 'is-pinned' : ''}"
+                  data-action="pin-dream-jar"
+                  data-spot-id="${spot.id}"
+                  data-tier="${nextTier}"
+                  aria-pressed="${isPinned}"
+                >
+                  ${renderIcon('pin', 12)}
+                  <span>${isPinned ? 'Pinned' : 'Pin'}</span>
+                </button>
+              </div>
+              <p class="spot-upgrade-desc">${escapeHtml(nextCfg.desc)}</p>
+              <div class="cost-pills">${costPills}</div>
+              <div class="spot-upgrade-actions">${actionBtns}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <article class="spot-card ${isPreviewing ? 'is-previewing' : ''}" data-spot-card="${spot.id}">
+          <div class="spot-card__top">
+            <span class="spot-card__heading">${escapeHtml(spot.name)}</span>
+            <div class="spot-tier-pills">${unlockedPills.join('')}</div>
+          </div>
+          ${upgradeSection}
+        </article>
+      `;
+    }).join('')}</div>`;
+  } else {
+    const configByTab = {
+      walls:  { list: WALLPAPERS, owned: state.ownedWalls,  equippedId: roomStyle.wallId,  previewType: 'wall',  swatchCat: 'wall',  label: 'Wallpaper' },
+      floors: { list: FLOORINGS,  owned: state.ownedFloors, equippedId: roomStyle.floorId, previewType: 'floor', swatchCat: 'floor', label: 'Flooring' },
+      skies:  { list: SKY_VIEWS,  owned: state.ownedSkies,  equippedId: roomStyle.skyId,   previewType: 'sky',   swatchCat: 'sky',   label: 'Sky View' },
+    }[subTab];
+
+    const prev = state.ui.preview?.type === configByTab.previewType ? state.ui.preview : null;
+    const baseStyle = state.roomStyles[activeRoom.id] || {};
+    const baseEquippedId = subTab === 'walls' ? baseStyle.wallId : subTab === 'floors' ? baseStyle.floorId : baseStyle.skyId;
+
+    if (prev) {
+      const prevItem = configByTab.list.find((i) => i.id === prev.itemId);
+      if (prevItem && !configByTab.owned.includes(prevItem.id)) {
+        const canBuy = state.coins >= prevItem.coins;
+        filterBarHtml = `
+          <div class="closet-tryon-bar">
+            <span class="closet-tryon-bar__text">Trying: ${escapeHtml(prevItem.name)}</span>
+            ${canBuy ? `
+              <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--matcha" data-action="buy-bg-swatch" data-bg-kind="${configByTab.previewType}" data-item-id="${prevItem.id}">
+                ${renderIcon('coin', 14)}
+                <span>Buy &amp; Apply (${prevItem.coins})</span>
+              </button>
+            ` : `
+              <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--terracotta" data-action="launch-game" data-game-id="durian">
+                ${renderIcon('play', 14)}
+                <span>Play for Coins</span>
+              </button>
+            `}
+          </div>
+        `;
+      }
+    }
+
+    bodyHtml = `
+      <div class="swatch-card-grid">
+        ${configByTab.list.map((item) => {
+          const owned = configByTab.owned.includes(item.id);
+          const equipped = baseEquippedId === item.id && !prev;
+          const trying = prev && prev.itemId === item.id;
+          let badgeHtml = '';
+          if (equipped) {
+            badgeHtml = `<span class="closet-card__tag closet-card__tag--wearing">${renderIcon('check', 10)}<span>Active</span></span>`;
+          } else if (trying) {
+            badgeHtml = `<span class="closet-card__tag">${renderIcon('coin', 10)}<span>Tap to Buy ${item.coins}</span></span>`;
+          } else if (owned) {
+            badgeHtml = `<span class="closet-card__tag closet-card__tag--shared"><span>Owned</span></span>`;
+          } else {
+            badgeHtml = `<span class="closet-card__tag">${renderIcon('coin', 10)}<span>${item.coins}</span></span>`;
+          }
+
+          return `
+            <button
+              type="button"
+              class="bg-swatch-card ${equipped ? 'is-equipped' : ''} ${trying ? 'is-trying' : ''}"
+              data-action="tap-bg-swatch"
+              data-bg-kind="${configByTab.previewType}"
+              data-item-id="${item.id}"
+            >
+              <span class="bg-swatch-card__art">${renderSafeBgSwatchSVG(configByTab.swatchCat, item)}</span>
+              <span class="bg-swatch-card__name">${escapeHtml(item.name)}</span>
+              <span class="bg-swatch-card__desc">${escapeHtml(item.desc)}</span>
+              <span class="bg-swatch-card__foot">${badgeHtml}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  return `
+    <span class="washi-tape washi-tape--matcha" aria-hidden="true"></span>
+    <div class="drawer-header">
+      <h2 class="drawer-title">
+        <span class="icon-wrap">${renderIcon('decor', 18)}</span>
+        <span>${escapeHtml(activeRoom.shortLabel)} Decor</span>
+      </h2>
+      ${renderPantryStripHtml()}
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Decor">
+        ${renderIcon('close', 15)}
+      </button>
+    </div>
+    <div class="drawer-subbar" role="tablist" aria-label="Decor sections">
+      ${subTabs.map((t) => `
+        <button
+          type="button"
+          class="filter-pill ${subTab === t.id ? 'is-active' : ''}"
+          data-action="set-decor-subtab"
+          data-subtab="${t.id}"
+          role="tab"
+          aria-selected="${subTab === t.id}"
+        >
+          ${renderIcon(t.icon, 13)}
+          <span>${escapeHtml(t.label)}</span>
+        </button>
+      `).join('')}
+    </div>
+    ${filterBarHtml}
+    <div class="drawer-scroll">${bodyHtml}</div>
+  `;
+}
+
+function renderClosetDrawer() {
+  const who = state.ui.closetWho;
+  const partnerName = state.partnerName || 'Maya';
+  const category = state.ui.closetCategory;
+  const activeLook = getEffectiveLook(state, who);
+  const baseLook = state.avatars[who];
+  const field = getClosetFieldForCategory(category);
+  const items = CLOSET_CATALOG[category] || [];
+  const prev = state.ui.preview?.type === 'closet' && state.ui.preview.who === who ? state.ui.preview : null;
+
+  let tryOnBarHtml = '';
+  if (prev) {
+    const prevItem = (CLOSET_CATALOG[prev.category] || []).find((i) => i.id === prev.itemId);
+    if (prevItem && !isClosetOwned(state, prevItem.id)) {
+      const canBuy = state.coins >= prevItem.coins;
+      tryOnBarHtml = `
+        <div class="closet-tryon-bar">
+          <span class="closet-tryon-bar__text">Trying: ${escapeHtml(prevItem.name)}</span>
+          ${canBuy ? `
+            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--blueberry" data-action="buy-closet-item" data-category="${prev.category}" data-item-id="${prevItem.id}">
+              ${renderIcon('coin', 14)}
+              <span>Buy &amp; Share (${prevItem.coins})</span>
+            </button>
+          ` : `
+            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--terracotta" data-action="launch-game" data-game-id="durian">
+              ${renderIcon('play', 14)}
+              <span>Play for Coins</span>
+            </button>
+          `}
+        </div>
+      `;
+    }
+  }
+
+  const cardsHtml = items.map((item) => {
+    const owned = isClosetOwned(state, item.id);
+    const equipped = baseLook[field] === item.id && !prev;
+    const trying = prev && prev.category === category && prev.itemId === item.id;
+
+    let tagHtml = '';
+    if (equipped) {
+      tagHtml = `<span class="closet-card__tag closet-card__tag--wearing">${renderIcon('check', 10)}<span>Wearing</span></span>`;
+    } else if (trying) {
+      tagHtml = `<span class="closet-card__tag">${renderIcon('coin', 10)}<span>Keep ${item.coins}</span></span>`;
+    } else if (owned) {
+      tagHtml = `<span class="closet-card__tag closet-card__tag--shared"><span>Shared</span></span>`;
+    } else {
+      tagHtml = `<span class="closet-card__tag">${renderIcon('coin', 10)}<span>${item.coins}</span></span>`;
+    }
+
+    return `
+      <button
+        type="button"
+        class="closet-card ${equipped ? 'is-equipped' : ''} ${trying ? 'is-trying' : ''}"
+        data-action="tap-closet-item"
+        data-category="${category}"
+        data-item-id="${item.id}"
+      >
+        <span class="closet-card__art">${renderClosetThumbnail(category, item.id, activeLook)}</span>
+        <span class="closet-card__name">${escapeHtml(item.name)}</span>
+        ${tagHtml}
+      </button>
+    `;
+  }).join('');
+
+  return `
+    <span class="washi-tape washi-tape--blueberry" aria-hidden="true"></span>
+    <div class="drawer-header">
+      <div class="closet-who-row">
+        <div class="partner-toggle" role="group" aria-label="Dress up partner">
+          <button type="button" class="partner-toggle__btn ${who === 'you' ? 'is-active' : ''}" data-action="set-closet-who" data-who="you" aria-pressed="${who === 'you'}">You</button>
+          <button type="button" class="partner-toggle__btn ${who === 'her' ? 'is-active' : ''}" data-action="set-closet-who" data-who="her" aria-pressed="${who === 'her'}">${escapeHtml(partnerName)}</button>
+        </div>
+        <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--rose" data-action="match-looks" title="Copy outfit, hat &amp; prop to match">
+          ${renderIcon('twins', 14)}
+          <span>Match!</span>
+        </button>
+      </div>
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Closet">
+        ${renderIcon('close', 15)}
+      </button>
+    </div>
+
+    <div class="swatch-strip">
+      <div class="swatch-group" role="group" aria-label="Skin tone">
+        <span class="swatch-label">Skin</span>
+        ${SKIN_TONES.map((tone) => `
+          <button type="button" class="swatch-dot ${baseLook.skin === tone.id ? 'is-active' : ''}" style="background:${tone.fill};" data-action="set-avatar-skin" data-skin="${tone.id}" aria-label="${escapeHtml(tone.label)}" title="${escapeHtml(tone.label)}"></button>
+        `).join('')}
+      </div>
+      <div class="swatch-group" role="group" aria-label="Hair color">
+        <span class="swatch-label">Hair</span>
+        ${HAIR_COLORS.map((hc) => `
+          <button type="button" class="swatch-dot ${baseLook.hairColor === hc.id ? 'is-active' : ''}" style="background:${hc.fill};" data-action="set-avatar-haircolor" data-hair-color="${hc.id}" aria-label="${escapeHtml(hc.label)}" title="${escapeHtml(hc.label)}"></button>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="drawer-subbar" role="tablist" aria-label="Closet categories">
+      ${CLOSET_CATEGORIES.map((cat) => `
+        <button type="button" class="filter-pill filter-pill--closet ${category === cat.id ? 'is-active' : ''}" data-action="set-closet-category" data-category="${cat.id}" role="tab" aria-selected="${category === cat.id}">${escapeHtml(cat.label)}</button>
+      `).join('')}
+    </div>
+
+    ${tryOnBarHtml}
+
+    <div class="drawer-scroll">
+      <div class="closet-grid">${cardsHtml}</div>
+    </div>
+  `;
+}
+
+function renderPetsDrawer() {
+  const effectivePet = getEffectivePetState(state);
+  const ownedPets = state.pets.owned || ['pet_cat'];
+  const activePetId = state.pets.activeId || 'pet_cat';
+  const activeAccId = state.pets.accessories?.[activePetId] || 'pacc_none';
+
+  const petCardsHtml = PETS_CATALOG.map((pet) => {
+    const owned = ownedPets.includes(pet.id);
+    const isActive = activePetId === pet.id;
+    const isPreviewing = state.ui.preview?.type === 'pet' && state.ui.preview.petId === pet.id;
+    const displayName = state.pets.names?.[pet.id] || pet.defaultName;
+    const accForPet = state.pets.accessories?.[pet.id] || 'pacc_none';
+
+    let btnHtml = '';
+    if (isActive) {
+      btnHtml = `<span class="closet-card__tag closet-card__tag--wearing">${renderIcon('check', 10)}<span>In Room</span></span>`;
+    } else if (owned) {
+      btnHtml = `<button type="button" class="cozy-btn cozy-btn--xs cozy-btn--matcha" data-action="select-pet" data-pet-id="${pet.id}">Bring Out</button>`;
+    } else if (isPreviewing && state.coins >= pet.coins) {
+      btnHtml = `<button type="button" class="cozy-btn cozy-btn--xs cozy-btn--terracotta" data-action="adopt-pet" data-pet-id="${pet.id}">${renderIcon('coin', 12)}<span>Adopt (${pet.coins})</span></button>`;
+    } else {
+      btnHtml = `<button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="tap-pet-card" data-pet-id="${pet.id}">${renderIcon('coin', 12)}<span>${isPreviewing ? `Need ${pet.coins}` : `Meet (${pet.coins})`}</span></button>`;
+    }
+
+    return `
+      <article class="pet-card ${isActive ? 'is-active' : ''}">
+        <div class="pet-card__head">
+          <span class="pet-card__art">${renderPetThumbnail(pet.id, accForPet)}</span>
+          <div style="min-width:0; flex:1;">
+            <div class="pet-card__name">${escapeHtml(displayName)}</div>
+            <div class="pet-card__species">${escapeHtml(pet.species)}</div>
+          </div>
+        </div>
+        <p class="pet-card__desc">${escapeHtml(pet.desc)}</p>
+        <div style="margin-top:auto;">${btnHtml}</div>
+      </article>
+    `;
+  }).join('');
+
+  const accCardsHtml = PET_ACCESSORIES.map((acc) => {
+    const owned = state.ownedPetAccessories.includes(acc.id);
+    const equipped = activeAccId === acc.id && state.ui.preview?.type !== 'petAcc';
+    const trying = state.ui.preview?.type === 'petAcc' && state.ui.preview.itemId === acc.id;
+
+    let tagHtml = '';
+    if (equipped) {
+      tagHtml = `<span class="closet-card__tag closet-card__tag--wearing">${renderIcon('check', 10)}<span>Wearing</span></span>`;
+    } else if (trying) {
+      tagHtml = `<span class="closet-card__tag">${renderIcon('coin', 10)}<span>Buy ${acc.coins}</span></span>`;
+    } else if (owned) {
+      tagHtml = `<span class="closet-card__tag closet-card__tag--shared"><span>Owned</span></span>`;
+    } else {
+      tagHtml = `<span class="closet-card__tag">${renderIcon('coin', 10)}<span>${acc.coins}</span></span>`;
+    }
+
+    return `
+      <button
+        type="button"
+        class="closet-card ${equipped ? 'is-equipped' : ''} ${trying ? 'is-trying' : ''}"
+        data-action="tap-pet-accessory"
+        data-acc-id="${acc.id}"
+      >
+        <span class="closet-card__art">${renderPetAccessoryThumbnail(acc.id)}</span>
+        <span class="closet-card__name">${escapeHtml(acc.name)}</span>
+        ${tagHtml}
+      </button>
+    `;
+  }).join('');
+
+  return `
+    <span class="washi-tape washi-tape--rose" aria-hidden="true"></span>
+    <div class="drawer-header">
+      <h2 class="drawer-title">
+        <span class="icon-wrap">${renderIcon('paw', 18)}</span>
+        <span>Cozy Nook Pets</span>
+      </h2>
+      <span class="pantry-strip tabular">${ownedPets.length}/${PETS_CATALOG.length} Adopted</span>
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Pets">
+        ${renderIcon('close', 15)}
+      </button>
+    </div>
+
+    <div class="drawer-scroll">
+      <div class="pet-hero-card">
+        <div class="pet-hero-top">
+          <div class="pet-hero-thumb">${renderPetThumbnail(effectivePet.petId, effectivePet.accessoryId)}</div>
+          <div class="pet-hero-meta">
+            <form id="pet-rename-form" class="pet-rename-form">
+              <input
+                id="pet-name-input"
+                class="pet-rename-input"
+                type="text"
+                maxlength="16"
+                value="${escapeHtml(effectivePet.name)}"
+                aria-label="Pet name"
+              >
+              <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--oat">Rename</button>
+            </form>
+            <div class="pet-meters">
+              <div class="pet-meter">
+                <span>Belly ${state.petCare.hunger}%</span>
+                <span class="pet-meter__track"><span class="pet-meter__fill pet-meter__fill--hunger" style="width:${state.petCare.hunger}%"></span></span>
+              </div>
+              <div class="pet-meter">
+                <span>Cuddles ${state.petCare.affection}%</span>
+                <span class="pet-meter__track"><span class="pet-meter__fill pet-meter__fill--love" style="width:${state.petCare.affection}%"></span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pet-care-actions">
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="pet-feed">
+            ${renderIcon('petBowl', 13)}
+            <span>Feed</span>
+          </button>
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--rose" data-action="pet-cuddle">
+            ${renderIcon('heart', 13)}
+            <span>Pet</span>
+          </button>
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--matcha" data-action="pet-brush">
+            ${renderIcon('brush', 13)}
+            <span>Brush</span>
+          </button>
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--lavender" data-action="pet-double" title="Co-Op Double Petting Bonus (+10 Coins)">
+            ${renderIcon('sparkle', 13)}
+            <span>2x Pet</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="section-label">
+        <span>Adopt &amp; Switch Companions</span>
+        <span>Zero-guilt pals</span>
+      </div>
+      <div class="pet-grid">${petCardsHtml}</div>
+
+      <div class="section-label">
+        <span>Pet Accessories (Tap 1 Try, Tap 2 Buy)</span>
+      </div>
+      <div class="closet-grid">${accCardsHtml}</div>
+    </div>
+  `;
+}
+
+function renderRewardsDrawer() {
+  ensureRewardsState(state);
+  const tab = state.ui.rewardsTab || 'coupons';
+  const trace = state.partnerTrace;
+  const unreadGiftOrNote = Boolean(trace.unread || (state.counterGift && (state.counterGift.stage || 0) < 2));
+  const activeVouchers = state.vouchers.filter((v) => !v.redeemed).length;
+
+  const tabs = [
+    { id: 'coupons',   label: 'Coupons',   icon: 'coupon',  badge: activeVouchers > 0 ? activeVouchers : 0 },
+    { id: 'gifts',     label: 'Gifts',     icon: 'giftWrap', badge: unreadGiftOrNote ? 1 : 0 },
+    { id: 'jukebox',   label: 'Jukebox',   icon: 'jukebox', badge: 0 },
+    { id: 'scrapbook', label: 'Scrapbook', icon: 'camera',  badge: state.scrapbook.length },
+  ];
+
+  let bodyHtml = '';
+
+  if (tab === 'coupons') {
+    bodyHtml = renderVoucherBoardSection(state, renderIcon);
+  } else if (tab === 'gifts') {
+    const traceTreat = COUNTER_TREATS.find((t) => t.id === trace.treatId) || COUNTER_TREATS[0];
+    const fromName = getPartnerDisplayName(state, trace.from);
+    const toName = state.activePov === 'you' ? (state.partnerName || 'Maya') : 'You';
+
+    const stickyNoteSection = `
+      <div class="sticky-note-card">
+        <span class="washi-tape washi-tape--rose" aria-hidden="true"></span>
+        <div class="sticky-note-card__head">
+          <div class="sticky-note-card__treat">${renderIcon(traceTreat.icon, 20)}</div>
+          <div>
+            <div class="sticky-note-card__from">From ${escapeHtml(fromName)} · ${escapeHtml(traceTreat.name)}</div>
+            <div class="sticky-note-card__time">${escapeHtml(trace.timestamp || 'On the counter')}</div>
+          </div>
+        </div>
+        <p class="sticky-note-card__body">&ldquo;${escapeHtml(trace.note)}&rdquo;</p>
+        ${trace.unread ? `
+          <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--rose" data-action="sip-and-smile">
+            ${renderIcon('heart', 14)}
+            <span>Sip &amp; Smile (+10 Coins)</span>
+          </button>
+        ` : `
+          <span class="sticky-note-card__enjoyed">
+            ${renderIcon('check', 12)}
+            <span>Sipped &amp; treasured</span>
+          </span>
+        `}
+      </div>
+
+      <div class="compose-box" style="margin-bottom:10px;">
+        <h3 class="compose-box__title">Tape a Counter Treat &amp; Sticky Note for ${escapeHtml(toName)}</h3>
+        <div class="treat-picker" role="radiogroup" aria-label="Choose a treat">
+          ${COUNTER_TREATS.map((t) => `
+            <button
+              type="button"
+              class="treat-chip ${state.ui.selectedTreatId === t.id ? 'is-active' : ''}"
+              data-action="select-treat"
+              data-treat-id="${t.id}"
+              aria-checked="${state.ui.selectedTreatId === t.id}"
+              role="radio"
+            >
+              ${renderIcon(t.icon, 18)}
+              <span>${escapeHtml(t.name.split(' ').slice(-1)[0])}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="preset-chips">
+          ${NOTE_PRESETS.map((preset) => `
+            <button type="button" class="preset-chip" data-action="apply-note-preset" data-preset="${escapeHtml(preset)}">${escapeHtml(preset)}</button>
+          `).join('')}
+        </div>
+        <form id="note-compose-form" class="compose-form">
+          <input
+            id="note-input"
+            class="compose-input"
+            type="text"
+            maxlength="48"
+            placeholder="Write a sweet sticky note..."
+            value="${escapeHtml(state.ui.draftNote)}"
+            aria-label="Counter sticky note message"
+          >
+          <button type="submit" class="cozy-btn cozy-btn--sm cozy-btn--butter">
+            ${renderIcon('notes', 14)}
+            <span>Tape</span>
+          </button>
+        </form>
+      </div>
+    `;
+
+    bodyHtml = `${stickyNoteSection}${renderGiftShopSection(state, renderIcon)}`;
+  } else if (tab === 'jukebox') {
+    bodyHtml = renderJukeboxSection(state, renderIcon);
+  } else {
+    const plushieShelfHtml = `
+      <div class="section-label" style="margin-top:0;">
+        <span>Claw Machine Plushie Shelf</span>
+        <span class="tabular">${state.ownedPlushies.length}/${CLAW_PLUSHIES.length} Collected</span>
+      </div>
+      <div class="plushie-shelf-row">
+        ${CLAW_PLUSHIES.map((plush) => {
+          const owned = state.ownedPlushies.includes(plush.id);
+          return `
+            <span class="plushie-pill ${owned ? '' : 'is-locked'}" title="${escapeHtml(plush.name)}">
+              ${owned && typeof renderPlushieShelfItemSVG === 'function'
+                ? `<span class="icon-wrap" style="width:20px;height:20px;">${renderPlushieShelfItemSVG(plush.id, { size: 20 })}</span>`
+                : `<span class="plushie-dot" style="background:${plush.primary};"></span>`}
+              <span>${escapeHtml(plush.name)}</span>
+            </span>
+          `;
+        }).join('')}
+      </div>
+    `;
+
+    const polaroidGridHtml = `
+      <div class="scrapbook-grid">
+        ${state.scrapbook.map((pol) => `
+          <button type="button" class="polaroid-card" data-action="open-polaroid" data-polaroid-id="${escapeHtml(pol.id)}">
+            <span class="washi-tape" aria-hidden="true"></span>
+            <span class="polaroid-card__frame">${renderPolaroidSVG(pol, state.avatars.you, state.avatars.her)}</span>
+            <span class="polaroid-card__caption">${escapeHtml(pol.caption || pol.title)}</span>
+            <span class="polaroid-card__date">${escapeHtml(pol.dateLabel || '')}</span>
+          </button>
+        `).join('')}
+      </div>
+    `;
+
+    bodyHtml = `${plushieShelfHtml}${polaroidGridHtml}`;
+  }
+
+  return `
+    <span class="washi-tape" aria-hidden="true"></span>
+    <div class="drawer-header">
+      <h2 class="drawer-title">
+        <span class="icon-wrap">${renderIcon('gift', 18)}</span>
+        <span>Rewards &amp; Surprises</span>
+      </h2>
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Rewards">
+        ${renderIcon('close', 15)}
+      </button>
+    </div>
+    <div class="drawer-subbar" role="tablist" aria-label="Rewards sections">
+      ${tabs.map((t) => `
+        <button
+          type="button"
+          class="filter-pill filter-pill--rewards ${tab === t.id ? 'is-active' : ''}"
+          data-action="set-rewards-tab"
+          data-tab="${t.id}"
+          role="tab"
+          aria-selected="${tab === t.id}"
+        >
+          ${renderIcon(t.icon, 13)}
+          <span>${escapeHtml(t.label)}</span>
+          ${t.badge ? `<span class="notes-tab-badge tabular">${t.badge}</span>` : ''}
+        </button>
+      `).join('')}
+    </div>
+    <div class="drawer-scroll">${bodyHtml}</div>
+  `;
+}
+
+function renderCoopDrawer() {
+  const partnerOnline = Boolean(state.ui.netStatus.partnerOnline);
+  const partnerName = state.partnerName || 'Maya';
+  const inviteUrl = buildPartnerInviteUrl(state.roomCode, state.activePov);
+
+  const chatItemsHtml = state.chatLog.map((m) => `
+    <div class="chat-msg chat-msg--${escapeHtml(m.kind === 'system' ? 'system' : m.from)}">
+      <div class="chat-msg__head">
+        <span>${escapeHtml(m.name)}</span>
+        <span>${escapeHtml(m.timeLabel || '')}</span>
+      </div>
+      <div class="chat-msg__body">${escapeHtml(m.text)}</div>
+    </div>
+  `).join('');
+
+  return `
+    <span class="washi-tape washi-tape--rose" aria-hidden="true"></span>
+    <div class="drawer-header">
+      <h2 class="drawer-title">
+        <span class="icon-wrap">${renderIcon('chat', 18)}</span>
+        <span>Live Co-Op &amp; Chat</span>
+      </h2>
+      <span class="pantry-strip">
+        <span class="presence-dot ${partnerOnline ? 'is-online' : state.botEnabled ? 'is-bot' : ''}"></span>
+        <span>${partnerOnline ? `${escapeHtml(partnerName)} Online` : state.botEnabled ? 'Bot Companion' : 'Solo'}</span>
+      </span>
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Co-Op">
+        ${renderIcon('close', 15)}
+      </button>
+    </div>
+
+    <div class="drawer-scroll">
+      <div class="rewards-stack">
+        <div class="coop-hub-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div style="font-family:var(--font-display); font-weight:700; font-size:13.5px;">Room Code: ${escapeHtml(state.roomCode)}</div>
+              <div style="font-size:11px; color:var(--ink-soft);">Tap floor or press WASD/Arrows to walk. Keys 1-8 emote!</div>
+            </div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--rose" data-action="invite-partner">
+                ${renderIcon('copy', 12)}
+                <span>Copy Invite</span>
+              </button>
+              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--matcha" data-action="open-split-tab">
+                ${renderIcon('users', 12)}
+                <span>Split Tab</span>
+              </button>
+            </div>
+          </div>
+          <div style="font-size:10.5px; color:var(--ink-muted); word-break:break-all; background:var(--cream-hi); padding:5px 8px; border-radius:9px; border:1.4px dashed rgba(74,53,42,0.3);">
+            ${escapeHtml(inviteUrl)}
+          </div>
+        </div>
+
+        <div class="coop-hub-card">
+          <div style="font-family:var(--font-display); font-weight:700; font-size:12.5px;">Couple Duets (Walk Close or Tap!)</div>
+          <div class="coop-actions-grid">
+            ${COOP_ACTIONS.map((act) => `
+              <button type="button" class="duet-pill" data-action="trigger-duet" data-duet-id="${act.id}">
+                ${renderIcon(act.icon, 14)}
+                <span>${escapeHtml(act.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="coop-hub-card">
+          <div style="font-family:var(--font-display); font-weight:700; font-size:12.5px;">Overhead Room Chat Log</div>
+          <div id="coop-chat-log" class="chat-log">${chatItemsHtml}</div>
+          <form id="drawer-chat-form" class="compose-form">
+            <input
+              id="drawer-chat-input"
+              class="compose-input"
+              type="text"
+              maxlength="96"
+              placeholder="Write a live speech bubble..."
+              value="${escapeHtml(state.ui.draftChat)}"
+              aria-label="Send live co-op chat message"
+            >
+            <button type="submit" class="cozy-btn cozy-btn--sm cozy-btn--terracotta">
+              ${renderIcon('send', 14)}
+              <span>Send</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDrawerSheet() {
+  const drawer = state.ui.activeDrawer;
+  if (!drawer || drawer === 'play') {
+    dom.drawerSheet.hidden = true;
+    return;
+  }
+
+  dom.drawerSheet.hidden = false;
+  if (drawer === 'decor') {
+    dom.drawerSheet.innerHTML = renderDecorDrawer();
+  } else if (drawer === 'closet') {
+    dom.drawerSheet.innerHTML = renderClosetDrawer();
+  } else if (drawer === 'pets') {
+    dom.drawerSheet.innerHTML = renderPetsDrawer();
+  } else if (drawer === 'rewards') {
+    dom.drawerSheet.innerHTML = renderRewardsDrawer();
+  } else if (drawer === 'coop') {
+    dom.drawerSheet.innerHTML = renderCoopDrawer();
+    const log = document.getElementById('coop-chat-log');
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+}
+
+/* ==========================================================================
+   Render: Cafe Specials Clipboard (6 Mini-Games + Live Co-Op Invites)
+   ========================================================================== */
+
+function renderPlayOverlay() {
+  if (state.ui.activeDrawer !== 'play') {
+    dom.playOverlay.hidden = true;
+    return;
+  }
+  dom.playOverlay.hidden = false;
+
+  const partnerName = state.partnerName || 'Maya';
+  const phase = state.ui.playPhase;
+
+  if (phase === 'menu') {
+    const cardsHtml = MINIGAME_ORDER.map((gameId) => {
+      const cat = getGameCatalogItem(gameId);
+      const det = MINIGAME_DETAILS[gameId];
+
+      return `
+        <article class="special-card special-card--${gameId}">
+          ${cat.tag ? `<span class="special-card__ribbon">${renderIcon('sparkle', 10)}<span>${escapeHtml(cat.tag)}</span></span>` : ''}
+          <div class="special-card__head">
+            <div class="special-card__badge">${renderIcon(cat.icon, 22)}</div>
+            <h3 class="special-card__name">${escapeHtml(cat.name)}</h3>
+          </div>
+          <p class="special-card__desc">${escapeHtml(cat.desc)}</p>
+          <div class="special-card__best tabular">
+            ${renderIcon('heart', 10)}
+            <span>${escapeHtml(getPartnerBestLabel(gameId, partnerName))}</span>
+          </div>
+          <div class="special-card__actions">
+            <button
+              type="button"
+              class="cozy-btn cozy-btn--xs cozy-btn--${det.btnTone} special-card__btn"
+              data-action="launch-game"
+              data-game-id="${gameId}"
+            >
+              ${renderIcon('play', 12)}
+              <span>Play</span>
+            </button>
+            <button
+              type="button"
+              class="cozy-btn cozy-btn--xs cozy-btn--rose special-card__btn"
+              data-action="invite-coop-game"
+              data-game-id="${gameId}"
+              title="Invite ${escapeHtml(partnerName)} to live 2-player co-op!"
+            >
+              ${renderIcon('users', 12)}
+              <span>Co-Op!</span>
+            </button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    dom.playOverlay.innerHTML = `
+      <div class="clipboard-board">
+        <span class="clipboard-clip" aria-hidden="true"></span>
+        <div class="clipboard-paper">
+          <div class="clipboard-head">
+            <h2 class="clipboard-title">Today&rsquo;s Cafe Specials</h2>
+            ${renderPantryStripHtml()}
+            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Play">
+              ${renderIcon('close', 15)}
+            </button>
+          </div>
+          <div class="specials-grid">${cardsHtml}</div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (phase === 'playing') {
+    const activeId = resolveGameId(state.ui.activeGameId);
+    const cat = getGameCatalogItem(activeId);
+    const det = MINIGAME_DETAILS[activeId];
+    const coopLive = Boolean(state.ui.activeGameCoop?.enabled);
+
+    dom.playOverlay.innerHTML = `
+      <div class="clipboard-board">
+        <span class="clipboard-clip" aria-hidden="true"></span>
+        <div class="clipboard-paper" style="padding: 8px; overflow: hidden;">
+          <div class="minigame-stage">
+            <div class="minigame-hud">
+              <div class="minigame-hud__info">
+                <span class="minigame-hud__title">
+                  <span>${escapeHtml(cat.name)}</span>
+                  ${coopLive ? `<span class="coop-live-badge">${renderIcon('heart', 11)}<span>Co-Op 2x</span></span>` : ''}
+                </span>
+                <span id="minigame-status" class="minigame-hud__status tabular">
+                  ${escapeHtml(det.defaultStatus)}
+                </span>
+              </div>
+              <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat" data-action="back-to-menu">
+                <span>Menu</span>
+              </button>
+            </div>
+            <div class="minigame-canvas-wrap">
+              <canvas id="minigame-canvas" class="minigame-canvas"></canvas>
+            </div>
+            <div class="minigame-footer">
+              <span id="minigame-hint" class="minigame-hud__status">
+                ${escapeHtml(det.defaultHint)}
+              </span>
+              <button
+                id="finish-early-btn"
+                type="button"
+                class="cozy-btn cozy-btn--sm cozy-btn--butter"
+                data-action="finish-game-early"
+                hidden
+              >
+                ${renderIcon('gift', 14)}
+                <span>Pack Basket</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (phase === 'reward' && state.ui.pendingReward) {
+    const r = state.ui.pendingReward;
+    const matPills = ['berries', 'yarn', 'oak']
+      .filter((k) => (r.materials[k] || 0) > 0)
+      .map((k) => `
+        <span class="gift-reward-pill gift-reward-pill--mat tabular">
+          ${renderIcon(MATERIAL_META[k].icon, 16)}
+          <span>+${r.materials[k]} ${escapeHtml(MATERIAL_META[k].label)}</span>
+        </span>
+      `).join('');
+
+    const crownPill = r.newlyUnlockedDurianCrown
+      ? `<span class="gift-reward-pill gift-reward-pill--crown">${renderIcon('durian', 16)}<span>King Durian Crown Unlocked!</span></span>`
+      : '';
+
+    const plushiePill = r.newPlushies?.length > 0
+      ? `<span class="gift-reward-pill gift-reward-pill--crown">${renderIcon('claw', 16)}<span>+${r.newPlushies.length} New Shelf Plushie!</span></span>`
+      : '';
+
+    const harmonyPill = r.coopHarmony
+      ? `<span class="gift-reward-pill gift-reward-pill--harmony">${renderIcon('heart', 16)}<span>Co-Op Harmony Bonus!</span></span>`
+      : '';
+
+    dom.playOverlay.innerHTML = `
+      <div class="clipboard-board">
+        <span class="clipboard-clip" aria-hidden="true"></span>
+        <div class="clipboard-paper">
+          <div class="gift-basket-card">
+            <div class="gift-basket-card__icon">${renderIcon(r.newlyUnlockedDurianCrown ? 'durian' : r.newPlushies?.length ? 'claw' : 'gift', 34)}</div>
+            <h2 class="gift-basket-card__title">${escapeHtml(r.headline)}</h2>
+            <p class="gift-basket-card__sub">${escapeHtml(r.summary)}</p>
+            <div class="gift-rewards">
+              <span class="gift-reward-pill gift-reward-pill--coins tabular">
+                ${renderIcon('coin', 16)}
+                <span>+${r.coins} Coins</span>
+              </span>
+              ${matPills}
+              ${harmonyPill}
+              ${crownPill}
+              ${plushiePill}
+            </div>
+            <div class="gift-basket-card__actions">
+              <button id="collect-basket-btn" type="button" class="cozy-btn cozy-btn--terracotta" data-action="collect-gift-basket">
+                ${renderIcon('sparkle', 16)}
+                <span>Collect Gift Basket!</span>
+              </button>
+              <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat" data-action="launch-game" data-game-id="${r.gameId}">
+                <span>Play Again</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+/* ==========================================================================
+   Render: Persistent 6-Tab Wooden Bottom Dock / Binder Tabs
+   ========================================================================== */
+
+function renderBottomDock() {
+  const active = state.ui.activeDrawer;
+  const unreadReward = Boolean(state.partnerTrace.unread || (state.counterGift && (state.counterGift.stage || 0) < 2));
+  const hasInvite = Boolean(state.ui.pendingInvite);
+
+  const keys = [
+    { id: 'play',    label: 'Play',    icon: 'play',   tone: 'terracotta', badge: hasInvite },
+    { id: 'decor',   label: 'Decor',   icon: 'decor',  tone: 'matcha' },
+    { id: 'closet',  label: 'Closet',  icon: 'closet', tone: 'blueberry' },
+    { id: 'pets',    label: 'Pets',    icon: 'paw',    tone: 'rose' },
+    { id: 'rewards', label: 'Rewards', icon: 'gift',   tone: 'butter', badge: unreadReward },
+    { id: 'coop',    label: 'Co-Op',   icon: 'chat',   tone: 'lavender' },
+  ];
+
+  dom.bottomDock.innerHTML = keys.map((k) => `
+    <button
+      type="button"
+      class="cozy-btn cozy-btn--${k.tone} dock-key ${active === k.id ? 'is-open' : ''}"
+      data-action="toggle-drawer"
+      data-drawer="${k.id}"
+      aria-pressed="${active === k.id}"
+    >
+      ${k.badge ? '<span class="wax-pip" aria-label="New notification"></span>' : ''}
+      <span class="icon-wrap">${renderIcon(k.icon, 20)}</span>
+      <span class="dock-key__label">${k.label}</span>
+    </button>
+  `).join('');
+}
+
+/* ==========================================================================
+   Render: Polaroid Celebration Modal & Full Render Pass
+   ========================================================================== */
+
+function renderCelebrationOverlay() {
+  const modal = state.ui.polaroidModal;
+  if (!modal || !modal.polaroid) {
+    dom.celebrationOverlay.hidden = true;
+    return;
+  }
+  dom.celebrationOverlay.hidden = false;
+  const pol = modal.polaroid;
+
+  dom.celebrationOverlay.innerHTML = `
+    <div class="polaroid-modal">
+      <span class="washi-tape washi-tape--rose" aria-hidden="true"></span>
+      <div class="polaroid-modal__eyebrow">
+        ${renderIcon(modal.isNewMilestone ? 'camera' : 'heart', 14)}
+        <span>${modal.isNewMilestone ? 'Keepsake Polaroid Snapped!' : 'Scrapbook Memory'}</span>
+      </div>
+      <div class="polaroid-modal__photo">
+        ${renderPolaroidSVG(pol, state.avatars.you, state.avatars.her)}
+      </div>
+      <h2 class="polaroid-modal__caption">${escapeHtml(pol.caption || pol.title)}</h2>
+      <p class="polaroid-modal__date">${escapeHtml(pol.title)} · ${escapeHtml(pol.dateLabel || 'Saved to Scrapbook')}</p>
+      <button type="button" class="cozy-btn cozy-btn--terracotta polaroid-modal__btn" data-action="close-polaroid">
+        ${renderIcon('heart', 16)}
+        <span>${modal.isNewMilestone ? 'Keep in Scrapbook' : 'Close Photo'}</span>
+      </button>
+    </div>
+  `;
+}
+
+function renderAll({ skipRoom = false, skipPlay = false, skipSocial = false } = {}) {
+  updateScreenAttributes();
+  renderStudioHeader();
+  renderTopAwning();
+  renderRoomSwitcher();
+  renderMutePlaque();
+  renderCoopInviteBanner();
+  if (!skipRoom) renderRoom();
+  if (!skipSocial) renderStageSocialBar();
+  renderJarPopover();
+  renderRoomUnlockPopover();
+  renderDrawerSheet();
+  if (!skipPlay && !isPlayingMinigameNow()) {
+    renderPlayOverlay();
+  }
+  renderBottomDock();
+  renderCelebrationOverlay();
+}
+
+/* ==========================================================================
+   Tactile Animations: Floating Hearts, Confetti & Bezier Coin Flight
+   ========================================================================== */
+
+function spawnAvatarHearts(who) {
+  const avatarNode = dom.dioramaStage.querySelector(`[data-avatar-actor="${who}"], [data-action="tap-avatar"][data-who="${who}"]`);
+  const cameraRect = dom.dioramaCamera.getBoundingClientRect();
+  let x = cameraRect.width * (who === 'you' ? 0.42 : 0.58);
+  let y = cameraRect.height * 0.52;
+
+  if (avatarNode) {
+    const r = avatarNode.getBoundingClientRect();
+    x = r.left - cameraRect.left + r.width / 2;
+    y = r.top - cameraRect.top + 8;
+  }
+
+  for (let i = 0; i < 3; i += 1) {
+    const heart = document.createElement('span');
+    heart.className = 'float-heart';
+    const drift = (i - 1) * 18 + (Math.random() * 10 - 5);
+    heart.style.left = `${x + (i - 1) * 12}px`;
+    heart.style.top = `${y}px`;
+    heart.style.setProperty('--drift', `${drift.toFixed(1)}px`);
+    heart.style.animationDelay = `${i * 95}ms`;
+    heart.innerHTML = renderIcon(i === 1 ? 'sparkle' : 'heart', i === 1 ? 15 : 17);
+    dom.floatingFx.appendChild(heart);
+    setTimeout(() => heart.remove(), 1250);
+  }
+}
+
+function triggerAvatarReaction(who, { expression = 'happy', speechText = '', anim = 'is-hopping', hearts = true, duration = 2000 } = {}) {
+  if (avatarReactionTimers[who]) clearTimeout(avatarReactionTimers[who]);
+  state.ui.avatarReactions[who] = { expression, speechText, anim };
+  if (speechText && coopCtrl?.showSpeechBubble) {
+    coopCtrl.showSpeechBubble(who, speechText, duration);
+  }
+  renderRoom();
+  if (hearts) spawnAvatarHearts(who);
+
+  avatarReactionTimers[who] = setTimeout(() => {
+    state.ui.avatarReactions[who] = { expression: 'idle', speechText: '', anim: '' };
+    renderRoom();
+  }, duration);
+}
+
+function spawnPetalConfetti(count = 26) {
+  const screenRect = dom.gameScreen.getBoundingClientRect();
+  const colors = ['#E47A56', '#E58195', '#F2C96B', '#8CB872', '#FFF9F0', '#9EBAE3'];
+
+  for (let i = 0; i < count; i += 1) {
+    const piece = document.createElement('span');
+    piece.className = 'petal-piece';
+    const startX = Math.random() * screenRect.width;
+    const tx = (Math.random() - 0.5) * 140;
+    const ty = screenRect.height + 40;
+    const rot = (Math.random() > 0.5 ? 1 : -1) * (200 + Math.random() * 260);
+    const dur = 1.45 + Math.random() * 0.95;
+    const color = colors[i % colors.length];
+    const size = 10 + Math.round(Math.random() * 6);
+
+    piece.style.left = `${startX.toFixed(1)}px`;
+    piece.style.setProperty('--tx', `${tx.toFixed(1)}px`);
+    piece.style.setProperty('--ty', `${ty.toFixed(1)}px`);
+    piece.style.setProperty('--rot', `${rot.toFixed(1)}deg`);
+    piece.style.setProperty('--fall-dur', `${dur.toFixed(2)}s`);
+    piece.style.animationDelay = `${(Math.random() * 0.36).toFixed(2)}s`;
+    piece.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 C12 3 14 7 12 12 C9 15 4 14 3 9 C2 5 5 2 8 1 Z" fill="${color}" stroke="#4A352A" stroke-width="1.3"/></svg>`;
+
+    dom.fxOverlay.appendChild(piece);
+    setTimeout(() => piece.remove(), (dur + 0.5) * 1000);
+  }
+}
+
+function launchBezierTokens({ fromEl, toSelector, iconName = 'coin', count = 6, onEachLand, onAllDone }) {
+  const screenRect = dom.gameScreen.getBoundingClientRect();
+  const targetEl = document.querySelector(toSelector);
+  if (!targetEl) {
+    onAllDone?.();
+    return;
+  }
+
+  const fromRect = fromEl
+    ? fromEl.getBoundingClientRect()
+    : { left: screenRect.left + screenRect.width / 2, top: screenRect.top + screenRect.height * 0.55, width: 0, height: 0 };
+  const toRect = targetEl.getBoundingClientRect();
+
+  const x0 = fromRect.left - screenRect.left + fromRect.width / 2;
+  const y0 = fromRect.top - screenRect.top + fromRect.height / 2;
+  const x2 = toRect.left - screenRect.left + toRect.width / 2;
+  const y2 = toRect.top - screenRect.top + toRect.height / 2;
+
+  let landed = 0;
+
+  for (let i = 0; i < count; i += 1) {
+    const token = document.createElement('span');
+    token.className = 'flying-token';
+    token.innerHTML = renderIcon(iconName, iconName === 'coin' ? 21 : 18);
+    dom.fxOverlay.appendChild(token);
+
+    const spread = (i - (count - 1) / 2) * 34;
+    const x1 = (x0 + x2) / 2 + spread + (Math.random() * 24 - 12);
+    const y1 = Math.min(y0, y2) - 55 - Math.random() * 45;
+    const delay = i * 70;
+    const duration = 540 + Math.random() * 140;
+    const startTime = performance.now() + delay;
+
+    const step = (now) => {
+      if (now < startTime) {
+        token.style.opacity = '0';
+        requestAnimationFrame(step);
+        return;
+      }
+      const rawT = Math.min(1, (now - startTime) / duration);
+      const t = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+      const omt = 1 - t;
+      const cx = omt * omt * x0 + 2 * omt * t * x1 + t * t * x2;
+      const cy = omt * omt * y0 + 2 * omt * t * y1 + t * t * y2;
+      const scale = 0.8 + Math.sin(t * Math.PI) * 0.42;
+      const rot = (i % 2 === 0 ? 1 : -1) * t * 180;
+
+      token.style.opacity = rawT > 0.9 ? String((1 - rawT) * 10) : '1';
+      token.style.transform = `translate(${(cx - 11).toFixed(1)}px, ${(cy - 11).toFixed(1)}px) scale(${scale.toFixed(2)}) rotate(${rot.toFixed(1)}deg)`;
+
+      if (rawT < 1) {
+        requestAnimationFrame(step);
+      } else {
+        token.remove();
+        sound.chime(i);
+        bumpElement(toSelector);
+        onEachLand?.(i);
+        landed += 1;
+        if (landed === count) {
+          onAllDone?.();
+        }
+      }
+    };
+    requestAnimationFrame(step);
+  }
+}
+
+/* ==========================================================================
+   6 Mini-Games Launch, Live Co-Op Bridge & Gift Basket Pipeline
+   ========================================================================== */
+
+function normalizeMinigameReward(gameId, raw, { newlyUnlockedDurianCrown = false, newPlushies = [], coopHarmony = false } = {}) {
+  const id = resolveGameId(gameId);
+  const det = MINIGAME_DETAILS[id];
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const baseCoins = Math.max(12, Math.round(Number(r.coins ?? r.honeyCoins ?? 26)));
+  const coins = coopHarmony && !r.harmonyBonus ? Math.round(baseCoins * 1.4) : baseCoins;
+  const nestedMats = r.materials && typeof r.materials === 'object' ? r.materials : {};
+  const materials = {
+    berries: Math.max(0, Math.round(Number(nestedMats.berries ?? r.berries ?? 0))),
+    yarn:    Math.max(0, Math.round(Number(nestedMats.yarn    ?? r.yarn    ?? 0))),
+    oak:     Math.max(0, Math.round(Number(nestedMats.oak     ?? r.oak     ?? 0))),
+  };
+  const score = Math.round(Number(r.score ?? r.stack ?? r.count ?? coins));
+  const partnerName = state.partnerName || 'Maya';
+
+  let beatPartner = Boolean(r.beatPartner);
+  if (id === 'durian') {
+    if (score > state.minigames.durianYourScore) state.minigames.durianYourScore = score;
+    const fruitLabel = String(r.highestFruit || r.bestFruit || '').trim().slice(0, 24);
+    if (fruitLabel) state.minigames.durianYourBest = fruitLabel;
+    if (score > state.minigames.durianHerScore) beatPartner = true;
+  } else if (id === 'tiles') {
+    const tilesVal = Math.round(Number(r.tilesCleared ?? r.cleared ?? r.matches ?? score));
+    if (tilesVal > state.minigames.tilesYourBest) state.minigames.tilesYourBest = tilesVal;
+    if (tilesVal > state.minigames.tilesHerBest) beatPartner = true;
+  } else if (id === 'pantry') {
+    const pantryVal = Math.round(Number(r.boxesWrapped ?? r.shelvesCleared ?? r.boxes ?? score));
+    if (pantryVal > state.minigames.pantryYourBest) state.minigames.pantryYourBest = pantryVal;
+    if (pantryVal > state.minigames.pantryHerBest) beatPartner = true;
+  } else if (id === 'teaMerge') {
+    if (score > state.minigames.teaMergeYourScore) state.minigames.teaMergeYourScore = score;
+    const treatLabel = String(r.highestTreat || '').trim().slice(0, 24);
+    if (treatLabel) state.minigames.teaMergeYourBest = treatLabel;
+    if (score > state.minigames.teaMergeHerScore) beatPartner = true;
+  } else if (id === 'plushieClaw') {
+    const wonCount = Array.isArray(r.plushiesWon) ? r.plushiesWon.length : 0;
+    if (wonCount > state.minigames.plushieClawYourBest) state.minigames.plushieClawYourBest = wonCount;
+    if (wonCount > state.minigames.plushieClawHerBest) beatPartner = true;
+  } else {
+    if (score > state.minigames.pancakeYourBest) state.minigames.pancakeYourBest = score;
+    if (score > state.minigames.pancakeHerBest) beatPartner = true;
+  }
+
+  const headline = r.title || r.headline || det.defaultHeadline;
+  const summary = r.summary || (beatPartner
+    ? `New record! You topped ${partnerName}'s best!`
+    : det.defaultSummary);
+
+  return {
+    gameId: id,
+    coins,
+    materials,
+    score,
+    beatPartner,
+    headline,
+    summary,
+    newlyUnlockedDurianCrown,
+    newPlushies,
+    coopHarmony,
+  };
+}
+
+function launchMinigame(gameId, coopMeta = null) {
+  const id = resolveGameId(gameId);
+  destroyActiveGame();
+
+  state.ui.jarPopoverOpen = false;
+  state.ui.roomUnlockModal = null;
+  state.ui.pendingInvite = null;
+  state.ui.waitingInvite = null;
+  state.ui.preview = null;
+  state.ui.activeDrawer = 'play';
+  state.ui.playPhase = 'playing';
+  state.ui.activeGameId = id;
+  state.ui.activeGameCoop = coopMeta?.enabled ? { ...coopMeta } : null;
+  state.ui.pendingReward = null;
+
+  renderAll({ skipPlay: true });
+  renderPlayOverlay();
+
+  const canvas = document.getElementById('minigame-canvas');
+  if (!canvas) return;
+
+  const partnerName = state.partnerName || 'Maya';
+  const effectivePet = getEffectivePetState(state);
+  const herBestByGame = {
+    durian: state.minigames.durianHerScore,
+    tiles: state.minigames.tilesHerBest,
+    pantry: state.minigames.pantryHerBest,
+    teaMerge: state.minigames.teaMergeHerScore,
+    plushieClaw: state.minigames.plushieClawHerBest,
+    pancake: state.minigames.pancakeHerBest,
+  };
+
+  let coopOption = null;
+  if (coopMeta?.enabled && net) {
+    const sessionId = coopMeta.sessionId || `gs_${coopMeta.seed || Date.now()}`;
+    coopOption = {
+      enabled: true,
+      role: coopMeta.role === 'guest' ? 'guest' : 'host',
+      myWho: state.activePov,
+      partnerName,
+      seed: coopMeta.seed || Date.now(),
+      send(pkt) {
+        if (!pkt || !net) return;
+        net.sendGameSync({ ...pkt, gameId: id, sessionId });
+      },
+      onEvent(handler) {
+        if (typeof handler !== 'function' || !net) return () => {};
+        const unsub = net.on('game_sync', (msg) => {
+          const inner = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;
+          if (!inner) return;
+          if (inner.gameId && inner.gameId !== id) return;
+          handler(inner);
+        });
+        activeGameNetUnsub = unsub;
+        return unsub;
+      },
+    };
+  }
+
+  const callbacks = {
+    sound,
+    herBest: herBestByGame[id],
+    herBestFruit: state.minigames.durianHerBest,
+    partnerName,
+    petName: effectivePet.name,
+    ownedPlushies: state.ownedPlushies,
+    coop: coopOption,
+    onProgress(info) {
+      if (!info || typeof info !== 'object') return;
+      const statusEl = document.getElementById('minigame-status');
+      const hintEl = document.getElementById('minigame-hint');
+      const finishBtn = document.getElementById('finish-early-btn');
+      if (statusEl) {
+        if (typeof info.statusText === 'string') {
+          statusEl.textContent = info.statusText;
+        } else if (typeof info.text === 'string') {
+          statusEl.textContent = info.text;
+        } else if (id === 'pancake' && info.count !== undefined) {
+          statusEl.textContent = `Stack: ${info.count}/${info.total || 8} · Fluffy: ${info.fluffyCount || 0}`;
+        } else if (id === 'durian' && info.score !== undefined) {
+          statusEl.textContent = info.highestFruit
+            ? `Score: ${info.score} · Top: ${info.highestFruit}`
+            : `Score: ${info.score}`;
+        } else if (id === 'tiles' && info.cleared !== undefined) {
+          statusEl.textContent = `Cleared: ${info.cleared}/${info.total || 36} tiles`;
+        } else if (id === 'pantry' && (info.boxesWrapped !== undefined || info.shelvesCleared !== undefined)) {
+          const boxes = info.boxesWrapped ?? info.shelvesCleared;
+          statusEl.textContent = `Gift Boxes: ${boxes}/${info.total || 6}`;
+        } else if (info.score !== undefined) {
+          statusEl.textContent = `Score: ${info.score}`;
+        }
+      }
+      if (hintEl && (typeof info.hintText === 'string' || typeof info.hint === 'string')) {
+        hintEl.textContent = info.hintText || info.hint;
+      }
+      if (finishBtn) {
+        finishBtn.hidden = !info.canCollectEarly;
+      }
+    },
+    onComplete(rawReward) {
+      const wasCoop = Boolean(state.ui.activeGameCoop?.enabled);
+      destroyActiveGame();
+      sound.celebrate();
+
+      let newlyUnlockedDurianCrown = false;
+      if (rawReward?.unlockedDurianCrown && !state.ownedCloset.includes('hat_durian_crown')) {
+        state.ownedCloset.push('hat_durian_crown');
+        newlyUnlockedDurianCrown = true;
+      }
+
+      const newPlushies = [];
+      const wonList = [
+        ...(Array.isArray(rawReward?.newPlushieIds) ? rawReward.newPlushieIds : []),
+        ...(Array.isArray(rawReward?.plushiesWon) ? rawReward.plushiesWon : []),
+        ...(rawReward?.plushieWonId ? [rawReward.plushieWonId] : []),
+      ];
+      for (const pid of wonList) {
+        if (CLAW_PLUSHIES.some((p) => p.id === pid) && !state.ownedPlushies.includes(pid)) {
+          state.ownedPlushies.push(pid);
+          newPlushies.push(pid);
+        }
+      }
+
+      state.ui.pendingReward = normalizeMinigameReward(id, rawReward, {
+        newlyUnlockedDurianCrown,
+        newPlushies,
+        coopHarmony: wasCoop,
+      });
+      state.ui.playPhase = 'reward';
+      persist({ sync: true });
+      renderPlayOverlay();
+
+      if (newlyUnlockedDurianCrown) {
+        spawnPetalConfetti(22);
+        showToast('King Durian merged! Unlocked King Durian Crown in Closet!', {
+          icon: 'durian',
+          tone: 'butter',
+          duration: 3600,
+        });
+      } else if (newPlushies.length > 0) {
+        spawnPetalConfetti(18);
+        showToast('New plushie placed onto your Nook Shelf!', {
+          icon: 'claw',
+          tone: 'lavender',
+          duration: 3000,
+        });
+      }
+    },
+  };
+
+  const starters = {
+    durian: startDurianGame,
+    tiles: startTileMatchGame,
+    pantry: startPantrySortGame,
+    teaMerge: startTeaMergeGame,
+    plushieClaw: startPlushieClawGame,
+    pancake: startPancakeGame,
+  };
+
+  try {
+    activeGameHandle = starters[id](canvas, callbacks);
+  } catch (err) {
+    console.error('Mini-game launch error:', err);
+    showToast('Warming up the cafe counter, try again!', { icon: getGameCatalogItem(id).icon });
+    state.ui.playPhase = 'menu';
+    renderPlayOverlay();
+  }
+}
+
+function collectGiftBasket(sourceBtn) {
+  const reward = state.ui.pendingReward;
+  if (!reward) return;
+
+  state.ui.pendingReward = null;
+  if (sourceBtn) sourceBtn.disabled = true;
+
+  const coinSteps = Math.min(7, Math.max(4, Math.round(reward.coins / 8)));
+  const coinChunk = Math.floor(reward.coins / coinSteps);
+  const coinRemainder = reward.coins - coinChunk * coinSteps;
+
+  state.materials.berries += reward.materials.berries || 0;
+  state.materials.yarn += reward.materials.yarn || 0;
+  state.materials.oak += reward.materials.oak || 0;
+
+  launchBezierTokens({
+    fromEl: sourceBtn,
+    toSelector: '#coin-pill',
+    iconName: 'coin',
+    count: coinSteps,
+    onEachLand(idx) {
+      state.coins += coinChunk + (idx === coinSteps - 1 ? coinRemainder : 0);
+      const countEl = document.getElementById('coin-count');
+      if (countEl) countEl.textContent = String(state.coins);
+    },
+    onAllDone() {
+      persist({ sync: true });
+      state.ui.playPhase = 'menu';
+      state.ui.activeGameId = null;
+      renderAll();
+      showToast(`Collected +${reward.coins} Honey Coins!`, { icon: 'gift', tone: 'butter' });
+    },
+  });
+
+  launchBezierTokens({
+    fromEl: sourceBtn,
+    toSelector: '#dream-jar-ribbon',
+    iconName: 'sparkle',
+    count: 3,
+  });
+}
+
+/* ==========================================================================
+   Dream Jar & Milestone Polaroid Celebrations
+   ========================================================================== */
+
+function flashSpotUpgradeSparkles(spotId) {
+  if (upgradeSparkleTimer) clearTimeout(upgradeSparkleTimer);
+  state.ui.justUpgradedSpot = spotId;
+  upgradeSparkleTimer = setTimeout(() => {
+    state.ui.justUpgradedSpot = null;
+    renderRoom();
+  }, 2200);
+}
+
+function celebrateMilestoneUpgrade(result, { toastText = '' } = {}) {
+  if (!result) return;
+  const { spot, tierCfg, polaroid } = result;
+  destroyActiveGame();
+  persist({ sync: true });
+  state.ui.jarPopoverOpen = false;
+  state.ui.roomUnlockModal = null;
+  state.ui.playPhase = 'menu';
+  state.ui.activeGameId = null;
+  state.ui.preview = null;
+  if (!isSplitStageView(document.documentElement.dataset.view)) {
+    state.ui.activeDrawer = null;
+  }
+  flashSpotUpgradeSparkles(spot.id);
+
+  renderAll();
+  triggerCameraFlash();
+  sound.shutter();
+  setTimeout(() => sound.celebrate(), 140);
+  spawnPetalConfetti(28);
+
+  triggerAvatarReaction('you', { expression: 'happy', speechText: 'We built it!', anim: 'is-hopping', duration: 2400 });
+  triggerAvatarReaction('her', { expression: 'blush', speechText: 'So dreamy!', anim: 'is-hopping', duration: 2400 });
+
+  setTimeout(() => {
+    state.ui.polaroidModal = { polaroid, isNewMilestone: true };
+    renderCelebrationOverlay();
+  }, 420);
+
+  showToast(toastText || `Built ${tierCfg.name} together!`, { icon: 'sparkle', tone: 'matcha', duration: 3000 });
+}
+
+function handleTossDreamJar(triggerEl) {
+  const jar = getDreamJarStatus(state);
+  if (jar.isAllMaxed) return;
+
+  if (jar.isReadyToBuild) {
+    handleClaimDreamJar();
+    return;
+  }
+
+  let didAnything = false;
+  const who = state.activePov;
+  const step = ECONOMY_CONFIG.dreamJarChipStep || 25;
+
+  if (jar.coinsRemaining > 0 && state.coins > 0) {
+    const amount = Math.min(step, jar.coinsRemaining, state.coins);
+    state.coins -= amount;
+    if (who === 'her') state.dreamJar.herCoins += amount;
+    else state.dreamJar.youCoins += amount;
+    didAnything = true;
+  }
+
+  for (const m of jar.materials) {
+    if (!m.satisfiedInJar && m.inPantry > 0) {
+      const move = Math.min(m.remainingNeeded, m.inPantry);
+      state.materials[m.key] -= move;
+      state.dreamJar.materialsAdded[m.key] = (state.dreamJar.materialsAdded[m.key] || 0) + move;
+      didAnything = true;
+    }
+  }
+
+  if (!didAnything) return;
+
+  persist({ sync: true });
+  sound.chime(2);
+  bumpElement('#dream-jar-ribbon');
+  launchBezierTokens({
+    fromEl: triggerEl,
+    toSelector: '#dream-jar-ribbon',
+    iconName: 'coin',
+    count: 3,
+  });
+
+  const updated = getDreamJarStatus(state);
+  if (updated.isReadyToBuild) {
+    renderAll();
+    setTimeout(() => handleClaimDreamJar(), 380);
+  } else {
+    renderAll();
+    showToast('Tossed into our Dream Jar!', { icon: 'jar', tone: 'butter' });
+  }
+}
+
+function handleClaimDreamJar() {
+  const jar = getDreamJarStatus(state);
+  if (jar.isAllMaxed || !jar.isReadyToBuild) return;
+
+  if (jar.kind === 'room') {
+    const res = unlockRoomNow(state, jar.room.id, { free: true });
+    if (res) {
+      coopCtrl?.setRoom?.(jar.room.id);
+      celebrateMilestoneUpgrade(res, { toastText: `Unlocked ${jar.room.name} together!` });
+    }
+    return;
+  }
+
+  for (const m of jar.materials) {
+    if (!m.satisfiedInJar) {
+      const pull = Math.min(m.remainingNeeded, state.materials[m.key]);
+      state.materials[m.key] -= pull;
+      state.dreamJar.materialsAdded[m.key] = (state.dreamJar.materialsAdded[m.key] || 0) + pull;
+    }
+  }
+
+  const result = applySpotUpgrade(state, jar.spot.id, jar.targetTier, {
+    free: true,
+    captionPrefix: `${jar.tierCfg.sceneTitle} together`,
+  });
+  celebrateMilestoneUpgrade(result);
+}
+
+/* ==========================================================================
+   4 Heartwarming Partner Visit Demo Scenarios
+   ========================================================================== */
+
+function runSimulateHerVisit(btnEl) {
+  const partnerName = state.partnerName || 'Maya';
+  const scenario = state.demoScenarioIndex % 4;
+  state.demoScenarioIndex = (state.demoScenarioIndex + 1) % 4;
+
+  if (state.ui.activeDrawer === 'play') {
+    destroyActiveGame();
+    state.ui.playPhase = 'menu';
+    state.ui.activeGameId = null;
+    if (!isSplitStageView(document.documentElement.dataset.view)) {
+      state.ui.activeDrawer = null;
+    }
+  }
+  state.ui.mobileStudioOpen = false;
+  state.ui.jarPopoverOpen = false;
+
+  if (scenario === 0) {
+    const jar = getDreamJarStatus(state);
+    if (!jar.isAllMaxed) {
+      const addCoins = Math.min(30, Math.max(0, jar.coinsRemaining));
+      state.dreamJar.herCoins += addCoins;
+      const neededMat = jar.materials.find((m) => !m.satisfiedInJar);
+      if (neededMat) {
+        state.dreamJar.materialsAdded[neededMat.key] = (state.dreamJar.materialsAdded[neededMat.key] || 0) + 1;
+      } else {
+        state.materials.yarn += 1;
+      }
+    } else {
+      state.coins += 30;
+    }
+
+    state.partnerTrace = {
+      from: 'her',
+      treatId: 'warm_matcha',
+      note: 'Chipped into our Dream Jar! Made you matcha',
+      timestamp: 'Just now',
+      unread: true,
+    };
+
+    persist({ sync: true });
+    renderAll();
+    sound.bell();
+    launchBezierTokens({ fromEl: btnEl, toSelector: '#dream-jar-ribbon', iconName: 'heart', count: 4 });
+    triggerAvatarReaction('her', { expression: 'blush', speechText: 'Left you warm matcha!', anim: 'is-hopping', duration: 2400 });
+    showToast(`${partnerName} added +30 to Dream Jar & left Warm Matcha!`, { icon: 'matcha', tone: 'rose', duration: 3200 });
+    return;
+  }
+
+  if (scenario === 1) {
+    if (!state.ownedCloset.includes('hat_frog_beret')) state.ownedCloset.push('hat_frog_beret');
+    state.avatars.you.hat = 'hat_frog_beret';
+    state.avatars.her.hat = 'hat_frog_beret';
+    state.ui.preview = null;
+
+    persist({ sync: true });
+    renderAll();
+    sound.celebrate();
+    triggerAvatarReaction('you', { expression: 'happy', speechText: 'Matching frog hats!', anim: 'is-twirling', duration: 2400 });
+    triggerAvatarReaction('her', { expression: 'happy', speechText: 'Ribbit twins!', anim: 'is-twirling', duration: 2400 });
+    showToast(`${partnerName} gifted matching Happy Frog Berets!`, { icon: 'twins', tone: 'matcha', duration: 3200 });
+    return;
+  }
+
+  if (scenario === 2) {
+    const activeSpots = getActiveRoomSpots(state);
+    const pinnedId = state.dreamJar.spotId;
+    let targetSpot = activeSpots.find((s) => s.id !== pinnedId && state.spots[s.id].unlockedTier === 0)
+      || activeSpots.find((s) => s.id !== pinnedId && state.spots[s.id].unlockedTier < 3)
+      || activeSpots.find((s) => state.spots[s.id].unlockedTier < 3);
+
+    if (targetSpot) {
+      const nextTier = state.spots[targetSpot.id].unlockedTier + 1;
+      const result = applySpotUpgrade(state, targetSpot.id, nextTier, {
+        free: true,
+        captionPrefix: `${partnerName}'s surprise: ${getSpotTierConfig(targetSpot.id, nextTier).sceneTitle}`,
+      });
+      persist({ sync: true });
+      flashSpotUpgradeSparkles(targetSpot.id);
+      renderAll();
+      sound.bell();
+      setTimeout(() => sound.chime(4), 160);
+      spawnPetalConfetti(14);
+      triggerAvatarReaction('her', { expression: 'happy', speechText: 'Surprise upgrade!', anim: 'is-hopping', duration: 2400 });
+      triggerAvatarReaction('you', { expression: 'blush', speechText: 'I love it here!', anim: 'is-hopping', duration: 2400 });
+      showToast(`${partnerName} upgraded ${result.tierCfg.name}!`, { icon: 'decor', tone: 'matcha', duration: 3200 });
+    } else {
+      state.coins += 50;
+      persist({ sync: true });
+      renderAll();
+      sound.chime(3);
+      showToast(`${partnerName} tidied our cozy nook (+50 Coins)!`, { icon: 'sparkle', tone: 'rose' });
+    }
+    return;
+  }
+
+  const jar = getDreamJarStatus(state);
+  if (!jar.isAllMaxed) {
+    state.dreamJar.herCoins += jar.coinsRemaining;
+    for (const m of jar.materials) {
+      state.dreamJar.materialsAdded[m.key] = m.needed;
+    }
+    if (jar.kind === 'room') {
+      const res = unlockRoomNow(state, jar.room.id, { free: true });
+      if (res) {
+        coopCtrl?.setRoom?.(jar.room.id);
+        celebrateMilestoneUpgrade(res, { toastText: `${partnerName} finished the Dream Jar & unlocked ${jar.room.name}!` });
+      }
+    } else {
+      const result = applySpotUpgrade(state, jar.spot.id, jar.targetTier, {
+        free: true,
+        captionPrefix: `Finished our ${jar.tierCfg.name}!`,
+      });
+      celebrateMilestoneUpgrade(result, { toastText: `${partnerName} finished the Dream Jar! Keepsake Polaroid snapped!` });
+    }
+  } else {
+    const pol = {
+      id: `pol_golden_${Date.now()}`,
+      roomId: state.activeRoomId,
+      spotId: state.activeSceneSpotId,
+      tier: state.spots[state.activeSceneSpotId]?.activeTier || 0,
+      title: 'Cozy Home Together',
+      caption: 'Every corner glowing with warmth',
+      dateLabel: `Memory #${state.scrapbook.length + 1}`,
+      lighting: state.lighting,
+    };
+    state.scrapbook.unshift(pol);
+    persist({ sync: true });
+    triggerCameraFlash();
+    sound.shutter();
+    setTimeout(() => sound.celebrate(), 120);
+    spawnPetalConfetti(26);
+    state.ui.polaroidModal = { polaroid: pol, isNewMilestone: true };
+    renderAll();
+  }
+}
+
+/* ==========================================================================
+   Drawer Navigation & Action Dispatcher
+   ========================================================================== */
+
+function openDrawer(drawerId) {
+  if (state.ui.activeDrawer === 'play' && drawerId !== 'play') {
+    destroyActiveGame();
+    state.ui.playPhase = 'menu';
+    state.ui.activeGameId = null;
+  }
+  state.ui.jarPopoverOpen = false;
+  state.ui.roomUnlockModal = null;
+  state.ui.preview = null;
+  state.ui.activeDrawer = drawerId;
+  if (drawerId === 'closet') {
+    state.ui.closetWho = state.activePov;
+  }
+  renderAll();
+}
+
+function closeDrawer() {
+  if (state.ui.activeDrawer === 'play') {
+    destroyActiveGame();
+    state.ui.playPhase = 'menu';
+    state.ui.activeGameId = null;
+  }
+  const split = isSplitStageView(document.documentElement.dataset.view);
+  state.ui.activeDrawer = split ? 'decor' : null;
+  state.ui.preview = null;
+  renderAll();
+}
+
+async function handleAction(action, target) {
+  switch (action) {
+    /* --- Top Studio Bar: Pairing, Format, Bot & Demo --- */
+    case 'toggle-mobile-studio': {
+      sound.woodClick();
+      state.ui.mobileStudioOpen = !state.ui.mobileStudioOpen;
+      renderStudioHeader();
+      break;
+    }
+
+    case 'edit-room-code': {
+      sound.woodClick();
+      state.ui.roomCodeEditing = true;
+      renderStudioHeader();
+      const inp = document.getElementById('room-code-input');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+      break;
+    }
+
+    case 'cancel-room-code': {
+      sound.woodClick();
+      state.ui.roomCodeEditing = false;
+      renderStudioHeader();
+      break;
+    }
+
+    case 'invite-partner': {
+      sound.bell();
+      if (net) {
+        const res = await net.invitePartner();
+        if (res?.ok) {
+          showToast(
+            res.method === 'share'
+              ? 'Partner invite sheet opened!'
+              : `Copied partner invite link for Room ${state.roomCode}!`,
+            { icon: 'link', tone: 'rose', duration: 2800 },
+          );
+        } else {
+          showToast(`Share Room Code ${state.roomCode} with your partner!`, { icon: 'link', duration: 2800 });
+        }
+      }
+      break;
+    }
+
+    case 'open-split-tab': {
+      sound.pop();
+      if (net) {
+        const opened = net.openSplitPartnerTab();
+        if (opened) {
+          showToast('Opened Partner Tab! Walk, chat & play Co-Op live!', { icon: 'users', tone: 'matcha', duration: 3000 });
+        } else {
+          showToast('Allow popups or copy the Invite link into a second tab!', { icon: 'users', tone: 'butter', duration: 3000 });
+        }
+      }
+      break;
+    }
+
+    case 'toggle-bot': {
+      sound.woodClick();
+      state.botEnabled = !state.botEnabled;
+      state.partnerBotEnabled = state.botEnabled;
+      coopCtrl?.setPartnerBotEnabled?.(state.botEnabled);
+      persist();
+      renderStudioHeader();
+      if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+      showToast(state.botEnabled ? 'Partner Companion Bot On!' : 'Partner Companion Bot Off', { icon: 'heart', duration: 1800 });
+      break;
+    }
+
+    case 'set-format': {
+      const next = target.dataset.formatOpt;
+      if (!FORMAT_MODES.includes(next)) break;
+      sound.woodClick();
+      state.formatPref = next;
+      persist();
+      applyResponsiveFormat({ fromUserSwitch: true });
+      break;
+    }
+
+    case 'simulate-visit': {
+      runSimulateHerVisit(target);
+      break;
+    }
+
+    case 'set-pov': {
+      const pov = target.dataset.pov === 'her' ? 'her' : 'you';
+      if (state.activePov === pov) break;
+      sound.woodClick();
+      state.activePov = pov;
+      state.ui.closetWho = pov;
+      persist();
+      renderAll();
+      showToast(`Viewing as ${getPartnerDisplayName(state, pov)}`, {
+        icon: 'heart',
+        tone: pov === 'her' ? 'rose' : 'default',
+        duration: 1800,
+      });
+      break;
+    }
+
+    case 'add-demo-coins': {
+      state.coins += 100;
+      persist({ sync: true });
+      renderTopAwning();
+      if (state.ui.jarPopoverOpen) renderJarPopover();
+      if (state.ui.roomUnlockModal) renderRoomUnlockPopover();
+      if (state.ui.activeDrawer && state.ui.activeDrawer !== 'play') renderDrawerSheet();
+      sound.chime(4);
+      bumpElement('#coin-pill');
+      showToast('+100 Honey Coins added!', { icon: 'coin', tone: 'butter', duration: 1700 });
+      break;
+    }
+
+    case 'reset-demo': {
+      destroyActiveGame();
+      clearSavedState();
+      const keepCode = state.roomCode || generateRoomCode();
+      state = createDefaultState();
+      state.roomCode = keepCode;
+      ensureRewardsState(state);
+      sound.setJukeboxTrack?.('track_none');
+      sound.paper();
+      applyResponsiveFormat({ fromUserSwitch: false });
+      renderAll();
+      showToast('Fresh Day 1 at Honeycrumb Nook!', { icon: 'sparkle', duration: 2000 });
+      break;
+    }
+
+    /* --- Connected Room Switcher --- */
+    case 'tap-room-tab': {
+      const roomId = target.dataset.roomId;
+      if (!roomId) break;
+      if (isRoomUnlocked(state, roomId)) {
+        if (state.activeRoomId === roomId) break;
+        sound.paper();
+        state.activeRoomId = roomId;
+        state.activeSceneSpotId = getRoomConfig(roomId).defaultSceneSpotId;
+        state.ui.decorFilter = 'all';
+        state.ui.preview = null;
+        state.ui.roomUnlockModal = null;
+        coopCtrl?.setRoom?.(roomId);
+        persist({ sync: true });
+        renderAll();
+        showToast(`Entered ${getRoomConfig(roomId).name}`, { icon: getRoomConfig(roomId).icon, tone: 'matcha', duration: 1900 });
+      } else {
+        sound.woodClick();
+        state.ui.jarPopoverOpen = false;
+        state.ui.roomUnlockModal = state.ui.roomUnlockModal === roomId ? null : roomId;
+        renderJarPopover();
+        renderRoomUnlockPopover();
+      }
+      break;
+    }
+
+    case 'close-room-unlock': {
+      sound.woodClick();
+      state.ui.roomUnlockModal = null;
+      renderRoomUnlockPopover();
+      break;
+    }
+
+    case 'confirm-unlock-room': {
+      const roomId = target.dataset.roomId;
+      const result = unlockRoomNow(state, roomId);
+      if (!result) {
+        sound.woodClick();
+        showToast('Not enough Honey Coins yet, pin it to Dream Jar!', { icon: 'jar', tone: 'butter' });
+        break;
+      }
+      coopCtrl?.setRoom?.(roomId);
+      celebrateMilestoneUpgrade(result, { toastText: `Welcome to ${result.room.name}!` });
+      break;
+    }
+
+    case 'pin-room-dream-jar': {
+      const roomId = target.dataset.roomId;
+      if (!roomId) break;
+      sound.bell();
+      pinRoomToDreamJar(state, roomId);
+      state.ui.roomUnlockModal = null;
+      persist({ sync: true });
+      renderAll();
+      bumpElement('#dream-jar-ribbon');
+      showToast(`Pinned ${getRoomConfig(roomId).name} to Dream Jar!`, { icon: 'pin', tone: 'rose' });
+      break;
+    }
+
+    /* --- Top Awning, Lighting & Sound --- */
+    case 'cycle-lighting': {
+      sound.woodClick();
+      const idx = LIGHTING_CYCLE.indexOf(state.lighting);
+      state.lighting = LIGHTING_CYCLE[(idx + 1) % LIGHTING_CYCLE.length];
+      persist({ sync: true });
+      renderAll();
+      const names = { day: 'Morning Sunlight', golden: 'Golden Hour', dusk: 'Cozy Lantern Dusk' };
+      showToast(names[state.lighting], {
+        icon: state.lighting === 'day' ? 'sun' : state.lighting === 'golden' ? 'sunset' : 'moon',
+        duration: 1600,
+      });
+      break;
+    }
+
+    case 'toggle-mute': {
+      const muted = sound.toggleMute();
+      if (!muted) sound.woodClick();
+      renderMutePlaque();
+      break;
+    }
+
+    case 'toggle-jar-popover': {
+      sound.paper();
+      state.ui.roomUnlockModal = null;
+      state.ui.jarPopoverOpen = !state.ui.jarPopoverOpen;
+      renderTopAwning();
+      renderJarPopover();
+      renderRoomUnlockPopover();
+      break;
+    }
+
+    case 'close-jar-popover': {
+      sound.woodClick();
+      state.ui.jarPopoverOpen = false;
+      renderTopAwning();
+      renderJarPopover();
+      break;
+    }
+
+    case 'toss-dream-jar': {
+      handleTossDreamJar(target);
+      break;
+    }
+
+    case 'claim-dream-jar': {
+      handleClaimDreamJar();
+      break;
+    }
+
+    case 'change-jar-goal': {
+      sound.paper();
+      state.ui.jarPopoverOpen = false;
+      openDrawer('decor');
+      showToast('Tap Pin on any upgrade or locked room to set Dream Jar!', { icon: 'pin', duration: 2400 });
+      break;
+    }
+
+    /* --- Navigation & Drawers --- */
+    case 'toggle-drawer': {
+      const drawer = target.dataset.drawer;
+      sound.woodClick();
+      const split = isSplitStageView(document.documentElement.dataset.view);
+      if (state.ui.activeDrawer === drawer && !split) {
+        closeDrawer();
+      } else {
+        openDrawer(drawer);
+      }
+      break;
+    }
+
+    case 'open-drawer': {
+      sound.woodClick();
+      openDrawer(target.dataset.drawer);
+      break;
+    }
+
+    case 'close-drawer': {
+      sound.woodClick();
+      closeDrawer();
+      break;
+    }
+
+    /* --- Living Diorama: Avatars, Spots, Pets, Counter Note --- */
+    case 'tap-avatar': {
+      const who = target.dataset.who === 'her' ? 'her' : 'you';
+      sound.pop();
+      const list = AVATAR_QUIPS[who];
+      const text = list[quipIndex % list.length];
+      quipIndex += 1;
+      triggerAvatarReaction(who, {
+        expression: quipIndex % 2 === 0 ? 'blush' : 'happy',
+        speechText: text,
+        anim: 'is-hopping',
+        hearts: true,
+        duration: 2100,
+      });
+      break;
+    }
+
+    case 'tap-pet': {
+      petCtrl?.petCompanion?.(state.activePov);
+      state.petCare.affection = Math.min(100, state.petCare.affection + 5);
+      persist();
+      if (state.ui.activeDrawer === 'pets') renderDrawerSheet();
+      break;
+    }
+
+    case 'tap-spot': {
+      const spotId = target.dataset.spotId;
+      if (!spotId || !state.spots[spotId]) break;
+      sound.woodClick();
+      if (state.ui.activeDrawer === 'decor') {
+        state.ui.decorSubTab = 'spots';
+        state.ui.decorFilter = spotId;
+        state.ui.selectedSpotId = spotId;
+        renderAll();
+      } else {
+        state.activeSceneSpotId = spotId;
+        persist();
+        const cfg = getSpotTierConfig(spotId, state.spots[spotId].activeTier);
+        showToast(cfg.sceneTitle, { icon: 'heart', duration: 1900 });
+      }
+      break;
+    }
+
+    case 'select-spot': {
+      const spotId = target.dataset.spotId;
+      if (!spotId || !state.spots[spotId]) break;
+      sound.pop();
+      state.ui.decorSubTab = 'spots';
+      state.ui.decorFilter = spotId;
+      state.ui.selectedSpotId = spotId;
+      const unlocked = state.spots[spotId].unlockedTier;
+      const spot = getSpotConfig(spotId);
+      state.ui.preview = unlocked + 1 < spot.tiers.length
+        ? { type: 'decor', spotId, tier: unlocked + 1 }
+        : null;
+      renderAll();
+      break;
+    }
+
+    case 'open-note': {
+      sound.paper();
+      state.ui.rewardsTab = 'gifts';
+      openDrawer('rewards');
+      break;
+    }
+
+    /* --- Live Co-Op Emotes & Couple Duets --- */
+    case 'trigger-emote': {
+      const emoteId = target.dataset.emoteId;
+      if (!emoteId) break;
+      coopCtrl?.triggerEmote?.(emoteId, state.activePov);
+      break;
+    }
+
+    case 'trigger-duet':
+    case 'coop-action': {
+      const duetId = target.dataset.duetId || target.dataset.coopAction || target.dataset.actionId || 'hug';
+      if (coopCtrl?.isInProximity?.()) {
+        coopCtrl.triggerCoopAction(duetId, state.activePov);
+      } else if (duetId === 'hug' && coopCtrl?.comeHereAndHug) {
+        coopCtrl.comeHereAndHug();
+      } else {
+        coopCtrl?.triggerCoopAction?.(duetId, state.activePov);
+      }
+      break;
+    }
+
+    /* --- Decor Panel (Spots + Walls/Floors/Skies) --- */
+    case 'set-decor-subtab': {
+      sound.woodClick();
+      state.ui.decorSubTab = target.dataset.subtab || 'spots';
+      state.ui.preview = null;
+      renderAll();
+      break;
+    }
+
+    case 'set-decor-filter': {
+      sound.woodClick();
+      state.ui.decorFilter = target.dataset.filter || 'all';
+      state.ui.preview = null;
+      renderAll();
+      break;
+    }
+
+    case 'equip-spot-tier': {
+      const spotId = target.dataset.spotId;
+      const tier = Number(target.dataset.tier);
+      if (!state.spots[spotId] || tier > state.spots[spotId].unlockedTier) break;
+      sound.pop();
+      state.spots[spotId].activeTier = tier;
+      state.spots[spotId].tier = tier;
+      state.activeSceneSpotId = spotId;
+      state.ui.preview = null;
+      persist({ sync: true });
+      renderAll();
+      break;
+    }
+
+    case 'preview-spot': {
+      const spotId = target.dataset.spotId;
+      const tier = Number(target.dataset.tier);
+      sound.pop();
+      state.ui.preview = { type: 'decor', spotId, tier };
+      state.ui.selectedSpotId = spotId;
+      renderAll();
+      break;
+    }
+
+    case 'clear-preview': {
+      sound.woodClick();
+      state.ui.preview = null;
+      renderAll();
+      break;
+    }
+
+    case 'pin-dream-jar': {
+      const spotId = target.dataset.spotId;
+      const tier = Number(target.dataset.tier);
+      sound.bell();
+      pinSpotToDreamJar(state, spotId, tier);
+      persist({ sync: true });
+      renderAll();
+      bumpElement('#dream-jar-ribbon');
+      const cfg = getSpotTierConfig(spotId, tier);
+      showToast(`Pinned "${cfg.name}" to Dream Jar!`, { icon: 'pin', tone: 'rose' });
+      break;
+    }
+
+    case 'upgrade-spot': {
+      const spotId = target.dataset.spotId;
+      const tier = Number(target.dataset.tier);
+      const result = applySpotUpgrade(state, spotId, tier);
+      if (!result) break;
+      celebrateMilestoneUpgrade(result);
+      break;
+    }
+
+    case 'tap-bg-swatch': {
+      const kind = target.dataset.bgKind;
+      const itemId = target.dataset.itemId;
+      const meta = {
+        wall:  { list: WALLPAPERS, ownedKey: 'ownedWalls',  styleField: 'wallId' },
+        floor: { list: FLOORINGS,  ownedKey: 'ownedFloors', styleField: 'floorId' },
+        sky:   { list: SKY_VIEWS,  ownedKey: 'ownedSkies',  styleField: 'skyId' },
+      }[kind];
+      if (!meta) break;
+      const item = meta.list.find((i) => i.id === itemId);
+      if (!item) break;
+
+      if (state[meta.ownedKey].includes(itemId)) {
+        sound.pop();
+        state.roomStyles[state.activeRoomId][meta.styleField] = itemId;
+        state.ui.preview = null;
+        persist({ sync: true });
+        renderAll();
+        showToast(`Applied ${item.name}!`, { icon: 'decor', tone: 'matcha', duration: 1700 });
+        break;
+      }
+
+      const alreadyTrying = state.ui.preview?.type === kind && state.ui.preview.itemId === itemId;
+      if (!alreadyTrying) {
+        sound.pop();
+        state.ui.preview = { type: kind, roomId: state.activeRoomId, itemId };
+        renderAll();
+      } else if (state.coins >= item.coins) {
+        await handleAction('buy-bg-swatch', target);
+      } else {
+        sound.woodClick();
+        showToast('Play a cozy mini-game for more Honey Coins!', { icon: 'play', tone: 'butter' });
+      }
+      break;
+    }
+
+    case 'buy-bg-swatch': {
+      const kind = target.dataset.bgKind;
+      const itemId = target.dataset.itemId;
+      const meta = {
+        wall:  { list: WALLPAPERS, ownedKey: 'ownedWalls',  styleField: 'wallId' },
+        floor: { list: FLOORINGS,  ownedKey: 'ownedFloors', styleField: 'floorId' },
+        sky:   { list: SKY_VIEWS,  ownedKey: 'ownedSkies',  styleField: 'skyId' },
+      }[kind];
+      if (!meta) break;
+      const item = meta.list.find((i) => i.id === itemId);
+      if (!item || state.coins < item.coins) break;
+
+      state.coins -= item.coins;
+      if (!state[meta.ownedKey].includes(itemId)) state[meta.ownedKey].push(itemId);
+      state.roomStyles[state.activeRoomId][meta.styleField] = itemId;
+      state.ui.preview = null;
+      persist({ sync: true });
+      sound.chime(4);
+      bumpElement('#coin-pill');
+      renderAll();
+      showToast(`Unlocked & applied ${item.name}!`, { icon: 'sparkle', tone: 'matcha' });
+      break;
+    }
+
+    /* --- Closet Panel --- */
+    case 'set-closet-who': {
+      sound.woodClick();
+      state.ui.closetWho = target.dataset.who === 'her' ? 'her' : 'you';
+      state.ui.preview = null;
+      renderAll();
+      break;
+    }
+
+    case 'set-closet-category': {
+      sound.woodClick();
+      state.ui.closetCategory = target.dataset.category || 'hats';
+      state.ui.preview = null;
+      renderAll();
+      break;
+    }
+
+    case 'set-avatar-skin': {
+      sound.pop();
+      state.avatars[state.ui.closetWho].skin = target.dataset.skin;
+      persist({ sync: true });
+      renderRoom();
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'set-avatar-haircolor': {
+      sound.pop();
+      state.avatars[state.ui.closetWho].hairColor = target.dataset.hairColor;
+      persist({ sync: true });
+      renderRoom();
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'tap-closet-item': {
+      const category = target.dataset.category;
+      const itemId = target.dataset.itemId;
+      const who = state.ui.closetWho;
+      const field = getClosetFieldForCategory(category);
+      const item = (CLOSET_CATALOG[category] || []).find((i) => i.id === itemId);
+      if (!item) break;
+
+      if (isClosetOwned(state, itemId)) {
+        sound.pop();
+        state.avatars[who][field] = itemId;
+        state.ui.preview = null;
+        persist({ sync: true });
+        renderAll();
+        triggerAvatarReaction(who, { expression: 'happy', speechText: '', anim: 'is-hopping', hearts: false, duration: 750 });
+        break;
+      }
+
+      const isAlreadyTrying =
+        state.ui.preview?.type === 'closet' &&
+        state.ui.preview.who === who &&
+        state.ui.preview.category === category &&
+        state.ui.preview.itemId === itemId;
+
+      if (!isAlreadyTrying) {
+        sound.pop();
+        state.ui.preview = { type: 'closet', who, category, itemId };
+        renderAll();
+      } else if (state.coins >= item.coins) {
+        await handleAction('buy-closet-item', target);
+      } else {
+        sound.woodClick();
+        showToast('Bake a quick treat for Honey Coins!', { icon: 'play', tone: 'butter' });
+      }
+      break;
+    }
+
+    case 'buy-closet-item': {
+      const category = target.dataset.category;
+      const itemId = target.dataset.itemId;
+      const who = state.ui.closetWho;
+      const field = getClosetFieldForCategory(category);
+      const item = (CLOSET_CATALOG[category] || []).find((i) => i.id === itemId);
+      if (!item || state.coins < item.coins) break;
+
+      state.coins -= item.coins;
+      if (!state.ownedCloset.includes(itemId)) state.ownedCloset.push(itemId);
+      state.avatars[who][field] = itemId;
+      state.ui.preview = null;
+      persist({ sync: true });
+      sound.chime(3);
+      setTimeout(() => sound.chime(5), 90);
+      renderAll();
+      bumpElement('#coin-pill');
+      triggerAvatarReaction(who, { expression: 'happy', speechText: 'Shared forever!', anim: 'is-hopping', hearts: true, duration: 1900 });
+      showToast(`Unlocked ${item.name} for both of you!`, { icon: 'closet', tone: 'matcha' });
+      break;
+    }
+
+    case 'match-looks': {
+      const fromWho = state.ui.closetWho;
+      const toWho = fromWho === 'you' ? 'her' : 'you';
+      const sourceLook = getEffectiveLook(state, fromWho);
+
+      for (const f of ['outfit', 'hat', 'prop']) {
+        if (isClosetOwned(state, sourceLook[f])) {
+          state.avatars[toWho][f] = sourceLook[f];
+          state.avatars[fromWho][f] = sourceLook[f];
+        }
+      }
+      state.ui.preview = null;
+      persist({ sync: true });
+      sound.celebrate();
+      renderAll();
+      triggerAvatarReaction('you', { expression: 'happy', speechText: 'Twins!', anim: 'is-twirling', hearts: true, duration: 2200 });
+      triggerAvatarReaction('her', { expression: 'blush', speechText: 'Twins!', anim: 'is-twirling', hearts: true, duration: 2200 });
+      showToast('Twins! Matching outfits equipped!', { icon: 'twins', tone: 'rose' });
+      break;
+    }
+
+    /* --- Pets Panel --- */
+    case 'pet-feed': {
+      petCtrl?.feedCompanion?.(state.activePov);
+      state.petCare.hunger = Math.min(100, state.petCare.hunger + 16);
+      state.petCare.affection = Math.min(100, state.petCare.affection + 6);
+      state.petCare.lastFedAt = Date.now();
+      persist({ sync: true });
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'pet-cuddle': {
+      petCtrl?.petCompanion?.(state.activePov);
+      state.petCare.affection = Math.min(100, state.petCare.affection + 10);
+      state.petCare.lastPetAt = Date.now();
+      persist({ sync: true });
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'pet-brush': {
+      petCtrl?.brushCompanion?.(state.activePov);
+      state.petCare.affection = Math.min(100, state.petCare.affection + 12);
+      persist({ sync: true });
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'pet-double': {
+      petCtrl?.triggerDoublePetCelebration?.();
+      state.petCare.affection = 100;
+      persist({ sync: true });
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'select-pet': {
+      const petId = target.dataset.petId;
+      if (!petId || !state.pets.owned.includes(petId)) break;
+      sound.pop();
+      state.pets.activeId = petId;
+      state.ui.preview = null;
+      persist({ sync: true });
+      renderAll();
+      const petMeta = PETS_CATALOG.find((p) => p.id === petId);
+      if (petMeta?.soundCue && typeof sound[petMeta.soundCue] === 'function') {
+        sound[petMeta.soundCue]();
+      }
+      showToast(`${state.pets.names[petId] || petMeta?.defaultName} trotted into the room!`, { icon: 'paw', tone: 'rose' });
+      break;
+    }
+
+    case 'tap-pet-card': {
+      const petId = target.dataset.petId;
+      const pet = PETS_CATALOG.find((p) => p.id === petId);
+      if (!pet) break;
+      sound.pop();
+      state.ui.preview = { type: 'pet', petId };
+      renderAll();
+      if (state.coins < pet.coins) {
+        showToast(`${pet.defaultName} needs ${pet.coins} Coins to adopt!`, { icon: 'paw', tone: 'butter' });
+      }
+      break;
+    }
+
+    case 'adopt-pet': {
+      const petId = target.dataset.petId;
+      const pet = PETS_CATALOG.find((p) => p.id === petId);
+      if (!pet || state.coins < pet.coins) break;
+      state.coins -= pet.coins;
+      if (!state.pets.owned.includes(petId)) state.pets.owned.push(petId);
+      state.pets.activeId = petId;
+      state.ui.preview = null;
+      persist({ sync: true });
+      sound.celebrate();
+      spawnPetalConfetti(18);
+      bumpElement('#coin-pill');
+      renderAll();
+      showToast(`Adopted ${pet.defaultName} the ${pet.species}!`, { icon: 'paw', tone: 'matcha', duration: 3000 });
+      break;
+    }
+
+    case 'tap-pet-accessory': {
+      const accId = target.dataset.accId;
+      const acc = PET_ACCESSORIES.find((a) => a.id === accId);
+      if (!acc) break;
+      const petId = state.pets.activeId || 'pet_cat';
+
+      if (state.ownedPetAccessories.includes(accId)) {
+        sound.pop();
+        state.pets.accessories[petId] = accId;
+        state.ui.preview = null;
+        persist({ sync: true });
+        renderAll();
+        break;
+      }
+
+      const alreadyTrying = state.ui.preview?.type === 'petAcc' && state.ui.preview.itemId === accId;
+      if (!alreadyTrying) {
+        sound.pop();
+        state.ui.preview = { type: 'petAcc', itemId: accId };
+        renderAll();
+      } else if (state.coins >= acc.coins) {
+        state.coins -= acc.coins;
+        state.ownedPetAccessories.push(accId);
+        state.pets.accessories[petId] = accId;
+        state.ui.preview = null;
+        persist({ sync: true });
+        sound.chime(4);
+        bumpElement('#coin-pill');
+        renderAll();
+        showToast(`Equipped ${acc.name}!`, { icon: 'paw', tone: 'matcha' });
+      } else {
+        sound.woodClick();
+        showToast(`Need ${acc.coins} Honey Coins for ${acc.name}!`, { icon: 'coin', tone: 'butter' });
+      }
+      break;
+    }
+
+    /* --- Rewards Panel: Love Coupons, Gift-Wrap, Sticky Notes, Jukebox & Scrapbook --- */
+    case 'set-rewards-tab': {
+      sound.paper();
+      state.ui.rewardsTab = target.dataset.tab || 'coupons';
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'roll-capsule-voucher': {
+      const res = rollCapsuleVoucher(state);
+      if (!res?.ok) {
+        sound.woodClick();
+        showToast(res?.error || `Need ${ECONOMY_CONFIG.gachaCrankCoins} Coins to crank!`, { icon: 'gacha', tone: 'butter' });
+        break;
+      }
+      sound.gachaCrank?.();
+      setTimeout(() => sound.celebrate(), 340);
+      spawnPetalConfetti(16);
+      persist({ sync: true });
+      bumpElement('#coin-pill');
+      renderAll();
+      showToast(`Popped Love Coupon: ${res.voucher.title}!`, { icon: 'coupon', tone: 'rose', duration: 3000 });
+      break;
+    }
+
+    case 'select-voucher-tone': {
+      sound.woodClick();
+      state.ui.voucherToneDraft = target.dataset.tone || 'rose';
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'redeem-voucher': {
+      const vid = target.dataset.voucherId;
+      const res = redeemVoucherTogether(state, vid);
+      if (!res?.ok) break;
+      sound.celebrate();
+      spawnPetalConfetti(22);
+      persist({ sync: true });
+      renderAll();
+      showToast(`Redeemed "${res.voucher.title}" together!`, { icon: 'heart', tone: 'rose', duration: 3000 });
+      break;
+    }
+
+    case 'jukebox-unlock': {
+      const tid = target.dataset.trackId;
+      const res = unlockJukeboxTrack(state, tid);
+      if (!res?.ok) {
+        sound.woodClick();
+        showToast(res?.error || 'Need more Honey Coins for this vinyl!', { icon: 'jukebox', tone: 'butter' });
+        break;
+      }
+      sound.setJukeboxTrack?.(res.track.id);
+      sound.chime(5);
+      persist({ sync: true });
+      bumpElement('#coin-pill');
+      renderAll();
+      showToast(`Now spinning: ${res.track.title}`, { icon: 'musicNote', tone: 'lavender' });
+      break;
+    }
+
+    case 'jukebox-play':
+    case 'jukebox-quiet': {
+      const tid = action === 'jukebox-quiet' ? 'track_none' : target.dataset.trackId;
+      const res = selectJukeboxTrack(state, tid);
+      if (!res?.ok) break;
+      sound.setJukeboxTrack?.(res.track.id);
+      sound.pop();
+      persist({ sync: true });
+      renderAll();
+      showToast(
+        res.track.id === 'track_none' ? 'Jukebox resting quietly.' : `Now spinning: ${res.track.title}`,
+        { icon: 'jukebox', tone: 'lavender', duration: 2000 },
+      );
+      break;
+    }
+
+    case 'set-gift-category': {
+      sound.woodClick();
+      state.ui.giftCategory = target.dataset.category || 'hats';
+      state.ui.giftSelectedItemId = null;
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'select-gift-item': {
+      sound.pop();
+      state.ui.giftSelectedKind = target.dataset.giftKind;
+      state.ui.giftSelectedCategory = target.dataset.giftCategory;
+      state.ui.giftSelectedItemId = target.dataset.giftItemId;
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'select-gift-ribbon': {
+      sound.woodClick();
+      state.ui.giftRibbonTone = target.dataset.ribbonTone || 'rose';
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'apply-gift-tag-preset': {
+      sound.paper();
+      state.ui.giftTagDraft = (target.dataset.preset || '').slice(0, 60);
+      const inp = document.getElementById('counter-gift-tag');
+      if (inp) inp.value = state.ui.giftTagDraft;
+      break;
+    }
+
+    case 'wrap-counter-gift': {
+      const tagEl = document.getElementById('counter-gift-tag');
+      const tagNote = (tagEl ? tagEl.value : state.ui.giftTagDraft || '').trim();
+      const res = wrapCounterGift(state, {
+        kind: target.dataset.giftKind || state.ui.giftSelectedKind,
+        category: target.dataset.giftCategory || state.ui.giftSelectedCategory,
+        itemId: target.dataset.giftItemId || state.ui.giftSelectedItemId,
+        ribbonTone: state.ui.giftRibbonTone || 'rose',
+        tagNote,
+      });
+      if (!res?.ok) {
+        sound.woodClick();
+        showToast(res?.error || 'Could not wrap counter gift yet!', { icon: 'giftWrap', tone: 'butter' });
+        break;
+      }
+      state.ui.giftTagDraft = '';
+      sound.paper();
+      setTimeout(() => sound.bell(), 120);
+      persist({ sync: true });
+      bumpElement('#coin-pill');
+      renderAll();
+      showToast('Wrapped a counter surprise box!', { icon: 'giftWrap', tone: 'rose' });
+      break;
+    }
+
+    case 'wrap-mystery-box': {
+      const tagEl = document.getElementById('mystery-gift-tag');
+      const tagNote = (tagEl ? tagEl.value : state.ui.mysteryTagDraft || '').trim();
+      const res = wrapMysteryCareBox(state, tagNote, { ribbonTone: state.ui.giftRibbonTone || 'rose' });
+      if (!res?.ok) {
+        sound.woodClick();
+        showToast(res?.error || `Need ${ECONOMY_CONFIG.mysteryBoxCoins} Coins for Mystery Care Box!`, { icon: 'gift', tone: 'butter' });
+        break;
+      }
+      state.ui.mysteryTagDraft = '';
+      sound.bell();
+      persist({ sync: true });
+      bumpElement('#coin-pill');
+      renderAll();
+      showToast('Placed a Mystery Care Box on the counter!', { icon: 'gift', tone: 'rose' });
+      break;
+    }
+
+    case 'tap-counter-gift': {
+      const res = advanceCounterGiftTap(state);
+      if (!res?.ok) break;
+      if (res.stage === 1) {
+        sound.paper();
+        showToast('Ribbon loosened! Tap once more to unbox!', { icon: 'giftWrap', tone: 'butter' });
+      } else if (res.stage === 2) {
+        sound.celebrate();
+        spawnPetalConfetti(24);
+        showToast(`Unboxed ${res.revealed?.title || 'your surprise'}!`, { icon: 'gift', tone: 'rose', duration: 3200 });
+      }
+      persist({ sync: true });
+      renderAll();
+      break;
+    }
+
+    case 'sip-and-smile': {
+      if (!state.partnerTrace.unread) break;
+      state.partnerTrace.unread = false;
+      state.coins += 10;
+      persist({ sync: true });
+      sound.bell();
+      renderAll();
+      launchBezierTokens({ fromEl: target, toSelector: '#coin-pill', iconName: 'coin', count: 3 });
+      triggerAvatarReaction(state.activePov, { expression: 'blush', speechText: 'Mmm, so sweet!', anim: 'is-hopping', hearts: true, duration: 2100 });
+      showToast('Sipped with a smile! +10 Honey Coins', { icon: 'heart', tone: 'rose' });
+      break;
+    }
+
+    case 'select-treat': {
+      sound.pop();
+      state.ui.selectedTreatId = target.dataset.treatId || 'warm_matcha';
+      renderDrawerSheet();
+      break;
+    }
+
+    case 'apply-note-preset': {
+      sound.paper();
+      state.ui.draftNote = (target.dataset.preset || '').slice(0, 48);
+      const input = document.getElementById('note-input');
+      if (input) {
+        input.value = state.ui.draftNote;
+        input.focus();
+      }
+      break;
+    }
+
+    case 'open-polaroid': {
+      const id = target.dataset.polaroidId;
+      const pol = state.scrapbook.find((p) => p.id === id);
+      if (!pol) break;
+      sound.paper();
+      state.ui.polaroidModal = { polaroid: pol, isNewMilestone: false };
+      renderCelebrationOverlay();
+      break;
+    }
+
+    case 'close-polaroid': {
+      sound.woodClick();
+      state.ui.polaroidModal = null;
+      renderCelebrationOverlay();
+      break;
+    }
+
+    /* --- 6 Mini-Games & Live Co-Op Invites --- */
+    case 'launch-game': {
+      const gameId = resolveGameId(target.dataset.gameId);
+      sound.woodClick();
+      launchMinigame(gameId, null);
+      break;
+    }
+
+    case 'invite-coop-game': {
+      const gameId = resolveGameId(target.dataset.gameId);
+      const cat = getGameCatalogItem(gameId);
+      const seed = (Date.now() & 0x7fffffff) || 1337;
+      const inviteId = `inv_${Date.now().toString(36)}`;
+      sound.bell();
+
+      if (net) {
+        net.sendGameInvite({
+          action: 'invite',
+          inviteId,
+          gameId,
+          gameName: cat.name,
+          fromRole: state.activePov,
+          fromName: getPartnerDisplayName(state, state.activePov),
+          seed,
+        });
+      }
+
+      if (state.ui.netStatus.partnerOnline) {
+        state.ui.waitingInvite = { inviteId, gameId, gameName: cat.name, seed };
+        renderCoopInviteBanner();
+        showToast(`Sent live Co-Op invite for ${cat.name}!`, { icon: 'users', tone: 'rose' });
+      } else {
+        showToast('Starting Co-Op mode! Tap Split Tab at top to join live.', { icon: 'users', tone: 'butter', duration: 2800 });
+        launchMinigame(gameId, { enabled: true, role: 'host', seed, sessionId: inviteId });
+      }
+      break;
+    }
+
+    case 'accept-coop-invite': {
+      const inv = state.ui.pendingInvite;
+      if (!inv) break;
+      sound.celebrate();
+      if (net) {
+        net.sendGameInvite({
+          action: 'accept',
+          inviteId: inv.inviteId,
+          gameId: inv.gameId,
+          seed: inv.seed,
+        });
+      }
+      launchMinigame(inv.gameId, {
+        enabled: true,
+        role: 'guest',
+        seed: inv.seed,
+        sessionId: inv.inviteId,
+      });
+      break;
+    }
+
+    case 'decline-coop-invite': {
+      const inv = state.ui.pendingInvite;
+      if (inv && net) {
+        net.sendGameInvite({ action: 'decline', inviteId: inv.inviteId, gameId: inv.gameId });
+      }
+      sound.woodClick();
+      state.ui.pendingInvite = null;
+      renderCoopInviteBanner();
+      renderBottomDock();
+      break;
+    }
+
+    case 'cancel-coop-invite': {
+      const wait = state.ui.waitingInvite;
+      if (wait && net) {
+        net.sendGameInvite({ action: 'cancel', inviteId: wait.inviteId, gameId: wait.gameId });
+      }
+      sound.woodClick();
+      state.ui.waitingInvite = null;
+      renderCoopInviteBanner();
+      break;
+    }
+
+    case 'back-to-menu': {
+      sound.woodClick();
+      destroyActiveGame();
+      state.ui.playPhase = 'menu';
+      state.ui.activeGameId = null;
+      renderPlayOverlay();
+      break;
+    }
+
+    case 'finish-game-early': {
+      sound.bell();
+      if (activeGameHandle && typeof activeGameHandle.finishEarly === 'function') {
+        activeGameHandle.finishEarly();
+      }
+      break;
+    }
+
+    case 'collect-gift-basket': {
+      collectGiftBasket(target);
+      break;
+    }
+
+    default:
+      break;
+  }
+}
+
+/* ==========================================================================
+   Co-Op Chat Submission Helper
+   ========================================================================== */
+
+function submitLiveChat(rawText) {
+  const clean = String(rawText || '').trim().slice(0, 96);
+  if (!clean) return;
+  state.ui.draftChat = '';
+
+  const stageInp = document.getElementById('chat-input');
+  const drawerInp = document.getElementById('drawer-chat-input');
+  if (stageInp) stageInp.value = '';
+  if (drawerInp) drawerInp.value = '';
+
+  if (coopCtrl?.sendChat) {
+    coopCtrl.sendChat(clean);
+  } else {
+    appendChatMessage(state, { from: state.activePov, text: clean, kind: 'chat' });
+    net?.sendChat?.(clean);
+  }
+
+  sound.chatPip?.(state.activePov);
+  if (state.ui.activeDrawer === 'coop') {
+    renderDrawerSheet();
+  }
+}
+
+/* ==========================================================================
+   Global Event Listeners
+   ========================================================================== */
+
+dom.appShell.addEventListener('click', (e) => {
+  const actionEl = e.target.closest('[data-action]');
+  if (actionEl) {
+    const action = actionEl.dataset.action;
+    if (action === 'submit-custom-voucher' || action === 'create-custom-voucher') {
+      // Handled cleanly by form submit handler below
+      return;
+    }
+    handleAction(action, actionEl);
+    return;
+  }
+
+  if (state.ui.jarPopoverOpen && !e.target.closest('#jar-popover') && !e.target.closest('#dream-jar-ribbon')) {
+    state.ui.jarPopoverOpen = false;
+    renderTopAwning();
+    renderJarPopover();
+  }
+
+  if (state.ui.roomUnlockModal && !e.target.closest('#room-unlock-popover') && !e.target.closest('#room-switcher')) {
+    state.ui.roomUnlockModal = null;
+    renderRoomUnlockPopover();
+  }
+
+  if (state.ui.polaroidModal && e.target === dom.celebrationOverlay) {
+    state.ui.polaroidModal = null;
+    renderCelebrationOverlay();
+  }
+
+  if (state.ui.mobileStudioOpen && !e.target.closest('#studio-header') && !e.target.closest('#mobile-studio-btn')) {
+    state.ui.mobileStudioOpen = false;
+    renderStudioHeader();
+  }
+});
+
+dom.appShell.addEventListener('input', (e) => {
+  const id = e.target.id;
+  if (id === 'note-input') {
+    state.ui.draftNote = e.target.value.slice(0, 48);
+  } else if (id === 'chat-input' || id === 'drawer-chat-input') {
+    state.ui.draftChat = e.target.value.slice(0, 96);
+    coopCtrl?.notifyLocalTyping?.(Boolean(state.ui.draftChat.trim()));
+  } else if (id === 'custom-voucher-title') {
+    state.ui.voucherTitleDraft = e.target.value.slice(0, 44);
+  } else if (id === 'custom-voucher-detail') {
+    state.ui.voucherDetailDraft = e.target.value.slice(0, 96);
+  } else if (id === 'counter-gift-tag') {
+    state.ui.giftTagDraft = e.target.value.slice(0, 60);
+  } else if (id === 'mystery-gift-tag') {
+    state.ui.mysteryTagDraft = e.target.value.slice(0, 60);
+  }
+});
+
+dom.appShell.addEventListener('submit', (e) => {
+  const formId = e.target.id;
+
+  if (formId === 'room-code-form') {
+    e.preventDefault();
+    const inp = document.getElementById('room-code-input');
+    const nextCode = String(inp?.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    state.ui.roomCodeEditing = false;
+    if (nextCode.length >= 4 && net) {
+      const switched = net.switchRoomCode(nextCode);
+      if (switched) {
+        state.roomCode = switched;
+        persist();
+        sound.bell();
+        showToast(`Joined Room ${switched}!`, { icon: 'link', tone: 'matcha' });
+      }
+    }
+    renderStudioHeader();
+    if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+    return;
+  }
+
+  if (formId === 'stage-chat-form' || formId === 'drawer-chat-form') {
+    e.preventDefault();
+    const inp = e.target.querySelector('input');
+    submitLiveChat(inp ? inp.value : state.ui.draftChat);
+    return;
+  }
+
+  if (formId === 'pet-rename-form') {
+    e.preventDefault();
+    const inp = document.getElementById('pet-name-input');
+    const nextName = String(inp?.value || '').trim().slice(0, 16);
+    if (nextName) {
+      petCtrl?.renameCompanion?.(nextName, state.activePov);
+      state.pets.names[state.pets.activeId] = nextName;
+      persist({ sync: true });
+      renderDrawerSheet();
+    }
+    return;
+  }
+
+  if (formId === 'custom-voucher-form') {
+    e.preventDefault();
+    const titleInp = document.getElementById('custom-voucher-title');
+    const detailInp = document.getElementById('custom-voucher-detail');
+    const res = createCustomVoucher(state, {
+      title: titleInp ? titleInp.value : state.ui.voucherTitleDraft,
+      detail: detailInp ? detailInp.value : state.ui.voucherDetailDraft,
+      tone: state.ui.voucherToneDraft || 'rose',
+    });
+    if (!res?.ok) {
+      sound.woodClick();
+      showToast(res?.error || `Need ${ECONOMY_CONFIG.customVoucherCoins} Coins & a title!`, { icon: 'coupon', tone: 'butter' });
+      return;
+    }
+    state.ui.voucherTitleDraft = '';
+    state.ui.voucherDetailDraft = '';
+    sound.celebrate();
+    spawnPetalConfetti(14);
+    persist({ sync: true });
+    bumpElement('#coin-pill');
+    renderAll();
+    showToast(`Pinned "${res.voucher.title}" to your Magnet Board!`, { icon: 'coupon', tone: 'rose' });
+    return;
+  }
+
+  if (formId === 'note-compose-form') {
+    e.preventDefault();
+    const input = document.getElementById('note-input');
+    const noteText = (input ? input.value : state.ui.draftNote).trim().slice(0, 48);
+    const finalNote = noteText || NOTE_PRESETS[0];
+
+    state.partnerTrace = {
+      from: state.activePov,
+      treatId: state.ui.selectedTreatId || 'warm_matcha',
+      note: finalNote,
+      timestamp: 'Just now',
+      unread: true,
+    };
+    state.ui.draftNote = '';
+    persist({ sync: true });
+    sound.paper();
+    renderAll();
+    const toName = state.activePov === 'you' ? (state.partnerName || 'Maya') : 'You';
+    showToast(`Taped treat & note for ${toName}!`, { icon: 'notes', tone: 'butter' });
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (state.ui.polaroidModal) {
+    state.ui.polaroidModal = null;
+    renderCelebrationOverlay();
+  } else if (state.ui.roomUnlockModal) {
+    state.ui.roomUnlockModal = null;
+    renderRoomUnlockPopover();
+  } else if (state.ui.jarPopoverOpen) {
+    state.ui.jarPopoverOpen = false;
+    renderTopAwning();
+    renderJarPopover();
+  } else if (state.ui.mobileStudioOpen) {
+    state.ui.mobileStudioOpen = false;
+    renderStudioHeader();
+  } else if (state.ui.activeDrawer && !isSplitStageView(document.documentElement.dataset.view)) {
+    closeDrawer();
+  }
+});
+
+/* ==========================================================================
+   Boot: RoomNet + Live Co-Op Controller + Autonomous Pet Controller
+   ========================================================================== */
+
+function bootControllers() {
+  net = new RoomNet({
+    roomCode: state.roomCode,
+    autoConnect: false,
+    getRoomStateSummary: () => extractSyncSnapshot(state),
+  });
+
+  state.roomCode = net.roomCode;
+  if (net.explicitRole) {
+    state.activePov = net.role;
+    state.ui.closetWho = net.role;
+  }
+
+  net.on('role_assigned', (evt) => {
+    if (evt?.role === 'you' || evt?.role === 'her') {
+      state.activePov = evt.role;
+      state.ui.closetWho = evt.role;
+      renderStudioHeader();
+    }
+  });
+
+  net.on('status', (st) => {
+    const prevOnline = state.ui.netStatus.partnerOnline;
+    state.ui.netStatus = {
+      mode: st.transportMode || 'local-tabs',
+      partnerOnline: Boolean(st.partnerOnline),
+      peerCount: st.partnerOnline ? 2 : 1,
+      roomCode: st.roomCode || state.roomCode,
+    };
+    coopCtrl?.setPeerConnected?.(Boolean(st.partnerOnline));
+    renderStudioHeader();
+    if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+
+    if (!prevOnline && st.partnerOnline) {
+      sound.bell();
+      showToast(`${state.partnerName || 'Partner'} stepped into the nook!`, { icon: 'heart', tone: 'rose', duration: 2800 });
+      appendChatMessage(state, { from: 'system', name: 'Nook', kind: 'system', text: `${state.partnerName || 'Partner'} joined Room ${state.roomCode}!` });
+      if (state.activePov === 'you') {
+        broadcastStateSync();
+      }
+    }
+  });
+
+  net.on('hello', (msg) => {
+    if (msg?.roomStateSummary && state.activePov === 'her') {
+      applySyncSnapshot(state, msg.roomStateSummary);
+      ensureRewardsState(state);
+      sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
+      saveState(state);
+      renderAll({ skipPlay: isPlayingMinigameNow() });
+    } else if (state.activePov === 'you') {
+      broadcastStateSync();
+    }
+  });
+
+  net.on('state_sync', (msg) => {
+    const patch = msg?.patch || msg?.state;
+    if (!patch) return;
+    applySyncSnapshot(state, patch);
+    ensureRewardsState(state);
+    sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
+    saveState(state);
+    renderAll({ skipPlay: isPlayingMinigameNow() });
+  });
+
+  net.on('game_invite', (msg) => {
+    const data = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;
+    if (!data) return;
+
+    if (data.action === 'invite') {
+      state.ui.pendingInvite = {
+        inviteId: data.inviteId || `inv_${Date.now()}`,
+        gameId: resolveGameId(data.gameId),
+        gameName: data.gameName || getGameCatalogItem(data.gameId).name,
+        fromRole: data.fromRole || msg.role || 'her',
+        fromName: data.fromName || getPartnerDisplayName(state, data.fromRole || msg.role || 'her'),
+        seed: data.seed || Date.now(),
+      };
+      sound.bell();
+      renderCoopInviteBanner();
+      renderBottomDock();
+      return;
+    }
+
+    if (data.action === 'accept' && state.ui.waitingInvite) {
+      const wait = state.ui.waitingInvite;
+      state.ui.waitingInvite = null;
+      sound.celebrate();
+      launchMinigame(wait.gameId, {
+        enabled: true,
+        role: 'host',
+        seed: wait.seed,
+        sessionId: wait.inviteId,
+      });
+      return;
+    }
+
+    if (data.action === 'decline' && state.ui.waitingInvite) {
+      state.ui.waitingInvite = null;
+      renderCoopInviteBanner();
+      showToast(`${state.partnerName || 'Partner'} will join a little later!`, { icon: 'heart', duration: 2200 });
+      return;
+    }
+
+    if (data.action === 'cancel' && state.ui.pendingInvite) {
+      state.ui.pendingInvite = null;
+      renderCoopInviteBanner();
+      renderBottomDock();
+    }
+  });
+
+  coopCtrl = createCoopController({
+    getState: () => state,
+    net,
+    sound,
+    renderIcon,
+    onAwardCoins(amount, reason) {
+      const add = Math.max(1, Math.round(Number(amount) || 5));
+      state.coins += add;
+      persist({ sync: true });
+      renderTopAwning();
+      bumpElement('#coin-pill');
+      if (reason) showToast(reason, { icon: 'heart', tone: 'rose', duration: 2400 });
+    },
+    onChatReceived(entry) {
+      appendChatMessage(state, {
+        from: entry?.who || entry?.from || 'her',
+        name: entry?.name || getPartnerDisplayName(state, entry?.who || entry?.from || 'her'),
+        kind: entry?.kind || 'chat',
+        text: entry?.text || '',
+      });
+      sound.chatPip?.(entry?.who || 'her');
+      if (state.ui.activeDrawer === 'coop') {
+        renderDrawerSheet();
+      }
+    },
+    onToast(msg, opts) {
+      showToast(msg, opts || { icon: 'heart', tone: 'rose' });
+    },
+    onRequestRoomRender() {
+      renderRoom();
+    },
+  });
+
+  petCtrl = createPetController({
+    getState: () => state,
+    net,
+    sound,
+    onToast(msg) {
+      showToast(msg, { icon: 'paw', tone: 'rose', duration: 2400 });
+    },
+    onAwardCoins(amount, reason) {
+      const add = Math.max(1, Math.round(Number(amount) || ECONOMY_CONFIG.doublePetBonusCoins));
+      state.coins += add;
+      persist({ sync: true });
+      renderTopAwning();
+      bumpElement('#coin-pill');
+      spawnPetalConfetti(16);
+      if (reason) showToast(reason, { icon: 'paw', tone: 'butter', duration: 2800 });
+    },
+    onPetStateChange() {
+      // Autonomous pet movement updates SVG transform directly in place without thrashing DOM
+    },
+  });
+
+  net.connect();
+}
+
+setupViewportListeners();
+bootControllers();
+applyResponsiveFormat({ fromUserSwitch: false });
+renderAll();

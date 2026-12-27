@@ -1,0 +1,1847 @@
+// Honeycrumb Nook: Hand-Inked Storybook Gouache Room Diorama & Furniture Art
+// Aesthetic: Usagi Shima x Boba Story x Animal Crossing
+// Strict Rule: ZERO raw Unicode emojis anywhere. Warm espresso #4A352A outlines.
+
+import { ROOM_SPOTS, WALLPAPERS, FLOORINGS, SKY_VIEWS } from './catalog.js';
+import { renderCounterGiftParcelSVG } from './rewards.js';
+import {
+  renderSkyViewScene,
+  renderWallSurface,
+  renderFloorSurface,
+  renderBackgroundSwatchSVG,
+  renderGardenDioramaBody,
+  renderLoftDioramaBody,
+  renderExtraSpotThumbnail,
+} from './art-room-scenes.js';
+
+export { renderBackgroundSwatchSVG };
+
+const INK = '#4A352A';
+const GRAIN = '#6E5041';
+const CREAM_HI = '#FFFDF7';
+const SHADOW = 'rgba(74,53,42,0.14)';
+
+function clampTier(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(3, Math.floor(n)));
+}
+
+function getActiveTier(state, spotId) {
+  if (!state) return 0;
+  const entry =
+    state.room?.[spotId] ??
+    state.spots?.[spotId] ??
+    state.roomSpots?.[spotId] ??
+    state.furniture?.[spotId] ??
+    state.activeTiers?.[spotId];
+  if (typeof entry === 'number') return clampTier(entry);
+  if (entry && typeof entry === 'object') {
+    return clampTier(entry.activeTier ?? entry.tier ?? entry.equippedTier ?? entry.level ?? 0);
+  }
+  return 0;
+}
+
+function resolveActiveRoomId(state) {
+  const id = state?.activeRoomId || state?.roomId || 'bakery';
+  if (id === 'garden' || id === 'loft') return id;
+  return 'bakery';
+}
+
+function resolveRoomStyle(state, activeRoomId) {
+  const defaultWall =
+    activeRoomId === 'garden'
+      ? 'wall_sage_botanical'
+      : activeRoomId === 'loft'
+        ? 'wall_starry_midnight'
+        : WALLPAPERS[0]?.id || 'wall_honey_plaster';
+  const defaultFloor =
+    activeRoomId === 'garden'
+      ? 'floor_mossy_cobble'
+      : activeRoomId === 'loft'
+        ? 'floor_white_birch'
+        : FLOORINGS[0]?.id || 'floor_warm_oak';
+  const defaultSky =
+    activeRoomId === 'garden'
+      ? 'sky_sakura'
+      : activeRoomId === 'loft'
+        ? 'sky_rainy'
+        : SKY_VIEWS[0]?.id || 'sky_meadow';
+
+  const styleSrc = state?.roomStyle || state?.roomStyles?.[activeRoomId] || null;
+  return {
+    wallId: styleSrc?.wallId || state?.wallId || defaultWall,
+    floorId: styleSrc?.floorId || state?.floorId || defaultFloor,
+    skyId: styleSrc?.skyId || state?.skyId || defaultSky,
+  };
+}
+
+// ============================================================================
+// EXTERIOR SKY & WEATHER (Clipped inside Bay Window Nook)
+// ============================================================================
+
+function renderExteriorSky(lighting, uid, windowTier, skyId = 'sky_meadow') {
+  const skyGradId = `${uid}-sky`;
+  const skyArt = renderSkyViewScene(skyId || 'sky_meadow', lighting, {
+    x: 148,
+    y: 32,
+    w: 136,
+    h: 148,
+  });
+
+  return `
+    <g clip-path="url(#${uid}-win-clip)">
+      <rect x="148" y="32" width="136" height="148" fill="url(#${skyGradId})"/>
+      ${skyArt}
+      <!-- Subtle gouache window-glass specular reflection streaks -->
+      <path d="M168 68 L188 48 M174 82 L204 52 M242 128 L266 104" stroke="${CREAM_HI}" stroke-width="3.5" stroke-linecap="round" opacity="0.28"/>
+    </g>
+  `;
+}
+
+// ============================================================================
+// SPOT 1: BAY WINDOW NOOK (spot_window) - Tiers 0..3
+// ============================================================================
+
+function renderSpotWindowArt(tier, lighting, uid, skyId = 'sky_meadow') {
+  const skyMarkup = renderExteriorSky(lighting, uid, tier, skyId);
+
+  if (tier === 0) {
+    // win_0: Pine Window Bench - simple pine bench bathed in warm cottage sunlight
+    return `
+      <!-- Exterior sky inside classic 4-pane window -->
+      ${skyMarkup}
+      <!-- Pine cottage window outer frame & mullions -->
+      <rect x="158" y="54" width="112" height="118" rx="6" fill="none" stroke="#D9A36F" stroke-width="7.5"/>
+      <rect x="154" y="50" width="120" height="126" rx="8" fill="none" stroke="${INK}" stroke-width="2.6"/>
+      <rect x="161" y="57" width="106" height="112" rx="4" fill="none" stroke="${INK}" stroke-width="2.1"/>
+      <!-- Cross mullions -->
+      <line x1="214" y1="57" x2="214" y2="169" stroke="#D9A36F" stroke-width="5"/>
+      <line x1="214" y1="57" x2="214" y2="169" stroke="${INK}" stroke-width="2.1"/>
+      <line x1="161" y1="113" x2="267" y2="113" stroke="#D9A36F" stroke-width="5"/>
+      <line x1="161" y1="113" x2="267" y2="113" stroke="${INK}" stroke-width="2.1"/>
+      <!-- Simple pine curtain rod & light cream side drapes -->
+      <line x1="149" y1="47" x2="279" y2="47" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="149" cy="47" r="3.4" fill="#D9A36F" stroke="${INK}" stroke-width="2"/>
+      <circle cx="279" cy="47" r="3.4" fill="#D9A36F" stroke="${INK}" stroke-width="2"/>
+      <path d="M154 49 L174 49 C170 78 164 108 167 148 L153 148 C151 114 152 78 154 49 Z" fill="#FFF8EC" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M274 49 L254 49 C258 78 264 108 261 148 L275 148 C277 114 276 78 274 49 Z" fill="#FFF8EC" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- Pine window sill -->
+      <rect x="148" y="168" width="132" height="11" rx="4" fill="#E3B381" stroke="${INK}" stroke-width="2.5"/>
+      <line x1="156" y1="172" x2="194" y2="172" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+      <!-- Tiny potted succulent on left sill -->
+      <path d="M167 168 L164 155 L180 155 L177 168 Z" fill="#DC8E6D" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M172 155 C166 151 164 144 169 144 C170 140 174 140 175 144 C180 144 178 151 172 155 Z" fill="#92BE72" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <!-- Grounding shadow under pine bench -->
+      <ellipse cx="214" cy="234" rx="64" ry="8" fill="${SHADOW}"/>
+      <!-- Simple handcrafted pine window bench -->
+      <path d="M166 202 L162 232 M176 202 L174 226 M262 202 L266 232 M252 202 L254 226" stroke="#C8915E" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="M166 202 L162 232 M176 202 L174 226 M262 202 L266 232 M252 202 L254 226" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>
+      <rect x="163" y="198" width="102" height="10" rx="3" fill="#D59D69" stroke="${INK}" stroke-width="2.4"/>
+      <rect x="155" y="187" width="118" height="14" rx="5.5" fill="#E6B885" stroke="${INK}" stroke-width="2.6"/>
+      <path d="M166 192 L202 192" stroke="${CREAM_HI}" stroke-width="1.8" stroke-linecap="round" opacity="0.52"/>
+      <path d="M214 195 Q232 193 248 195 M178 197 L194 197" stroke="${GRAIN}" stroke-width="1.4" stroke-linecap="round"/>
+    `;
+  }
+
+  if (tier === 1) {
+    // win_1: Sunlit Window Daybed - deep cream cushion, gingham pillows, knit throw
+    return `
+      ${skyMarkup}
+      <!-- Warm honey-oak bay window casing -->
+      <rect x="158" y="54" width="112" height="118" rx="6" fill="none" stroke="#C98F59" stroke-width="8"/>
+      <rect x="153" y="49" width="122" height="127" rx="8" fill="none" stroke="${INK}" stroke-width="2.6"/>
+      <rect x="162" y="58" width="104" height="110" rx="4" fill="none" stroke="${INK}" stroke-width="2.1"/>
+      <line x1="214" y1="58" x2="214" y2="168" stroke="#C98F59" stroke-width="5"/>
+      <line x1="214" y1="58" x2="214" y2="168" stroke="${INK}" stroke-width="2.1"/>
+      <line x1="162" y1="112" x2="266" y2="112" stroke="#C98F59" stroke-width="5"/>
+      <line x1="162" y1="112" x2="266" y2="112" stroke="${INK}" stroke-width="2.1"/>
+      <!-- Soft linen café curtains tied with berry ribbons -->
+      <line x1="146" y1="46" x2="282" y2="46" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="146" cy="46" r="4" fill="#D9A16C" stroke="${INK}" stroke-width="2"/>
+      <circle cx="282" cy="46" r="4" fill="#D9A16C" stroke="${INK}" stroke-width="2"/>
+      <path d="M152 48 L184 48 C178 78 168 102 159 116 C168 130 172 152 170 170 L150 170 C148 130 150 86 152 48 Z" fill="#FFF5E4" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M276 48 L244 48 C250 78 260 102 269 116 C260 130 256 152 258 170 L278 170 C280 130 278 86 276 48 Z" fill="#FFF5E4" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <!-- Berry ribbon tie-backs -->
+      <rect x="148" y="112" width="15" height="6" rx="3" fill="#E87A88" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="265" y="112" width="15" height="6" rx="3" fill="#E87A88" stroke="${INK}" stroke-width="1.8"/>
+      <!-- Grounding shadow under daybed -->
+      <ellipse cx="214" cy="235" rx="70" ry="9" fill="${SHADOW}"/>
+      <!-- Built-in paneled cream daybed base with woven baskets -->
+      <rect x="150" y="194" width="128" height="39" rx="5" fill="#F3E2C7" stroke="${INK}" stroke-width="2.6"/>
+      <rect x="160" y="203" width="48" height="23" rx="4" fill="#DFB07E" stroke="${INK}" stroke-width="2"/>
+      <rect x="220" y="203" width="48" height="23" rx="4" fill="#DFB07E" stroke="${INK}" stroke-width="2"/>
+      <!-- Woven basket texture & handles -->
+      <path d="M166 211 L202 211 M166 218 L202 218 M226 211 L262 211 M226 218 L262 218" stroke="${GRAIN}" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M178 207 Q184 203 190 207 M238 207 Q244 203 250 207" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- Deep plush cream mattress cushion -->
+      <rect x="146" y="177" width="136" height="21" rx="9.5" fill="#FFF7E8" stroke="${INK}" stroke-width="2.6"/>
+      <path d="M158 183 L206 183" stroke="${CREAM_HI}" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+      <path d="M178 189 L184 189 M214 189 L220 189 M248 189 L254 189" stroke="${GRAIN}" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Rose-gingham pillow (left) -->
+      <g transform="rotate(-12 169 170)">
+        <rect x="154" y="156" width="30" height="26" rx="7" fill="#F6C3C9" stroke="${INK}" stroke-width="2.3"/>
+        <path d="M164 157 L164 181 M174 157 L174 181 M155 166 L183 166 M155 174 L183 174" stroke="#E58B96" stroke-width="2.2" opacity="0.55"/>
+        <rect x="154" y="156" width="30" height="26" rx="7" fill="none" stroke="${INK}" stroke-width="2.3"/>
+      </g>
+      <!-- Sage round bolster pillow (left-center) -->
+      <ellipse cx="195" cy="173" rx="14" ry="11" fill="#B5D3A8" stroke="${INK}" stroke-width="2.3"/>
+      <circle cx="195" cy="173" r="2.2" fill="#FFF6E8" stroke="${INK}" stroke-width="1.5"/>
+      <!-- Buttercream heart-accent pillow (right) -->
+      <g transform="rotate(11 258 169)">
+        <rect x="243" y="156" width="30" height="26" rx="7" fill="#FFEAA5" stroke="${INK}" stroke-width="2.3"/>
+        <path d="M258 174 C255 171 252 169 252 166.5 C252 164.8 253.5 163.8 255.2 164 C256.4 164.2 257.4 165 258 166 C258.6 165 259.6 164.2 260.8 164 C262.5 163.8 264 164.8 264 166.5 C264 169 261 171 258 174 Z" fill="#E87A88" stroke="${INK}" stroke-width="1.4"/>
+      </g>
+      <!-- Chunky terracotta knit throw blanket draped over right-center edge -->
+      <path d="M214 177 C226 175 244 176 252 183 C256 192 253 207 248 216 C239 218 225 218 218 213 C221 201 217 187 214 177 Z" fill="#E49678" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M225 184 C228 194 227 204 225 212 M235 184 C238 194 237 205 235 213 M244 186 C246 195 245 205 243 212" fill="none" stroke="${GRAIN}" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M222 215 L221 221 M231 217 L231 223 M240 217 L241 223 M247 215 L248 221" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+    `;
+  }
+
+  if (tier === 2) {
+    // win_2: Flower-Box Pastry Sill - blooming strawberry flower box, scalloped café awning, cooling pie & bluebird
+    return `
+      ${skyMarkup}
+      <!-- Window wood frame -->
+      <rect x="158" y="54" width="112" height="118" rx="6" fill="none" stroke="#C98F59" stroke-width="8"/>
+      <rect x="153" y="49" width="122" height="127" rx="8" fill="none" stroke="${INK}" stroke-width="2.6"/>
+      <line x1="214" y1="68" x2="214" y2="168" stroke="#C98F59" stroke-width="5"/>
+      <line x1="214" y1="68" x2="214" y2="168" stroke="${INK}" stroke-width="2.1"/>
+      <line x1="162" y1="114" x2="266" y2="114" stroke="#C98F59" stroke-width="5"/>
+      <line x1="162" y1="114" x2="266" y2="114" stroke="${INK}" stroke-width="2.1"/>
+      <!-- Exterior strawberry flower box visible along lower panes -->
+      <rect x="163" y="150" width="102" height="18" rx="3" fill="#C98C59" stroke="${INK}" stroke-width="2.2"/>
+      <line x1="166" y1="159" x2="262" y2="159" stroke="${GRAIN}" stroke-width="1.3"/>
+      <!-- Lush green foliage, white blossoms & plump red strawberries -->
+      <path d="M164 152 C164 139 178 136 184 144 C190 134 205 135 210 144 C216 135 231 135 236 144 C244 136 258 138 264 152 Z" fill="#89B96D" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M174 148 C178 140 192 140 196 149 M222 148 C227 140 242 140 248 149" fill="#A6D189" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="176" cy="144" r="3.2" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="176" cy="144" r="1.1" fill="#F5C451"/>
+      <circle cx="215" cy="142" r="3.2" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="215" cy="142" r="1.1" fill="#F5C451"/>
+      <circle cx="250" cy="144" r="3.2" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="250" cy="144" r="1.1" fill="#F5C451"/>
+      <circle cx="192" cy="149" r="3.4" fill="#E86F7A" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="232" cy="148" r="3.4" fill="#E86F7A" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="204" cy="147" r="2.8" fill="#E86F7A" stroke="${INK}" stroke-width="1.3"/>
+      <!-- Scalloped sage-and-cream striped café awning across top -->
+      <path d="M148 44 L280 44 L285 68 L143 68 Z" fill="#FFF7E8" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+      <!-- Sage green awning stripes -->
+      <path d="M166 44 L163 68 L182 68 L184 44 Z" fill="#98C379"/>
+      <path d="M204 44 L203 68 L223 68 L223 44 Z" fill="#98C379"/>
+      <path d="M244 44 L245 68 L264 68 L261 44 Z" fill="#98C379"/>
+      <path d="M148 44 L280 44 L285 68 L143 68 Z" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+      <!-- Scalloped fringe edge -->
+      <path d="M143 68 Q153 79 163 68 Q173 79 183 68 Q193 79 203 68 Q213 79 223 68 Q233 79 243 68 Q253 79 263 68 Q274 79 285 68" fill="#98C379" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M143 68 Q153 78 163 68 M183 68 Q193 78 203 68 M223 68 Q233 78 243 68 M263 68 Q274 78 285 68" fill="#FFF7E8" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+      <line x1="156" y1="49" x2="200" y2="49" stroke="${CREAM_HI}" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+      <!-- Deep interior pastry sill ledge -->
+      <rect x="145" y="167" width="138" height="12" rx="4.5" fill="#DFAA74" stroke="${INK}" stroke-width="2.5"/>
+      <!-- Cooling lattice berry pie on sill -->
+      <path d="M174 167 L170 158 L206 158 L202 167 Z" fill="#FFF6E8" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M168 158 C170 150 206 150 208 158 Z" fill="#E6A358" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M176 154 L184 157 M184 152 L194 157 M194 153 L200 157 M196 153 L188 157 M186 153 L178 157" stroke="#C95968" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M182 146 C180 142 184 139 182 135 M193 145 C191 141 195 138 193 134" fill="none" stroke="${CREAM_HI}" stroke-width="1.8" stroke-linecap="round" class="hcr-steam"/>
+      <!-- Cheerful little bluebird perched on right sill -->
+      <g transform="translate(244, 157)">
+        <ellipse cx="0" cy="4" rx="9" ry="6.8" fill="#89B9E0" stroke="${INK}" stroke-width="2"/>
+        <path d="M-4 6 Q0 10 5 6" fill="#FFF6E8"/>
+        <circle cx="-6" cy="-1" r="5" fill="#89B9E0" stroke="${INK}" stroke-width="2"/>
+        <path d="M6 2 L14 -1 L11 6 Z" fill="#6F9FC8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M-11 -1 L-15 0.5 L-11 2 Z" fill="#F2B352" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+        <circle cx="-7.5" cy="-1.6" r="1.2" fill="${INK}"/>
+      </g>
+      <!-- Grounding shadow & cozy paneled bay seat below -->
+      <ellipse cx="214" cy="235" rx="70" ry="9" fill="${SHADOW}"/>
+      <rect x="148" y="195" width="132" height="38" rx="5" fill="#E8C69B" stroke="${INK}" stroke-width="2.6"/>
+      <path d="M168 197 L168 231 M192 197 L192 231 M214 197 L214 231 M236 197 L236 231 M260 197 L260 231" stroke="${GRAIN}" stroke-width="1.4"/>
+      <rect x="146" y="179" width="136" height="19" rx="8.5" fill="#FFF7E8" stroke="${INK}" stroke-width="2.5"/>
+      <!-- Striped strawberry & sage accent cushions -->
+      <ellipse cx="168" cy="186" rx="14" ry="8.5" fill="#F29EA8" stroke="${INK}" stroke-width="2.1"/>
+      <ellipse cx="260" cy="186" rx="14" ry="8.5" fill="#A5CA8C" stroke="${INK}" stroke-width="2.1"/>
+    `;
+  }
+
+  // tier === 3: win_3 - Stargazer Glass Alcove: curved conservatory glass, trailing ivy, brass lanterns, quilt
+  const glowOpacity = lighting === 'dusk' ? '0.65' : lighting === 'golden' ? '0.35' : '0.16';
+  return `
+    <!-- Expansive arched conservatory sky -->
+    ${skyMarkup}
+    <!-- Curved conservatory arch brass-and-sage mullion lattice -->
+    <path d="M151 174 L151 96 C151 54 178 36 214 36 C250 36 277 54 277 96 L277 174 Z" fill="none" stroke="#89A886" stroke-width="8"/>
+    <path d="M148 175 L148 96 C148 51 176 32 214 32 C252 32 280 51 280 96 L280 175 Z" fill="none" stroke="${INK}" stroke-width="2.7"/>
+    <path d="M155 171 L155 97 C155 57 180 40 214 40 C248 40 273 57 273 97 L273 171 Z" fill="none" stroke="${INK}" stroke-width="2"/>
+    <!-- Radial arched conservatory mullions -->
+    <path d="M214 40 L214 171 M155 98 L273 98 M155 136 L273 136" stroke="#C9A258" stroke-width="3.6"/>
+    <path d="M214 40 L214 171 M155 98 L273 98 M155 136 L273 136" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M180 49 Q184 96 184 171 M248 49 Q244 96 244 171" fill="none" stroke="#C9A258" stroke-width="3"/>
+    <path d="M180 49 Q184 96 184 171 M248 49 Q244 96 244 171" fill="none" stroke="${INK}" stroke-width="1.4"/>
+    <!-- Cascading botanical ivy vines framing the glass arch -->
+    <path d="M156 76 C148 94 152 122 146 152 M272 76 C280 94 276 122 282 152 M162 56 Q214 34 266 56" fill="none" stroke="#5A8752" stroke-width="2.4" stroke-linecap="round"/>
+    <!-- Left ivy leaves -->
+    <path d="M152 68 C144 65 142 74 151 77 Z M158 84 C166 82 167 90 158 92 Z M148 98 C140 97 140 106 149 107 Z M156 116 C164 115 164 124 155 124 Z M147 132 C139 131 140 140 149 140 Z" fill="#82B46B" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+    <!-- Right ivy leaves -->
+    <path d="M276 68 C284 65 286 74 277 77 Z M270 84 C262 82 261 90 270 92 Z M280 98 C288 97 288 106 279 107 Z M272 116 C264 115 264 124 273 124 Z M281 132 C289 131 288 140 279 140 Z" fill="#82B46B" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+    <!-- Top ivy buds -->
+    <path d="M186 44 C182 36 192 34 194 42 Z M214 38 C210 30 220 30 218 38 Z M242 44 C246 36 236 34 234 42 Z" fill="#98C379" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+    <!-- Three hanging antique brass lanterns with warm glow -->
+    <line x1="178" y1="54" x2="178" y2="86" stroke="${INK}" stroke-width="1.6"/>
+    <line x1="214" y1="40" x2="214" y2="72" stroke="${INK}" stroke-width="1.6"/>
+    <line x1="250" y1="54" x2="250" y2="86" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="178" cy="96" r="15" fill="#FFE494" fill-opacity="${glowOpacity}"/>
+    <circle cx="214" cy="82" r="17" fill="#FFE494" fill-opacity="${glowOpacity}"/>
+    <circle cx="250" cy="96" r="15" fill="#FFE494" fill-opacity="${glowOpacity}"/>
+    ${[
+      { x: 178, y: 86 },
+      { x: 214, y: 72 },
+      { x: 250, y: 86 },
+    ]
+      .map(
+        ({ x, y }) => `
+        <path d="M${x - 5} ${y + 3} L${x} ${y - 2} L${x + 5} ${y + 3} Z" fill="#D9A34E" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+        <rect x="${x - 5}" y="${y + 3}" width="10" height="12" rx="3" fill="#FFF3B2" stroke="${INK}" stroke-width="1.7"/>
+        <ellipse cx="${x}" cy="${y + 9}" rx="2.2" ry="3.2" fill="#FFCE63"/>
+        <line x1="${x - 6}" y1="${y + 15}" x2="${x + 6}" y2="${y + 15}" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+      `
+      )
+      .join('')}
+    <!-- Grounding shadow under alcove bench -->
+    <ellipse cx="214" cy="236" rx="74" ry="9.5" fill="${SHADOW}"/>
+    <!-- Curved conservatory alcove base with brass trim -->
+    <path d="M144 195 L284 195 L280 233 Q214 240 148 233 Z" fill="#F2E2C9" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M158 205 Q214 211 270 205 M158 221 Q214 227 270 221" fill="none" stroke="#C9A258" stroke-width="2" stroke-linecap="round"/>
+    <!-- Ultra-plush velvet-cream cushion -->
+    <path d="M142 184 Q214 192 286 184 C288 193 284 200 274 201 Q214 208 154 201 C144 200 140 193 142 184 Z" fill="#FFF8EA" stroke="${INK}" stroke-width="2.6"/>
+    <!-- Star-embroidered twilight & honey pillows -->
+    <g transform="rotate(-14 166 172)">
+      <rect x="150" y="158" width="30" height="26" rx="8" fill="#7D72A6" stroke="${INK}" stroke-width="2.3"/>
+      <path d="M165 166 L166.5 169.8 L170.3 171 L166.5 172.2 L165 176 L163.5 172.2 L159.7 171 L163.5 169.8 Z" fill="#FFE68C"/>
+    </g>
+    <g transform="rotate(13 262 172)">
+      <rect x="247" y="158" width="30" height="26" rx="8" fill="#F4C77B" stroke="${INK}" stroke-width="2.3"/>
+      <path d="M262 166 L263.4 169.6 L267 170.8 L263.4 172 L262 175.6 L260.6 172 L257 170.8 L260.6 169.6 Z" fill="${CREAM_HI}"/>
+    </g>
+    <!-- Starlight patchwork quilt draped over center -->
+    <path d="M192 186 Q214 188 238 186 L244 224 Q214 230 186 224 Z" fill="#E89FA6" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M204 188 L202 225 M226 188 L228 225 M190 202 L240 202 M188 214 L242 214" stroke="${INK}" stroke-width="1.3" opacity="0.55"/>
+    <rect x="204" y="202" width="22" height="12" fill="#FFF2C2" opacity="0.78"/>
+    <rect x="190" y="202" width="13" height="12" fill="#A5C894" opacity="0.72"/>
+    <rect x="227" y="188" width="12" height="14" fill="#A5C894" opacity="0.72"/>
+  `;
+}
+
+// ============================================================================
+// SPOT 2: MEMORY WALL & EAVES (spot_wall) - Tiers 0..3
+// ============================================================================
+
+function renderSpotWallArt(tier, lighting) {
+  if (tier === 0) {
+    // wal_0: Twine Photo Line - jute string with wooden clothespins holding Polaroid memories
+    return `
+      <!-- Brass wall tacks & gently sagging jute twine -->
+      <path d="M24 88 Q82 114 140 86" fill="none" stroke="#A67C52" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M24 88 Q82 114 140 86" fill="none" stroke="${INK}" stroke-width="1.3" stroke-dasharray="4 2" opacity="0.5"/>
+      <circle cx="24" cy="88" r="3.5" fill="#E5B25D" stroke="${INK}" stroke-width="1.9"/>
+      <circle cx="140" cy="86" r="3.5" fill="#E5B25D" stroke="${INK}" stroke-width="1.9"/>
+      <!-- Left Polaroid (tilted, coffee & croissant memory) -->
+      <g transform="translate(46, 114) rotate(-8)">
+        <rect x="-14" y="-17" width="30" height="36" rx="2.5" fill="${SHADOW}" transform="translate(2, 3)"/>
+        <rect x="-15" y="-18" width="30" height="36" rx="2.5" fill="${CREAM_HI}" stroke="${INK}" stroke-width="2.2"/>
+        <rect x="-11" y="-14" width="22" height="20" rx="1.5" fill="#FBE5C8" stroke="${INK}" stroke-width="1.3"/>
+        <circle cx="-3" cy="-2" r="4.5" fill="#FFF6E8" stroke="${INK}" stroke-width="1.3"/>
+        <path d="M3 -1 Q7 -6 10 -1" fill="#E5A257" stroke="${INK}" stroke-width="1.3"/>
+        <!-- Clothespin -->
+        <rect x="-2.5" y="-24" width="5" height="10" rx="1.5" fill="#D9A16C" stroke="${INK}" stroke-width="1.6"/>
+      </g>
+      <!-- Center Polaroid (two smiling silhouettes & berry heart) -->
+      <g transform="translate(82, 122) rotate(3)">
+        <rect x="-15" y="-18" width="32" height="38" rx="2.5" fill="${SHADOW}" transform="translate(2, 3)"/>
+        <rect x="-16" y="-19" width="32" height="38" rx="2.5" fill="${CREAM_HI}" stroke="${INK}" stroke-width="2.2"/>
+        <rect x="-12" y="-15" width="24" height="21" rx="1.5" fill="#D8ECFA" stroke="${INK}" stroke-width="1.3"/>
+        <circle cx="-5" cy="-1" r="4.2" fill="#F8D2B4" stroke="${INK}" stroke-width="1.3"/>
+        <circle cx="5" cy="-1" r="4.2" fill="#E4B188" stroke="${INK}" stroke-width="1.3"/>
+        <path d="M0 -8 C-1.5 -9.5 -3.5 -8.5 -3 -6.8 C-2.5 -5.4 0 -4 0 -4 C0 -4 2.5 -5.4 3 -6.8 C3.5 -8.5 1.5 -9.5 0 -8 Z" fill="#E87A88"/>
+        <rect x="-2.5" y="-25" width="5" height="10" rx="1.5" fill="#D9A16C" stroke="${INK}" stroke-width="1.6"/>
+      </g>
+      <!-- Right Polaroid (sunny sprout) -->
+      <g transform="translate(118, 112) rotate(8)">
+        <rect x="-14" y="-17" width="30" height="36" rx="2.5" fill="${SHADOW}" transform="translate(2, 3)"/>
+        <rect x="-15" y="-18" width="30" height="36" rx="2.5" fill="${CREAM_HI}" stroke="${INK}" stroke-width="2.2"/>
+        <rect x="-11" y="-14" width="22" height="20" rx="1.5" fill="#E6F2D9" stroke="${INK}" stroke-width="1.3"/>
+        <circle cx="5" cy="-9" r="3" fill="#FFD466"/>
+        <path d="M-2 5 L-2 -3 M-2 -2 C-7 -5 -7 -9 -2 -6 M-2 -2 C3 -5 3 -9 -2 -6" fill="#98C379" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>
+        <rect x="-2.5" y="-24" width="5" height="10" rx="1.5" fill="#D9A16C" stroke="${INK}" stroke-width="1.6"/>
+      </g>
+    `;
+  }
+
+  if (tier === 1) {
+    // wal_1: Fairy-Light Zakka Shelf - honey-oak shelf, trailing pothos vine, tea jars, warm bulbs
+    const bulbGlow = lighting === 'dusk' ? '0.68' : lighting === 'golden' ? '0.38' : '0.18';
+    return `
+      <!-- Subtle Polaroid pair tucked neatly above the shelf -->
+      <g transform="translate(46, 76) rotate(-6)">
+        <rect x="-11" y="-13" width="22" height="26" rx="2" fill="${CREAM_HI}" stroke="${INK}" stroke-width="2"/>
+        <rect x="-8" y="-10" width="16" height="14" fill="#FBE5C8" stroke="${INK}" stroke-width="1.1"/>
+        <rect x="-5" y="-16" width="10" height="4.5" rx="1" fill="#F29EA8" opacity="0.85"/>
+      </g>
+      <g transform="translate(118, 74) rotate(7)">
+        <rect x="-11" y="-13" width="22" height="26" rx="2" fill="${CREAM_HI}" stroke="${INK}" stroke-width="2"/>
+        <rect x="-8" y="-10" width="16" height="14" fill="#DCEEF9" stroke="${INK}" stroke-width="1.1"/>
+        <rect x="-5" y="-16" width="10" height="4.5" rx="1" fill="#A9CF8E" opacity="0.85"/>
+      </g>
+      <!-- Shelf contact shadow -->
+      <rect x="24" y="128" width="118" height="8" rx="4" fill="${SHADOW}"/>
+      <!-- Scalloped wooden brackets -->
+      <path d="M36 125 L36 142 C42 138 46 132 48 125 Z" fill="#C48B57" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M128 125 L128 142 C122 138 118 132 116 125 Z" fill="#C48B57" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- Honey-oak floating shelf plank -->
+      <rect x="20" y="114" width="124" height="12" rx="4.5" fill="#DFAA74" stroke="${INK}" stroke-width="2.6"/>
+      <line x1="28" y1="118" x2="72" y2="118" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+      <!-- Cream pot & trailing heart-leaf pothos vine -->
+      <path d="M32 114 L29 97 L47 97 L44 114 Z" fill="#FFF4E2" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M38 97 C32 88 26 92 26 106 C26 122 22 140 28 158" fill="none" stroke="#629356" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M38 97 C44 86 52 91 49 101" fill="none" stroke="#629356" stroke-width="2" stroke-linecap="round"/>
+      <ellipse cx="32" cy="91" rx="5.5" ry="4" transform="rotate(-24 32 91)" fill="#8FC070" stroke="${INK}" stroke-width="1.6"/>
+      <ellipse cx="45" cy="91" rx="5.5" ry="4" transform="rotate(20 45 91)" fill="#A3CF86" stroke="${INK}" stroke-width="1.6"/>
+      <ellipse cx="24" cy="112" rx="5" ry="3.8" transform="rotate(-30 24 112)" fill="#8FC070" stroke="${INK}" stroke-width="1.6"/>
+      <ellipse cx="27" cy="129" rx="5.2" ry="3.8" transform="rotate(24 27 129)" fill="#7EB061" stroke="${INK}" stroke-width="1.6"/>
+      <ellipse cx="23" cy="145" rx="4.8" ry="3.5" transform="rotate(-22 23 145)" fill="#98C379" stroke="${INK}" stroke-width="1.6"/>
+      <ellipse cx="29" cy="158" rx="4.2" ry="3.2" transform="rotate(15 29 158)" fill="#A3CF86" stroke="${INK}" stroke-width="1.5"/>
+      <!-- Apothecary tea jars (Matcha & Berry) -->
+      <rect x="58" y="92" width="18" height="22" rx="5" fill="#E9F4E2" stroke="${INK}" stroke-width="2.1"/>
+      <rect x="60" y="100" width="14" height="12" rx="3" fill="#98C379"/>
+      <rect x="61" y="87" width="12" height="5.5" rx="1.8" fill="#C9905C" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="82" y="96" width="16" height="18" rx="4.5" fill="#FCEAEF" stroke="${INK}" stroke-width="2.1"/>
+      <rect x="84" y="103" width="12" height="9" rx="2.5" fill="#E87A88"/>
+      <rect x="85" y="91" width="10" height="5" rx="1.6" fill="#C9905C" stroke="${INK}" stroke-width="1.8"/>
+      <!-- Stacked recipe books on right -->
+      <rect x="104" y="105" width="32" height="9" rx="2.2" fill="#E89D7A" stroke="${INK}" stroke-width="2"/>
+      <rect x="108" y="96" width="26" height="9" rx="2.2" fill="#99B9C9" stroke="${INK}" stroke-width="2"/>
+      <line x1="112" y1="100.5" x2="128" y2="100.5" stroke="${CREAM_HI}" stroke-width="1.5" stroke-linecap="round"/>
+      <!-- Draped fairy light wire & 6 warm glowing bulbs -->
+      <path d="M24 126 Q52 146 82 134 Q112 146 140 126" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      ${[
+        [37, 136],
+        [55, 140],
+        [74, 136],
+        [93, 137],
+        [112, 140],
+        [128, 134],
+      ]
+        .map(
+          ([bx, by]) => `
+          <circle cx="${bx}" cy="${by + 3}" r="9" fill="#FFE494" fill-opacity="${bulbGlow}"/>
+          <circle cx="${bx}" cy="${by + 3}" r="3.4" fill="#FFF3B0" stroke="${INK}" stroke-width="1.5"/>
+        `
+        )
+        .join('')}
+    `;
+  }
+
+  if (tier === 2) {
+    // wal_2: Heart Cuckoo & Botanicals - carved wooden heart cuckoo clock and pressed wildflower frames
+    return `
+      <!-- Left pressed wildflower botanical frame (Chamomile) -->
+      <g transform="translate(36, 98)">
+        <rect x="-15" y="-21" width="30" height="42" rx="14" fill="${SHADOW}" transform="translate(2, 3)"/>
+        <rect x="-15" y="-21" width="30" height="42" rx="14" fill="#D9A16C" stroke="${INK}" stroke-width="2.3"/>
+        <rect x="-10.5" y="-16" width="21" height="32" rx="10" fill="#FFF9EE" stroke="${INK}" stroke-width="1.5"/>
+        <path d="M0 11 Q-2 0 1 -8 M0 4 C-5 2 -6 -2 -2 -1 M0 2 C5 0 6 -4 2 -3" fill="none" stroke="#75A662" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="1" cy="-9" r="4" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.2"/>
+        <circle cx="1" cy="-9" r="1.7" fill="#F5C451"/>
+      </g>
+      <!-- Right pressed wildflower botanical frame (Strawberry Blossom) -->
+      <g transform="translate(128, 102)">
+        <rect x="-14" y="-19" width="28" height="38" rx="6" fill="${SHADOW}" transform="translate(2, 3)"/>
+        <rect x="-14" y="-19" width="28" height="38" rx="6" fill="#C98F59" stroke="${INK}" stroke-width="2.3"/>
+        <rect x="-10" y="-15" width="20" height="30" rx="3.5" fill="#FFF9EE" stroke="${INK}" stroke-width="1.5"/>
+        <path d="M-2 10 Q1 1 3 -7" fill="none" stroke="#75A662" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="3" cy="-7" r="3.4" fill="#F295A1" stroke="${INK}" stroke-width="1.2"/>
+        <circle cx="-3" cy="1" r="2.6" fill="#E86F7A" stroke="${INK}" stroke-width="1.1"/>
+        <ellipse cx="4" cy="3" rx="3.5" ry="2.2" transform="rotate(-20 4 3)" fill="#98C379"/>
+      </g>
+      <!-- Centerpiece: Carved Wooden Heart Cuckoo Clock -->
+      <g transform="translate(82, 98)">
+        <!-- Hanging chains, brass pinecones & heart pendulum -->
+        <line x1="-10" y1="24" x2="-10" y2="54" stroke="${INK}" stroke-width="1.6" stroke-dasharray="2.5 2"/>
+        <line x1="10" y1="24" x2="10" y2="50" stroke="${INK}" stroke-width="1.6" stroke-dasharray="2.5 2"/>
+        <line x1="0" y1="24" x2="0" y2="47" stroke="${INK}" stroke-width="1.8"/>
+        <!-- Brass pinecone weights -->
+        <ellipse cx="-10" cy="57" rx="4.2" ry="6.2" fill="#D5984C" stroke="${INK}" stroke-width="1.8"/>
+        <ellipse cx="10" cy="53" rx="4.2" ry="6.2" fill="#D5984C" stroke="${INK}" stroke-width="1.8"/>
+        <!-- Swinging berry heart pendulum -->
+        <path d="M0 55 C-4 51 -7 49 -7 46.2 C-7 44 -5.2 42.8 -3.3 43.2 C-1.8 43.5 -0.8 44.5 0 45.6 C0.8 44.5 1.8 43.5 3.3 43.2 C5.2 42.8 7 44 7 46.2 C7 49 4 51 0 55 Z" fill="#E87A88" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+        <!-- Clock chalet body shadow & wood house -->
+        <path d="M-21 -14 L21 -14 L21 26 L-21 26 Z" fill="${SHADOW}" transform="translate(2.5, 3)"/>
+        <path d="M-22 -14 L0 -32 L22 -14 L20 26 L-20 26 Z" fill="#D9A16C" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+        <!-- Carved scalloped eaves roof -->
+        <path d="M-28 -11 L0 -36 L28 -11 L23 -6 L0 -26 L-23 -6 Z" fill="#B87A4B" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+        <!-- Carved berry-rose heart pediment at top -->
+        <path d="M0 -31 C-3 -34 -6.5 -35.5 -6.5 -38.5 C-6.5 -40.8 -4.5 -42 -2.6 -41.5 C-1.2 -41.2 -0.4 -40.3 0 -39.3 C0.4 -40.3 1.2 -41.2 2.6 -41.5 C4.5 -42 6.5 -40.8 6.5 -38.5 C6.5 -35.5 3 -34 0 -31 Z" fill="#E87A88" stroke="${INK}" stroke-width="1.8"/>
+        <!-- Tiny arched cuckoo door & peeking cream bird -->
+        <path d="M-6 -12 C-6 -19 6 -19 6 -12 L6 -6 L-6 -6 Z" fill="#5C4033" stroke="${INK}" stroke-width="1.7"/>
+        <circle cx="0" cy="-11" r="3.4" fill="#FFE6A3" stroke="${INK}" stroke-width="1.3"/>
+        <path d="M3 -11 L6.2 -10 L3 -9 Z" fill="#E88D4F"/>
+        <!-- Clock dial & espresso hands -->
+        <circle cx="0" cy="9" r="12.5" fill="#FFF7E8" stroke="${INK}" stroke-width="2.2"/>
+        <circle cx="0" cy="9" r="9.4" fill="none" stroke="#E2C7A4" stroke-width="1" stroke-dasharray="1.5 3.4"/>
+        <path d="M0 9 L0 2.5 M0 9 L5.2 11.2" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="0" cy="9" r="1.8" fill="#E87A88"/>
+      </g>
+    `;
+  }
+
+  // tier === 3: wal_3 - Sunburst Stained-Glass Wall: honey-rose stained glass roundel casting warm rays over album
+  const rayOpacity = lighting === 'dusk' ? '0.26' : lighting === 'golden' ? '0.32' : '0.22';
+  return `
+    <!-- Warm translucent prism rays cast onto the plaster wall -->
+    <g opacity="${rayOpacity}">
+      <polygon points="82,92 18,162 46,170" fill="#FFE28F"/>
+      <polygon points="82,92 64,172 100,172" fill="#F8B4BA"/>
+      <polygon points="82,92 118,170 146,160" fill="#FFE28F"/>
+    </g>
+    <!-- Honey-Rose Stained-Glass Sunburst Roundel -->
+    <g transform="translate(82, 92)">
+      <circle cx="0" cy="0" r="39" fill="${SHADOW}" transform="translate(2, 3)"/>
+      <circle cx="0" cy="0" r="39" fill="#C98F59" stroke="${INK}" stroke-width="2.7"/>
+      <circle cx="0" cy="0" r="33.5" fill="#FFF3C4" stroke="${INK}" stroke-width="2.1"/>
+      <!-- Leaded honey, rose, peach & sage stained-glass petals -->
+      <path d="M0 0 L-12 -31 A33.5 33.5 0 0 1 12 -31 Z" fill="#FFD573" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M0 0 L12 -31 A33.5 33.5 0 0 1 31 -12 Z" fill="#F6AEB6" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M0 0 L31 -12 A33.5 33.5 0 0 1 31 12 Z" fill="#F9BE7C" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M0 0 L31 12 A33.5 33.5 0 0 1 12 31 Z" fill="#BFD9A6" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M0 0 L12 31 A33.5 33.5 0 0 1 -12 31 Z" fill="#FFD573" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M0 0 L-12 31 A33.5 33.5 0 0 1 -31 12 Z" fill="#F6AEB6" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M0 0 L-31 12 A33.5 33.5 0 0 1 -31 -12 Z" fill="#F9BE7C" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M0 0 L-31 -12 A33.5 33.5 0 0 1 -12 -31 Z" fill="#BFD9A6" stroke="${INK}" stroke-width="1.6"/>
+      <!-- Inner sunburst medallion & heart core -->
+      <circle cx="0" cy="0" r="15" fill="#FFF6D6" stroke="${INK}" stroke-width="2"/>
+      <path d="M0 6.8 C-4.2 3.2 -7.4 0.8 -7.4 -2.2 C-7.4 -4.8 -5.4 -6.4 -3.2 -6 C-1.7 -5.7 -0.6 -4.6 0 -3.4 C0.6 -4.6 1.7 -5.7 3.2 -6 C5.4 -6.4 7.4 -4.8 7.4 -2.2 C7.4 0.8 4.2 3.2 0 6.8 Z" fill="#E87A88" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+      <!-- Glass glint arc -->
+      <path d="M-20 -18 A26 26 0 0 1 -6 -25" fill="none" stroke="${CREAM_HI}" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>
+    </g>
+    <!-- Dried floral sprig garlands framing the roundel -->
+    <path d="M38 112 C44 128 56 135 66 136 M126 112 C120 128 108 135 98 136" fill="none" stroke="#7BA666" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="44" cy="122" r="3" fill="#F6AEB6" stroke="${INK}" stroke-width="1.3"/>
+    <circle cx="120" cy="122" r="3" fill="#F6AEB6" stroke="${INK}" stroke-width="1.3"/>
+    <!-- Gilded keepsake ledge & open Couple's Scrapbook Album -->
+    <rect x="26" y="156" width="112" height="10" rx="4" fill="#D9A16C" stroke="${INK}" stroke-width="2.4"/>
+    <rect x="30" y="160" width="104" height="3" fill="#F4C76E" opacity="0.65"/>
+    <!-- Open linen album -->
+    <path d="M54 156 L58 139 Q70 135 82 141 Q94 135 106 139 L110 156 Q94 152 82 157 Q70 152 54 156 Z" fill="#FFF8EA" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+    <line x1="82" y1="141" x2="82" y2="157" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="63" y="143" width="12" height="9" rx="1" fill="#F6C3C9" stroke="${INK}" stroke-width="1.1"/>
+    <path d="M89 145 L101 145 M89 149 L99 149" stroke="${GRAIN}" stroke-width="1.3" stroke-linecap="round"/>
+    <!-- Brass taper candle holder on right of ledge -->
+    <rect x="119" y="143" width="6" height="13" rx="1.5" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M122 142 C119 138 121 134 122 132 C123 134 125 138 122 142 Z" fill="#FFD35B" stroke="${INK}" stroke-width="1.2"/>
+    <path d="M116 156 L128 156" stroke="#D9A14C" stroke-width="3" stroke-linecap="round"/>
+  `;
+}
+
+// ============================================================================
+// SPOT 3: BAKING HEARTH (spot_hearth) - Tiers 0..3
+// ============================================================================
+
+function renderSpotHearthArt(tier, lighting) {
+  const glowOp = lighting === 'dusk' ? '0.68' : lighting === 'golden' ? '0.42' : '0.22';
+
+  if (tier === 0) {
+    // hrt_0: Cast-Iron Skillet Stove - compact cream two-burner stove with seasoned pancake skillet
+    return `
+      <!-- Wall peg rail with wooden spoon & berry potholder -->
+      <rect x="298" y="142" width="76" height="8" rx="3" fill="#D59D69" stroke="${INK}" stroke-width="2.2"/>
+      <circle cx="316" cy="146" r="2.2" fill="${INK}"/>
+      <circle cx="354" cy="146" r="2.2" fill="${INK}"/>
+      <!-- Hanging wooden spoon -->
+      <line x1="316" y1="147" x2="316" y2="167" stroke="#C98F59" stroke-width="3.2" stroke-linecap="round"/>
+      <line x1="316" y1="147" x2="316" y2="167" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      <ellipse cx="316" cy="171" rx="4.5" ry="6" fill="#D9A16C" stroke="${INK}" stroke-width="1.8"/>
+      <!-- Hanging quilted berry potholder -->
+      <rect x="344" y="151" width="20" height="20" rx="4" fill="#F09AA4" stroke="${INK}" stroke-width="2"/>
+      <path d="M347 156 L361 166 M361 156 L347 166" stroke="${CREAM_HI}" stroke-width="1.3" opacity="0.6"/>
+      <!-- Grounding drop-oval -->
+      <ellipse cx="338" cy="264" rx="46" ry="8" fill="${SHADOW}"/>
+      <!-- Stubby stove legs -->
+      <path d="M306 254 L304 263 M370 254 L372 263" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>
+      <!-- Compact cream enamel stove body -->
+      <rect x="296" y="190" width="84" height="66" rx="8" fill="#FFF3E0" stroke="${INK}" stroke-width="2.7"/>
+      <rect x="366" y="193" width="12" height="60" rx="4" fill="#EBD8BE"/>
+      <rect x="296" y="190" width="84" height="66" rx="8" fill="none" stroke="${INK}" stroke-width="2.7"/>
+      <!-- Top highlight -->
+      <line x1="305" y1="196" x2="342" y2="196" stroke="${CREAM_HI}" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+      <!-- Control strip & two chunky rotary knobs -->
+      <line x1="298" y1="208" x2="378" y2="208" stroke="${INK}" stroke-width="2"/>
+      <circle cx="315" cy="200" r="4.2" fill="#D9A16C" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="331" cy="200" r="4.2" fill="#D9A16C" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="349" y="196.5" width="18" height="7" rx="3.5" fill="#98C379" stroke="${INK}" stroke-width="1.6"/>
+      <!-- Oven door & glass window -->
+      <rect x="306" y="214" width="64" height="34" rx="5" fill="#F6E5CC" stroke="${INK}" stroke-width="2.2"/>
+      <line x1="322" y1="219" x2="354" y2="219" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+      <rect x="315" y="224" width="46" height="18" rx="3.5" fill="#6F5648" stroke="${INK}" stroke-width="1.9"/>
+      <rect x="319" y="228" width="38" height="10" rx="2" fill="#F5B559" fill-opacity="${glowOp}"/>
+      <!-- Iron burner grates -->
+      <line x1="304" y1="189" x2="338" y2="189" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="346" y1="189" x2="372" y2="189" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>
+      <!-- Seasoned cast-iron skillet with golden pancake -->
+      <path d="M300 183 L336 183 L333 189 L303 189 Z" fill="#59463E" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <line x1="291" y1="182" x2="301" y2="184" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>
+      <ellipse cx="318" cy="182" rx="12" ry="3.2" fill="#F2B864" stroke="${INK}" stroke-width="1.6"/>
+      <rect x="315" y="178.5" width="6" height="3.2" rx="0.8" fill="#FFE785" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M313 175 C311 171 315 168 313 164 M322 174 C320 170 324 167 322 163" fill="none" stroke="${CREAM_HI}" stroke-width="1.8" stroke-linecap="round" class="hcr-steam"/>
+      <!-- Little sage enamel kettle on back-right burner -->
+      <path d="M349 188 C348 178 352 174 360 174 C368 174 372 178 371 188 Z" fill="#9EC2A8" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M352 174 C353 166 367 166 368 174" fill="none" stroke="${INK}" stroke-width="2"/>
+      <path d="M370 180 L377 176" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
+    `;
+  }
+
+  if (tier === 1) {
+    // hrt_1: Cottage Brick Bread Oven - rounded whitewashed brick oven glowing with amber warmth
+    return `
+      <!-- Grounding drop-oval -->
+      <ellipse cx="338" cy="266" rx="49" ry="8.5" fill="${SHADOW}"/>
+      <!-- Chimney flue rising to eaves with hanging rosemary -->
+      <rect x="325" y="98" width="26" height="44" rx="4" fill="#F5E8D5" stroke="${INK}" stroke-width="2.5"/>
+      <line x1="327" y1="112" x2="342" y2="112" stroke="#DEC9AE" stroke-width="2"/>
+      <line x1="334" y1="124" x2="349" y2="124" stroke="#DEC9AE" stroke-width="2"/>
+      <!-- Whitewashed brick dome oven silhouette -->
+      <path d="M294 260 L294 188 C294 146 312 128 338 128 C364 128 382 146 382 188 L382 260 Z" fill="#FAF0E0" stroke="${INK}" stroke-width="2.7" stroke-linejoin="round"/>
+      <!-- Scattered hand-inked brick courses -->
+      <rect x="303" y="156" width="13" height="6" rx="1.5" fill="#E8D4BC" stroke="${GRAIN}" stroke-width="1"/>
+      <rect x="357" y="150" width="13" height="6" rx="1.5" fill="#E8D4BC" stroke="${GRAIN}" stroke-width="1"/>
+      <rect x="361" y="176" width="14" height="6" rx="1.5" fill="#E8D4BC" stroke="${GRAIN}" stroke-width="1"/>
+      <rect x="300" y="218" width="12" height="6" rx="1.5" fill="#E8D4BC" stroke="${GRAIN}" stroke-width="1"/>
+      <!-- Terracotta brick arch around firebox -->
+      <path d="M308 206 C308 174 368 174 368 206 L368 214 L308 214 Z" fill="#D58665" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <!-- Glowing amber hearth mouth -->
+      <path d="M315 212 L315 204 C315 182 361 182 361 204 L361 212 Z" fill="#633A29" stroke="${INK}" stroke-width="2.1"/>
+      <ellipse cx="338" cy="204" rx="22" ry="14" fill="#FFCE6B" fill-opacity="${glowOp}"/>
+      <!-- Glowing embers & freshly baked scored sourdough loaf -->
+      <path d="M321 210 Q328 204 338 209 Q348 204 355 210 Z" fill="#F2944B"/>
+      <path d="M325 211 C325 198 351 198 351 211 Z" fill="#DFA059" stroke="${INK}" stroke-width="1.9"/>
+      <path d="M333 203 L343 207 M343 203 L333 207" stroke="#FFF1C9" stroke-width="1.4" stroke-linecap="round"/>
+      <!-- Hearth stone ledge -->
+      <rect x="290" y="210" width="96" height="10" rx="4" fill="#D9B796" stroke="${INK}" stroke-width="2.5"/>
+      <!-- Lower firewood storage arch -->
+      <path d="M312 260 L312 242 C312 226 364 226 364 242 L364 260 Z" fill="#5A4034" stroke="${INK}" stroke-width="2.3"/>
+      <!-- Stacked oak firewood logs -->
+      <circle cx="326" cy="253" r="6" fill="#DFAA74" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="338" cy="253" r="6" fill="#F2D1A5" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="350" cy="253" r="6" fill="#DFAA74" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="332" cy="243" r="5.5" fill="#F2D1A5" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="344" cy="243" r="5.5" fill="#D59A64" stroke="${INK}" stroke-width="1.8"/>
+      <!-- Wooden baker's peel leaning on left side -->
+      <line x1="296" y1="262" x2="290" y2="196" stroke="#C98F59" stroke-width="3.6" stroke-linecap="round"/>
+      <line x1="296" y1="262" x2="290" y2="196" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="290" cy="190" rx="7" ry="9" transform="rotate(-5 290 190)" fill="#E3B381" stroke="${INK}" stroke-width="2"/>
+    `;
+  }
+
+  if (tier === 2) {
+    // hrt_2: Mint Country Baker Range - pastel sage-mint vintage range, copper pots, simmering jam
+    return `
+      <!-- Cream diamond tile backsplash -->
+      <rect x="294" y="138" width="88" height="48" rx="4" fill="#FFF8EC" stroke="${INK}" stroke-width="2.2"/>
+      <path d="M294 154 L382 154 M294 170 L382 170 M316 138 L316 186 M338 138 L338 186 M360 138 L360 186" stroke="#E5D6BE" stroke-width="1.3"/>
+      <!-- Overhead gleaming copper pot rack -->
+      <path d="M292 120 L384 120" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="292" cy="120" r="3" fill="#E09468" stroke="${INK}" stroke-width="1.6"/>
+      <circle cx="384" cy="120" r="3" fill="#E09468" stroke="${INK}" stroke-width="1.6"/>
+      <!-- Hanging copper pots & whisk -->
+      <line x1="312" y1="120" x2="312" y2="132" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="312" cy="144" r="11" fill="#E08E65" stroke="${INK}" stroke-width="2.1"/>
+      <circle cx="312" cy="144" r="6.5" fill="#F0B18B" opacity="0.6"/>
+      <line x1="340" y1="120" x2="340" y2="135" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="340" cy="145" r="9" fill="#E59A72" stroke="${INK}" stroke-width="2.1"/>
+      <path d="M336 141 A5 5 0 0 1 341 139" fill="none" stroke="${CREAM_HI}" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+      <line x1="365" y1="120" x2="365" y2="136" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M365 136 C360 143 361 151 365 153 C369 151 370 143 365 136 Z" fill="none" stroke="#D9A34E" stroke-width="2"/>
+      <!-- Grounding shadow -->
+      <ellipse cx="338" cy="266" rx="48" ry="8.5" fill="${SHADOW}"/>
+      <!-- Rounded vintage range legs -->
+      <path d="M302 254 L300 264 M374 254 L376 264" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>
+      <!-- Pastel sage-mint vintage baker range body -->
+      <rect x="292" y="186" width="92" height="70" rx="8" fill="#B5D3B3" stroke="${INK}" stroke-width="2.7"/>
+      <path d="M300 192 L344 192" stroke="${CREAM_HI}" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+      <!-- Brass front towel bar & oven dials -->
+      <rect x="296" y="194" width="84" height="12" rx="4" fill="#FFF7E8" stroke="${INK}" stroke-width="1.9"/>
+      <circle cx="309" cy="200" r="3.4" fill="#E5B25D" stroke="${INK}" stroke-width="1.5"/>
+      <circle cx="322" cy="200" r="3.4" fill="#E5B25D" stroke="${INK}" stroke-width="1.5"/>
+      <circle cx="354" cy="200" r="3.4" fill="#E5B25D" stroke="${INK}" stroke-width="1.5"/>
+      <circle cx="367" cy="200" r="3.4" fill="#E5B25D" stroke="${INK}" stroke-width="1.5"/>
+      <circle cx="338" cy="200" r="4.5" fill="#FFFDF7" stroke="${INK}" stroke-width="1.5"/>
+      <!-- Double cream vintage oven doors -->
+      <rect x="299" y="212" width="44" height="36" rx="5" fill="#FFF7E8" stroke="${INK}" stroke-width="2.2"/>
+      <rect x="305" y="221" width="32" height="18" rx="3.5" fill="#6F5445" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="308" y="224" width="26" height="12" rx="2" fill="#FFCA66" fill-opacity="${glowOp}"/>
+      <line x1="308" y1="217" x2="334" y2="217" stroke="#D9A34E" stroke-width="3" stroke-linecap="round"/>
+      <rect x="348" y="212" width="30" height="36" rx="5" fill="#FFF7E8" stroke="${INK}" stroke-width="2.2"/>
+      <line x1="355" y1="217" x2="371" y2="217" stroke="#D9A34E" stroke-width="3" stroke-linecap="round"/>
+      <rect x="354" y="224" width="18" height="16" rx="3" fill="#E6F0DF" stroke="${INK}" stroke-width="1.5"/>
+      <!-- Copper pot of simmering ruby strawberry jam on left burner -->
+      <path d="M300 186 L302 170 L332 170 L334 186 Z" fill="#E08B62" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <ellipse cx="317" cy="170" rx="15" ry="4" fill="#DC5D6F" stroke="${INK}" stroke-width="2"/>
+      <circle cx="313" cy="169" r="2.2" fill="#F8A8B3"/>
+      <circle cx="322" cy="170" r="1.7" fill="#F8A8B3"/>
+      <path d="M312 162 C309 157 315 153 312 148 M322 161 C319 156 325 152 322 147" fill="none" stroke="#F8C2C8" stroke-width="2" stroke-linecap="round" class="hcr-steam"/>
+      <!-- Cooling tray of golden brioche buns on right burner -->
+      <rect x="344" y="182" width="34" height="4.5" rx="2" fill="#C98F59" stroke="${INK}" stroke-width="1.7"/>
+      <path d="M348 182 C348 175 359 175 359 182 Z" fill="#E9A85B" stroke="${INK}" stroke-width="1.7"/>
+      <path d="M361 182 C361 175 372 175 372 182 Z" fill="#E9A85B" stroke="${INK}" stroke-width="1.7"/>
+    `;
+  }
+
+  // tier === 3: hrt_3 - Honey-Tile Jam Hearth: hand-painted honeybee tile arch & ribbon-tied berry jam pantry
+  return `
+    <!-- Grounding drop-oval -->
+    <ellipse cx="338" cy="268" rx="52" ry="9" fill="${SHADOW}"/>
+    <!-- Grand scalloped plaster & honey-oak hearth arch -->
+    <path d="M288 264 L288 144 C288 106 310 92 338 92 C366 92 388 106 388 144 L388 264 Z" fill="#FFF4E0" stroke="${INK}" stroke-width="2.7" stroke-linejoin="round"/>
+    <!-- Hand-painted honey-gold hexagonal tile band inside upper arch -->
+    <path d="M296 196 L296 144 C296 114 314 100 338 100 C362 100 380 114 380 144 L380 196 Z" fill="#FBE197" stroke="${INK}" stroke-width="2.1"/>
+    <!-- Hand-painted honey tiles & delicate honeybee motif -->
+    <path d="M300 132 L376 132 M297 154 L379 154 M318 105 L318 154 M338 100 L338 154 M358 105 L358 154" stroke="#DDA34B" stroke-width="1.3"/>
+    <!-- Center painted honeybee medallion -->
+    <circle cx="338" cy="117" r="9.5" fill="#FFF9E6" stroke="${INK}" stroke-width="1.7"/>
+    <ellipse cx="338" cy="118" rx="4.8" ry="3.4" fill="#F5C451" stroke="${INK}" stroke-width="1.4"/>
+    <line x1="337" y1="115" x2="337" y2="121" stroke="${INK}" stroke-width="1.3"/>
+    <line x1="340" y1="115" x2="340" y2="121" stroke="${INK}" stroke-width="1.3"/>
+    <ellipse cx="336" cy="113.5" rx="2.5" ry="1.6" fill="#DCEFF7" stroke="${INK}" stroke-width="1"/>
+    <!-- Recessed jam pantry shelf across arch -->
+    <rect x="294" y="152" width="88" height="7" rx="3" fill="#D59A64" stroke="${INK}" stroke-width="2.1"/>
+    <!-- 4 ribbon-tied berry & honey jam jars -->
+    ${[
+      { x: 303, fill: '#E26A78', lid: '#FFF4E2' },
+      { x: 322, fill: '#F4BC54', lid: '#F6C3C9' },
+      { x: 342, fill: '#D5647F', lid: '#CBE0BA' },
+      { x: 361, fill: '#E88B63', lid: '#FFF4E2' },
+    ]
+      .map(
+        ({ x, fill, lid }) => `
+        <rect x="${x}" y="137" width="13" height="15" rx="3.5" fill="${fill}" stroke="${INK}" stroke-width="1.7"/>
+        <path d="M${x - 1} 138 Q${x + 6.5} 133 ${x + 14} 138 Z" fill="${lid}" stroke="${INK}" stroke-width="1.5"/>
+        <line x1="${x}" y1="139" x2="${x + 13}" y2="139" stroke="#E87A88" stroke-width="1.8"/>
+      `
+      )
+      .join('')}
+    <!-- Warm arched brass-framed bakery hearth oven -->
+    <rect x="292" y="196" width="92" height="68" rx="6" fill="#F3DEC0" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M304 244 L304 218 C304 192 372 192 372 218 L372 244 Z" fill="#683E2B" stroke="#D9A34E" stroke-width="4.5"/>
+    <path d="M304 244 L304 218 C304 192 372 192 372 218 L372 244 Z" fill="none" stroke="${INK}" stroke-width="2.2"/>
+    <!-- Warm amber baking hearth glow -->
+    <ellipse cx="338" cy="224" rx="28" ry="18" fill="#FFE082" fill-opacity="${glowOp}"/>
+    <!-- Baking golden brioche & croissants inside -->
+    <path d="M314 238 C314 226 334 226 334 238 Z" fill="#E6A156" stroke="${INK}" stroke-width="1.8"/>
+    <path d="M339 238 C339 229 360 229 360 238 Z" fill="#EFB86C" stroke="${INK}" stroke-width="1.8"/>
+    <!-- Hearth sill with honey pot & copper ladle -->
+    <rect x="286" y="188" width="104" height="9.5" rx="4" fill="#DFAA74" stroke="${INK}" stroke-width="2.5"/>
+    <ellipse cx="305" cy="182" rx="7" ry="6.5" fill="#F5C451" stroke="${INK}" stroke-width="1.9"/>
+    <line x1="308" y1="176" x2="314" y2="169" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+    <!-- Fairy bulbs along arch top -->
+    <circle cx="312" cy="108" r="2.8" fill="#FFF3B0" stroke="${INK}" stroke-width="1.2"/>
+    <circle cx="364" cy="108" r="2.8" fill="#FFF3B0" stroke="${INK}" stroke-width="1.2"/>
+    <!-- Lower warming drawer -->
+    <rect x="306" y="250" width="64" height="10" rx="3" fill="#E4C197" stroke="${INK}" stroke-width="1.9"/>
+    <line x1="330" y1="255" x2="346" y2="255" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+  `;
+}
+
+// ============================================================================
+// SPOT 4: LIVING RUG & LOUNGE (spot_lounge) - Tiers 0..3
+// ============================================================================
+
+function renderSpotLoungeArt(tier, lighting) {
+  if (tier === 0) {
+    // lng_0: Braided Rug & Poufs - woven oval rag rug with plump floor cushions for two
+    return `
+      <!-- Subtle floor rug shadow -->
+      <ellipse cx="258" cy="364" rx="98" ry="44" fill="${SHADOW}"/>
+      <!-- Concentric hand-braided oval rag rug -->
+      <ellipse cx="258" cy="360" rx="95" ry="42" fill="#E6A97D" stroke="${INK}" stroke-width="2.6"/>
+      <ellipse cx="258" cy="360" rx="78" ry="34" fill="#F7E8CA" stroke="${GRAIN}" stroke-width="1.8" stroke-dasharray="7 4"/>
+      <ellipse cx="258" cy="360" rx="60" ry="26" fill="#B5CFA6" stroke="${GRAIN}" stroke-width="1.7" stroke-dasharray="6 4"/>
+      <ellipse cx="258" cy="360" rx="41" ry="18" fill="#E9A3AA" stroke="${GRAIN}" stroke-width="1.6" stroke-dasharray="5 4"/>
+      <ellipse cx="258" cy="360" rx="22" ry="9.5" fill="#FFF6E4" stroke="${GRAIN}" stroke-width="1.5"/>
+      <!-- Left floor pouf cushion (cream gingham with button) -->
+      <ellipse cx="212" cy="356" rx="28" ry="13" fill="${SHADOW}"/>
+      <path d="M185 349 C185 332 237 332 237 349 C237 360 185 360 185 349 Z" fill="#FFF4E0" stroke="${INK}" stroke-width="2.5"/>
+      <ellipse cx="211" cy="342" rx="25" ry="11" fill="#F8D8DC" stroke="${INK}" stroke-width="2.2"/>
+      <path d="M198 334 L198 350 M211 331 L211 353 M224 334 L224 350 M189 342 L233 342" stroke="#E496A0" stroke-width="1.6" opacity="0.55"/>
+      <circle cx="211" cy="342" r="3.4" fill="#E87A88" stroke="${INK}" stroke-width="1.6"/>
+      <!-- Right floor pouf cushion (terracotta apricot knit) -->
+      <ellipse cx="300" cy="358" rx="28" ry="13" fill="${SHADOW}"/>
+      <path d="M273 351 C273 334 325 334 325 351 C325 362 273 362 273 351 Z" fill="#E4996F" stroke="${INK}" stroke-width="2.5"/>
+      <ellipse cx="299" cy="344" rx="25" ry="11" fill="#F0B187" stroke="${INK}" stroke-width="2.2"/>
+      <path d="M284 342 Q299 348 314 342" fill="none" stroke="${GRAIN}" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="299" cy="344" r="3.4" fill="#FFF6E8" stroke="${INK}" stroke-width="1.6"/>
+      <!-- Tiny wooden floor tea tray between poufs -->
+      <ellipse cx="256" cy="378" rx="18" ry="8" fill="#D59A64" stroke="${INK}" stroke-width="2.1"/>
+      <circle cx="249" cy="377" r="3.5" fill="#FFF6E8" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="262" cy="378" r="3.5" fill="#FFF6E8" stroke="${INK}" stroke-width="1.4"/>
+    `;
+  }
+
+  if (tier === 1) {
+    // lng_1: Cloud-Plush Loveseat - overstuffed bouclé loveseat draped with patchwork heart quilt
+    return `
+      <!-- Soft oval woven rug underneath -->
+      <ellipse cx="258" cy="368" rx="102" ry="40" fill="${SHADOW}"/>
+      <ellipse cx="258" cy="365" rx="98" ry="38" fill="#F5DFC6" stroke="${INK}" stroke-width="2.5"/>
+      <ellipse cx="258" cy="365" rx="82" ry="30" fill="#FFF5E6" stroke="#DFA49B" stroke-width="2" stroke-dasharray="6 4"/>
+      <!-- Loveseat grounding shadow & honey-oak bun feet -->
+      <ellipse cx="258" cy="365" rx="76" ry="14" fill="${SHADOW}"/>
+      <circle cx="195" cy="362" r="5.5" fill="#C98F59" stroke="${INK}" stroke-width="2.2"/>
+      <circle cx="321" cy="362" r="5.5" fill="#C98F59" stroke="${INK}" stroke-width="2.2"/>
+      <!-- Cloud-plush bouclé scalloped backrest -->
+      <path d="M186 322 C182 296 202 282 224 287 C238 278 278 278 292 287 C314 282 334 296 330 322 Z" fill="#FFF6E8" stroke="${INK}" stroke-width="2.7" stroke-linejoin="round"/>
+      <path d="M202 296 Q214 290 226 296 M284 295 Q298 290 310 296" fill="none" stroke="${CREAM_HI}" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>
+      <!-- Plush double seat cushions -->
+      <rect x="190" y="320" width="68" height="32" rx="14" fill="#FFF9EE" stroke="${INK}" stroke-width="2.5"/>
+      <rect x="258" y="320" width="68" height="32" rx="14" fill="#FFF9EE" stroke="${INK}" stroke-width="2.5"/>
+      <!-- Lower base frame -->
+      <rect x="184" y="343" width="148" height="18" rx="8" fill="#EFE0CB" stroke="${INK}" stroke-width="2.5"/>
+      <!-- Plump rolled bouclé armrests -->
+      <path d="M174 326 C174 309 194 309 196 324 L196 356 C196 361 174 361 174 352 Z" fill="#FFF3E0" stroke="${INK}" stroke-width="2.6"/>
+      <path d="M342 326 C342 309 322 309 320 324 L320 356 C320 361 342 361 342 352 Z" fill="#FFF3E0" stroke="${INK}" stroke-width="2.6"/>
+      <!-- Cozy throw pillow (sage) -->
+      <rect x="198" y="302" width="26" height="24" rx="7" transform="rotate(-10 211 314)" fill="#A8CC91" stroke="${INK}" stroke-width="2.2"/>
+      <!-- Handmade patchwork heart quilt draped across right arm & cushion -->
+      <path d="M280 308 C294 304 324 307 336 318 C341 332 338 352 330 364 C314 368 294 366 284 360 C288 342 284 324 280 308 Z" fill="#F4C5A6" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <!-- Patchwork squares -->
+      <rect x="292" y="314" width="15" height="15" fill="#A9CD92" stroke="${INK}" stroke-width="1.3"/>
+      <rect x="307" y="314" width="15" height="15" fill="#FFF2BE" stroke="${INK}" stroke-width="1.3"/>
+      <rect x="292" y="329" width="15" height="15" fill="#FFF2BE" stroke="${INK}" stroke-width="1.3"/>
+      <rect x="307" y="329" width="15" height="15" fill="#F4A5AE" stroke="${INK}" stroke-width="1.3"/>
+      <!-- Stitched berry heart at quilt center -->
+      <path d="M307 335 C304 332 301 330 301 327.8 C301 326 302.5 325 304.2 325.3 C305.4 325.5 306.4 326.3 307 327.3 C307.6 326.3 308.6 325.5 309.8 325.3 C311.5 325 313 326 313 327.8 C313 330 310 332 307 335 Z" fill="#E86F7A" stroke="${INK}" stroke-width="1.4"/>
+    `;
+  }
+
+  if (tier === 2) {
+    // lng_2: Velvet Vinyl Reading Nest - scalloped berry rug, cozy settee, spinning wooden record player
+    return `
+      <!-- Scalloped dusty berry-rose & cream medallion rug -->
+      <ellipse cx="256" cy="368" rx="108" ry="43" fill="${SHADOW}"/>
+      <ellipse cx="256" cy="365" rx="104" ry="41" fill="#E296A0" stroke="${INK}" stroke-width="2.6"/>
+      <ellipse cx="256" cy="365" rx="90" ry="34" fill="#F7E5D0" stroke="#C96F7B" stroke-width="2.2" stroke-dasharray="9 4"/>
+      <ellipse cx="256" cy="365" rx="68" ry="25" fill="#EBAAB2" stroke="${INK}" stroke-width="1.5" opacity="0.7"/>
+      <ellipse cx="256" cy="365" rx="34" ry="13" fill="#FFF7E8" stroke="#C96F7B" stroke-width="1.5"/>
+      <!-- Curved honey-oak & velvet-apricot settee (left-center) -->
+      <ellipse cx="242" cy="362" rx="68" ry="12" fill="${SHADOW}"/>
+      <path d="M188 352 L183 366 M296 352 L301 366" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>
+      <!-- Curved wood frame backrest -->
+      <path d="M178 328 C178 290 212 282 242 282 C272 282 306 290 306 328 Z" fill="#E9A374" stroke="${INK}" stroke-width="2.6"/>
+      <path d="M174 328 C174 286 210 278 242 278 C274 278 310 286 310 328" fill="none" stroke="#C48955" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M174 328 C174 286 210 278 242 278 C274 278 310 286 310 328" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Tufted velvet channels -->
+      <path d="M206 292 L206 326 M242 288 L242 326 M278 292 L278 326" stroke="#C87A4F" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- Velvet seat cushion & wood rail -->
+      <rect x="174" y="324" width="136" height="22" rx="10" fill="#F0B184" stroke="${INK}" stroke-width="2.5"/>
+      <rect x="178" y="344" width="128" height="9" rx="3.5" fill="#C98F59" stroke="${INK}" stroke-width="2.3"/>
+      <!-- Cream knit bolster pillow -->
+      <ellipse cx="196" cy="321" rx="15" ry="9.5" fill="#FFF6E6" stroke="${INK}" stroke-width="2.1"/>
+      <path d="M190 315 L190 327 M196 313 L196 329 M202 315 L202 327" stroke="${GRAIN}" stroke-width="1.2"/>
+      <!-- Mid-century honey-oak vinyl turntable cabinet (right) -->
+      <ellipse cx="342" cy="370" rx="29" ry="7" fill="${SHADOW}"/>
+      <path d="M322 356 L318 370 M362 356 L366 370" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/>
+      <rect x="316" y="318" width="52" height="40" rx="5" fill="#D59A64" stroke="${INK}" stroke-width="2.5"/>
+      <!-- Stacked pastel vinyl record sleeves in cubby -->
+      <rect x="321" y="330" width="42" height="23" rx="2.5" fill="#7D563B" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="324" y="332" width="6" height="20" rx="1" fill="#F29EA8" stroke="${INK}" stroke-width="1.1"/>
+      <rect x="331" y="332" width="6" height="20" rx="1" fill="#FFE285" stroke="${INK}" stroke-width="1.1"/>
+      <rect x="338" y="332" width="6" height="20" rx="1" fill="#A5CC8F" stroke="${INK}" stroke-width="1.1"/>
+      <rect x="345" y="332" width="6" height="20" rx="1" fill="#B5D4EC" stroke="${INK}" stroke-width="1.1"/>
+      <!-- Turntable plinth & spinning vinyl disc -->
+      <rect x="314" y="311" width="56" height="9" rx="3" fill="#E6B885" stroke="${INK}" stroke-width="2.3"/>
+      <g class="hcr-vinyl">
+        <ellipse cx="338" cy="310" rx="18" ry="6.2" fill="#3E3235" stroke="${INK}" stroke-width="1.8"/>
+        <ellipse cx="338" cy="310" rx="6" ry="2.2" fill="#E87A88"/>
+        <circle cx="338" cy="310" r="1.2" fill="#FFFDF7"/>
+      </g>
+      <!-- Brass tonearm -->
+      <path d="M361 304 L350 310" stroke="#E5B25D" stroke-width="2.3" stroke-linecap="round"/>
+      <circle cx="362" cy="304" r="2.6" fill="#E5B25D" stroke="${INK}" stroke-width="1.4"/>
+      <!-- Floating whimsical music notes -->
+      <g class="hcr-music-a" fill="${INK}">
+        <path d="M332 296 L332 284 L341 281 L341 293" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="330" cy="296" r="2.4"/>
+        <circle cx="339" cy="293" r="2.4"/>
+      </g>
+      <g class="hcr-music-b" fill="#E87A88">
+        <path d="M354 291 L354 281 L360 279" fill="none" stroke="#E87A88" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="352" cy="291" r="2.3"/>
+      </g>
+    `;
+  }
+
+  // tier === 3: lng_3 - Starlight Pillow-Fort Canopy: linen canopy tent strung with warm bulbs & croissant cushions
+  const bulbOp = lighting === 'dusk' ? '0.72' : lighting === 'golden' ? '0.42' : '0.2';
+  return `
+    <!-- Plush scalloped ivory cloud rug -->
+    <ellipse cx="260" cy="374" rx="112" ry="43" fill="${SHADOW}"/>
+    <ellipse cx="260" cy="370" rx="108" ry="40" fill="#FFF6E6" stroke="${INK}" stroke-width="2.6"/>
+    <ellipse cx="260" cy="370" rx="92" ry="32" fill="#FCEAD8" stroke="#E2B48D" stroke-width="1.8" stroke-dasharray="8 4"/>
+    <!-- Interior cozy nest twilight backdrop inside tent -->
+    <path d="M174 366 L260 252 L346 366 Z" fill="#F2DFD3" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+    <!-- Quilted floor mattress inside the pillow-fort -->
+    <ellipse cx="260" cy="364" rx="76" ry="23" fill="#FFF9EE" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M210 364 Q260 374 310 364 M232 350 L232 378 M260 347 L260 381 M288 350 L288 378" stroke="#E4C8AE" stroke-width="1.5" fill="none"/>
+    <!-- Left oversized butter-croissant plush cushion -->
+    <g transform="translate(216, 353) rotate(-10)">
+      <path d="M-19 5 C-21 -5 -12 -12 0 -12 C12 -12 21 -5 19 5 C17 11 10 11 6 7 C2 4 -2 4 -6 7 C-10 11 -17 11 -19 5 Z" fill="#E6A358" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M-7 -11 Q-9 -2 -6 6 M7 -11 Q9 -2 6 6" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M-4 -7 Q0 -9 4 -7" fill="none" stroke="${CREAM_HI}" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
+    </g>
+    <!-- Right oversized butter-croissant plush cushion -->
+    <g transform="translate(302, 354) rotate(12)">
+      <path d="M-18 5 C-20 -5 -11 -11 0 -11 C11 -11 20 -5 18 5 C16 10 10 10 6 7 C2 4 -2 4 -6 7 C-10 10 -16 10 -18 5 Z" fill="#EFB56E" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M-6 -10 Q-8 -2 -5 6 M6 -10 Q8 -2 5 6" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
+    <!-- Smiling star plush pillow at center back -->
+    <g transform="translate(260, 344)">
+      <path d="M0 -15 L4.5 -5 L15 -3.5 L7.2 3.8 L9.2 14.5 L0 9.4 L-9.2 14.5 L-7.2 3.8 L-15 -3.5 L-4.5 -5 Z" fill="#FFE27D" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <circle cx="-3.5" cy="0" r="1.1" fill="${INK}"/>
+      <circle cx="3.5" cy="0" r="1.1" fill="${INK}"/>
+      <path d="M-1.5 2.5 Q0 4.2 1.5 2.5" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
+    <!-- Parted ivory-linen canopy curtains framing open front entrance -->
+    <path d="M260 250 C222 268 186 306 168 368 L194 374 C202 332 222 296 260 272 Z" fill="#FFF7EB" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M260 250 C298 268 334 306 352 368 L326 374 C318 332 298 296 260 272 Z" fill="#FFF7EB" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Blush-rose interior fold shading on drapes -->
+    <path d="M180 368 C192 326 214 290 254 268" fill="none" stroke="#ECC6C9" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+    <path d="M340 368 C328 326 306 290 266 268" fill="none" stroke="#ECC6C9" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+    <!-- Wooden canopy crown ring & finial -->
+    <ellipse cx="260" cy="252" rx="14" ry="5" fill="#D9A16C" stroke="${INK}" stroke-width="2.3"/>
+    <circle cx="260" cy="246" r="4.5" fill="#FFE27D" stroke="${INK}" stroke-width="2"/>
+    <!-- Warm glowing Edison string lights draped along the tent opening -->
+    <path d="M192 346 Q216 300 260 272 Q304 300 328 346" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+    ${[
+      [204, 326],
+      [220, 302],
+      [239, 285],
+      [260, 275],
+      [281, 285],
+      [300, 302],
+      [316, 326],
+    ]
+      .map(
+        ([lx, ly]) => `
+        <circle cx="${lx}" cy="${ly}" r="10" fill="#FFE494" fill-opacity="${bulbOp}"/>
+        <circle cx="${lx}" cy="${ly}" r="3.4" fill="#FFF3B2" stroke="${INK}" stroke-width="1.5"/>
+      `
+      )
+      .join('')}
+  `;
+}
+
+// ============================================================================
+// COUNTER INTERACTIVE ELEMENTS: PARTNER TRACE TREAT & BUTTER STICKY NOTE
+// ============================================================================
+
+function renderPartnerTreatMarkup(treatId) {
+  let dish = '';
+
+  if (treatId === 'honey_pancakes') {
+    dish = `
+      <ellipse cx="96" cy="247" rx="17" ry="5.5" fill="#FFF7EB" stroke="${INK}" stroke-width="2.1"/>
+      <rect x="83" y="238" width="26" height="7" rx="3.5" fill="#E29E54" stroke="${INK}" stroke-width="2"/>
+      <rect x="84.5" y="232" width="23" height="6.8" rx="3.4" fill="#ECAE65" stroke="${INK}" stroke-width="2"/>
+      <rect x="86" y="226" width="20" height="6.5" rx="3.2" fill="#F5C47D" stroke="${INK}" stroke-width="2"/>
+      <!-- Glossy honey drip & melting butter pat -->
+      <path d="M89 227 C91 231 92 237 94 237 C96 237 96.5 232 98.5 232 C100.5 232 101 239 103 239 C104.5 239 105 231 105 228" fill="#D98332" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+      <rect x="92" y="221.5" width="8.5" height="4.8" rx="1.4" fill="#FFE785" stroke="${INK}" stroke-width="1.7"/>
+      <circle cx="104" cy="224" r="3" fill="#E86F7A" stroke="${INK}" stroke-width="1.4"/>
+    `;
+  } else if (treatId === 'shortcake_slice') {
+    dish = `
+      <ellipse cx="96" cy="247" rx="17" ry="5.5" fill="#FFF7EB" stroke="${INK}" stroke-width="2.1"/>
+      <path d="M82 233 L110 233 L110 245 L82 245 Z" fill="#FCE2AC" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <line x1="83" y1="239" x2="109" y2="239" stroke="#E87A88" stroke-width="3"/>
+      <path d="M82 233 L99 224 C104 224 110 228 110 233 Z" fill="${CREAM_HI}" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M82 233 Q86.5 237 91 233 Q96 237 101 233 Q105.5 237 110 233" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.7"/>
+      <path d="M97 227 C93 226.5 91.5 223 93 219.8 C94.2 217.5 96.8 217 98.5 218 C100.5 219.2 101.5 222.5 100.2 225 C99.5 226.5 98.2 227.2 97 227 Z" fill="#E86F7A" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M97 217.5 L100 215.5" stroke="#89B96D" stroke-width="2" stroke-linecap="round"/>
+    `;
+  } else if (treatId === 'butter_croissant') {
+    dish = `
+      <ellipse cx="96" cy="246" rx="17.5" ry="6" fill="#DFAA74" stroke="${INK}" stroke-width="2.1"/>
+      <path d="M81 241 C79 233 85 226 96 226 C107 226 113 233 111 241 C109.5 245 104 245.5 101 243 C97.5 240.5 94.5 240.5 91 243 C88 245.5 82.5 245 81 241 Z" fill="#E6A358" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M91 226.5 Q89.5 234 91.5 242 M101 226.5 Q102.5 234 100.5 242" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M93 230 Q96 228.5 99 230" fill="none" stroke="${CREAM_HI}" stroke-width="1.7" stroke-linecap="round" opacity="0.65"/>
+    `;
+  } else {
+    // Default: warm_matcha
+    dish = `
+      <ellipse cx="95" cy="247" rx="14" ry="4.5" fill="#E6C39A" stroke="${INK}" stroke-width="1.9"/>
+      <path d="M105 233 C110.5 233 112.5 235.8 112.5 239.2 C112.5 242.5 110 244.5 104.5 244.5" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M84 230 L106 230 L104.8 243 C104.5 246.5 101 248 95 248 C89 248 85.5 246.5 85.2 243 Z" fill="#FFF7EA" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+      <ellipse cx="95" cy="230" rx="11" ry="4" fill="#95C175" stroke="${INK}" stroke-width="2"/>
+      <!-- Cream latte heart on top -->
+      <path d="M95 232.2 C93.5 230.9 92.2 230 92.6 229.1 C93 228.4 94.3 228.5 95 229.4 C95.7 228.5 97 228.4 97.4 229.1 C97.8 230 96.5 230.9 95 232.2 Z" fill="${CREAM_HI}"/>
+      <path d="M88.5 236 L88.5 242" stroke="${CREAM_HI}" stroke-width="1.7" stroke-linecap="round" opacity="0.7"/>
+    `;
+  }
+
+  return `
+    <g class="counter-treat" data-action="open-note" style="cursor:pointer">
+      <!-- Generous >= 44x44 accessible tap hitbox (keeps barista faces above y=218 clear) -->
+      <rect x="72" y="218" width="48" height="44" fill="transparent"/>
+      <!-- Rising hand-drawn SVG steam curls -->
+      <path d="M91 219 C88 214 94 210 91 205" fill="none" stroke="${CREAM_HI}" stroke-width="2" stroke-linecap="round" class="hcr-steam"/>
+      <path d="M99 217 C96 212 102 208 99 203" fill="none" stroke="${CREAM_HI}" stroke-width="1.9" stroke-linecap="round" class="hcr-steam-b"/>
+      <path d="M91 219 C88 214 94 210 91 205" fill="none" stroke="${GRAIN}" stroke-width="1.1" stroke-linecap="round" opacity="0.38" class="hcr-steam"/>
+      <path d="M99 217 C96 212 102 208 99 203" fill="none" stroke="${GRAIN}" stroke-width="1.1" stroke-linecap="round" opacity="0.35" class="hcr-steam-b"/>
+      ${dish}
+    </g>
+  `;
+}
+
+function renderStickyNoteMarkup(isUnread) {
+  return `
+    <g class="counter-note${isUnread ? ' is-unread' : ''}" data-action="open-note" style="cursor:pointer">
+      <!-- Generous >= 44x44 accessible tap hitbox (keeps partner face above y=222 clear) -->
+      <rect x="116" y="222" width="48" height="44" fill="transparent"/>
+      <g transform="translate(138, 241)">
+        <g class="hcr-note-pad" transform="rotate(-8)">
+          <!-- Paper pad shadow & underside sheets -->
+          <rect x="-12" y="-12" width="26" height="26" rx="2.5" fill="${SHADOW}" transform="translate(2, 3)"/>
+          <rect x="-12" y="-10" width="26" height="25" rx="2" fill="#EAD075" stroke="${INK}" stroke-width="2"/>
+          <!-- Top butter-yellow sticky note with curled corner -->
+          <path d="M-13 -13 L13 -13 L13 6 L6 13 L-13 13 Z" fill="#FFF1A8" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M6 13 L6 6 L13 6 Z" fill="#EBD071" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- Sage washi tape tab -->
+          <rect x="-6" y="-16" width="12" height="5" rx="1.2" fill="#A6CE8C" stroke="${INK}" stroke-width="1.4" opacity="0.92"/>
+          <!-- Tiny handwritten ink lines -->
+          <path d="M-8 -5 L7 -5 M-8 0 L6 0 M-8 5 L2 5" stroke="${GRAIN}" stroke-width="1.6" stroke-linecap="round"/>
+        </g>
+      </g>
+      ${
+        isUnread
+          ? `
+        <!-- Floating berry heart unread badge -->
+        <g transform="translate(152, 224)">
+          <g class="hcr-unread-badge">
+            <circle cx="0" cy="0" r="11" fill="#E87A88" fill-opacity="0.25"/>
+            <path d="M0 7.2 C-4.4 3.8 -8.2 1.2 -8.2 -2.2 C-8.2 -5 -6 -6.8 -3.6 -6.4 C-1.9 -6.1 -0.7 -5 0 -3.6 C0.7 -5 1.9 -6.1 3.6 -6.4 C6 -6.8 8.2 -5 8.2 -2.2 C8.2 1.2 4.4 3.8 0 7.2 Z" fill="#E86F7A" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+            <path d="M-4.6 -2.4 C-4.6 -3.8 -3.6 -4.5 -2.4 -4.5" fill="none" stroke="${CREAM_HI}" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>
+          </g>
+        </g>
+      `
+          : ''
+      }
+    </g>
+  `;
+}
+
+// ============================================================================
+// SPOT 5: CAFE & TEA COUNTER (spot_counter) - Tiers 0..3
+// ============================================================================
+
+function renderSpotCounterArt(tier, options = {}) {
+  const { includeInteractive = true, treatId = 'warm_matcha', isUnread = false } = options;
+
+  let baseMarkup = '';
+
+  if (tier === 0) {
+    // cnt_0: Gingham Tea Cart - upcycled wooden crate counter, whistling kettle, lace & gingham trim
+    baseMarkup = `
+      <!-- Grounding drop-oval -->
+      <ellipse cx="90" cy="319" rx="74" ry="10" fill="${SHADOW}"/>
+      <!-- Rolling caster wheels -->
+      <circle cx="34" cy="316" r="6.5" fill="#6E5041" stroke="${INK}" stroke-width="2.2"/>
+      <circle cx="34" cy="316" r="2.2" fill="#E5C092"/>
+      <circle cx="146" cy="316" r="6.5" fill="#6E5041" stroke="${INK}" stroke-width="2.2"/>
+      <circle cx="146" cy="316" r="2.2" fill="#E5C092"/>
+      <!-- Upcycled wooden crate body -->
+      <rect x="20" y="252" width="140" height="60" rx="5" fill="#DFAA74" stroke="${INK}" stroke-width="2.7"/>
+      <!-- Recessed lower crate shelf with stacked teacups & tea tin -->
+      <rect x="30" y="274" width="120" height="29" rx="3.5" fill="#9E6F47" stroke="${INK}" stroke-width="2.1"/>
+      <line x1="20" y1="266" x2="160" y2="266" stroke="${GRAIN}" stroke-width="1.6"/>
+      <rect x="40" y="286" width="18" height="16" rx="2.5" fill="#98C379" stroke="${INK}" stroke-width="1.7"/>
+      <rect x="42" y="283" width="14" height="3.5" rx="1" fill="#E5B25D" stroke="${INK}" stroke-width="1.4"/>
+      <path d="M74 291 L88 291 L87 302 L75 302 Z" fill="#FFF6E8" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M96 291 L110 291 L109 302 L97 302 Z" fill="#F8D2D7" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M120 288 L138 288 L136 302 L122 302 Z" fill="#E6B885" stroke="${INK}" stroke-width="1.7"/>
+      <!-- Wooden countertop slab -->
+      <rect x="14" y="240" width="152" height="16" rx="5.5" fill="#EBC293" stroke="${INK}" stroke-width="2.6"/>
+      <line x1="24" y1="244.5" x2="72" y2="244.5" stroke="${CREAM_HI}" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>
+      <!-- Gingham cloth overhang & hand-stitched scalloped cream lace trim -->
+      <rect x="18" y="252" width="144" height="11" fill="#F2A4AC" stroke="${INK}" stroke-width="2"/>
+      <path d="M30 252 L30 263 M44 252 L44 263 M58 252 L58 263 M72 252 L72 263 M86 252 L86 263 M100 252 L100 263 M114 252 L114 263 M128 252 L128 263 M142 252 L142 263" stroke="#FFFDF7" stroke-width="4" opacity="0.48"/>
+      <path d="M18 263 Q26 271 34 263 Q42 271 50 263 Q58 271 66 263 Q74 271 82 263 Q90 271 98 263 Q106 271 114 263 Q122 271 130 263 Q138 271 146 263 Q154 271 162 263" fill="${CREAM_HI}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <!-- Whistling pastel sage-blue enamel kettle (left of counter) -->
+      <path d="M30 243 C28 227 35 220 48 220 C61 220 68 227 66 243 Z" fill="#9EC1C9" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M36 220 C38 208 58 208 60 220" fill="none" stroke="${INK}" stroke-width="2.5"/>
+      <ellipse cx="48" cy="220" rx="8" ry="3" fill="#FFF6E8" stroke="${INK}" stroke-width="1.9"/>
+      <circle cx="48" cy="216.5" r="2.6" fill="#D9A16C" stroke="${INK}" stroke-width="1.5"/>
+      <path d="M64 231 L73 224 L74 227 L65 236 Z" fill="#9EC1C9" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M38 226 C36 230 36 235 37 238" fill="none" stroke="${CREAM_HI}" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+      <path d="M75 220 C76 216 80 215 79 211" fill="none" stroke="${CREAM_HI}" stroke-width="1.8" stroke-linecap="round" class="hcr-steam"/>
+    `;
+  } else if (tier === 1) {
+    // cnt_1: Honey-Oak Pastry Case - rounded oak bakery counter, glass pastry dome with macarons, chalkboard
+    baseMarkup = `
+      <!-- Grounding drop-oval -->
+      <ellipse cx="90" cy="320" rx="76" ry="10.5" fill="${SHADOW}"/>
+      <!-- Rounded slatted honey-oak bakery counter -->
+      <rect x="18" y="250" width="144" height="68" rx="10" fill="#D9A16C" stroke="${INK}" stroke-width="2.7"/>
+      <!-- Tambour wood slats on rounded left & right edges -->
+      <path d="M27 254 L27 314 M35 254 L35 314 M145 254 L145 314 M153 254 L153 314" stroke="${GRAIN}" stroke-width="1.5"/>
+      <!-- Cute framed chalkboard menu mounted on front -->
+      <rect x="44" y="264" width="92" height="44" rx="5" fill="#C28652" stroke="${INK}" stroke-width="2.3"/>
+      <rect x="50" y="270" width="80" height="32" rx="3" fill="#46524B" stroke="${INK}" stroke-width="1.8"/>
+      <!-- Chalk doodles: mini heart, croissant curve & menu lines -->
+      <path d="M62 288 C59 285 57 283 57 281 C57 279.5 58.3 278.7 59.8 279 C60.8 279.2 61.5 279.9 62 280.8 C62.5 279.9 63.2 279.2 64.2 279 C65.7 278.7 67 279.5 67 281 C67 283 65 285 62 288 Z" fill="none" stroke="#FFF8E2" stroke-width="1.5"/>
+      <path d="M74 281 L118 281 M74 289 L110 289 M74 296 L98 296" stroke="#FFF8E2" stroke-width="1.5" stroke-linecap="round" opacity="0.82"/>
+      <!-- Cream butcher-block countertop -->
+      <rect x="14" y="238" width="152" height="17" rx="7" fill="#FFF5E4" stroke="${INK}" stroke-width="2.6"/>
+      <line x1="24" y1="242.5" x2="76" y2="242.5" stroke="${CREAM_HI}" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+      <!-- Glass pastry cloche dome displaying pastel macarons (left) -->
+      <ellipse cx="47" cy="242" rx="24" ry="6" fill="#E3B381" stroke="${INK}" stroke-width="2.2"/>
+      <!-- Pastel rose, pistachio & lemon macarons stacked inside -->
+      <rect x="33" y="234" width="12" height="6.5" rx="3" fill="#F29EA8" stroke="${INK}" stroke-width="1.5"/>
+      <rect x="49" y="234" width="12" height="6.5" rx="3" fill="#A5CC8F" stroke="${INK}" stroke-width="1.5"/>
+      <rect x="41" y="227" width="12" height="6.5" rx="3" fill="#FFE285" stroke="${INK}" stroke-width="1.5"/>
+      <!-- Translucent glass dome & specular highlight -->
+      <path d="M25 241 C25 212 69 212 69 241 Z" fill="#E3F4FA" fill-opacity="0.5" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M33 231 C34 222 40 218 46 218" fill="none" stroke="${CREAM_HI}" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+      <circle cx="47" cy="213" r="4" fill="#D9A16C" stroke="${INK}" stroke-width="2"/>
+    `;
+  } else if (tier === 2) {
+    // cnt_2: Copper Matcha & Espresso Bar - copper espresso brewer, bamboo whisk tray, sage & walnut bar
+    baseMarkup = `
+      <!-- Grounding drop-oval -->
+      <ellipse cx="90" cy="320" rx="76" ry="10.5" fill="${SHADOW}"/>
+      <!-- Vintage sage-green paneled espresso bar cabinet -->
+      <rect x="18" y="250" width="144" height="68" rx="8" fill="#89A886" stroke="${INK}" stroke-width="2.7"/>
+      <rect x="27" y="261" width="54" height="47" rx="5" fill="#7B9B78" stroke="${INK}" stroke-width="2"/>
+      <rect x="89" y="261" width="64" height="47" rx="5" fill="#7B9B78" stroke="${INK}" stroke-width="2"/>
+      <!-- Recessed bamboo matcha whisk tray display in right panel -->
+      <rect x="96" y="274" width="50" height="24" rx="4" fill="#637E61" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="102" y="292" width="38" height="4" rx="1.5" fill="#DFAA74" stroke="${INK}" stroke-width="1.3"/>
+      <!-- Ceramic matcha bowl & bamboo chasen whisk -->
+      <path d="M107 283 L121 283 L119 292 L109 292 Z" fill="#FFF4E2" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M128 292 L127 280 L135 280 L134 292 Z" fill="#F2D29B" stroke="${INK}" stroke-width="1.5"/>
+      <line x1="130" y1="281" x2="130" y2="288" stroke="${GRAIN}" stroke-width="1"/>
+      <line x1="132.5" y1="281" x2="132.5" y2="288" stroke="${GRAIN}" stroke-width="1"/>
+      <!-- Brass café rail along front -->
+      <line x1="28" y1="256" x2="152" y2="256" stroke="#E5B25D" stroke-width="3" stroke-linecap="round"/>
+      <!-- Rich walnut countertop slab -->
+      <rect x="14" y="238" width="152" height="16" rx="6" fill="#BA8054" stroke="${INK}" stroke-width="2.6"/>
+      <line x1="24" y1="242.5" x2="82" y2="242.5" stroke="#E4B387" stroke-width="1.8" stroke-linecap="round" opacity="0.65"/>
+      <!-- Gleaming miniature copper espresso brewer (left) -->
+      <rect x="23" y="235" width="46" height="8" rx="2.5" fill="#6E5245" stroke="${INK}" stroke-width="2"/>
+      <rect x="26" y="205" width="40" height="31" rx="6" fill="#E08B62" stroke="${INK}" stroke-width="2.5"/>
+      <path d="M31 205 C31 197 61 197 61 205 Z" fill="#F0AA82" stroke="${INK}" stroke-width="2.2"/>
+      <circle cx="46" cy="197" r="3" fill="#E5B25D" stroke="${INK}" stroke-width="1.7"/>
+      <!-- Pressure gauge dial & gleaming highlight -->
+      <circle cx="38" cy="216" r="5" fill="#FFF7E8" stroke="${INK}" stroke-width="1.6"/>
+      <line x1="38" y1="216" x2="40.5" y2="213.5" stroke="#D95D69" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M31 210 L31 229" stroke="${CREAM_HI}" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+      <!-- Portafilter & tiny espresso demitasse cup -->
+      <rect x="46" y="220" width="12" height="5" rx="1.5" fill="#4A352A"/>
+      <line x1="56" y1="222.5" x2="67" y2="225" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+      <rect x="47" y="228" width="9" height="8" rx="2" fill="#FFF6E8" stroke="${INK}" stroke-width="1.6"/>
+    `;
+  } else {
+    // tier === 3: cnt_3 - Grand Patisserie Bar: cream marble counter, tiered shortcake stand & fresh peonies
+    baseMarkup = `
+      <!-- Grounding drop-oval -->
+      <ellipse cx="90" cy="321" rx="78" ry="10.5" fill="${SHADOW}"/>
+      <!-- Fluted cream-and-blush Parisian patisserie bar base -->
+      <rect x="16" y="250" width="148" height="69" rx="10" fill="#FFF4E6" stroke="${INK}" stroke-width="2.7"/>
+      <rect x="24" y="261" width="132" height="49" rx="7" fill="#F8D8DC" stroke="${INK}" stroke-width="2.1"/>
+      <!-- Fluted panel arches & brass trim -->
+      <path d="M46 263 L46 308 M68 263 L68 308 M90 263 L90 308 M112 263 L112 308 M134 263 L134 308" stroke="#E7B3BA" stroke-width="2"/>
+      <!-- Brass scalloped garland swag -->
+      <path d="M24 266 Q57 279 90 266 Q123 279 156 266" fill="none" stroke="#DFA94C" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="57" cy="274" r="3" fill="#FFE285" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="90" cy="268" r="3.4" fill="#E87A88" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="123" cy="274" r="3" fill="#FFE285" stroke="${INK}" stroke-width="1.3"/>
+      <!-- Cream marble countertop with delicate warm veining -->
+      <rect x="13" y="237" width="154" height="17" rx="7.5" fill="#FFFDF9" stroke="${INK}" stroke-width="2.6"/>
+      <path d="M28 244 Q42 241 56 247 M102 242 Q118 246 134 242" fill="none" stroke="#E4D8CC" stroke-width="1.6" stroke-linecap="round"/>
+      <rect x="16" y="251" width="148" height="3.5" fill="#E5B25D" opacity="0.72"/>
+      <!-- Cream pitcher overflowing with fresh ruffled pink peonies (far left) -->
+      <path d="M20 242 C18 232 21 226 27 226 C33 226 36 232 34 242 Z" fill="#FFF6E8" stroke="${INK}" stroke-width="2"/>
+      <ellipse cx="19" cy="221" rx="6" ry="3.5" transform="rotate(-35 19 221)" fill="#89B96D" stroke="${INK}" stroke-width="1.4"/>
+      <ellipse cx="35" cy="221" rx="6" ry="3.5" transform="rotate(30 35 221)" fill="#98C379" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="23" cy="218" r="6.5" fill="#F295A3" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="31" cy="219" r="6" fill="#F9BFC8" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="27" cy="212" r="6.2" fill="#FFD5DC" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="27" cy="212" r="2.2" fill="#FFE27D"/>
+      <!-- Two-tier gold-rimmed porcelain pastry stand with shortcakes & cream puffs -->
+      <line x1="56" y1="201" x2="56" y2="241" stroke="#DFA94C" stroke-width="3.2"/>
+      <line x1="56" y1="201" x2="56" y2="241" stroke="${INK}" stroke-width="1.5"/>
+      <ellipse cx="56" cy="242" rx="11" ry="3.2" fill="#DFA94C" stroke="${INK}" stroke-width="1.7"/>
+      <!-- Bottom porcelain tier -->
+      <ellipse cx="56" cy="229" rx="18" ry="4.5" fill="${CREAM_HI}" stroke="${INK}" stroke-width="2"/>
+      <rect x="43" y="220" width="11" height="8" rx="2" fill="#FCE2AC" stroke="${INK}" stroke-width="1.5"/>
+      <path d="M43 220 L54 220" stroke="${CREAM_HI}" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="48.5" cy="218" r="2.4" fill="#E86F7A" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="64" cy="224" r="5" fill="#F2B872" stroke="${INK}" stroke-width="1.5"/>
+      <path d="M60 223 Q64 219 68 223" fill="${CREAM_HI}"/>
+      <!-- Upper porcelain tier -->
+      <ellipse cx="56" cy="212" rx="13.5" ry="3.8" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.9"/>
+      <path d="M49 211 C49 203 63 203 63 211 Z" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.7"/>
+      <circle cx="56" cy="203" r="3" fill="#E86F7A" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="56" cy="197" r="2.8" fill="#FFE285" stroke="${INK}" stroke-width="1.5"/>
+    `;
+  }
+
+  const interactiveMarkup = includeInteractive
+    ? `
+      ${renderPartnerTreatMarkup(treatId)}
+      ${renderStickyNoteMarkup(isUnread)}
+    `
+    : `
+      <!-- Thumbnail-only decorative teacup & cookie (no interactive triggers) -->
+      <path d="M90 232 L106 232 L105 242 C104.5 244.5 102 245.5 98 245.5 C94 245.5 91.5 244.5 91 242 Z" fill="#FFF7EA" stroke="${INK}" stroke-width="2"/>
+      <ellipse cx="98" cy="232" rx="8" ry="2.8" fill="#95C175" stroke="${INK}" stroke-width="1.6"/>
+      <circle cx="128" cy="240" r="7" fill="#E6A358" stroke="${INK}" stroke-width="2"/>
+      <circle cx="126" cy="238" r="1.2" fill="${INK}"/>
+      <circle cx="131" cy="241" r="1.2" fill="${INK}"/>
+    `;
+
+  return `${baseMarkup}${interactiveMarkup}`;
+}
+
+// ============================================================================
+// ROOM ARCHITECTURAL SHELL (Dynamic Wallpaper, Wainscoting & Flooring)
+// ============================================================================
+
+const WAINSCOT_PALETTES = {
+  wall_honey_plaster:    { fill: '#C8D7BE', groove: '#B2C5A6', rail: '#FFF4E2', beam: '#D59E69', base: '#CE9764' },
+  wall_cream_plaster:    { fill: '#C8D7BE', groove: '#B2C5A6', rail: '#FFF4E2', beam: '#D59E69', base: '#CE9764' },
+  wall_butter_gingham:   { fill: '#F5E8C8', groove: '#DFCFAA', rail: '#FFF7E8', beam: '#DFAA74', base: '#D49A62' },
+  wall_sage_botanical:   { fill: '#C6D8BA', groove: '#AEC4A0', rail: '#F7FAF0', beam: '#B8895A', base: '#B08052' },
+  wall_strawberry_cream: { fill: '#F7DDE1', groove: '#E5BFC6', rail: '#FFF7F8', beam: '#D99E82', base: '#CE9074' },
+  wall_cottage_brick:    { fill: '#E7CBB4', groove: '#D2AE93', rail: '#FBF1E6', beam: '#A9714B', base: '#9E6844' },
+  wall_matcha_stripe:    { fill: '#CBE0B4', groove: '#B3CC9B', rail: '#F7FAF0', beam: '#B58858', base: '#A97C4E' },
+  wall_peach_shoji:      { fill: '#F5DEC8', groove: '#DFC1A6', rail: '#FFF6EE', beam: '#C88355', base: '#BC794C' },
+  wall_starry_midnight:  { fill: '#3A4166', groove: '#2D3352', rail: '#E6D6C2', beam: '#6D5448', base: '#5E463C' },
+};
+
+function renderRoomShell(uid, roomStyle) {
+  const wallId = roomStyle?.wallId || WALLPAPERS[0]?.id || 'wall_honey_plaster';
+  const floorId = roomStyle?.floorId || FLOORINGS[0]?.id || 'floor_warm_oak';
+  const wallCfg = WALLPAPERS.find((w) => w.id === wallId);
+  const pal = WAINSCOT_PALETTES[wallId] || {
+    fill: wallCfg?.secondary || '#C8D7BE',
+    groove: 'rgba(74,53,42,0.16)',
+    rail: '#FFF4E2',
+    beam: wallCfg?.trim || '#D59E69',
+    base: wallCfg?.trim || '#CE9764',
+  };
+
+  return `
+    <!-- Dynamic upper wall surface -->
+    <rect x="0" y="18" width="400" height="158" fill="url(#${uid}-wall)"/>
+    ${renderWallSurface(wallId, { x: 0, y: 18, w: 400, h: 158 })}
+    <!-- Cozy timber ceiling eave beam -->
+    <rect x="0" y="0" width="400" height="18" fill="${pal.beam}"/>
+    <line x1="0" y1="18" x2="400" y2="18" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M24 9 L96 9 M174 11 L248 11 M316 8 L378 8" stroke="${GRAIN}" stroke-width="1.4" stroke-linecap="round" opacity="0.58"/>
+    <!-- Tongue-and-groove wood wainscoting -->
+    <rect x="0" y="176" width="400" height="58" fill="${pal.fill}"/>
+    <g stroke="${pal.groove}" stroke-width="1.6">
+      <line x1="22" y1="176" x2="22" y2="234"/>
+      <line x1="44" y1="176" x2="44" y2="234"/>
+      <line x1="66" y1="176" x2="66" y2="234"/>
+      <line x1="88" y1="176" x2="88" y2="234"/>
+      <line x1="110" y1="176" x2="110" y2="234"/>
+      <line x1="132" y1="176" x2="132" y2="234"/>
+      <line x1="154" y1="176" x2="154" y2="234"/>
+      <line x1="280" y1="176" x2="280" y2="234"/>
+      <line x1="302" y1="176" x2="302" y2="234"/>
+      <line x1="324" y1="176" x2="324" y2="234"/>
+      <line x1="346" y1="176" x2="346" y2="234"/>
+      <line x1="368" y1="176" x2="368" y2="234"/>
+      <line x1="390" y1="176" x2="390" y2="234"/>
+    </g>
+    <!-- Cream-oak chair rail molding -->
+    <rect x="0" y="171" width="400" height="8" fill="${pal.rail}"/>
+    <line x1="0" y1="171" x2="400" y2="171" stroke="${INK}" stroke-width="2.2"/>
+    <line x1="0" y1="179" x2="400" y2="179" stroke="${INK}" stroke-width="2"/>
+    <!-- Baseboard trim -->
+    <rect x="0" y="227" width="400" height="11" fill="${pal.base}"/>
+    <line x1="0" y1="227" x2="400" y2="227" stroke="${INK}" stroke-width="2.2"/>
+    <line x1="0" y1="238" x2="400" y2="238" stroke="${INK}" stroke-width="2.5"/>
+    <!-- Dynamic floor surface -->
+    <rect x="0" y="238" width="400" height="202" fill="url(#${uid}-floor)"/>
+    ${renderFloorSurface(floorId, { x: 0, y: 238, w: 400, h: 202 })}
+    <!-- Soft baseboard contact shadow -->
+    <rect x="0" y="238" width="400" height="10" fill="${INK}" fill-opacity="0.08"/>
+  `;
+}
+
+// ============================================================================
+// BAKERY TABLETOP JUKEBOX PROP & COUNTER SURPRISE GIFT LAYER
+// ============================================================================
+
+function renderBakeryJukeboxProp(activeTrackId) {
+  if (!activeTrackId || activeTrackId === 'track_none') return '';
+  return `
+    <g class="room-jukebox-prop" data-action="open-drawer" data-drawer="rewards" transform="translate(292, 214)" style="cursor:pointer">
+      <!-- Generous tap area for opening Jukebox & Rewards -->
+      <rect x="-18" y="-20" width="36" height="34" fill="transparent"/>
+      <!-- Soft shelf contact shadow -->
+      <ellipse cx="0" cy="10" rx="14" ry="3.5" fill="${SHADOW}"/>
+      <!-- Mini tabletop cathedral-arch wooden music-box jukebox -->
+      <path d="M-11 9 L-11 -2 C-11 -11 11 -11 11 -2 L11 9 Z" fill="#C98856" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M-8 3 L-8 -2 C-8 -8 8 -8 8 -2 L8 3 Z" fill="#FFF4DC" stroke="${INK}" stroke-width="1.5"/>
+      <!-- Brass speaker arch slats -->
+      <path d="M-4 -6.5 L-4 2.5 M0 -7.5 L0 2.5 M4 -6.5 L4 2.5" stroke="#DDA54B" stroke-width="1.3" stroke-linecap="round"/>
+      <!-- Warm honey-lit tuning strip & twin brass dials -->
+      <rect x="-8" y="4.5" width="16" height="3.2" rx="1.4" fill="#FFE494" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="-6" cy="6.1" r="1.2" fill="${INK}"/>
+      <circle cx="6" cy="6.1" r="1.2" fill="${INK}"/>
+      <!-- Top brass handle loop -->
+      <path d="M-4 -9.5 Q0 -13.5 4 -9.5" fill="none" stroke="#DFA649" stroke-width="1.8" stroke-linecap="round"/>
+      <!-- Floating gouache music notes -->
+      <g class="hcr-music-a" pointer-events="none">
+        <path d="M-6 -16 L-6 -25 L2 -27 L2 -18" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="-8" cy="-15.5" rx="2.6" ry="1.9" transform="rotate(-18 -8 -15.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.3"/>
+        <ellipse cx="0" cy="-17.5" rx="2.6" ry="1.9" transform="rotate(-18 0 -17.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.3"/>
+      </g>
+      <g class="hcr-music-b" pointer-events="none">
+        <path d="M10 -12 L10 -21 C13 -21 15 -19 15 -16.5" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+        <ellipse cx="8" cy="-11.5" rx="2.4" ry="1.8" transform="rotate(-18 8 -11.5)" fill="#F295A3" stroke="${INK}" stroke-width="1.3"/>
+      </g>
+    </g>
+  `;
+}
+
+function renderCounterGiftLayer(counterGift) {
+  if (!counterGift || !(counterGift.wrapped || counterGift.itemId || counterGift.kind)) {
+    return '';
+  }
+  const rawSvg = renderCounterGiftParcelSVG(counterGift, { compact: true });
+  const sizedSvg = rawSvg.replace('<svg ', '<svg width="120" height="112" ');
+  return `
+    <g class="room-counter-gift" data-action="tap-counter-gift" transform="translate(114, 198) scale(0.56)" style="cursor:pointer">
+      ${sizedSvg}
+    </g>
+  `;
+}
+
+// ============================================================================
+// ATMOSPHERIC LIGHTING OVERLAY (Sunbeams, Dust Motes, Dusk Lamp Halos)
+// ============================================================================
+
+function renderLightingAtmosphere(lighting, tiers, uid) {
+  if (lighting === 'dusk') {
+    const wallHasLights = tiers.spot_wall >= 1;
+    const windowHasLanterns = tiers.spot_window === 3;
+    const loungeHasCanopy = tiers.spot_lounge === 3;
+
+    return `
+      <g class="room-lighting-overlay" pointer-events="none">
+        <!-- Cozy twilight indigo wash -->
+        <rect x="0" y="0" width="400" height="440" fill="#2A2146" fill-opacity="0.22"/>
+        <!-- Warm radial #FFE494 lamp halos -->
+        <circle cx="338" cy="212" r="76" fill="url(#${uid}-lamp-halo)" opacity="0.88"/>
+        <circle cx="96" cy="236" r="64" fill="url(#${uid}-lamp-halo)" opacity="0.65"/>
+        ${
+          wallHasLights
+            ? `<circle cx="82" cy="122" r="68" fill="url(#${uid}-lamp-halo)" opacity="0.8"/>`
+            : ''
+        }
+        ${
+          windowHasLanterns
+            ? `<circle cx="214" cy="96" r="78" fill="url(#${uid}-lamp-halo)" opacity="0.86"/>`
+            : `<circle cx="214" cy="144" r="54" fill="#9BB4E8" fill-opacity="0.1"/>`
+        }
+        ${
+          loungeHasCanopy
+            ? `<circle cx="260" cy="312" r="88" fill="url(#${uid}-lamp-halo)" opacity="0.82"/>`
+            : ''
+        }
+        <!-- Subtle drifting warm twilight sparkles inside room -->
+        <circle cx="192" cy="176" r="1.8" fill="#FFF3B2" class="hcr-mote-a"/>
+        <circle cx="242" cy="204" r="1.5" fill="#FFE494" class="hcr-mote-b"/>
+        <circle cx="318" cy="174" r="1.6" fill="#FFE494" class="hcr-mote-c"/>
+      </g>
+    `;
+  }
+
+  const isGolden = lighting === 'golden';
+  const beamId = isGolden ? `${uid}-beam-golden` : `${uid}-beam-day`;
+  const moteFill = isGolden ? '#FFF0A8' : '#FFFDF2';
+
+  return `
+    <g class="room-lighting-overlay" pointer-events="none">
+      ${isGolden ? '<rect x="0" y="0" width="400" height="440" fill="#F29B56" fill-opacity="0.11"/>' : ''}
+      <!-- Diagonal window sunbeams -->
+      <polygon points="164,58 268,58 192,436 42,436" fill="url(#${beamId})"/>
+      <polygon points="198,64 264,64 282,420 176,420" fill="url(#${beamId})" opacity="0.58"/>
+      <!-- Soft golden hearth warmth during golden hour -->
+      ${isGolden ? `<circle cx="338" cy="212" r="64" fill="url(#${uid}-lamp-halo)" opacity="0.45"/>` : ''}
+      <!-- Gently drifting dust motes inside the sunbeam -->
+      <circle cx="186" cy="128" r="2.1" fill="${moteFill}" opacity="0.78" class="hcr-mote-a"/>
+      <circle cx="222" cy="156" r="1.6" fill="${moteFill}" opacity="0.65" class="hcr-mote-b"/>
+      <circle cx="168" cy="212" r="2.2" fill="${moteFill}" opacity="0.72" class="hcr-mote-c"/>
+      <circle cx="204" cy="248" r="1.7" fill="${moteFill}" opacity="0.62" class="hcr-mote-a"/>
+      <circle cx="144" cy="296" r="2" fill="${moteFill}" opacity="0.58" class="hcr-mote-b"/>
+      <circle cx="236" cy="286" r="1.5" fill="${moteFill}" opacity="0.6" class="hcr-mote-c"/>
+      <circle cx="182" cy="342" r="1.8" fill="${moteFill}" opacity="0.52" class="hcr-mote-a"/>
+    </g>
+  `;
+}
+
+// ============================================================================
+// EXTRA ROOM LIGHTING OVERLAY (Garden Patio & Starlight Loft)
+// ============================================================================
+
+function renderExtraRoomLighting(lighting, roomId, uid) {
+  if (lighting === 'dusk') {
+    const halos =
+      roomId === 'garden'
+        ? `
+          <circle cx="204" cy="76" r="76" fill="url(#${uid}-lamp-halo)" opacity="0.82"/>
+          <circle cx="114" cy="194" r="64" fill="url(#${uid}-lamp-halo)" opacity="0.72"/>
+          <circle cx="318" cy="264" r="58" fill="url(#${uid}-lamp-halo)" opacity="0.68"/>
+          <circle cx="152" cy="248" r="2.2" fill="#FFF3B2" class="hcr-firefly-a"/>
+          <circle cx="272" cy="222" r="2" fill="#FFE494" class="hcr-firefly-b"/>
+          <circle cx="218" cy="312" r="1.8" fill="#FFF3B2" class="hcr-firefly-c"/>
+        `
+        : `
+          <circle cx="200" cy="112" r="76" fill="url(#${uid}-lamp-halo)" opacity="0.74"/>
+          <circle cx="334" cy="212" r="72" fill="url(#${uid}-lamp-halo)" opacity="0.82"/>
+          <circle cx="70" cy="188" r="60" fill="url(#${uid}-lamp-halo)" opacity="0.68"/>
+          <circle cx="244" cy="328" r="82" fill="url(#${uid}-lamp-halo)" opacity="0.76"/>
+          <circle cx="166" cy="176" r="1.8" fill="#FFF3B2" class="hcr-mote-a"/>
+          <circle cx="248" cy="210" r="1.6" fill="#FFE494" class="hcr-mote-b"/>
+          <circle cx="306" cy="168" r="1.7" fill="#FFE494" class="hcr-mote-c"/>
+        `;
+
+    return `
+      <g class="room-lighting-overlay" pointer-events="none">
+        <rect x="0" y="0" width="400" height="440" fill="#2A2146" fill-opacity="0.22"/>
+        ${halos}
+      </g>
+    `;
+  }
+
+  const isGolden = lighting === 'golden';
+  const beamId = isGolden ? `${uid}-beam-golden` : `${uid}-beam-day`;
+  const moteFill = isGolden ? '#FFF0A8' : '#FFFDF2';
+
+  return `
+    <g class="room-lighting-overlay" pointer-events="none">
+      ${isGolden ? '<rect x="0" y="0" width="400" height="440" fill="#F29B56" fill-opacity="0.12"/>' : ''}
+      <polygon points="144,44 268,44 214,436 52,436" fill="url(#${beamId})" opacity="0.72"/>
+      <circle cx="176" cy="138" r="2" fill="${moteFill}" opacity="0.74" class="hcr-mote-a"/>
+      <circle cx="232" cy="184" r="1.7" fill="${moteFill}" opacity="0.62" class="hcr-mote-b"/>
+      <circle cx="154" cy="272" r="1.9" fill="${moteFill}" opacity="0.58" class="hcr-mote-c"/>
+      <circle cx="256" cy="316" r="1.6" fill="${moteFill}" opacity="0.54" class="hcr-mote-a"/>
+    </g>
+  `;
+}
+
+// ============================================================================
+// UPGRADE CELEBRATION SPARKLES & CHALK DECOR ANCHOR BADGES
+// ============================================================================
+
+function renderUpgradeSparkles(spotId, roomId = 'bakery') {
+  const spot = ROOM_SPOTS.find((s) => s.id === spotId && (s.roomId || 'bakery') === roomId);
+  if (!spot) return '';
+  const { x, y } = spot.anchor;
+  return `
+    <g class="hcr-upgrade-burst" pointer-events="none" transform="translate(${x}, ${y})">
+      <path d="M-38 -26 C-37 -21 -34 -18 -29 -17 C-34 -16 -37 -13 -38 -8 C-39 -13 -42 -16 -47 -17 C-42 -18 -39 -21 -38 -26 Z" fill="#FFE27A" stroke="${INK}" stroke-width="1.4"/>
+      <path d="M36 -30 C37 -26 39 -24 43 -23 C39 -22 37 -20 36 -16 C35 -20 33 -22 29 -23 C33 -24 35 -26 36 -30 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="1.3"/>
+      <path d="M24 22 C24.8 25.2 26.8 27.2 30 28 C26.8 28.8 24.8 30.8 24 34 C23.2 30.8 21.2 28.8 18 28 C21.2 27.2 23.2 25.2 24 22 Z" fill="#F6AEB6" stroke="${INK}" stroke-width="1.3"/>
+    </g>
+  `;
+}
+
+function renderChalkAnchors(decorFilter, roomId = 'bakery') {
+  const spots = ROOM_SPOTS.filter((s) => (s.roomId || 'bakery') === roomId);
+  return `
+    <g class="room-chalk-anchors">
+      ${spots.map((spot) => {
+        const isActive = decorFilter === spot.id;
+        const pillW = Math.max(54, Math.min(78, Math.round(spot.shortLabel.length * 6.2 + 12)));
+        const halfW = pillW / 2;
+        return `
+          <g class="chalk-anchor ${isActive ? 'is-active' : ''}" data-action="select-spot" data-spot-id="${spot.id}" transform="translate(${spot.anchor.x}, ${spot.anchor.y})" style="cursor:pointer">
+            <circle cx="0" cy="0" r="27" fill="transparent"/>
+            <circle class="hcr-chalk-ring" cx="0" cy="0" r="${isActive ? 23 : 20}" fill="${isActive ? '#FFE494' : CREAM_HI}" fill-opacity="${isActive ? '0.36' : '0.2'}" stroke="${isActive ? '#FFE494' : CREAM_HI}" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round"/>
+            <circle cx="0" cy="0" r="${isActive ? 15.5 : 13.5}" fill="${isActive ? '#FFF3C4' : '#FFFDF7'}" fill-opacity="0.92" stroke="${INK}" stroke-width="2" stroke-dasharray="${isActive ? 'none' : '4 3'}" stroke-linecap="round"/>
+            <path d="M0 -6.2 C0.9 -2 2 -0.9 6.2 0 C2 0.9 0.9 2 0 6.2 C-0.9 2 -2 0.9 -6.2 0 C-2 -0.9 -0.9 -2 0 -6.2 Z" fill="${isActive ? '#E87A88' : '#F5C451'}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+            <g transform="translate(0, 24)">
+              <rect x="${-halfW}" y="-8.5" width="${pillW}" height="17" rx="8.5" fill="${isActive ? INK : '#FFF9EE'}" stroke="${INK}" stroke-width="1.8"/>
+              <text x="0" y="3.4" text-anchor="middle" font-family="'Quicksand', 'Nunito', ui-rounded, system-ui, sans-serif" font-size="9.5" font-weight="700" fill="${isActive ? '#FFF9EE' : INK}">${spot.shortLabel}</text>
+            </g>
+          </g>
+        `;
+      }).join('')}
+    </g>
+  `;
+}
+
+// ============================================================================
+// SHARED DEFS BUILDER (Unique prefix per SVG instance prevents ID collisions)
+// ============================================================================
+
+function buildSkyGradientStops(lighting) {
+  if (lighting === 'dusk') {
+    return `
+      <stop offset="0%" stop-color="#273054"/>
+      <stop offset="56%" stop-color="#4A4574"/>
+      <stop offset="100%" stop-color="#7B5E84"/>
+    `;
+  }
+  if (lighting === 'golden') {
+    return `
+      <stop offset="0%" stop-color="#E99A7E"/>
+      <stop offset="52%" stop-color="#F7C284"/>
+      <stop offset="100%" stop-color="#FDE8AA"/>
+    `;
+  }
+  return `
+    <stop offset="0%" stop-color="#BCE2F8"/>
+    <stop offset="58%" stop-color="#DFF2FC"/>
+    <stop offset="100%" stop-color="#FFF7E2"/>
+  `;
+}
+
+function buildWindowClipPath(windowTier) {
+  if (windowTier === 3) {
+    return `<path d="M153 173 L153 96 C153 55 179 38 214 38 C249 38 275 55 275 96 L275 173 Z"/>`;
+  }
+  return `<rect x="160" y="56" width="108" height="114" rx="5"/>`;
+}
+
+const DIORAMA_STYLE = `
+  <style>
+    .room-diorama-svg .hcr-cloud-a { animation: hcr-cloud 16s ease-in-out infinite alternate; }
+    .room-diorama-svg .hcr-cloud-b { animation: hcr-cloud 22s ease-in-out infinite alternate-reverse; }
+    .room-diorama-svg .hcr-mote-a  { animation: hcr-mote 7s ease-in-out infinite; }
+    .room-diorama-svg .hcr-mote-b  { animation: hcr-mote 9s ease-in-out 1.4s infinite; }
+    .room-diorama-svg .hcr-mote-c  { animation: hcr-mote 8s ease-in-out 2.8s infinite; }
+    .room-diorama-svg .hcr-star-a  { animation: hcr-twinkle 3.2s ease-in-out infinite; }
+    .room-diorama-svg .hcr-star-b  { animation: hcr-twinkle 4.1s ease-in-out 1s infinite; }
+    .room-diorama-svg .hcr-star-c  { animation: hcr-twinkle 3.6s ease-in-out 2s infinite; }
+    .room-diorama-svg .hcr-firefly-a { animation: hcr-firefly 4.4s ease-in-out infinite; }
+    .room-diorama-svg .hcr-firefly-b { animation: hcr-firefly 5.2s ease-in-out 1.2s infinite; }
+    .room-diorama-svg .hcr-firefly-c { animation: hcr-firefly 4.8s ease-in-out 2.3s infinite; }
+    .room-diorama-svg .hcr-steam   { animation: hcr-steam 3.2s ease-in-out infinite; }
+    .room-diorama-svg .hcr-steam-b { animation: hcr-steam 3.2s ease-in-out 1.5s infinite; }
+    .room-diorama-svg .hcr-music-a { animation: hcr-mote 4.5s ease-in-out infinite; }
+    .room-diorama-svg .hcr-music-b { animation: hcr-mote 5.2s ease-in-out 1.6s infinite; }
+    .room-diorama-svg .counter-note.is-unread .hcr-note-pad {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: hcr-wiggle 2.4s ease-in-out infinite;
+    }
+    .room-diorama-svg .counter-note.is-unread .hcr-unread-badge {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: hcr-badge-bob 1.8s ease-in-out infinite;
+    }
+    .room-diorama-svg .chalk-anchor .hcr-chalk-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: hcr-chalk-pulse 2.2s ease-in-out infinite;
+    }
+    .room-diorama-svg .room-spot.just-upgraded {
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      animation: hcr-upgrade-pop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    @keyframes hcr-cloud {
+      from { transform: translateX(-6px); }
+      to   { transform: translateX(8px); }
+    }
+    @keyframes hcr-mote {
+      0%, 100% { transform: translate(0, 0); opacity: 0.35; }
+      50%      { transform: translate(4px, -7px); opacity: 0.9; }
+    }
+    @keyframes hcr-twinkle {
+      0%, 100% { opacity: 0.45; }
+      50%      { opacity: 1; }
+    }
+    @keyframes hcr-firefly {
+      0%, 100% { transform: translate(0, 0); opacity: 0.4; }
+      50%      { transform: translate(5px, -6px); opacity: 1; }
+    }
+    @keyframes hcr-steam {
+      0%   { transform: translateY(3px); opacity: 0; }
+      35%  { opacity: 0.85; }
+      100% { transform: translateY(-7px); opacity: 0; }
+    }
+    @keyframes hcr-wiggle {
+      0%, 64%, 100% { transform: rotate(-8deg); }
+      72%           { transform: rotate(-14deg); }
+      80%           { transform: rotate(-2deg); }
+      88%           { transform: rotate(-11deg); }
+    }
+    @keyframes hcr-badge-bob {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50%      { transform: translateY(-4px) scale(1.1); }
+    }
+    @keyframes hcr-chalk-pulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.72; }
+      50%      { transform: scale(1.08); opacity: 1; }
+    }
+    @keyframes hcr-upgrade-pop {
+      0%   { transform: scale(0.92); }
+      55%  { transform: scale(1.045); }
+      100% { transform: scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .room-diorama-svg * { animation: none !important; }
+    }
+  </style>
+`;
+
+// ============================================================================
+// EXPORT 1: renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup = '')
+// ============================================================================
+
+export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup = '') {
+  const lighting = state?.lighting || 'day';
+  const uid = 'hcr';
+  const activeRoomId = resolveActiveRoomId(state);
+  const roomStyle = resolveRoomStyle(state, activeRoomId);
+
+  const activeDrawer = state?.ui?.activeDrawer || null;
+  const decorFilter = state?.ui?.decorFilter || null;
+  const justUpgradedSpot = state?.ui?.justUpgradedSpot || null;
+
+  const spotGroup = (spotId, inner) => {
+    const upgradedCls = justUpgradedSpot === spotId ? ' just-upgraded' : '';
+    const previewCls = state?.spots?.[spotId]?.isPreview ? ' is-previewing' : '';
+    return `<g class="room-spot spot-${spotId}${upgradedCls}${previewCls}" data-action="tap-spot" data-spot-id="${spotId}" style="cursor:pointer">${inner}</g>`;
+  };
+
+  const sharedDefs = `
+      <linearGradient id="${uid}-wall" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFF9F0"/>
+        <stop offset="100%" stop-color="#FDF0DA"/>
+      </linearGradient>
+      <linearGradient id="${uid}-floor" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#D49A64"/>
+        <stop offset="45%" stop-color="#D9A16C"/>
+        <stop offset="100%" stop-color="#E2AE7B"/>
+      </linearGradient>
+      <linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
+        ${buildSkyGradientStops(lighting)}
+      </linearGradient>
+      <linearGradient id="${uid}-beam-day" x1="0.5" y1="0" x2="0.2" y2="1">
+        <stop offset="0%" stop-color="#FFF9D6" stop-opacity="0.34"/>
+        <stop offset="65%" stop-color="#FFF6CC" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="#FFF6CC" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="${uid}-beam-golden" x1="0.5" y1="0" x2="0.2" y2="1">
+        <stop offset="0%" stop-color="#FFE08C" stop-opacity="0.44"/>
+        <stop offset="65%" stop-color="#F7B36B" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#F7B36B" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="${uid}-lamp-halo" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FFE494" stop-opacity="0.52"/>
+        <stop offset="55%" stop-color="#FFE494" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#FFE494" stop-opacity="0"/>
+      </radialGradient>
+  `;
+
+  if (activeRoomId === 'garden') {
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" data-lighting="${lighting}" data-room="garden">
+      ${DIORAMA_STYLE}
+      <defs>${sharedDefs}</defs>
+      ${renderGardenDioramaBody({
+        state,
+        lighting,
+        uid,
+        roomStyle,
+        avatarStageMarkup,
+        petStageMarkup,
+        spotGroup,
+      })}
+      ${renderExtraRoomLighting(lighting, 'garden', uid)}
+      ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'garden') : ''}
+      ${activeDrawer === 'decor' ? renderChalkAnchors(decorFilter, 'garden') : ''}
+    </svg>`;
+  }
+
+  if (activeRoomId === 'loft') {
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" data-lighting="${lighting}" data-room="loft">
+      ${DIORAMA_STYLE}
+      <defs>${sharedDefs}</defs>
+      ${renderLoftDioramaBody({
+        state,
+        lighting,
+        uid,
+        roomStyle,
+        avatarStageMarkup,
+        petStageMarkup,
+        spotGroup,
+      })}
+      ${renderExtraRoomLighting(lighting, 'loft', uid)}
+      ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'loft') : ''}
+      ${activeDrawer === 'decor' ? renderChalkAnchors(decorFilter, 'loft') : ''}
+    </svg>`;
+  }
+
+  const tiers = {
+    spot_window: getActiveTier(state, 'spot_window'),
+    spot_wall: getActiveTier(state, 'spot_wall'),
+    spot_hearth: getActiveTier(state, 'spot_hearth'),
+    spot_lounge: getActiveTier(state, 'spot_lounge'),
+    spot_counter: getActiveTier(state, 'spot_counter'),
+  };
+
+  const treatId = state?.partnerTrace?.treatId || 'warm_matcha';
+  const isUnread = Boolean(state?.partnerTrace?.unread);
+  const activeTrackId = state?.activeTrackId || state?.jukebox?.activeTrackId || 'track_none';
+
+  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" data-lighting="${lighting}" data-room="bakery">
+    ${DIORAMA_STYLE}
+    <defs>
+      ${sharedDefs}
+      <clipPath id="${uid}-win-clip">
+        ${buildWindowClipPath(tiers.spot_window)}
+      </clipPath>
+    </defs>
+
+    <!-- 1. Cozy cottage room architecture with dynamic wallpaper & flooring -->
+    ${renderRoomShell(uid, roomStyle)}
+
+    <!-- 2. Back-wall & floor furniture layers -->
+    ${spotGroup('spot_wall', renderSpotWallArt(tiers.spot_wall, lighting))}
+    ${spotGroup('spot_window', renderSpotWindowArt(tiers.spot_window, lighting, uid, roomStyle.skyId))}
+    ${spotGroup('spot_hearth', renderSpotHearthArt(tiers.spot_hearth, lighting))}
+    ${renderBakeryJukeboxProp(activeTrackId)}
+    ${spotGroup('spot_lounge', renderSpotLoungeArt(tiers.spot_lounge, lighting))}
+
+    <!-- 3. Middle/foreground avatar stage (avatars walk & cuddle across the room) -->
+    <g class="room-avatar-stage">
+      ${avatarStageMarkup}
+    </g>
+
+    <!-- 4. Foreground-left cafe nook with interactive Partner Trace Treat & Sticky Note -->
+    ${spotGroup(
+      'spot_counter',
+      renderSpotCounterArt(tiers.spot_counter, {
+        includeInteractive: true,
+        treatId,
+        isUnread,
+      })
+    )}
+
+    <!-- 4b. Clickable wrapped Surprise Counter Gift parcel resting on top of the counter -->
+    ${renderCounterGiftLayer(state?.counterGift)}
+
+    <!-- 4c. Interactive nook pet layer (after counter so pet taps are never blocked) -->
+    <g class="room-pet-layer">
+      ${petStageMarkup}
+    </g>
+
+    <!-- 5. Atmospheric lighting overlay (sunbeams / golden wash / dusk lamp halos) -->
+    ${renderLightingAtmosphere(lighting, tiers, uid)}
+
+    <!-- 6. Celebratory sparkles when a spot was just upgraded -->
+    ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'bakery') : ''}
+
+    <!-- 7. Pulsing chalk anchor badges while Decor drawer is open -->
+    ${activeDrawer === 'decor' ? renderChalkAnchors(decorFilter, 'bakery') : ''}
+  </svg>`;
+}
+
+// ============================================================================
+// EXPORT 2: renderSpotThumbnail(spotId, tier)
+// Standalone 110x86 illustrated sticker preview for every Decor card
+// ============================================================================
+
+const THUMB_FRAMING = {
+  spot_window: [
+    { cx: 214, cy: 144, scale: 0.36 },
+    { cx: 214, cy: 144, scale: 0.36 },
+    { cx: 214, cy: 142, scale: 0.36 },
+    { cx: 214, cy: 136, scale: 0.34 },
+  ],
+  spot_wall: [
+    { cx: 82, cy: 112, scale: 0.56 },
+    { cx: 82, cy: 110, scale: 0.54 },
+    { cx: 82, cy: 108, scale: 0.55 },
+    { cx: 82, cy: 112, scale: 0.52 },
+  ],
+  spot_hearth: [
+    { cx: 336, cy: 204, scale: 0.48 },
+    { cx: 336, cy: 184, scale: 0.41 },
+    { cx: 338, cy: 192, scale: 0.43 },
+    { cx: 338, cy: 182, scale: 0.39 },
+  ],
+  spot_lounge: [
+    { cx: 258, cy: 356, scale: 0.44 },
+    { cx: 258, cy: 336, scale: 0.43 },
+    { cx: 266, cy: 340, scale: 0.41 },
+    { cx: 260, cy: 326, scale: 0.4 },
+  ],
+  spot_counter: [
+    { cx: 90, cy: 264, scale: 0.52 },
+    { cx: 90, cy: 264, scale: 0.51 },
+    { cx: 90, cy: 260, scale: 0.51 },
+    { cx: 90, cy: 260, scale: 0.5 },
+  ],
+};
+
+export function renderSpotThumbnail(spotId, tier) {
+  const safeTier = clampTier(tier);
+  if (typeof spotId === 'string' && (spotId.startsWith('patio_') || spotId.startsWith('loft_'))) {
+    return renderExtraSpotThumbnail(spotId, safeTier);
+  }
+  const uid = `hct-${spotId}-${safeTier}`;
+  const frames = THUMB_FRAMING[spotId] || THUMB_FRAMING.spot_window;
+  const { cx, cy, scale } = frames[safeTier] || frames[0];
+
+  const tx = (55 - cx * scale).toFixed(2);
+  const ty = (43 - cy * scale).toFixed(2);
+
+  let art = '';
+  let extraDefs = '';
+
+  if (spotId === 'spot_window') {
+    extraDefs = `
+      <linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
+        ${buildSkyGradientStops('day')}
+      </linearGradient>
+      <clipPath id="${uid}-win-clip">
+        ${buildWindowClipPath(safeTier)}
+      </clipPath>
+    `;
+    art = renderSpotWindowArt(safeTier, 'day', uid, 'sky_meadow');
+  } else if (spotId === 'spot_wall') {
+    art = renderSpotWallArt(safeTier, 'day');
+  } else if (spotId === 'spot_hearth') {
+    art = renderSpotHearthArt(safeTier, 'day');
+  } else if (spotId === 'spot_lounge') {
+    art = renderSpotLoungeArt(safeTier, 'day');
+  } else if (spotId === 'spot_counter') {
+    art = renderSpotCounterArt(safeTier, { includeInteractive: false });
+  }
+
+  const tierSparkles =
+    safeTier === 3
+      ? `
+        <path d="M96 14 C96.7 17 98 18.3 101 19 C98 19.7 96.7 21 96 24 C95.3 21 94 19.7 91 19 C94 18.3 95.3 17 96 14 Z" fill="#FFE27A" stroke="${INK}" stroke-width="1.1"/>
+        <circle cx="15" cy="18" r="2.2" fill="#F6AEB6" stroke="${INK}" stroke-width="1"/>
+      `
+      : '';
+
+  return `<svg class="spot-thumb-svg" viewBox="0 0 110 86" fill="none" aria-hidden="true">
+    ${extraDefs ? `<defs>${extraDefs}</defs>` : ''}
+    <!-- Soft storybook cream card vignette & grounding drop-oval -->
+    <rect x="3" y="3" width="104" height="80" rx="14" fill="#FFF9EE"/>
+    <ellipse cx="55" cy="73" rx="36" ry="6.5" fill="${SHADOW}"/>
+    <g transform="translate(${tx}, ${ty}) scale(${scale})">
+      ${art}
+    </g>
+    ${tierSparkles}
+  </svg>`;
+}
