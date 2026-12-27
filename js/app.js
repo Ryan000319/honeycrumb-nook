@@ -4282,11 +4282,22 @@ window.addEventListener('keydown', (e) => {
    Boot: RoomNet + Live Co-Op Controller + Autonomous Pet Controller
    ========================================================================== */
 
+function resolveLiveServerOptions() {
+  // Static hosts (GitHub Pages, local file servers on other ports) use the shared Cloudflare room server
+  const CLOUD_ORIGIN = 'honeycrumb-nook.honeycrumb.workers.dev';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  if (host.endsWith('github.io')) {
+    return { wsBase: `wss://${CLOUD_ORIGIN}`, healthPath: `https://${CLOUD_ORIGIN}/api/health` };
+  }
+  return {};
+}
+
 function bootControllers() {
   net = new RoomNet({
     roomCode: state.roomCode,
     autoConnect: false,
     getRoomStateSummary: () => extractSyncSnapshot(state),
+    ...resolveLiveServerOptions(),
   });
 
   state.roomCode = net.roomCode;

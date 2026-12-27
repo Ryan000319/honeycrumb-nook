@@ -38,7 +38,10 @@ npx wrangler@latest deploy
 
 Once deployed, open your `https://honeycrumb-nook.<your-subdomain>.workers.dev` URL, tap **Invite Partner**, and send the room link (`?room=CODE&role=her`) to your partner on her iPhone, iPad, or laptop.
 
-> **Heads up:** live sync between two different devices needs the Cloudflare Worker above. A plain static host like GitHub Pages can only sync tabs inside the same browser, so use the `workers.dev` link when you play together.
+## Live links
+
+- Play together: https://honeycrumb-nook.honeycrumb.workers.dev
+- GitHub Pages mirror: https://ryan000319.github.io/honeycrumb-nook/ (also connects to the same live rooms)
 
 ## Automatic GitHub Pages & Workers CI
 
