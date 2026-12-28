@@ -21,26 +21,27 @@ export const JUKEBOX_TRACK_IDS = [
   'track_cafe',
 ];
 
-const MASTER_VOLUME = 0.52;
-const LOWPASS_CUTOFF = 1800;
+const MASTER_VOLUME = 0.88;
+const LOWPASS_CUTOFF = 3800;
 const SMOOTH_ATTACK = 0.008; // 8ms gentle attack, zero clicks or buzzers
 const JUKEBOX_CROSSFADE = 0.35; // 350ms gentle ambient crossfade
 const MUTE_STORAGE_KEY = 'honeycrumb_nook_muted';
 const SFX_VOL_STORAGE_KEY = 'honeycrumb_nook_sfx_vol';
 const MUSIC_VOL_STORAGE_KEY = 'honeycrumb_nook_music_vol';
 
-// Cozy ambient track gains strictly within 0.045..0.065
+// Warm clearly audible ambient track gains
 const JUKEBOX_TRACK_GAINS = {
   track_none: 0,
-  track_rain: 0.055,
-  track_hearth: 0.058,
-  track_lullaby: 0.052,
-  track_cafe: 0.058,
+  track_rain: 0.36,
+  track_hearth: 0.38,
+  track_lullaby: 0.38,
+  track_cafe: 0.42,
 };
 
 let ctx = null;
 let masterGain = null;
 let masterFilter = null;
+let masterCompressor = null;
 let jukeboxMasterGain = null;
 let noiseBuffer = null;
 let loopNoiseBuffer = null;
@@ -48,9 +49,11 @@ let muted = false;
 let sfxVolume = 1;
 let musicVolume = 1;
 let gestureHooked = false;
+let resumePromise = null;
+let lastPrimedState = '';
 
 const MAX_CONCURRENT_SFX_VOICES = 16;
-const IDLE_AUDIO_SUSPEND_MS = 15000;
+const IDLE_AUDIO_SUSPEND_MS = 120000;
 let activeSfxVoices = 0;
 let suspendTimer = null;
 let idleSuspendTimer = null;
@@ -156,8 +159,61 @@ function getAudioContextClass() {
   }
 }
 
+function enablePlaybackAudioSession() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.audioSession && navigator.audioSession.type !== 'playback') {
+      navigator.audioSession.type = 'playback';
+    }
+  } catch {
+    // Ignore on browsers without AudioSession API
+  }
+}
+
+function primeIosAudioHardware(audioCtx) {
+  try {
+    if (!audioCtx || audioCtx.state === 'closed') return;
+    if (lastPrimedState === 'running' && audioCtx.state === 'running') return;
+    const buf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate || 44100);
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(audioCtx.destination);
+    src.start(0);
+    src.onended = () => {
+      try {
+        src.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+    };
+    lastPrimedState = audioCtx.state;
+  } catch {
+    // Ignore hardware prime errors
+  }
+}
+
+function resetClosedContext() {
+  try {
+    stopCurrentTrackInstance(0.04);
+  } catch {
+    // Ignore
+  }
+  ctx = null;
+  masterGain = null;
+  masterFilter = null;
+  masterCompressor = null;
+  jukeboxMasterGain = null;
+  noiseBuffer = null;
+  loopNoiseBuffer = null;
+  resumePromise = null;
+  lastPrimedState = '';
+}
+
 function ensureContext() {
   try {
+    enablePlaybackAudioSession();
+    if (ctx && ctx.state === 'closed') {
+      resetClosedContext();
+    }
     if (!ctx) {
       const AudioCtx = getAudioContextClass();
       if (!AudioCtx) return null;
@@ -176,21 +232,87 @@ function ensureContext() {
 
       masterGain.connect(masterFilter);
       jukeboxMasterGain.connect(masterFilter);
-      masterFilter.connect(ctx.destination);
+
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        try {
+          masterCompressor = ctx.createDynamicsCompressor();
+          masterCompressor.threshold.setValueAtTime(-14, ctx.currentTime);
+          masterCompressor.knee.setValueAtTime(12, ctx.currentTime);
+          masterCompressor.ratio.setValueAtTime(4, ctx.currentTime);
+          masterCompressor.attack.setValueAtTime(0.005, ctx.currentTime);
+          masterCompressor.release.setValueAtTime(0.15, ctx.currentTime);
+          masterFilter.connect(masterCompressor);
+          masterCompressor.connect(ctx.destination);
+        } catch {
+          masterCompressor = null;
+          masterFilter.connect(ctx.destination);
+        }
+      } else {
+        masterFilter.connect(ctx.destination);
+      }
+
+      ctx.onstatechange = () => {
+        try {
+          if (ctx && ctx.state === 'running') {
+            lastPrimedState = 'running';
+            syncJukeboxAfterUnlock();
+          } else if (ctx) {
+            lastPrimedState = ctx.state;
+          }
+        } catch {
+          // Ignore statechange errors
+        }
+      };
     }
 
-    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-      const p = ctx.resume();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          syncJukeboxAfterUnlock();
-        }).catch(() => {});
+    if (ctx.state !== 'running' && typeof ctx.resume === 'function') {
+      if (!resumePromise) {
+        const p = ctx.resume();
+        if (p && typeof p.then === 'function') {
+          resumePromise = p
+            .then(() => {
+              resumePromise = null;
+              if (ctx && ctx.state === 'running') {
+                lastPrimedState = 'running';
+                syncJukeboxAfterUnlock();
+              }
+            })
+            .catch(() => {
+              resumePromise = null;
+            });
+        }
       }
     }
 
     return ctx;
   } catch {
     return null;
+  }
+}
+
+function runWhenAudioReady(fn) {
+  try {
+    if (muted) return;
+    const audioCtx = ensureContext();
+    if (!audioCtx) return;
+    if (audioCtx.state === 'running') {
+      fn(audioCtx);
+      return;
+    }
+    const queuedAt = Date.now();
+    if (resumePromise) {
+      resumePromise.then(() => {
+        if (!muted && ctx && ctx.state === 'running' && Date.now() - queuedAt < 500) {
+          try {
+            fn(ctx);
+          } catch {
+            // Ignore deferred audio errors
+          }
+        }
+      }).catch(() => {});
+    }
+  } catch {
+    // Ignore audio errors
   }
 }
 
@@ -220,9 +342,13 @@ function hookLifecycleAndUnlock() {
 
     const unlock = () => {
       try {
+        enablePlaybackAudioSession();
         const audioCtx = ensureContext();
-        if (audioCtx && audioCtx.state === 'running') {
-          syncJukeboxAfterUnlock();
+        if (audioCtx) {
+          primeIosAudioHardware(audioCtx);
+          if (audioCtx.state === 'running') {
+            syncJukeboxAfterUnlock();
+          }
         }
       } catch {
         // Ignore gesture unlock errors
@@ -231,7 +357,10 @@ function hookLifecycleAndUnlock() {
 
     // Keep passive unlock hooks active for iOS Safari resume after interruptions
     window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+    window.addEventListener('touchstart', unlock, { capture: true, passive: true });
     window.addEventListener('touchend', unlock, { capture: true, passive: true });
+    window.addEventListener('mousedown', unlock, { capture: true, passive: true });
+    window.addEventListener('click', unlock, { capture: true, passive: true });
     window.addEventListener('keydown', unlock, { capture: true, passive: true });
 
     if (typeof document !== 'undefined') {
@@ -257,10 +386,8 @@ function hookLifecycleAndUnlock() {
             }
             if (!muted) {
               const audioCtx = ctx || ensureContext();
-              if (audioCtx && audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
-                audioCtx.resume().then(() => {
-                  if (activeJukeboxTrack !== 'track_none') syncJukeboxAfterUnlock();
-                }).catch(() => {});
+              if (audioCtx && audioCtx.state !== 'running' && typeof audioCtx.resume === 'function') {
+                ensureContext();
               } else if (activeJukeboxTrack !== 'track_none' && audioCtx && audioCtx.state === 'running') {
                 syncJukeboxAfterUnlock();
               }
@@ -333,7 +460,7 @@ function getLoopNoiseBuffer(audioCtx) {
       b5 = -0.7616 * b5 - white * 0.0168980;
       const pink = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
       b6 = white * 0.115926;
-      raw[i] = Math.max(-1, Math.min(1, pink * 0.11));
+      raw[i] = Math.max(-1, Math.min(1, pink * 0.34));
     }
 
     // Crossfade loop seam so looping playback is completely click-free
@@ -365,12 +492,10 @@ function playSoftVoice({
   attack = SMOOTH_ATTACK,
   decay = 0.25,
   peakGain = 0.2,
-  localCutoff = 1800,
+  localCutoff = 3600,
   destination = null,
 }) {
-  try {
-    if (muted) return;
-    const audioCtx = ensureContext();
+  runWhenAudioReady((audioCtx) => {
     const outNode = destination || masterGain;
     if (!audioCtx || !outNode) return;
     const releaseVoice = reserveSfxVoice((startDelay + attack + decay) * 1000 + 350);
@@ -440,9 +565,7 @@ function playSoftVoice({
         // Ignore teardown errors
       }
     };
-  } catch {
-    // Never throw in restricted audio environments
-  }
+  });
 }
 
 function playArcVoice({
@@ -459,11 +582,9 @@ function playArcVoice({
   attack = 0.009,
   decay = 0.14,
   peakGain = 0.2,
-  localCutoff = 1600,
+  localCutoff = 3200,
 }) {
-  try {
-    if (muted) return;
-    const audioCtx = ensureContext();
+  runWhenAudioReady((audioCtx) => {
     if (!audioCtx || !masterGain) return;
     const releaseVoice = reserveSfxVoice((startDelay + attack + decay) * 1000 + 350);
     if (!releaseVoice) return;
@@ -528,9 +649,7 @@ function playArcVoice({
         // Ignore teardown errors
       }
     };
-  } catch {
-    // Ignore audio errors
-  }
+  });
 }
 
 function playFilteredNoise({
@@ -542,9 +661,7 @@ function playFilteredNoise({
   bandQ = 1.1,
   destination = null,
 }) {
-  try {
-    if (muted) return;
-    const audioCtx = ensureContext();
+  runWhenAudioReady((audioCtx) => {
     const outNode = destination || masterGain;
     if (!audioCtx || !outNode) return;
     const releaseVoice = reserveSfxVoice((startDelay + attack + duration) * 1000 + 350);
@@ -589,15 +706,11 @@ function playFilteredNoise({
         // Ignore teardown errors
       }
     };
-  } catch {
-    // Ignore audio errors
-  }
+  });
 }
 
 function playPurrBreath({ startDelay = 0, duration = 0.34, baseFreq = 114, peakGain = 0.15 }) {
-  try {
-    if (muted) return;
-    const audioCtx = ensureContext();
+  runWhenAudioReady((audioCtx) => {
     if (!audioCtx || !masterGain) return;
 
     const now = audioCtx.currentTime + Math.max(0, startDelay);
@@ -665,9 +778,7 @@ function playPurrBreath({ startDelay = 0, duration = 0.34, baseFreq = 114, peakG
         // Ignore teardown errors
       }
     };
-  } catch {
-    // Ignore audio errors
-  }
+  });
 }
 
 function playQuackSyllable({
@@ -679,9 +790,7 @@ function playQuackSyllable({
   duration = 0.115,
   peakGain = 0.21,
 }) {
-  try {
-    if (muted) return;
-    const audioCtx = ensureContext();
+  runWhenAudioReady((audioCtx) => {
     if (!audioCtx || !masterGain) return;
 
     const now = audioCtx.currentTime + Math.max(0, startDelay);
@@ -746,9 +855,7 @@ function playQuackSyllable({
         // Ignore teardown errors
       }
     };
-  } catch {
-    // Ignore audio errors
-  }
+  });
 }
 
 /* ==========================================================================
@@ -1312,10 +1419,11 @@ function startTrackInstance(trackId) {
     if (!audioCtx || !jukeboxMasterGain) return;
     if (audioCtx.state !== 'running') return;
 
+    cancelIdleAudioSuspend();
     // Crossfade out previous track while new track fades in over 0.35s
     stopCurrentTrackInstance(JUKEBOX_CROSSFADE);
 
-    const targetGain = JUKEBOX_TRACK_GAINS[normalized] || 0.055;
+    const targetGain = JUKEBOX_TRACK_GAINS[normalized] || 0.38;
     const trackGain = audioCtx.createGain();
     const now = audioCtx.currentTime;
     trackGain.gain.setValueAtTime(0.0001, now);
@@ -1471,6 +1579,8 @@ export const sound = {
         return activeJukeboxTrack;
       }
 
+      cancelIdleAudioSuspend();
+
       if (
         currentTrackInstance &&
         currentTrackInstance.trackId === normalized &&
@@ -1494,6 +1604,67 @@ export const sound = {
     return activeJukeboxTrack;
   },
 
+  unlock() {
+    try {
+      enablePlaybackAudioSession();
+      const audioCtx = ensureContext();
+      if (audioCtx) {
+        primeIosAudioHardware(audioCtx);
+        if (audioCtx.state === 'running') {
+          syncJukeboxAfterUnlock();
+        }
+      }
+      return audioCtx ? audioCtx.state : 'uninitialized';
+    } catch {
+      return 'error';
+    }
+  },
+
+  play(name, ...args) {
+    try {
+      const fn = typeof name === 'string' ? sound[name] : null;
+      if (typeof fn === 'function' && name !== 'play' && name !== 'getDiagnostics' && name !== 'unlock') {
+        return fn.apply(sound, args);
+      }
+      return sound.pop();
+    } catch {
+      return undefined;
+    }
+  },
+
+  testChime() {
+    try {
+      sound.unlock();
+      if (muted) return false;
+      sound.chime(4);
+      setTimeout(() => {
+        try {
+          if (!muted) sound.chime(6);
+        } catch {
+          // Ignore
+        }
+      }, 95);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  getDiagnostics() {
+    return {
+      state: ctx ? ctx.state : 'uninitialized',
+      muted,
+      sfxVolume,
+      musicVolume,
+      activeJukeboxTrack,
+      isTrackRunning: Boolean(currentTrackInstance && !currentTrackInstance.stopped),
+      activeSfxVoices,
+      masterGain: masterGain ? Number(masterGain.gain.value.toFixed(4)) : null,
+      jukeboxMasterGain: jukeboxMasterGain ? Number(jukeboxMasterGain.gain.value.toFixed(4)) : null,
+      trackGain: currentTrackInstance?.trackGain ? Number(currentTrackInstance.trackGain.gain.value.toFixed(4)) : null,
+    };
+  },
+
   // Tactile wooden keycap press
   woodClick() {
     fireHaptic('tap');
@@ -1508,8 +1679,8 @@ export const sound = {
         harmonicGain: 0.22,
         attack: SMOOTH_ATTACK,
         decay: 0.055,
-        peakGain: 0.18,
-        localCutoff: 1350,
+        peakGain: 0.26,
+        localCutoff: 2400,
       });
       playFilteredNoise({
         duration: 0.028,
@@ -1538,8 +1709,8 @@ export const sound = {
         startDelay: 0,
         attack: SMOOTH_ATTACK,
         decay: 0.14,
-        peakGain: 0.2,
-        localCutoff: 1750,
+        peakGain: 0.28,
+        localCutoff: 3200,
       });
       playSoftVoice({
         freq: 760,
@@ -1552,8 +1723,8 @@ export const sound = {
         startDelay: 0.055,
         attack: SMOOTH_ATTACK,
         decay: 0.21,
-        peakGain: 0.22,
-        localCutoff: 1800,
+        peakGain: 0.30,
+        localCutoff: 3400,
       });
     } catch {
       // Safe no-op
@@ -1576,8 +1747,8 @@ export const sound = {
         harmonicGain: 0.16,
         attack: SMOOTH_ATTACK,
         decay: 0.44,
-        peakGain: 0.24,
-        localCutoff: 1800,
+        peakGain: 0.30,
+        localCutoff: 3600,
       });
       // Soft warm wooden body resonance an octave below
       playSoftVoice({
@@ -1608,8 +1779,8 @@ export const sound = {
         startDelay: 0,
         attack: SMOOTH_ATTACK,
         decay: 0.72,
-        peakGain: 0.19,
-        localCutoff: 1800,
+        peakGain: 0.26,
+        localCutoff: 3600,
       });
       playSoftVoice({
         freq: 783.99 * 1.5,
@@ -1618,8 +1789,8 @@ export const sound = {
         startDelay: 0.005,
         attack: SMOOTH_ATTACK,
         decay: 0.48,
-        peakGain: 0.06,
-        localCutoff: 1750,
+        peakGain: 0.08,
+        localCutoff: 3400,
       });
 
       // Second brighter door bell (C6)
@@ -1632,8 +1803,8 @@ export const sound = {
         startDelay: 0.13,
         attack: SMOOTH_ATTACK,
         decay: 0.88,
-        peakGain: 0.21,
-        localCutoff: 1800,
+        peakGain: 0.28,
+        localCutoff: 3600,
       });
     } catch {
       // Safe no-op
@@ -1647,16 +1818,16 @@ export const sound = {
         startDelay: 0,
         duration: 0.095,
         attack: 0.012,
-        peakGain: 0.095,
-        bandFreq: 1180,
+        peakGain: 0.15,
+        bandFreq: 1380,
         bandQ: 1.0,
       });
       playFilteredNoise({
         startDelay: 0.048,
         duration: 0.085,
         attack: 0.01,
-        peakGain: 0.06,
-        bandFreq: 1520,
+        peakGain: 0.11,
+        bandFreq: 1720,
         bandQ: 1.35,
       });
     } catch {
@@ -1791,8 +1962,8 @@ export const sound = {
           startDelay: i * 0.068,
           attack: SMOOTH_ATTACK,
           decay: 0.56,
-          peakGain: 0.16,
-          localCutoff: 1800,
+          peakGain: 0.22,
+          localCutoff: 3600,
         });
       });
 
@@ -1808,8 +1979,8 @@ export const sound = {
           startDelay: 0.42,
           attack: 0.018,
           decay: 0.85,
-          peakGain: 0.095,
-          localCutoff: 1700,
+          peakGain: 0.15,
+          localCutoff: 3200,
         });
       });
     } catch {
@@ -2032,8 +2203,8 @@ export const sound = {
         harmonicGain: 0.16,
         attack: SMOOTH_ATTACK,
         decay: 0.048,
-        peakGain: 0.11,
-        localCutoff: 620,
+        peakGain: 0.17,
+        localCutoff: 880,
       });
       playFilteredNoise({
         duration: 0.026,
@@ -2065,8 +2236,8 @@ export const sound = {
         startDelay: 0,
         attack: 0.009,
         decay: 0.11,
-        peakGain: 0.15,
-        localCutoff: 1680,
+        peakGain: 0.22,
+        localCutoff: 3200,
       });
       playSoftVoice({
         freq: secondFreq,
@@ -2077,8 +2248,8 @@ export const sound = {
         startDelay: 0.054,
         attack: 0.009,
         decay: 0.15,
-        peakGain: 0.17,
-        localCutoff: 1780,
+        peakGain: 0.24,
+        localCutoff: 3400,
       });
     } catch {
       // Safe no-op
@@ -2266,8 +2437,8 @@ export const sound = {
           startDelay: i * 0.09,
           attack: SMOOTH_ATTACK,
           decay: 0.62,
-          peakGain: 0.17,
-          localCutoff: 1800,
+          peakGain: 0.24,
+          localCutoff: 3600,
         });
       });
     } catch {
@@ -2275,5 +2446,13 @@ export const sound = {
     }
   },
 };
+
+try {
+  if (typeof window !== 'undefined') {
+    window.__secondHomeAudio = sound;
+  }
+} catch {
+  // Ignore sandboxed global errors
+}
 
 export default sound;

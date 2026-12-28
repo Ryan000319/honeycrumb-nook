@@ -27,6 +27,7 @@ struct SecondHomeApp: App {
         .onChange(of: scenePhase) { _, nextPhase in
             switch nextPhase {
             case .active:
+                AppDelegate.configureAudioSession()
                 ThermalPowerManager.shared.refresh()
                 bridge.sendLifecycle(phase: "active")
                 if let pendingRoom = AppGroupStore.shared.consumePendingRoomId() {

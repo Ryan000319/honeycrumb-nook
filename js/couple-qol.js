@@ -1752,17 +1752,27 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
       <label class="qol-slider-row">
         <span class="qol-row-between qol-sub">
           <span class="qol-title-row" style="gap:5px;">${safeIcon('volume', 14)} SFX Volume</span>
-          <strong class="tabular">${sfxPct}%</strong>
+          <strong class="tabular" data-role="sfx-vol-pct">${sfxPct}%</strong>
         </span>
         <input type="range" min="0" max="100" value="${sfxPct}" data-action="set-sfx-volume">
       </label>
       <label class="qol-slider-row">
         <span class="qol-row-between qol-sub">
           <span class="qol-title-row" style="gap:5px;">${safeIcon('musicNote', 14)} Music Volume</span>
-          <strong class="tabular">${musicPct}%</strong>
+          <strong class="tabular" data-role="music-vol-pct">${musicPct}%</strong>
         </span>
         <input type="range" min="0" max="100" value="${musicPct}" data-action="set-music-volume">
       </label>
+      <div class="qol-quick-row" style="gap:6px;" aria-label="Quick Audio Check">
+        <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" style="flex:1; min-height:34px; padding:5px 10px; font-size:12px;" data-action="test-sound">
+          ${safeIcon('soundOn', 14)}
+          <span>Test Sound</span>
+        </button>
+        <button type="button" class="qol-pebble-btn ${state.jukebox?.activeTrackId && state.jukebox.activeTrackId !== 'track_none' ? 'qol-pebble-btn--butter' : 'qol-pebble-btn--ghost'}" style="flex:1; min-height:34px; padding:5px 10px; font-size:12px;" data-action="toggle-jukebox-quick">
+          ${safeIcon('musicNote', 14)}
+          <span>Music: ${state.jukebox?.activeTrackId && state.jukebox.activeTrackId !== 'track_none' ? 'On' : 'Off'}</span>
+        </button>
+      </div>
       <label class="qol-row-between" style="cursor:pointer;">
         <span class="qol-sub" style="font-weight:700;">Reduced Motion</span>
         <input type="checkbox" ${reduced ? 'checked' : ''} data-action="toggle-reduced-motion">

@@ -198,7 +198,7 @@ export function ensureRewardsState(state) {
   // Normalize Jukebox state cleanly against state.js v2 (ownedTracks + activeTrackId)
   // while keeping state.jukebox mirrored for callers reading either shape.
   const validTrackIds = new Set(JUKEBOX_TRACKS.map((t) => t.id));
-  const unlockedSet = new Set(['track_none']);
+  const unlockedSet = new Set(['track_none', 'track_lullaby']);
   if (Array.isArray(state.ownedTracks)) {
     for (const id of state.ownedTracks) {
       if (validTrackIds.has(id)) unlockedSet.add(id);
@@ -213,13 +213,16 @@ export function ensureRewardsState(state) {
     if (validTrackIds.has(id)) unlockedSet.add(id);
   }
 
+  const explicitQuiet = Boolean(state.jukebox?.explicitQuiet);
   const rawActive =
     (typeof state.activeTrackId === 'string' && validTrackIds.has(state.activeTrackId) ? state.activeTrackId : null) ||
     (typeof state.jukebox?.activeTrackId === 'string' && validTrackIds.has(state.jukebox.activeTrackId) ? state.jukebox.activeTrackId : null) ||
     (typeof state.jukebox?.trackId === 'string' && validTrackIds.has(state.jukebox.trackId) ? state.jukebox.trackId : null) ||
-    'track_none';
+    'track_lullaby';
 
-  const resolvedActive = unlockedSet.has(rawActive) ? rawActive : 'track_none';
+  const resolvedActive = rawActive === 'track_none' && !explicitQuiet
+    ? 'track_lullaby'
+    : (unlockedSet.has(rawActive) ? rawActive : 'track_lullaby');
   const playedBy =
     state.trackPlayedBy === 'you' || state.trackPlayedBy === 'her'
       ? state.trackPlayedBy
@@ -236,6 +239,7 @@ export function ensureRewardsState(state) {
     activeTrackId: resolvedActive,
     unlockedTracks: [...unlockedSet],
     playedBy,
+    explicitQuiet: resolvedActive === 'track_none' ? explicitQuiet : false,
   };
 
   // Normalize Voucher Board state
@@ -827,17 +831,18 @@ export function getJukeboxSummary(state) {
     playedByName,
     unlockedSet,
     unlockedCount: [...unlockedSet].filter((id) => id !== 'track_none').length,
-    totalPaidTracks: JUKEBOX_TRACKS.filter((t) => t.coins > 0).length,
+    totalPaidTracks: JUKEBOX_TRACKS.filter((t) => t.id !== 'track_none').length,
   };
 }
 
-function syncJukeboxMirror(state, trackId, playedBy) {
+function syncJukeboxMirror(state, trackId, playedBy, explicitQuiet = false) {
   state.activeTrackId = trackId;
   state.trackPlayedBy = playedBy;
   state.jukebox = {
     activeTrackId: trackId,
     unlockedTracks: [...state.ownedTracks],
     playedBy,
+    explicitQuiet: trackId === 'track_none' ? Boolean(explicitQuiet) : false,
   };
 }
 
@@ -852,7 +857,7 @@ export function unlockJukeboxTrack(state, trackId) {
     if (!state.ownedTracks.includes(track.id)) {
       state.ownedTracks.push(track.id);
     }
-    syncJukeboxMirror(state, track.id, state.activePov);
+    syncJukeboxMirror(state, track.id, state.activePov, track.id === 'track_none');
     return { ok: true, track, alreadyUnlocked: true, coinsSpent: 0, remainingCoins: state.coins };
   }
 
@@ -868,7 +873,7 @@ export function unlockJukeboxTrack(state, trackId) {
 
   state.coins -= track.coins;
   state.ownedTracks.push(track.id);
-  syncJukeboxMirror(state, track.id, state.activePov);
+  syncJukeboxMirror(state, track.id, state.activePov, track.id === 'track_none');
 
   return {
     ok: true,
@@ -891,7 +896,7 @@ export function selectJukeboxTrack(state, trackId) {
     return { ok: false, reason: 'locked', track, cost: track.coins };
   }
 
-  syncJukeboxMirror(state, track.id, state.activePov);
+  syncJukeboxMirror(state, track.id, state.activePov, track.id === 'track_none');
   return {
     ok: true,
     track,

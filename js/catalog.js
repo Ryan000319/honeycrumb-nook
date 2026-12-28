@@ -383,7 +383,7 @@ export const JUKEBOX_TRACKS = [
   { id: 'track_none',    title: 'Quiet Cottage',      coins: 0,  icon: 'soundOff',  desc: 'Peaceful cottage quiet with tactile cozy sounds.' },
   { id: 'track_rain',    title: 'Rain on Skylight',   coins: 45, icon: 'windowView',desc: 'Gentle raindrop patter with distant warm chords.' },
   { id: 'track_hearth',  title: 'Crackling Hearth',   coins: 50, icon: 'roomBakery',desc: 'Soft glowing fireplace warmth and timber snaps.' },
-  { id: 'track_lullaby', title: 'Honey Music Box',    coins: 60, icon: 'musicNote', desc: 'Slow rotating brass-pin music box lullaby.' },
+  { id: 'track_lullaby', title: 'Honey Music Box',    coins: 0,  icon: 'musicNote', desc: 'Slow rotating brass-pin music box lullaby.' },
   { id: 'track_cafe',    title: 'Sunday Lo-Fi Chimes',coins: 95, icon: 'jukebox',   desc: 'Mellow electric-piano chords and wind chimes.' },
 ];
 

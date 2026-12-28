@@ -274,12 +274,13 @@ export function createDefaultState() {
       mood: 'happy',
     },
     jukebox: {
-      activeTrackId: 'track_none',
+      activeTrackId: 'track_lullaby',
       unlockedTracks: [...new Set(ALL_FREE_TRACK_IDS)],
       playedBy: 'her',
+      explicitQuiet: false,
     },
     ownedTracks: [...new Set(ALL_FREE_TRACK_IDS)],
-    activeTrackId: 'track_none',
+    activeTrackId: 'track_lullaby',
     vouchers: [],
     ownedPlushies: [],
     counterGift: null,
@@ -705,14 +706,19 @@ function sanitizeLoadedState(raw) {
   merged.ownedTracks = Array.isArray(rawTracks)
     ? [...new Set([...ALL_FREE_TRACK_IDS, ...rawTracks.filter((id) => validTrackIds.has(id))])]
     : base.ownedTracks;
+  const explicitQuiet = Boolean(raw.jukebox?.explicitQuiet);
   const rawActiveTrack = raw.jukebox?.activeTrackId || raw.activeTrackId;
-  merged.activeTrackId = validTrackIds.has(rawActiveTrack) && merged.ownedTracks.includes(rawActiveTrack)
-    ? rawActiveTrack
-    : 'track_none';
+  const wantsStarter = !rawActiveTrack || (rawActiveTrack === 'track_none' && !explicitQuiet);
+  merged.activeTrackId = wantsStarter
+    ? 'track_lullaby'
+    : (validTrackIds.has(rawActiveTrack) && merged.ownedTracks.includes(rawActiveTrack)
+      ? rawActiveTrack
+      : 'track_lullaby');
   merged.jukebox = {
     activeTrackId: merged.activeTrackId,
     unlockedTracks: [...merged.ownedTracks],
     playedBy: raw.jukebox?.playedBy === 'you' ? 'you' : 'her',
+    explicitQuiet: merged.activeTrackId === 'track_none' ? explicitQuiet : false,
   };
 
   if (Array.isArray(raw.vouchers)) {

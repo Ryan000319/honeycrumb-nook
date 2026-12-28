@@ -3542,6 +3542,9 @@ function startMinigameEngine(id, coopMeta) {
 
   const callbacks = {
     sound,
+    onSound(name, extra) {
+      sound.play?.(name, extra);
+    },
     herBest: herBestByGame[id],
     herBestFruit: state.minigames.durianHerBest,
     partnerName,
@@ -4377,10 +4380,55 @@ async function handleAction(action, target) {
     }
 
     case 'toggle-mute': {
+      sound.unlock?.();
       const muted = sound.toggleMute();
-      if (!muted) sound.woodClick();
+      if (!muted) {
+        sound.setJukeboxTrack?.(state.jukebox?.activeTrackId || 'track_lullaby');
+        sound.chime(4);
+      }
       renderMutePlaque();
       if (state.ui.settingsOpen) renderSettingsPopover();
+      break;
+    }
+
+    case 'test-sound': {
+      if (sound.isMuted()) {
+        sound.setMuted(false);
+      }
+      sound.unlock?.();
+      if (state.jukebox?.activeTrackId && state.jukebox.activeTrackId !== 'track_none') {
+        sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
+      }
+      sound.testChime?.();
+      renderMutePlaque();
+      if (state.ui.settingsOpen) renderSettingsPopover();
+      showToast('Sound check! Cozy audio is active.', { icon: 'soundOn', tone: 'matcha', duration: 2000 });
+      break;
+    }
+
+    case 'toggle-jukebox-quick': {
+      sound.unlock?.();
+      const curr = state.jukebox?.activeTrackId || 'track_none';
+      const unlocked = Array.isArray(state.jukebox?.unlockedTracks) ? state.jukebox.unlockedTracks : [];
+      const targetTrackId = curr !== 'track_none'
+        ? 'track_none'
+        : (unlocked.includes('track_lullaby') ? 'track_lullaby' : (unlocked.find((id) => id !== 'track_none') || 'track_lullaby'));
+      const res = selectJukeboxTrack(state, targetTrackId);
+      if (res?.ok) {
+        if (res.track.id !== 'track_none' && sound.isMuted()) {
+          sound.setMuted(false);
+        }
+        sound.setJukeboxTrack?.(res.track.id);
+        sound.pop();
+        persist({ sync: true });
+        renderMutePlaque();
+        renderRoom();
+        if (state.ui.settingsOpen) renderSettingsPopover();
+        showToast(
+          res.track.id === 'track_none' ? 'Jukebox resting quietly.' : `Now spinning: ${res.track.title}`,
+          { icon: 'musicNote', tone: 'lavender', duration: 2000 },
+        );
+      }
       break;
     }
 
@@ -6201,8 +6249,25 @@ document.addEventListener('input', (e) => {
     state.settings.sfxVolume = v;
     state.settings.sfxVol = v;
     sound.setSfxVolume?.(v);
+    if (v > 0 && sound.isMuted()) {
+      sound.setMuted(false);
+      renderMutePlaque();
+      const muteBtn = document.querySelector('#settings-popover [data-action="toggle-mute"]');
+      if (muteBtn) {
+        muteBtn.setAttribute('aria-pressed', 'false');
+        const label = muteBtn.querySelector('span');
+        if (label) label.textContent = 'Sound On';
+      }
+    }
+    const pctEl = document.querySelector('[data-role="sfx-vol-pct"]');
+    if (pctEl) pctEl.textContent = `${Math.round(v * 100)}%`;
+    const now = Date.now();
+    if (v > 0 && now - (window.__lastSfxSliderChimeAt || 0) >= 180) {
+      window.__lastSfxSliderChimeAt = now;
+      sound.unlock?.();
+      sound.chime(4);
+    }
     persist();
-    renderSettingsPopover();
     return;
   }
   if (act === 'set-music-volume') {
@@ -6210,8 +6275,23 @@ document.addEventListener('input', (e) => {
     state.settings.musicVolume = v;
     state.settings.musicVol = v;
     sound.setMusicVolume?.(v);
+    if (v > 0 && sound.isMuted()) {
+      sound.setMuted(false);
+      renderMutePlaque();
+      const muteBtn = document.querySelector('#settings-popover [data-action="toggle-mute"]');
+      if (muteBtn) {
+        muteBtn.setAttribute('aria-pressed', 'false');
+        const label = muteBtn.querySelector('span');
+        if (label) label.textContent = 'Sound On';
+      }
+    }
+    if (v > 0 && state.jukebox?.activeTrackId && state.jukebox.activeTrackId !== 'track_none') {
+      sound.unlock?.();
+      sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
+    }
+    const pctEl = document.querySelector('[data-role="music-vol-pct"]');
+    if (pctEl) pctEl.textContent = `${Math.round(v * 100)}%`;
     persist();
-    renderSettingsPopover();
     return;
   }
   if (id === 'note-input') {
@@ -6777,6 +6857,8 @@ function bootControllers() {
 
 sound.setSfxVolume?.(state.settings?.sfxVolume ?? 0.85);
 sound.setMusicVolume?.(state.settings?.musicVolume ?? 0.7);
+ensureRewardsState(state);
+sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
 powerGovernor.setUserMode(state.settings?.powerMode || 'auto');
 powerGovernor.setReducedMotion(Boolean(state.settings?.reducedMotion));
 powerGovernor.setHapticsEnabled(state.settings?.hapticsEnabled !== false);

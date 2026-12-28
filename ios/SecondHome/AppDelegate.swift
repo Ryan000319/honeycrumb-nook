@@ -1,13 +1,25 @@
 import UIKit
 import UserNotifications
+import AVFoundation
 
 public final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     public weak var bridge: WebGameBridge?
+
+    public static func configureAudioSession() {
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+        } catch {
+            // Keep launch resilient if audio hardware is temporarily unavailable
+        }
+    }
 
     public func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        AppDelegate.configureAudioSession()
         UNUserNotificationCenter.current().delegate = self
         Task { @MainActor in
             NotificationScheduler.shared.registerCategories()

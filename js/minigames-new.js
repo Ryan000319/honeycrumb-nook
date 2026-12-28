@@ -353,7 +353,11 @@ function createHostBridge(gameId, callbacks = {}, coopOpts = {}) {
     latteStamps: Array.isArray(coop.latteStamps) ? coop.latteStamps : [],
     sound(name, extra) {
       try {
-        cb.onSound?.(name, extra);
+        if (typeof cb.onSound === 'function') {
+          cb.onSound(name, extra);
+        } else if (cb.sound && typeof cb.sound[name] === 'function') {
+          cb.sound[name](extra);
+        }
       } catch {
         // ignore
       }
