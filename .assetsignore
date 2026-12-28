@@ -8,3 +8,6 @@ assets/raw
 .git
 .wrangler
 node_modules
+AGENTS.md
+.agents
+scripts

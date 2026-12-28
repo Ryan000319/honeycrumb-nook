@@ -1,0 +1,9 @@
+{
+  "install": "python3 --version && (node --version || agy-node --version || true)",
+  "terminals": [
+    {
+      "name": "Second Home Preview",
+      "command": "python3 -u scripts/dev-server.py"
+    }
+  ]
+}
