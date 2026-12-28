@@ -30,33 +30,38 @@ export function renderGlassDreamJarSvg(jar) {
   const fillY = 38 - fillH;
   const label = jar.isAllMaxed ? 'Full' : jar.isReadyToBuild ? 'Go!' : `${cur}/${cap}`;
   const clipId = 'sh-jar-belly-clip';
-  const fillColor = jar.isReadyToBuild || jar.isAllMaxed ? '#F9CE59' : '#F4B860';
-  const foamColor = jar.isReadyToBuild || jar.isAllMaxed ? '#FFF0AE' : '#FBE0A8';
+  const fillColor = jar.isReadyToBuild || jar.isAllMaxed ? '#F6CE65' : '#F4BF62';
+  const foamColor = jar.isReadyToBuild || jar.isAllMaxed ? '#FEF5D8' : '#FCE4AE';
 
   return `
-    <svg width="56" height="48" viewBox="0 0 56 48" aria-hidden="true">
+    <svg width="56" height="48" viewBox="0 0 58 50" aria-hidden="true">
       <defs>
         <clipPath id="${clipId}">
           <path d="M12 16 C8 19 8 24 8 30 C8 38 14 42 28 42 C42 42 48 38 48 30 C48 24 48 19 44 16 Z"/>
         </clipPath>
       </defs>
+      <!-- Crisp comic ink offset silhouette (zero CSS filter cost) -->
+      <g transform="translate(2.2, 3)" fill="#3B2820" aria-hidden="true">
+        <rect x="17" y="4" width="22" height="8" rx="3.5"/>
+        <path d="M12 16 C8 19 8 24 8 30 C8 38 14 42 28 42 C42 42 48 38 48 30 C48 24 48 19 44 16 Z"/>
+      </g>
       <!-- Cork lid & twine collar -->
-      <rect x="17" y="4" width="22" height="8" rx="3.5" fill="#E6AE67" stroke="#4A352A" stroke-width="2.2"/>
-      <path d="M15 12 L41 12 L43 16 L13 16 Z" fill="#FFF7E8" stroke="#4A352A" stroke-width="2"/>
+      <rect x="17" y="4" width="22" height="8" rx="3.5" fill="#E8A962" stroke="#3B2820" stroke-width="2.2"/>
+      <path d="M15 12 L41 12 L43 16 L13 16 Z" fill="#FFF9EE" stroke="#3B2820" stroke-width="2"/>
       <!-- Glass belly -->
       <path d="M12 16 C8 19 8 24 8 30 C8 38 14 42 28 42 C42 42 48 38 48 30 C48 24 48 19 44 16 Z"
-        fill="#F3F8F6" stroke="#4A352A" stroke-width="2.3" stroke-linejoin="round"/>
+        fill="#F5FAF8" stroke="#3B2820" stroke-width="2.4" stroke-linejoin="round"/>
       <!-- Liquid level inside belly -->
       <g clip-path="url(#${clipId})">
         <rect x="6" y="${fillY}" width="44" height="${fillH + 8}" fill="${fillColor}"/>
         ${fillH > 2 ? `<ellipse cx="28" cy="${fillY}" rx="20" ry="3.2" fill="${foamColor}"/>` : ''}
       </g>
       <!-- Curved cream paper label -->
-      <rect x="12" y="24" width="32" height="12" rx="5.5" fill="#FFFDF8" stroke="#4A352A" stroke-width="1.6"/>
-      <text x="28" y="32.8" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="8.6" font-weight="700" fill="#4A352A">${esc(label)}</text>
+      <rect x="12" y="24" width="32" height="12" rx="5.5" fill="#FFF9EE" stroke="#3B2820" stroke-width="1.8"/>
+      <text x="28" y="32.8" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="8.6" font-weight="700" fill="#3B2820">${esc(label)}</text>
       <!-- Glass shine -->
-      <path d="M13 21 C12 24 12 27 12.5 31" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.72"/>
-      ${jar.isReadyToBuild ? '<circle cx="46" cy="9" r="5" fill="#E58195" stroke="#4A352A" stroke-width="1.5"/>' : ''}
+      <path d="M13 21 C12 24 12 27 12.5 31" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.78"/>
+      ${jar.isReadyToBuild ? '<circle cx="47" cy="9" r="5.5" fill="#F7B7C4" stroke="#3B2820" stroke-width="1.8"/>' : ''}
     </svg>
   `;
 }
@@ -220,7 +225,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
         ${cancelBtn}
         <div class="welcome-progress">${dotsHtml}</div>
         <div style="display:flex; justify-content:center;">
-          <img src="./assets/icons/apple-touch-icon-180.png" alt="Second Home emblem" width="66" height="66" style="border-radius:20px; box-shadow:0 8px 18px rgba(74,53,42,0.16);">
+          <img src="./assets/icons/apple-touch-icon-180.png" alt="Second Home emblem" width="66" height="66" style="border-radius:18px; border:2.5px solid #3B2820; box-shadow:3px 4px 0 #3B2820;">
         </div>
         <h2 class="welcome-title">Welcome to Second Home</h2>
         <p class="welcome-subtitle">Our sunlit little place for two</p>
@@ -361,7 +366,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
         </div>
         <div class="welcome-item-grid">${gridHtml}</div>
         <div class="welcome-footer">
-          <button type="button" class="cozy-btn cozy-btn--oat" data-action="welcome-prev-step">
+          <button type="button" class="cozy-btn cozy-btn--oat welcome-back-btn" data-action="welcome-prev-step">
             ${renderIcon('chevronLeft', 16)}
             <span>Back</span>
           </button>
@@ -429,7 +434,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
         </div>
       </div>
       <div class="welcome-footer">
-        <button type="button" class="cozy-btn cozy-btn--oat" data-action="welcome-prev-step">
+        <button type="button" class="cozy-btn cozy-btn--oat welcome-back-btn" data-action="welcome-prev-step">
           ${renderIcon('chevronLeft', 16)}
           <span>Back</span>
         </button>

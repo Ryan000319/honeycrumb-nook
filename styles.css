@@ -488,25 +488,22 @@ html[data-view="iphone"] .game-screen {
 }
 
 .game-screen[data-lighting="day"] {
-  background: linear-gradient(180deg, #E8F2F7 0%, #F7E8D2 42%, #EAD2B2 100%);
+  background: linear-gradient(180deg, #EAF6FF 0%, #FFFDF5 44%, #FEF1D6 100%);
 }
 
 .game-screen[data-lighting="golden"] {
-  background: linear-gradient(180deg, #FBD9AE 0%, #F5CFA5 44%, #DFB58B 100%);
+  background: linear-gradient(180deg, #FFE6C2 0%, #FFE0B0 44%, #F2C38B 100%);
 }
 
 .game-screen[data-lighting="dusk"] {
-  background: linear-gradient(180deg, #525978 0%, #7C6E85 38%, #A68478 100%);
+  background: linear-gradient(180deg, #5F6891 0%, #8E80A8 42%, #B8948A 100%);
 }
 
 .paper-grain-overlay {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  display: none;
+  opacity: 0;
   pointer-events: none;
-  z-index: 65;
-  opacity: 0.045;
+  background-image: none;
 }
 
 /* ==========================================================================
@@ -758,7 +755,6 @@ html[data-view="ipad-portrait"] .notebook-column > * {
   width: 100%;
   height: 11px;
   margin-top: -2px;
-  filter: drop-shadow(0 3px 2px rgba(74, 53, 42, 0.18));
   pointer-events: none;
 }
 
@@ -1150,19 +1146,19 @@ html[data-view="iphone"] .coop-invite-banner {
   justify-content: center;
   background: linear-gradient(
     180deg,
-    var(--vp-wall, #FFF9F0) 0%,
-    var(--vp-wall-low, #FDF0DA) 54%,
-    var(--vp-floor, #D9A16C) 54.5%,
-    var(--vp-floor-low, #E2AE7B) 100%
+    var(--vp-wall, #FFFDF5) 0%,
+    var(--vp-wall-low, #FEF1D6) 54%,
+    var(--vp-floor, #F5C88B) 54.5%,
+    var(--vp-floor-low, #E4A65E) 100%
   );
 }
 
 .game-screen[data-lighting="golden"] .diorama-viewport {
-  filter: sepia(0.06) saturate(1.06);
+  filter: none;
 }
 
 .game-screen[data-lighting="dusk"] .diorama-viewport {
-  filter: brightness(0.95) saturate(0.96);
+  filter: none;
 }
 
 html[data-view="iphone"] .diorama-viewport {
@@ -2049,13 +2045,15 @@ html[data-view="ipad-landscape"] .drawer-close-btn {
 }
 
 .drawer-subbar {
-  padding: 7px 12px 5px;
+  padding: 7px 12px 8px;
   display: flex;
   align-items: center;
   gap: 5px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+  box-sizing: border-box;
   flex-shrink: 0;
 }
 
@@ -2104,16 +2102,19 @@ html[data-view="ipad-landscape"] .drawer-close-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4.5px 9px;
+  padding: 4px 8px;
   border-radius: 999px;
   border: 2px solid var(--ink);
   background: var(--parchment);
   color: var(--ink-soft);
   font-family: var(--font-display);
-  font-size: 11.2px;
+  font-size: 11px;
+  line-height: 1.2;
   font-weight: 600;
   white-space: nowrap;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
+  box-sizing: border-box;
   box-shadow: 0 2px 0 var(--ink);
   transition: transform 0.14s var(--spring), background-color 0.18s ease, color 0.18s ease;
 }
@@ -2441,12 +2442,12 @@ html[data-view="ipad-portrait"] .swatch-card-grid {
 
 .partner-toggle__btn.is-active[data-who="you"] {
   background: var(--terracotta);
-  color: var(--cream-hi);
+  color: var(--ink);
 }
 
 .partner-toggle__btn.is-active[data-who="her"] {
   background: var(--rose);
-  color: var(--cream-hi);
+  color: var(--ink);
 }
 
 .swatch-strip {
@@ -2591,7 +2592,7 @@ html[data-view="ipad-portrait"] .closet-grid {
 
 .closet-card__tag--wearing {
   background: var(--blueberry);
-  color: var(--cream-hi);
+  color: var(--ink);
 }
 
 /* ==========================================================================
@@ -3309,7 +3310,7 @@ html[data-view="ipad-portrait"] .scrapbook-grid {
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--rose);
+  background: var(--rose-deep);
   color: var(--cream-hi);
   font-size: 9.8px;
   font-weight: 800;
@@ -4152,18 +4153,12 @@ html:not([data-format="auto"])[data-view="iphone"] .game-screen {
   border-radius: 36px;
 }
 
-/* Lightweight tiled paper-grain WebP (replaces heavy feTurbulence filter) */
+/* Clean smudge-free viewport: paper grain overlay disabled in v5.1 */
 .paper-grain-overlay {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 62;
-  background-image: url('./assets/textures/paper-grain.webp');
-  background-repeat: repeat;
-  background-size: 256px 256px;
-  opacity: 0.055;
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  background-image: none !important;
 }
 
 /* Full-Bleed Overscanned Diorama World */
@@ -4271,13 +4266,8 @@ html[data-view="iphone"] .game-screen[data-camera="room"] .diorama-camera {
 }
 
 .perforated-ticket {
-  border: none !important;
-  -webkit-mask-image:
-    radial-gradient(circle at 0 50%, transparent 9px, #000 9.5px),
-    radial-gradient(circle at 100% 50%, transparent 9px, #000 9.5px);
-  -webkit-mask-composite: destination-in;
-  mask-composite: intersect;
-  filter: drop-shadow(0 8px 18px rgba(74, 53, 42, 0.16));
+  border: 2.5px solid var(--ink) !important;
+  box-shadow: var(--shadow-comic-lg) !important;
 }
 
 /* ---------- Floating Compact Pairing Pill (Replaces 1320px Kraft Box) ---------- */
@@ -4446,15 +4436,13 @@ html[data-view="iphone"] .game-screen[data-camera="room"] .diorama-camera {
   align-items: center;
   gap: 3px;
   padding: 16px 12px 13px;
-  border: none;
+  border: 2px solid var(--ink);
   background: linear-gradient(180deg, #F6E6CE 0%, #EAD3B2 100%);
   color: var(--ink);
   font-family: var(--font-display);
   font-size: 11.5px;
   font-weight: 700;
-  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
-  filter: drop-shadow(0 5px 8px rgba(74, 53, 42, 0.18));
-  transition: transform 0.24s var(--spring), background 0.2s ease;
+  transition: transform 0.24s var(--spring), background 0.2s ease, box-shadow 0.16s ease;
 }
 
 .room-pennant:hover {
@@ -4515,7 +4503,7 @@ html[data-view="iphone"] .game-screen[data-camera="room"] .diorama-camera {
 }
 
 .dream-jar-medallion svg {
-  filter: drop-shadow(0 5px 10px rgba(74, 53, 42, 0.18));
+  display: block;
 }
 
 /* Borderless Porcelain Coin Dish Pebble */
@@ -5910,7 +5898,6 @@ html[data-view="ipad-landscape"] .settings-popover {
   border-left: 11px solid transparent;
   border-right: 11px solid transparent;
   border-top: 20px solid var(--terracotta);
-  filter: drop-shadow(0 3px 4px rgba(74, 53, 42, 0.25));
   z-index: 2;
 }
 
@@ -6271,13 +6258,13 @@ html[data-view="ipad-landscape"] .wax-pip {
   right: 4px !important;
 }
 
-/* Paint containment for smoother mobile sheet transitions */
+/* Layout & style containment for smoother mobile sheet transitions (never clips comic shadows) */
 .drawer-sheet,
 .play-overlay,
 .welcome-postcard,
 .guidebook-card,
 .qol-modal-card {
-  contain: layout style paint;
+  contain: layout style;
 }
 
 /* Pause decorative ambient infinite loops on mobile/touch while keeping interactive animations snappy */
@@ -6339,10 +6326,1520 @@ html[data-view="ipad-landscape"] .notebook-column.is-collapsed .play-overlay {
   pointer-events: none;
 }
 .qol-room-quick .qol-input {
-  background: #FFFDF8;
-  border: 2px solid #D9C4AA;
-  border-radius: 10px;
-  color: #4A352A;
+  background: var(--cream-hi);
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  color: var(--ink);
   font-family: inherit;
   font-weight: 700;
+}
+
+/* ==========================================================================
+   SECOND HOME v5: Cute Cozy Comic Picture-Book UI & Airtight Zero-Clipping
+   Palette: Espresso comic ink (#3B2820), warm sunlit cream & pastel Ghibli.
+   Zero drop-shadow filters, zero backdrop-filter blurs, 100% GPU keyframes.
+   ========================================================================== */
+
+:root {
+  /* Comic Ink & Clean Bright Pastel Tokens (v5.1) */
+  --ink: #3B2820;
+  --ink-soft: #644638;
+  --ink-muted: #876655;
+  --ink-faint: rgba(59, 40, 32, 0.14);
+
+  --cream-hi: #FFFDF7;
+  --cream: #FFFBF2;
+  --parchment: #FEF5E4;
+  --oat: #F7EBDA;
+  --oat-deep: #ECDAC1;
+
+  --rose: #FFB5C8;
+  --rose-hi: #FFCAD8;
+  --rose-soft: #FFF0F4;
+  --rose-deep: #A8445B;
+
+  --butter: #FFE06E;
+  --butter-hi: #FFEC9E;
+  --butter-soft: #FFF9DF;
+  --butter-deep: #B58624;
+
+  --matcha: #B2DC9D;
+  --matcha-hi: #CAE8BA;
+  --matcha-soft: #EFF9EA;
+  --matcha-deep: #416B30;
+
+  --lavender: #CEB9F0;
+  --lavender-hi: #DFCFF7;
+  --lavender-soft: #F6F1FD;
+  --lavender-deep: #5E4582;
+
+  --terracotta: #F29877;
+  --terracotta-hi: #F8B297;
+  --terracotta-soft: #FFF0E9;
+  --terracotta-deep: #9E4427;
+
+  --blueberry: #B5E2FF;
+  --blueberry-hi: #CEEBFD;
+  --blueberry-soft: #EEF8FF;
+  --blueberry-deep: #3E6394;
+
+  /* Crisp Comic Ink Offset Shadows & Ben-Day Halftone Pattern */
+  --shadow-comic-sm: 2px 3px 0 #3B2820;
+  --shadow-comic-lg: 4px 5px 0 #3B2820;
+  --halftone-dots: radial-gradient(rgba(59, 40, 32, 0.08) 1.2px, transparent 1.2px);
+
+  --sketchbook-w: min(364px, 34vw);
+}
+
+/* Global edge-safe horizontal overflow guard (preserves comic shadows inside margins) */
+html,
+body,
+#app-shell,
+#viewport-host,
+#game-frame,
+#game-screen {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+/* ---------- Large Comic Panels, Modals, Popovers & Drawers (2.5px + lg shadow) ---------- */
+.studio-header,
+.studio-extra-popover,
+.welcome-postcard,
+.guidebook-card,
+.qol-modal-card,
+.polaroid-modal,
+.celebration-card,
+.tour-card,
+.jar-popover,
+.room-unlock-popover,
+.settings-popover,
+.expression-fan,
+.coop-invite-banner,
+.howto-card,
+.gift-basket-card,
+.spot-card,
+.pet-hero-card,
+.coop-hub-card,
+.gacha-card,
+.jukebox-card,
+.giftshop-card,
+.sticky-note-card,
+.compose-box,
+.wrapped-gift-banner,
+.hc-card {
+  border: 2.5px solid var(--ink) !important;
+  box-shadow: var(--shadow-comic-lg) !important;
+  background-color: var(--cream-hi);
+  contain: layout style;
+}
+
+.studio-header {
+  background: var(--cream-hi) !important;
+  border-radius: 999px !important;
+  top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+  width: fit-content !important;
+  max-width: calc(100% - 20px) !important;
+  padding: 5px 10px !important;
+}
+
+.studio-header > *:not(.studio-extra-popover) {
+  flex-shrink: 0;
+}
+
+.studio-extra-popover {
+  background: var(--cream-hi) !important;
+  border-radius: 20px !important;
+  top: calc(100% + 10px) !important;
+  width: max-content;
+  max-width: min(680px, calc(100vw - 24px)) !important;
+}
+
+.welcome-postcard,
+.guidebook-card,
+.qol-modal-card {
+  border-radius: 24px !important;
+  background-color: var(--cream-hi) !important;
+  background-image: radial-gradient(rgba(59, 40, 32, 0.06) 1px, transparent 1px) !important;
+  background-size: 14px 14px !important;
+}
+
+.polaroid-modal,
+.celebration-card {
+  border-radius: 16px !important;
+  background-color: var(--cream-hi) !important;
+  width: min(360px, calc(100% - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100dvh - 28px) !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tour-card {
+  border-radius: 20px !important;
+  background: var(--cream-hi) !important;
+}
+
+.jar-popover,
+.room-unlock-popover,
+.settings-popover {
+  border-radius: 22px !important;
+  background-color: var(--cream-hi) !important;
+  background-image: none !important;
+  overscroll-behavior: contain;
+}
+
+.expression-fan {
+  border-radius: 22px !important;
+  background: var(--cream-hi) !important;
+  padding: 11px 11px 12px !important;
+}
+
+.spot-card,
+.pet-hero-card,
+.coop-hub-card,
+.gacha-card,
+.jukebox-card,
+.giftshop-card,
+.hc-card {
+  border-radius: 18px !important;
+  background: var(--cream-hi) !important;
+}
+
+.spot-upgrade-box {
+  border: 2px dashed rgba(59, 40, 32, 0.42) !important;
+  border-radius: 14px !important;
+  background: var(--cream) !important;
+}
+
+/* ---------- Compact Comic Cards & Stickers (2px + sm shadow) ---------- */
+.closet-card,
+.pet-card,
+.bg-swatch-card,
+.special-card,
+.polaroid-card,
+.voucher-ticket,
+.hc-voucher-ticket,
+.hc-gift-item,
+.hc-plushie-chip,
+.track-row,
+.chat-log,
+.chat-msg,
+.toast-ribbon__card,
+.mobile-room-option,
+.welcome-item-btn,
+.style-pill-card,
+.fan-sticker,
+.arcade-quest-pill,
+.arcade-star-bar,
+.arcade-spotlight-banner,
+.qol-section,
+.guidebook-tip-card {
+  border: 2px solid var(--ink) !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+  contain: layout style;
+}
+
+.closet-card,
+.pet-card,
+.bg-swatch-card,
+.special-card,
+.hc-gift-item,
+.hc-plushie-chip {
+  border-radius: 16px !important;
+  background: var(--cream-hi) !important;
+}
+
+.closet-card.is-equipped,
+.bg-swatch-card.is-equipped,
+.pet-card.is-active {
+  background: var(--matcha-soft) !important;
+  box-shadow: 0 0 0 2px var(--matcha-deep), var(--shadow-comic-sm) !important;
+}
+
+.closet-card.is-trying,
+.bg-swatch-card.is-trying,
+.hc-gift-item.is-selected {
+  background: var(--butter-soft) !important;
+  box-shadow: 0 0 0 2px var(--terracotta), var(--shadow-comic-sm) !important;
+}
+
+.pet-card.is-focused {
+  box-shadow: 0 0 0 2px var(--rose-deep), var(--shadow-comic-sm) !important;
+}
+
+.pet-card__art,
+.pet-hero-thumb {
+  border: 2px solid var(--ink) !important;
+  border-radius: 14px !important;
+  background: var(--cream) !important;
+  box-shadow: none !important;
+}
+
+.closet-card__art {
+  border-radius: 14px !important;
+  background: var(--cream) !important;
+}
+
+.minigame-canvas {
+  border: 2.5px solid var(--ink) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+  background: var(--cream) !important;
+}
+
+.chat-log {
+  background: var(--cream-hi) !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 2px 0 rgba(59, 40, 32, 0.08) !important;
+}
+
+.chat-msg {
+  box-shadow: 1.5px 2px 0 var(--ink) !important;
+}
+
+/* ---------- Buttons, Pills, Pennants, Tool Buttons & Chat Capsule (2px + sm shadow) ---------- */
+.cozy-btn,
+.studio-header .room-code-pill,
+.studio-header .studio-pill-btn,
+.studio-header .segmented-switch,
+.room-pennant,
+.mobile-room-trigger,
+.coin-pill,
+.pebble-tool-btn,
+.lighting-chip,
+.expression-stamp-btn,
+.floating-chat-capsule,
+.floating-chat-send,
+.duet-cloud-trigger,
+.fan-tab,
+.fan-duet-petal,
+.filter-pill,
+.tier-chip,
+.pin-toggle,
+.cost-pill,
+.pantry-strip,
+.style-chip,
+.mood-pill,
+.preset-chip,
+.treat-chip,
+.welcome-shuffle-btn,
+.plushie-pill,
+.hc-pill {
+  border: 2px solid var(--ink) !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+}
+
+.cozy-btn {
+  border-radius: 14px !important;
+  background: var(--cream-hi) !important;
+  color: var(--ink) !important;
+  font-family: var(--font-display);
+  font-weight: 700;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.14s ease !important;
+}
+
+.cozy-btn:hover:not(:disabled) {
+  transform: translate3d(-0.5px, -1px, 0) !important;
+  border-radius: 14px !important;
+  box-shadow: 3px 4px 0 var(--ink) !important;
+}
+
+.cozy-btn--terracotta {
+  background: var(--terracotta) !important;
+  color: var(--ink) !important;
+}
+
+.cozy-btn--matcha {
+  background: var(--matcha) !important;
+  color: var(--ink) !important;
+}
+
+.cozy-btn--rose {
+  background: var(--rose) !important;
+  color: var(--ink) !important;
+}
+
+.cozy-btn--butter {
+  background: var(--butter) !important;
+  color: var(--ink) !important;
+}
+
+.cozy-btn--lavender {
+  background: var(--lavender) !important;
+  color: var(--ink) !important;
+}
+
+.cozy-btn--blueberry {
+  background: var(--blueberry) !important;
+  color: var(--ink) !important;
+}
+
+.cozy-btn--oat {
+  background: var(--cream) !important;
+  color: var(--ink) !important;
+}
+
+.studio-header .room-code-pill,
+.studio-header .studio-pill-btn {
+  border-radius: 999px !important;
+  background: var(--cream) !important;
+  color: var(--ink) !important;
+  padding: 4px 10px;
+}
+
+.studio-header .studio-pill-btn--rose { background: var(--rose-soft) !important; color: var(--ink) !important; }
+.studio-header .studio-pill-btn--matcha { background: var(--matcha-soft) !important; color: var(--ink) !important; }
+.studio-header .studio-pill-btn--butter { background: var(--butter) !important; color: var(--ink) !important; }
+.studio-header .studio-pill-btn--terracotta { background: var(--terracotta) !important; color: var(--ink) !important; }
+.studio-header .studio-pill-btn.is-active { background: var(--matcha) !important; color: var(--ink) !important; }
+
+.studio-header .segmented-switch {
+  background: var(--cream) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+
+.studio-header .segmented-switch__opt.is-active {
+  background: var(--butter) !important;
+  color: var(--ink) !important;
+  border: 1.5px solid var(--ink) !important;
+  box-shadow: none !important;
+}
+
+.coin-pill {
+  border-radius: 999px !important;
+  background: var(--butter-soft) !important;
+  color: var(--ink) !important;
+}
+
+.pebble-tool-btn,
+.lighting-chip {
+  border-radius: 50% !important;
+  background: var(--cream-hi) !important;
+  color: var(--ink) !important;
+}
+
+.mobile-room-trigger {
+  border-radius: 14px !important;
+  background: var(--butter) !important;
+  color: var(--ink) !important;
+}
+
+.mobile-room-option {
+  border-radius: 14px !important;
+  background: var(--cream-hi) !important;
+  color: var(--ink) !important;
+}
+
+.mobile-room-option.is-active {
+  background: var(--butter) !important;
+}
+
+.expression-stamp-btn {
+  border-radius: 50% !important;
+  background: var(--rose) !important;
+  color: var(--ink) !important;
+}
+
+.floating-chat-capsule {
+  border-radius: 999px !important;
+  background: var(--cream-hi) !important;
+}
+
+.floating-chat-capsule:focus-within {
+  background: var(--cream-hi) !important;
+  box-shadow: 0 0 0 2px var(--terracotta), var(--shadow-comic-sm) !important;
+}
+
+.floating-chat-send {
+  border-radius: 50% !important;
+  background: var(--terracotta) !important;
+  color: var(--ink) !important;
+}
+
+.duet-cloud-trigger {
+  border-radius: 999px !important;
+  background: var(--butter) !important;
+  color: var(--ink) !important;
+}
+
+.fan-tab {
+  background: var(--cream) !important;
+  color: var(--ink-soft) !important;
+  box-shadow: 1.5px 2px 0 var(--ink) !important;
+}
+
+.fan-tab.is-active {
+  background: var(--rose) !important;
+  color: var(--ink) !important;
+}
+
+.fan-duet-petal {
+  border-radius: 999px !important;
+  background: var(--butter-soft) !important;
+  color: var(--ink) !important;
+}
+
+.fan-duet-petal:hover {
+  background: var(--rose-soft) !important;
+}
+
+.style-chip {
+  background: var(--cream) !important;
+  color: var(--ink) !important;
+  box-shadow: 1.5px 2px 0 var(--ink) !important;
+}
+
+.style-chip.is-active {
+  background: var(--butter) !important;
+  color: var(--ink) !important;
+}
+
+.filter-pill.is-active {
+  background: var(--matcha) !important;
+  color: var(--ink) !important;
+}
+
+.filter-pill--closet.is-active {
+  background: var(--blueberry) !important;
+  color: var(--ink) !important;
+}
+
+.filter-pill--rewards.is-active {
+  background: var(--butter) !important;
+  color: var(--ink) !important;
+}
+
+.filter-pill--rose.is-active {
+  background: var(--rose) !important;
+  color: var(--ink) !important;
+}
+
+.toast-ribbon__card {
+  border-radius: 999px !important;
+  background: var(--cream-hi) !important;
+  color: var(--ink) !important;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.toast-ribbon__card--rose { background: var(--rose-soft) !important; }
+.toast-ribbon__card--matcha { background: var(--matcha-soft) !important; }
+.toast-ribbon__card--butter { background: var(--butter-soft) !important; }
+.toast-ribbon__card--lavender { background: var(--lavender-soft) !important; }
+
+.welcome-input,
+.qol-textarea,
+.compose-input,
+.pet-rename-input {
+  border: 2px solid var(--ink) !important;
+  border-radius: 14px !important;
+  background: var(--cream-hi) !important;
+  box-shadow: inset 0 2px 0 rgba(59, 40, 32, 0.08) !important;
+}
+
+.welcome-preview-arch {
+  border: 2.5px solid var(--ink);
+  box-shadow: var(--shadow-comic-sm);
+}
+
+.style-pill-card {
+  border-radius: 16px !important;
+  background: var(--cream) !important;
+}
+
+.style-pill-card.is-active {
+  background: var(--butter) !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+}
+
+.welcome-item-btn {
+  border-radius: 14px !important;
+  background: var(--cream-hi) !important;
+}
+
+.welcome-item-btn.is-active {
+  background: var(--matcha-soft) !important;
+  box-shadow: 0 0 0 2px var(--matcha-deep), var(--shadow-comic-sm) !important;
+}
+
+.welcome-shuffle-btn {
+  border-radius: 50% !important;
+  background: var(--butter-soft) !important;
+}
+
+/* ---------- Snappy Tactile Comic :active Press Squish ---------- */
+.cozy-btn:active:not(:disabled),
+.studio-header .room-code-pill:active,
+.studio-header .studio-pill-btn:active,
+.room-pennant:active,
+.mobile-room-trigger:active,
+.mobile-room-option:active,
+.pebble-tool-btn:active,
+.lighting-chip:active,
+.expression-stamp-btn:active,
+.floating-chat-send:active,
+.duet-cloud-trigger:active,
+.fan-tab:active,
+.fan-sticker:active,
+.fan-duet-petal:active,
+.filter-pill:active,
+.tier-chip:active,
+.pin-toggle:active,
+.style-chip:active,
+.welcome-item-btn:active,
+.style-pill-card:active,
+.welcome-shuffle-btn:active,
+.closet-card:active,
+.bg-swatch-card:active,
+.dock-key:active {
+  transform: translate3d(1.5px, 2px, 0) !important;
+  box-shadow: 0.5px 1px 0 var(--ink) !important;
+}
+
+/* ---------- Crisp Manga Panel Title Strips & Ben-Day Halftone Accents ---------- */
+.drawer-header,
+.clipboard-head {
+  font-family: var(--font-display);
+  font-weight: 700;
+  border-bottom: 2px solid var(--ink) !important;
+  background-color: var(--butter-soft) !important;
+  background-image: var(--halftone-dots) !important;
+  background-size: 8px 8px !important;
+  padding: 10px 12px 9px !important;
+  border-radius: 19px 19px 0 0;
+}
+
+html[data-view="desktop"] .drawer-header,
+html[data-view="ipad-landscape"] .drawer-header,
+html[data-view="desktop"] .clipboard-head,
+html[data-view="ipad-landscape"] .clipboard-head {
+  border-radius: 21px 21px 0 0;
+}
+
+.clipboard-paper {
+  padding: 10px 12px !important;
+  overflow-x: hidden !important;
+}
+
+.clipboard-head {
+  background-color: var(--terracotta-soft) !important;
+  border: 2px solid var(--ink) !important;
+  border-radius: 14px !important;
+  margin: 0 0 4px !important;
+  padding: 8px 11px !important;
+}
+
+.drawer-header {
+  min-width: 0;
+}
+
+.drawer-title {
+  min-width: 0;
+  font-size: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pantry-strip {
+  flex-shrink: 0;
+  font-size: 10.5px;
+}
+
+/* Keep inner QoL wrappers frameless inside outer comic modals & popovers (zero double-boxing) */
+.guidebook-card > .qol-paper,
+.qol-modal-card > .qol-paper,
+.settings-popover > .qol-paper {
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.jar-popover__head,
+.tour-card__head {
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background-color: var(--butter-soft);
+  background-image: var(--halftone-dots);
+  background-size: 8px 8px;
+}
+
+.welcome-title {
+  padding: 6px 12px;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 12px 12px 4px 4px;
+  background-color: var(--butter-soft);
+  background-image: var(--halftone-dots);
+  background-size: 8px 8px;
+}
+
+.gift-basket-card,
+.coop-invite-banner,
+.arcade-spotlight-banner,
+.polaroid-modal__eyebrow,
+.gacha-card,
+.wrapped-gift-banner,
+.voucher-ticket,
+.hc-voucher-ticket,
+.hc-card--butter,
+.hc-card--rose {
+  background-image: var(--halftone-dots) !important;
+  background-size: 8px 8px !important;
+}
+
+.gift-basket-card { background-color: var(--butter-soft) !important; }
+.coop-invite-banner { background-color: var(--rose-soft) !important; }
+.gacha-card { background-color: var(--rose-soft) !important; }
+.wrapped-gift-banner { background-color: var(--butter-soft) !important; }
+
+.special-card {
+  background-image: var(--halftone-dots) !important;
+  background-size: 8px 8px !important;
+}
+
+.special-card--durian { background-color: #FEF7DC !important; }
+.special-card--tiles { background-color: var(--terracotta-soft) !important; }
+.special-card--pantry { background-color: var(--matcha-soft) !important; }
+.special-card--teaMerge { background-color: var(--blueberry-soft) !important; }
+.special-card--plushieClaw { background-color: var(--lavender-soft) !important; }
+.special-card--pancake { background-color: var(--rose-soft) !important; }
+
+.special-card__badge {
+  border: 2px solid var(--ink) !important;
+  background: var(--butter) !important;
+  color: var(--ink) !important;
+  box-shadow: 1.5px 2px 0 var(--ink) !important;
+  transform: rotate(1deg);
+  transition: transform 0.16s var(--spring);
+}
+
+.special-card:hover .special-card__badge,
+.special-card:focus-within .special-card__badge {
+  transform: rotate(0deg) scale(1.04);
+}
+
+/* ---------- Playful Tiny Sticker Tilts (Room Pennants & Stickers) ---------- */
+.room-pennants {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 0 !important;
+}
+
+.room-pennant {
+  flex-direction: row !important;
+  gap: 5px !important;
+  padding: 7px 11px !important;
+  border-radius: 13px !important;
+  background: var(--cream-hi) !important;
+  color: var(--ink) !important;
+  clip-path: none !important;
+  transform: rotate(-0.8deg);
+}
+
+.room-pennant:nth-child(even) {
+  transform: rotate(0.9deg);
+}
+
+.room-pennant:hover,
+.room-pennant:focus-visible {
+  transform: rotate(0deg) scale(1.04) !important;
+  background: var(--butter-soft) !important;
+}
+
+.room-pennant.is-active {
+  background: var(--butter) !important;
+  transform: rotate(0deg) translate3d(0, 1px, 0) !important;
+}
+
+.room-pennant.is-locked {
+  background: var(--cream) !important;
+  color: var(--ink-soft) !important;
+  opacity: 0.92;
+}
+
+.fan-sticker {
+  border-radius: 15px !important;
+  background: var(--cream-hi) !important;
+  padding: 7px 4px !important;
+  min-width: 0;
+  overflow: hidden;
+  transform: rotate(-0.8deg);
+  transition: transform 0.15s var(--spring), background-color 0.14s ease;
+}
+
+.fan-sticker:nth-child(even) {
+  transform: rotate(0.9deg);
+}
+
+.fan-sticker:hover,
+.fan-sticker:focus-visible {
+  transform: rotate(0deg) scale(1.04) !important;
+  background: var(--butter-soft) !important;
+}
+
+.polaroid-card:nth-child(odd) { transform: rotate(-0.8deg); }
+.polaroid-card:nth-child(even) { transform: rotate(0.9deg); }
+.polaroid-card:hover,
+.polaroid-card:focus-visible { transform: rotate(0deg) scale(1.04); }
+
+/* ---------- Cute Comic Pop-Word Bursts (100% GPU transform + opacity) ---------- */
+@keyframes hc-pop-burst {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -44%, 0) scale(0.45) rotate(-8deg);
+  }
+  26% {
+    opacity: 1;
+    transform: translate3d(-50%, -62%, 0) scale(1.12) rotate(3deg);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(-50%, -68%, 0) scale(1) rotate(-1deg);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(-50%, -76%, 0) scale(1.02) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -94%, 0) scale(0.9) rotate(2deg);
+  }
+}
+
+.hc-pop-word {
+  position: absolute;
+  z-index: 80;
+  pointer-events: none;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 2.5px solid var(--ink);
+  box-shadow: var(--shadow-comic-sm);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  color: var(--ink);
+  background-color: var(--butter);
+  background-image: var(--halftone-dots);
+  background-size: 6px 6px;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  animation: hc-pop-burst 680ms var(--spring) forwards;
+}
+
+.hc-pop-word--butter { background-color: var(--butter); }
+.hc-pop-word--rose { background-color: var(--rose); }
+.hc-pop-word--matcha { background-color: var(--matcha); }
+.hc-pop-word--lavender { background-color: var(--lavender); }
+.hc-pop-word--terracotta { background-color: var(--terracotta); }
+
+/* ==========================================================================
+   AIRTIGHT ZERO-CLIPPING LAYOUT ACROSS ALL 6 VIEWPORTS
+   375x667 | 393x852 | 768x1024 | 1024x768 | 1280x800 | 1440x900
+   Every comic shadow (4px 5px 0 / 2px 3px 0) has >= 10px edge clearance!
+   ========================================================================== */
+
+/* ---------- 1. Desktop (1280x800, 1440x900) & iPad Landscape (1024x768) ---------- */
+html[data-view="desktop"] .top-awning,
+html[data-view="ipad-landscape"] .top-awning {
+  top: 62px !important;
+  left: 14px !important;
+  right: calc(var(--sketchbook-w) + 94px) !important;
+  max-width: calc(100% - 28px);
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .top-awning,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .top-awning {
+  right: 82px !important;
+}
+
+html[data-view="desktop"] .stage-controls-row,
+html[data-view="ipad-landscape"] .stage-controls-row {
+  top: 118px !important;
+  left: 14px !important;
+  right: calc(var(--sketchbook-w) + 94px) !important;
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .stage-controls-row,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .stage-controls-row {
+  right: 82px !important;
+}
+
+html[data-view="desktop"] .notebook-column,
+html[data-view="ipad-landscape"] .notebook-column {
+  top: 62px !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  border: 2.5px solid var(--ink) !important;
+  border-radius: 24px !important;
+  background-color: var(--cream) !important;
+  background-image: radial-gradient(rgba(59, 40, 32, 0.1) 1.1px, transparent 1.1px) !important;
+  background-size: 16px 16px !important;
+  box-shadow: var(--shadow-comic-lg) !important;
+  overflow: visible !important;
+}
+
+html[data-view="ipad-landscape"] {
+  --sketchbook-w: min(334px, 34vw);
+}
+
+/* Collapsed sketchbook shifts completely clear while dock tabs stay 14px inside right edge! */
+html[data-view="desktop"] .notebook-column.is-collapsed,
+html[data-view="ipad-landscape"] .notebook-column.is-collapsed {
+  transform: translate3d(calc(100% + 16px), 0, 0) !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-view="desktop"] .bottom-dock,
+html[data-view="ipad-landscape"] .bottom-dock {
+  top: 6px !important;
+  left: -68px !important;
+  width: 54px !important;
+  gap: 8px !important;
+}
+
+html[data-view="desktop"] .dock-key,
+html[data-view="ipad-landscape"] .dock-key {
+  width: 54px !important;
+  min-height: 50px !important;
+  padding: 6px 4px !important;
+  border: 2px solid var(--ink) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+  color: var(--ink) !important;
+  margin-left: 0 !important;
+}
+
+html[data-view="desktop"] .dock-key:hover,
+html[data-view="ipad-landscape"] .dock-key:hover {
+  transform: translate3d(-2px, 0, 0) !important;
+}
+
+html[data-view="desktop"] .dock-key.is-active,
+html[data-view="ipad-landscape"] .dock-key.is-active {
+  width: 54px !important;
+  margin-left: 0 !important;
+  transform: translate3d(-3px, 0, 0) !important;
+  box-shadow: 0 0 0 2px var(--cream-hi), var(--shadow-comic-sm) !important;
+}
+
+html[data-view="desktop"] .dock-key--play,
+html[data-view="ipad-landscape"] .dock-key--play { background: var(--terracotta-soft) !important; }
+html[data-view="desktop"] .dock-key--decor,
+html[data-view="ipad-landscape"] .dock-key--decor { background: var(--matcha-soft) !important; }
+html[data-view="desktop"] .dock-key--closet,
+html[data-view="ipad-landscape"] .dock-key--closet { background: var(--blueberry-soft) !important; }
+html[data-view="desktop"] .dock-key--pets,
+html[data-view="ipad-landscape"] .dock-key--pets { background: var(--rose-soft) !important; }
+html[data-view="desktop"] .dock-key--rewards,
+html[data-view="ipad-landscape"] .dock-key--rewards { background: var(--butter-soft) !important; }
+html[data-view="desktop"] .dock-key--coop,
+html[data-view="ipad-landscape"] .dock-key--coop { background: var(--lavender-soft) !important; }
+
+html[data-view="desktop"] .dock-key.is-active.dock-key--play,
+html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--play { background: var(--terracotta) !important; }
+html[data-view="desktop"] .dock-key.is-active.dock-key--decor,
+html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--decor { background: var(--matcha) !important; }
+html[data-view="desktop"] .dock-key.is-active.dock-key--closet,
+html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--closet { background: var(--blueberry) !important; }
+html[data-view="desktop"] .dock-key.is-active.dock-key--pets,
+html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--pets { background: var(--rose) !important; }
+html[data-view="desktop"] .dock-key.is-active.dock-key--rewards,
+html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--rewards { background: var(--butter) !important; }
+html[data-view="desktop"] .dock-key.is-active.dock-key--coop,
+html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--coop { background: var(--lavender) !important; }
+
+html[data-view="desktop"] .play-overlay,
+html[data-view="desktop"] .drawer-sheet,
+html[data-view="ipad-landscape"] .play-overlay,
+html[data-view="ipad-landscape"] .drawer-sheet {
+  border-radius: 21px !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+html[data-view="desktop"] .expression-dock,
+html[data-view="ipad-landscape"] .expression-dock {
+  left: 14px !important;
+  bottom: 16px !important;
+  max-width: calc(100% - var(--sketchbook-w) - 110px) !important;
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .expression-dock,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .expression-dock {
+  max-width: calc(100% - 98px) !important;
+}
+
+html[data-view="desktop"] .jar-popover,
+html[data-view="desktop"] .settings-popover,
+html[data-view="desktop"] .room-unlock-popover,
+html[data-view="ipad-landscape"] .jar-popover,
+html[data-view="ipad-landscape"] .settings-popover,
+html[data-view="ipad-landscape"] .room-unlock-popover {
+  top: 118px !important;
+  left: auto !important;
+  right: calc(var(--sketchbook-w) + 94px) !important;
+  width: min(330px, calc(100% - var(--sketchbook-w) - 112px)) !important;
+  max-height: calc(100% - 138px) !important;
+  overflow-y: auto;
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .jar-popover,
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .settings-popover,
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .room-unlock-popover,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .jar-popover,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .settings-popover,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .room-unlock-popover {
+  right: 82px !important;
+  width: min(330px, calc(100% - 98px)) !important;
+}
+
+html[data-view="desktop"] .tour-card,
+html[data-view="ipad-landscape"] .tour-card {
+  top: 118px !important;
+  left: 14px !important;
+  right: calc(var(--sketchbook-w) + 94px) !important;
+  max-height: calc(100% - 140px);
+  overflow-y: auto;
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .tour-card,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .tour-card {
+  right: 82px !important;
+}
+
+html[data-view="desktop"] .coop-invite-banner,
+html[data-view="ipad-landscape"] .coop-invite-banner {
+  top: 118px !important;
+  left: 14px !important;
+  right: calc(var(--sketchbook-w) + 94px) !important;
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .coop-invite-banner,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .coop-invite-banner {
+  right: 82px !important;
+}
+
+/* ---------- 2. iPad Portrait (768x1024) ---------- */
+html[data-view="ipad-portrait"] .top-awning {
+  top: 62px !important;
+  left: 12px !important;
+  right: 14px !important;
+  max-width: calc(100% - 26px);
+}
+
+html[data-view="ipad-portrait"] .stage-controls-row {
+  top: 118px !important;
+  left: 12px !important;
+  right: 14px !important;
+}
+
+html[data-view="ipad-portrait"] .jar-popover,
+html[data-view="ipad-portrait"] .settings-popover,
+html[data-view="ipad-portrait"] .room-unlock-popover {
+  top: 118px !important;
+  left: 14px !important;
+  right: 16px !important;
+  width: auto !important;
+  max-width: min(380px, calc(100% - 30px)) !important;
+  margin: 0 auto !important;
+  max-height: calc(100% - 208px) !important;
+  overflow-y: auto;
+}
+
+html[data-view="ipad-portrait"] .tour-card {
+  top: 118px !important;
+  left: 14px !important;
+  right: 16px !important;
+  max-width: min(380px, calc(100% - 30px)) !important;
+}
+
+/* ---------- 3. iPhone SE (375x667), iPhone 15 (393x852) & Portrait Shared Dock/Sheets ---------- */
+html[data-view="iphone"] .top-awning {
+  top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+  left: 8px !important;
+  right: 10px !important;
+  max-width: calc(100% - 18px) !important;
+}
+
+html[data-view="iphone"] .top-awning .awning-canopy {
+  gap: 5px !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  width: 100%;
+}
+
+html[data-view="iphone"] .top-hud-right {
+  gap: 5px !important;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+html[data-view="iphone"] .mobile-room-trigger {
+  min-height: 36px !important;
+  padding: 5px 9px !important;
+  font-size: 11.5px !important;
+  min-width: 0;
+  max-width: 106px;
+}
+
+html[data-view="iphone"] .mobile-room-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-view="iphone"] .dream-jar-medallion svg {
+  width: 48px;
+  height: 41px;
+}
+
+html[data-view="iphone"] .coin-pill {
+  min-height: 36px !important;
+  padding: 5px 8px !important;
+  font-size: 12px !important;
+}
+
+html[data-view="iphone"] .pebble-tool-btn {
+  width: 35px !important;
+  height: 35px !important;
+  flex-shrink: 0;
+}
+
+@media (max-width: 389px) {
+  html[data-view="iphone"] .top-hud-right {
+    gap: 4px !important;
+  }
+  html[data-view="iphone"] .mobile-room-trigger {
+    padding: 5px 7px !important;
+    font-size: 11px !important;
+    max-width: 92px;
+  }
+  html[data-view="iphone"] .dream-jar-medallion svg {
+    width: 44px;
+    height: 38px;
+  }
+  html[data-view="iphone"] .coin-pill {
+    padding: 4px 7px !important;
+    font-size: 11.5px !important;
+    gap: 3px !important;
+  }
+  html[data-view="iphone"] .pebble-tool-btn {
+    width: 33px !important;
+    height: 33px !important;
+  }
+}
+
+/* Floating Comic Capsule Dock (iPhone & iPad Portrait) with generous bottom/right shadow clearance */
+html[data-view="iphone"] .bottom-dock,
+html[data-view="ipad-portrait"] .bottom-dock {
+  left: 10px !important;
+  right: 12px !important;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  width: auto !important;
+  max-width: min(440px, calc(100% - 22px)) !important;
+  height: 60px !important;
+  padding: 5px 8px !important;
+  border: 2.5px solid var(--ink) !important;
+  border-radius: 999px !important;
+  background: var(--cream-hi) !important;
+  box-shadow: var(--shadow-comic-lg) !important;
+}
+
+html[data-view="iphone"] .dock-key,
+html[data-view="ipad-portrait"] .dock-key {
+  min-width: 0;
+  height: 46px !important;
+  border-radius: 14px !important;
+  border: 2px solid transparent !important;
+  box-shadow: none !important;
+  color: var(--ink-soft);
+}
+
+html[data-view="iphone"] .dock-key.is-active,
+html[data-view="ipad-portrait"] .dock-key.is-active {
+  transform: translate3d(0, -4px, 0) !important;
+  border: 2px solid var(--ink) !important;
+  background: var(--butter) !important;
+  color: var(--ink) !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+}
+
+/* Floating Comic Drawers & Play Sheet above the Bottom Dock (zero edge clipping!) */
+html[data-view="iphone"] .drawer-sheet,
+html[data-view="ipad-portrait"] .drawer-sheet {
+  left: 8px !important;
+  right: 12px !important;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px)) !important;
+  height: min(410px, calc(100% - 144px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--kb-offset, 0px))) !important;
+  min-height: 210px !important;
+  max-height: calc(100% - 144px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  border: 2.5px solid var(--ink) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--shadow-comic-lg) !important;
+  padding-bottom: 0 !important;
+  overflow: hidden;
+}
+
+html[data-view="ipad-portrait"] .drawer-sheet {
+  max-width: min(580px, calc(100% - 24px)) !important;
+  margin: 0 auto !important;
+  height: min(500px, calc(100% - 210px)) !important;
+}
+
+html[data-view="iphone"] .play-overlay,
+html[data-view="ipad-portrait"] .play-overlay {
+  left: 8px !important;
+  right: 12px !important;
+  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  max-height: none !important;
+  border: 2.5px solid var(--ink) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--shadow-comic-lg) !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+html[data-view="ipad-portrait"] .play-overlay {
+  top: 64px !important;
+  max-width: min(640px, calc(100% - 24px)) !important;
+  margin: 0 auto !important;
+}
+
+/* Floating Expression Dock, Chat Capsule & Sticker Fan (edge-clamped inside 100%) */
+.expression-dock {
+  left: 10px !important;
+  max-width: calc(100% - 22px) !important;
+}
+
+html[data-view="iphone"] .expression-dock,
+html[data-view="ipad-portrait"] .expression-dock {
+  left: 10px !important;
+  right: 12px !important;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px)) !important;
+  max-width: calc(100% - 22px) !important;
+}
+
+.expression-dock__row {
+  max-width: 100%;
+  width: auto;
+  pointer-events: none;
+}
+
+.expression-dock__row > * {
+  pointer-events: auto;
+}
+
+.expression-stamp-btn {
+  width: 46px !important;
+  height: 46px !important;
+}
+
+.floating-chat-capsule {
+  width: min(244px, calc(100% - 54px)) !important;
+  max-width: calc(100% - 54px) !important;
+  min-width: 0;
+  height: 44px;
+}
+
+.floating-chat-capsule:focus-within {
+  width: min(304px, calc(100% - 54px)) !important;
+  max-width: calc(100% - 54px) !important;
+}
+
+.expression-fan {
+  width: min(322px, 100%) !important;
+  max-width: min(322px, calc(100vw - 24px)) !important;
+  box-sizing: border-box;
+}
+
+.fan-sticker-arc {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+.fan-sticker--face svg {
+  width: 38px !important;
+  height: 38px !important;
+  max-width: 100%;
+}
+
+.duet-petal-arc {
+  max-width: min(330px, 100%);
+}
+
+/* Mobile Popovers (Jar, Settings, Room Unlock, Mobile Room Menu, Tour, Studio) */
+html[data-view="iphone"] .jar-popover,
+html[data-view="iphone"] .settings-popover,
+html[data-view="iphone"] .room-unlock-popover {
+  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+  left: 10px !important;
+  right: 12px !important;
+  width: auto !important;
+  max-width: min(360px, calc(100% - 22px)) !important;
+  max-height: calc(100% - 146px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  margin: 0 auto !important;
+  overflow-y: auto;
+}
+
+html[data-view="iphone"] .mobile-room-menu {
+  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+  left: 10px !important;
+  right: auto !important;
+  max-width: calc(100% - 24px) !important;
+  max-height: calc(100% - 148px) !important;
+  overflow-y: auto;
+}
+
+html[data-view="iphone"] .tour-card {
+  top: calc(60px + env(safe-area-inset-top, 0px)) !important;
+  left: 10px !important;
+  right: 12px !important;
+  max-width: min(352px, calc(100% - 22px)) !important;
+  max-height: calc(100% - 150px);
+  overflow-y: auto;
+}
+
+html[data-view="iphone"] .coop-invite-banner {
+  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+  left: 10px !important;
+  right: 12px !important;
+}
+
+@media (max-width: 820px) {
+  .studio-header {
+    flex-wrap: nowrap !important;
+    white-space: nowrap;
+    justify-content: center;
+    gap: 5px !important;
+    padding: 4px 10px !important;
+    max-width: calc(100% - 16px) !important;
+    width: fit-content !important;
+    border-radius: 999px !important;
+  }
+
+  .studio-header .studio-brand {
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 3px 0 1px;
+  }
+
+  .studio-header .room-code-pill,
+  .studio-header .studio-pill-btn {
+    padding: 3px 8px !important;
+    font-size: 11px !important;
+    line-height: 1.2;
+  }
+
+  .studio-header .room-code-form {
+    padding: 1px 4px;
+    gap: 3px;
+  }
+
+  .studio-header .room-code-input {
+    width: 64px;
+    font-size: 11px;
+    padding: 1px 4px;
+  }
+}
+
+html[data-view="ipad-portrait"] .studio-header {
+  flex-wrap: nowrap !important;
+  white-space: nowrap;
+  justify-content: center;
+  gap: 5px !important;
+  padding: 4px 10px !important;
+  max-width: calc(100% - 16px) !important;
+  width: fit-content !important;
+  border-radius: 999px !important;
+}
+
+html[data-view="ipad-portrait"] .studio-header .studio-brand {
+  font-size: 12px;
+  gap: 4px;
+  padding: 0 3px 0 1px;
+}
+
+html[data-view="ipad-portrait"] .studio-header .room-code-pill,
+html[data-view="ipad-portrait"] .studio-header .studio-pill-btn {
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+  line-height: 1.2;
+}
+
+html[data-view="ipad-portrait"] .studio-header .room-code-form {
+  padding: 1px 4px;
+  gap: 3px;
+}
+
+html[data-view="ipad-portrait"] .studio-header .room-code-input {
+  width: 64px;
+  font-size: 11px;
+  padding: 1px 4px;
+}
+
+@media (max-width: 767px) {
+  .studio-header.is-mobile-open {
+    flex-wrap: wrap !important;
+    white-space: normal;
+    left: 10px !important;
+    right: 12px !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: calc(100vw - 22px) !important;
+    border-radius: 20px !important;
+    padding: 10px 12px !important;
+    top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+    max-height: calc(100dvh - 146px - env(safe-area-inset-top, 0px)) !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .studio-header.is-mobile-open .room-code-input {
+    width: 78px;
+    font-size: 16px;
+    padding: 2px 5px;
+  }
+
+  .studio-header.is-mobile-open .studio-extra-popover {
+    position: static !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+    margin-top: 6px;
+  }
+}
+
+/* ---------- 4. Modals & Postcards Edge-Safe Everywhere (including 375x667 iPhone SE) ---------- */
+.welcome-overlay,
+.guidebook-overlay,
+.qol-modal-overlay,
+.celebration-overlay {
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(14px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px)) !important;
+}
+
+.welcome-postcard,
+.guidebook-card,
+.qol-modal-card {
+  width: min(500px, calc(100% - 10px)) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100dvh - 28px) !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 16px 16px !important;
+}
+
+.welcome-footer .welcome-back-btn {
+  flex: 0 0 auto !important;
+}
+
+.welcome-item-btn svg {
+  width: 46px;
+  height: 46px;
+  max-width: 100%;
+}
+
+@media (max-width: 389px) {
+  .welcome-postcard,
+  .guidebook-card,
+  .qol-modal-card {
+    padding: 14px 12px 13px !important;
+    gap: 10px !important;
+  }
+  .welcome-item-grid {
+    gap: 6px !important;
+  }
+  .welcome-item-btn svg {
+    width: 40px;
+    height: 40px;
+  }
+  .special-card {
+    padding: 8px 7px !important;
+  }
+  .special-card__btn {
+    padding: 5px 4px !important;
+    font-size: 10.2px !important;
+    gap: 3px !important;
+  }
+  .pet-care-actions .cozy-btn--xs {
+    padding: 4px 3px !important;
+    font-size: 10px !important;
+    gap: 2px !important;
+  }
+}
+
+@media (max-height: 700px) {
+  .welcome-postcard {
+    padding: 13px 13px 12px !important;
+    gap: 8px !important;
+  }
+  .welcome-title {
+    font-size: 19px !important;
+  }
+  .welcome-preview-arch {
+    height: 106px !important;
+  }
+  .welcome-preview-arch svg {
+    height: 98px !important;
+  }
+  .welcome-item-grid {
+    max-height: 134px !important;
+  }
+}
+
+/* ---------- 5. v5.1 Drawer Tablist Zero-Overflow Wrapping & Compact Filter Pills ---------- */
+.drawer-subbar,
+.drawer-sheet [role="tablist"],
+.hc-gift-tabs,
+.qol-guide-tabs,
+.expression-fan__tabs,
+.filter-row,
+.filter-pills,
+.decor-subtabs,
+.rewards-tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  max-width: 100%;
+  overflow: visible !important;
+  box-sizing: border-box;
+}
+
+.drawer-subbar {
+  padding: 7px 12px 8px;
+  row-gap: 6px;
+  flex-shrink: 0;
+}
+
+.filter-pill,
+.filter-pill--rewards,
+.filter-pill--closet {
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Keep focus outlines clean and visible in comic ink/terracotta */
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2.5px solid var(--terracotta);
+  outline-offset: 2px;
 }

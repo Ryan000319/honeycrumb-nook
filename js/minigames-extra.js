@@ -1,5 +1,5 @@
 // Honeycrumb Nook: New Co-Op Mini-Games (Tea-Table 4x4 Cozy Merge & Honest Plushie Claw)
-// 60fps high-DPI (340x400 logical, dpr <= 3, touch-action: none) hand-inked gouache mini-games.
+// 60fps high-DPI (340x400 logical, dpr <= 2, touch-action: none) hand-inked gouache mini-games.
 // Strict Rules: ZERO em-dashes, ZERO en-dashes, ZERO raw Unicode emojis anywhere.
 
 import { CLAW_PLUSHIES } from './catalog.js';

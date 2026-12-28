@@ -98,7 +98,7 @@ export function ensurePetMotionStyles() {
   style.textContent = `
     @keyframes hc-pet-idle-breathe {
       0%, 100% { transform: scale(1, 1); }
-      50% { transform: scale(1.018, 0.985); }
+      50% { transform: scale(1.022, 0.98); }
     }
     @keyframes hc-pet-nap-breathe {
       0%, 100% { transform: scale(1, 1); }
@@ -111,6 +111,20 @@ export function ensurePetMotionStyles() {
     @keyframes hc-pet-tail-sway {
       0%, 100% { transform: rotate(-6deg); }
       50% { transform: rotate(9deg); }
+    }
+    @keyframes hc-pet-ear-twitch-l {
+      0%, 84%, 100% { transform: rotate(0deg); }
+      86.5% { transform: rotate(-9deg); }
+      89% { transform: rotate(2deg); }
+      91.5% { transform: rotate(-7deg); }
+      94% { transform: rotate(0deg); }
+    }
+    @keyframes hc-pet-ear-twitch-r {
+      0%, 84%, 100% { transform: rotate(0deg); }
+      86.5% { transform: rotate(9deg); }
+      89% { transform: rotate(-2deg); }
+      91.5% { transform: rotate(7deg); }
+      94% { transform: rotate(0deg); }
     }
     @keyframes hc-pet-ear-bob {
       0%, 100% { transform: rotate(-3deg); }
@@ -196,8 +210,20 @@ export function ensurePetMotionStyles() {
       transform-box: fill-box;
       transform-origin: 50% 88%;
     }
-    .hc-pet-idle .hc-pet-gait-wrap {
+    .hc-pet-breathe {
+      transform-box: fill-box;
+      transform-origin: 50% 90%;
       animation: hc-pet-idle-breathe 3.1s ease-in-out infinite;
+    }
+    .species-pet_duck .hc-pet-breathe { animation-delay: 0.65s; }
+    .species-pet_corgi .hc-pet-breathe { animation-delay: 1.25s; }
+    .species-pet_bunny .hc-pet-breathe { animation-delay: 1.85s; }
+    .species-pet_capy .hc-pet-breathe { animation-delay: 2.4s; }
+    .hc-pet-walking .hc-pet-breathe,
+    .hc-pet-happy .hc-pet-breathe,
+    .hc-pet-squish .hc-pet-breathe,
+    .hc-pet-nap .hc-pet-breathe {
+      animation: none;
     }
     .hc-pet-nap .hc-pet-nap-body,
     .hc-pet-root.is-nap .hc-pet-nap-body {
@@ -238,11 +264,31 @@ export function ensurePetMotionStyles() {
     }
     .hc-pet-walking .hc-pet-tail,
     .hc-pet-happy .hc-pet-tail {
-      animation-duration: 0.72s;
+      animation-duration: 0.58s;
     }
     .hc-pet-ear {
       transform-box: fill-box;
       transform-origin: 50% 15%;
+    }
+    .hc-pet-ear-l {
+      transform-box: fill-box;
+      transform-origin: 55% 88%;
+      animation: hc-pet-ear-twitch-l 4.8s ease-in-out infinite;
+    }
+    .hc-pet-ear-r {
+      transform-box: fill-box;
+      transform-origin: 45% 88%;
+      animation: hc-pet-ear-twitch-r 4.8s ease-in-out 0.14s infinite;
+    }
+    .species-pet_corgi .hc-pet-ear-l { animation-delay: 1.1s; }
+    .species-pet_corgi .hc-pet-ear-r { animation-delay: 1.24s; }
+    .species-pet_bunny .hc-pet-ear-l { transform-origin: 50% 15%; animation-delay: 2.1s; }
+    .species-pet_bunny .hc-pet-ear-r { transform-origin: 50% 15%; animation-delay: 2.24s; }
+    .species-pet_capy .hc-pet-ear-l { animation-delay: 2.8s; }
+    .species-pet_capy .hc-pet-ear-r { animation-delay: 2.94s; }
+    .hc-pet-nap .hc-pet-ear-l,
+    .hc-pet-nap .hc-pet-ear-r {
+      animation: none;
     }
     .hc-pet-walking .hc-pet-ear,
     .hc-pet-happy .hc-pet-ear {
@@ -299,10 +345,13 @@ export function ensurePetMotionStyles() {
     }
     @media (prefers-reduced-motion: reduce) {
       .hc-pet-gait-wrap,
+      .hc-pet-breathe,
       .hc-pet-nap-body,
       .hc-pet-eye-blink,
       .hc-pet-tail,
       .hc-pet-ear,
+      .hc-pet-ear-l,
+      .hc-pet-ear-r,
       .hc-pet-wing,
       .hc-pet-zzz-1,
       .hc-pet-zzz-2,
@@ -841,12 +890,16 @@ function renderCatArt(pose, expr) {
       <line x1="43.2" y1="61.8" x2="43.2" y2="63.6" stroke="${INK}" stroke-width="1.35" stroke-linecap="round" />
       <line x1="53.6" y1="61.8" x2="53.6" y2="63.6" stroke="${INK}" stroke-width="1.35" stroke-linecap="round" />
       <!-- Pointy plush cat ears -->
-      <path d="M 34.2 25.6 L 32.2 13.6 C 35.4 12.6, 41.8 15.8, 44.2 20.4 Z"
-        fill="#F19D5C" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
-      <path d="M 35.4 22.8 L 34.8 16.8 L 39.8 19.6 Z" fill="#F4A2AC" />
-      <path d="M 53.2 20.2 L 60.8 13.2 C 63.6 15.2, 64.2 22.0, 62.0 26.6 Z"
-        fill="#6D4837" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
-      <path d="M 56.6 21.8 L 60.2 17.2 L 60.6 23.0 Z" fill="#F4A2AC" />
+      <g class="hc-pet-ear-l">
+        <path d="M 34.2 25.6 L 32.2 13.6 C 35.4 12.6, 41.8 15.8, 44.2 20.4 Z"
+          fill="#F19D5C" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+        <path d="M 35.4 22.8 L 34.8 16.8 L 39.8 19.6 Z" fill="#F4A2AC" />
+      </g>
+      <g class="hc-pet-ear-r">
+        <path d="M 53.2 20.2 L 60.8 13.2 C 63.6 15.2, 64.2 22.0, 62.0 26.6 Z"
+          fill="#6D4837" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+        <path d="M 56.6 21.8 L 60.2 17.2 L 60.6 23.0 Z" fill="#F4A2AC" />
+      </g>
       <!-- Big round mochi cat head -->
       <ellipse cx="48.5" cy="30.6" rx="17.2" ry="14.2" fill="#FFF6E6" stroke="${INK}" stroke-width="2.5" />
       <!-- Head calico patches -->
@@ -930,14 +983,18 @@ function renderDuckArt(pose, expr) {
       <path d="M 48.2 58.6 L 48.6 62.6 M 44.0 63.6 C 45.4 61.4, 51.8 61.4, 53.4 63.4 C 51.4 65.2, 46.0 65.2, 44.0 63.6 Z"
         fill="#F49342" stroke="${INK}" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" />
       <!-- Iconic curly head-tuft feathers -->
-      <path d="M 39.2 22.8 C 36.2 16.4, 41.8 13.0, 44.2 17.8 C 46.2 14.4, 50.8 16.8, 47.6 22.4"
-        fill="#FFE482" stroke="${INK}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" />
+      <g class="hc-pet-ear-l">
+        <path d="M 39.2 22.8 C 36.2 16.4, 41.8 13.0, 44.2 17.8 C 46.2 14.4, 50.8 16.8, 47.6 22.4"
+          fill="#FFE482" stroke="${INK}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
       <!-- Plump pear-shaped buttercream body + head silhouette -->
       <path d="M 21.5 47.2 C 19.6 39.0, 24.4 23.2, 42.4 21.8 C 55.6 20.8, 61.8 29.4, 61.2 41.2 C 62.4 55.2, 54.4 62.2, 41.2 62.2 C 27.6 62.2, 21.2 56.2, 21.5 47.2 Z"
         fill="#FFE482" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
       <!-- Cheeky little upturned tail feathers on back-left -->
-      <path d="M 22.6 49.4 C 15.6 48.6, 14.8 43.4, 20.2 43.2 C 17.6 40.4, 21.0 37.8, 25.0 40.8"
-        fill="#FFE482" stroke="${INK}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" />
+      <g class="hc-pet-tail">
+        <path d="M 22.6 49.4 C 15.6 48.6, 14.8 43.4, 20.2 43.2 C 17.6 40.4, 21.0 37.8, 25.0 40.8"
+          fill="#FFE482" stroke="${INK}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
       <!-- Warm yolk belly shading & buttercream highlight -->
       <path d="M 26.5 57.6 Q 41.5 62.2 56.2 56.8" fill="none" stroke="#F0C44C" stroke-width="3.2" stroke-linecap="round" opacity="0.82" />
       <ellipse cx="37.2" cy="27.2" rx="6.2" ry="3.0" transform="rotate(-12 37.2 27.2)" fill="#FFF7CE" opacity="0.88" />
@@ -1047,12 +1104,16 @@ function renderCorgiArt(pose, expr) {
       <path d="M 18.8 50.6 C 18.2 39.4, 26.2 35.4, 40.6 35.4 C 46.8 35.4, 52.2 36.8, 55.4 39.8"
         fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" />
       <!-- Big iconic corgi radar ears -->
-      <path d="M 38.2 25.4 L 33.6 10.6 C 37.8 9.0, 45.4 13.4, 47.4 20.6 Z"
-        fill="#E9A054" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-      <path d="M 39.2 22.8 L 36.8 14.4 L 43.4 18.8 Z" fill="#F5B2AE" />
-      <path d="M 55.4 20.6 L 63.2 10.6 C 67.2 12.6, 67.0 20.8, 63.6 26.4 Z"
-        fill="#E9A054" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-      <path d="M 58.2 22.0 L 62.6 14.8 L 62.4 22.8 Z" fill="#F5B2AE" />
+      <g class="hc-pet-ear-l">
+        <path d="M 38.2 25.4 L 33.6 10.6 C 37.8 9.0, 45.4 13.4, 47.4 20.6 Z"
+          fill="#E9A054" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M 39.2 22.8 L 36.8 14.4 L 43.4 18.8 Z" fill="#F5B2AE" />
+      </g>
+      <g class="hc-pet-ear-r">
+        <path d="M 55.4 20.6 L 63.2 10.6 C 67.2 12.6, 67.0 20.8, 63.6 26.4 Z"
+          fill="#E9A054" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M 58.2 22.0 L 62.6 14.8 L 62.4 22.8 Z" fill="#F5B2AE" />
+      </g>
       <!-- Plump corgi head -->
       <ellipse cx="51.2" cy="31.2" rx="16.4" ry="13.6" fill="#E9A054" stroke="${INK}" stroke-width="2.5" />
       <!-- Cream forehead blaze & fluffy cheeks/muzzle -->
@@ -1133,7 +1194,7 @@ function renderBunnyArt(pose, expr) {
           fill="${CREAM_HI}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
       </g>
       <!-- Back-right long latte-tipped lop ear -->
-      <g class="hc-pet-ear">
+      <g class="hc-pet-ear hc-pet-ear-r">
         <path d="M 59.6 25.2 C 66.8 27.6, 70.2 38.6, 68.4 47.4 C 67.2 51.6, 61.6 51.4, 60.4 46.6 C 59.2 41.4, 58.6 32.8, 59.6 25.2 Z"
           fill="#FBF4E9" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
         <path d="M 60.6 40.8 C 63.6 39.8, 66.8 40.8, 68.8 43.2 C 68.4 49.0, 64.0 51.6, 60.8 47.8 Z" fill="#C89B74" />
@@ -1152,7 +1213,7 @@ function renderBunnyArt(pose, expr) {
       <ellipse cx="48.2" cy="31.2" rx="16.2" ry="13.8" fill="#FBF4E9" stroke="${INK}" stroke-width="2.5" />
       <ellipse cx="45.8" cy="22.4" rx="5.6" ry="2.4" fill="${CREAM_HI}" opacity="0.86" />
       <!-- Front-left long velvety latte-tipped lop ear -->
-      <g class="hc-pet-ear">
+      <g class="hc-pet-ear hc-pet-ear-l">
         <path d="M 36.6 24.4 C 28.4 26.8, 24.2 38.2, 26.0 47.8 C 27.4 52.6, 33.4 52.4, 35.6 47.0 C 37.8 41.2, 38.6 31.8, 36.6 24.4 Z"
           fill="#FBF4E9" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
         <path d="M 26.0 41.2 C 29.0 40.0, 33.2 40.6, 36.0 43.2 C 34.8 49.8, 29.2 52.4, 26.2 48.4 Z" fill="#C89B74" />
@@ -1222,9 +1283,13 @@ function renderCapyArt(pose, expr) {
       <rect x="46.6" y="55.6" width="6.4" height="8.2" rx="3.0" fill="#7C5238" stroke="${INK}" stroke-width="2.2" />
       <rect x="53.8" y="54.6" width="6.8" height="9.0" rx="3.2" fill="#8B5E41" stroke="${INK}" stroke-width="2.3" />
       <!-- Tiny rounded capybara ears perched high-back -->
-      <ellipse cx="44.2" cy="25.8" rx="3.8" ry="3.2" transform="rotate(-16 44.2 25.8)" fill="#8B5E41" stroke="${INK}" stroke-width="2.25" />
-      <ellipse cx="44.4" cy="26.2" rx="1.6" ry="1.3" fill="#B88358" />
-      <ellipse cx="55.4" cy="25.6" rx="3.6" ry="3.0" transform="rotate(14 55.4 25.6)" fill="#8B5E41" stroke="${INK}" stroke-width="2.25" />
+      <g class="hc-pet-ear-l">
+        <ellipse cx="44.2" cy="25.8" rx="3.8" ry="3.2" transform="rotate(-16 44.2 25.8)" fill="#8B5E41" stroke="${INK}" stroke-width="2.25" />
+        <ellipse cx="44.4" cy="26.2" rx="1.6" ry="1.3" fill="#B88358" />
+      </g>
+      <g class="hc-pet-ear-r">
+        <ellipse cx="55.4" cy="25.6" rx="3.6" ry="3.0" transform="rotate(14 55.4 25.6)" fill="#8B5E41" stroke="${INK}" stroke-width="2.25" />
+      </g>
       <!-- Iconic chunky caramel-boulder loaf & flat serene snout -->
       <path d="M 15.2 50.6 C 14.4 35.2, 24.4 26.8, 42.4 26.6 C 53.6 26.4, 65.4 28.6, 69.4 35.8 C 72.0 40.6, 70.6 49.4, 65.2 54.4 C 60.8 58.4, 53.2 59.8, 41.2 59.8 C 23.4 59.8, 15.6 57.4, 15.2 50.6 Z"
         fill="#B88358" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
@@ -1334,12 +1399,16 @@ export function renderPetSVG(speciesId, options = {}) {
         </g>`
       : '';
 
+  const innerBody =
+    safePose === 'awake'
+      ? `<g class="hc-pet-breathe">${bodyArt}${accessoryMarkup}</g>`
+      : `${bodyArt}${accessoryMarkup}`;
+
   const innerContent = `
     <g class="hc-pet-root is-${safePose} species-${safeSpecies}${doubleBliss ? ' is-double-bliss' : ''}" data-species="${safeSpecies}" data-pose="${safePose}" data-accessory="${safeAccessory}">
       ${doubleBliss ? renderDoubleBlissAuraBehind(42, 42, uid) : ''}
       <g class="hc-pet-flip-wrap"${flipAttr}>
-        ${bodyArt}
-        ${accessoryMarkup}
+        ${innerBody}
       </g>
       ${safePose === 'nap' ? renderNapZzzCluster(zX, zY) : ''}
       ${sparkleBurst}

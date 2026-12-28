@@ -328,6 +328,7 @@ let activeQolModal = null; // null | 'questionJar' | 'calendar' | 'spinner'
 let gameHowToOpen = false;
 let pendingGameLaunch = null; // { id, coopMeta }
 let lastNudgeAt = 0;
+let lastDoublePetPopAt = 0;
 let wheelSpinning = false;
 let wheelTickTimer = null;
 let wheelSpinTimer = null;
@@ -1002,7 +1003,7 @@ function renderAwningScallops() {
   return `
     <svg class="awning-scallops" viewBox="0 0 ${w} 14" preserveAspectRatio="none" aria-hidden="true">
       ${fills}
-      <path d="${outline}" fill="none" stroke="#4A352A" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="${outline}" fill="none" stroke="#3B2820" stroke-width="2.4" stroke-linecap="round"/>
     </svg>
   `;
 }
@@ -3090,7 +3091,7 @@ function triggerAvatarReaction(who, { expression = 'happy', speechText = '', ani
 
 function spawnPetalConfetti(count = 26) {
   const screenRect = dom.gameScreen.getBoundingClientRect();
-  const colors = ['#E47A56', '#E58195', '#F2C96B', '#8CB872', '#FFF9F0', '#9EBAE3'];
+  const colors = ['#E88765', '#F7B7C4', '#F6CE65', '#A8CC92', '#FFF9EE', '#C3B0DF'];
   const maxAllowed = 36;
   const safeCount = Math.min(count, maxAllowed);
   while (dom.fxOverlay.children.length + safeCount > maxAllowed && dom.fxOverlay.firstChild) {
@@ -3114,11 +3115,56 @@ function spawnPetalConfetti(count = 26) {
     piece.style.setProperty('--rot', `${rot.toFixed(1)}deg`);
     piece.style.setProperty('--fall-dur', `${dur.toFixed(2)}s`);
     piece.style.animationDelay = `${(Math.random() * 0.36).toFixed(2)}s`;
-    piece.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 C12 3 14 7 12 12 C9 15 4 14 3 9 C2 5 5 2 8 1 Z" fill="${color}" stroke="#4A352A" stroke-width="1.3"/></svg>`;
+    piece.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 C12 3 14 7 12 12 C9 15 4 14 3 9 C2 5 5 2 8 1 Z" fill="${color}" stroke="#3B2820" stroke-width="1.4"/></svg>`;
 
     dom.fxOverlay.appendChild(piece);
     setTimeout(() => piece.remove(), (dur + 0.5) * 1000);
   }
+}
+
+function getElScreenPoint(el) {
+  if (!el || !dom.gameScreen || typeof el.getBoundingClientRect !== 'function') return {};
+  const screenRect = dom.gameScreen.getBoundingClientRect();
+  const screenW = dom.gameScreen.offsetWidth || screenRect.width || 1;
+  const screenH = dom.gameScreen.offsetHeight || screenRect.height || 1;
+  const scaleX = screenRect.width / screenW || 1;
+  const scaleY = screenRect.height / screenH || 1;
+  const r = el.getBoundingClientRect();
+  return {
+    x: (r.left - screenRect.left + r.width / 2) / scaleX,
+    y: (r.top - screenRect.top + r.height * 0.25) / scaleY,
+  };
+}
+
+function spawnComicPopWord(word = 'YAY!', { x, y, tone = 'butter' } = {}) {
+  if (!dom.fxOverlay || !dom.gameScreen) return;
+  const screenRect = dom.gameScreen.getBoundingClientRect();
+  const screenW = dom.gameScreen.offsetWidth || screenRect.width || 390;
+  const screenH = dom.gameScreen.offsetHeight || screenRect.height || 700;
+
+  const maxAllowed = 36;
+  while (dom.fxOverlay.children.length >= maxAllowed && dom.fxOverlay.firstChild) {
+    dom.fxOverlay.firstChild.remove();
+  }
+
+  const view = document.documentElement.dataset.view;
+  const splitOpen = isSplitStageView(view) && !state.ui.sketchbookCollapsed && Boolean(state.ui.activeDrawer);
+  const defaultX = splitOpen ? screenW * 0.34 : screenW * 0.5;
+  const defaultY = screenH * 0.38;
+
+  const px = Math.max(64, Math.min(screenW - 64, Number.isFinite(x) ? x : defaultX));
+  const py = Math.max(72, Math.min(screenH - 72, Number.isFinite(y) ? y : defaultY));
+  const safeTone = ['butter', 'rose', 'matcha', 'lavender', 'terracotta'].includes(tone) ? tone : 'butter';
+
+  const pop = document.createElement('span');
+  pop.className = `hc-pop-word hc-pop-word--${safeTone}`;
+  pop.style.left = `${px.toFixed(1)}px`;
+  pop.style.top = `${py.toFixed(1)}px`;
+  pop.textContent = String(word || 'YAY!');
+  dom.fxOverlay.appendChild(pop);
+  setTimeout(() => {
+    if (pop.isConnected) pop.remove();
+  }, 680);
 }
 
 function stepCoinFlights(now) {
@@ -3538,6 +3584,8 @@ function collectGiftBasket(sourceBtn) {
   state.materials.yarn += reward.materials.yarn || 0;
   state.materials.oak += reward.materials.oak || 0;
 
+  spawnComicPopWord('NICE!', { ...getElScreenPoint(sourceBtn), tone: 'butter' });
+
   launchBezierTokens({
     fromEl: sourceBtn,
     toSelector: '#coin-pill',
@@ -3584,7 +3632,7 @@ function flashSpotUpgradeSparkles(spotId) {
   }, 2200);
 }
 
-function celebrateMilestoneUpgrade(result, { toastText = '' } = {}) {
+function celebrateMilestoneUpgrade(result, { toastText = '', popWord = 'COZY!', popTone = 'matcha' } = {}) {
   if (!result) return;
   const { spot, tierCfg, polaroid } = result;
   destroyActiveGame();
@@ -3604,6 +3652,7 @@ function celebrateMilestoneUpgrade(result, { toastText = '' } = {}) {
   sound.shutter();
   setTimeout(() => sound.celebrate(), 140);
   spawnPetalConfetti(28);
+  spawnComicPopWord(popWord, { tone: popTone });
 
   triggerAvatarReaction('you', { expression: 'happy', speechText: 'We built it!', anim: 'is-hopping', duration: 2400 });
   triggerAvatarReaction('her', { expression: 'blush', speechText: 'So dreamy!', anim: 'is-hopping', duration: 2400 });
@@ -3676,7 +3725,11 @@ function handleClaimDreamJar() {
     const res = unlockRoomNow(state, jar.room.id, { free: true });
     if (res) {
       coopCtrl?.setRoom?.(jar.room.id);
-      celebrateMilestoneUpgrade(res, { toastText: `Unlocked ${jar.room.name} together!` });
+      celebrateMilestoneUpgrade(res, {
+        toastText: `Unlocked ${jar.room.name} together!`,
+        popWord: 'DONE!',
+        popTone: 'butter',
+      });
     }
     return;
   }
@@ -3693,7 +3746,7 @@ function handleClaimDreamJar() {
     free: true,
     captionPrefix: `${jar.tierCfg.sceneTitle} together`,
   });
-  celebrateMilestoneUpgrade(result);
+  celebrateMilestoneUpgrade(result, { popWord: 'DONE!', popTone: 'butter' });
 }
 
 /* ==========================================================================
@@ -3782,6 +3835,7 @@ function runSimulateHerVisit(btnEl) {
       sound.bell();
       setTimeout(() => sound.chime(4), 160);
       spawnPetalConfetti(14);
+      spawnComicPopWord('COZY!', { tone: 'matcha' });
       triggerAvatarReaction('her', { expression: 'happy', speechText: 'Surprise upgrade!', anim: 'is-hopping', duration: 2400 });
       triggerAvatarReaction('you', { expression: 'blush', speechText: 'I love it here!', anim: 'is-hopping', duration: 2400 });
       showToast(`${partnerName} upgraded ${result.tierCfg.name}!`, { icon: 'decor', tone: 'matcha', duration: 3200 });
@@ -3805,14 +3859,22 @@ function runSimulateHerVisit(btnEl) {
       const res = unlockRoomNow(state, jar.room.id, { free: true });
       if (res) {
         coopCtrl?.setRoom?.(jar.room.id);
-        celebrateMilestoneUpgrade(res, { toastText: `${partnerName} finished the Dream Jar & unlocked ${jar.room.name}!` });
+        celebrateMilestoneUpgrade(res, {
+          toastText: `${partnerName} finished the Dream Jar & unlocked ${jar.room.name}!`,
+          popWord: 'DONE!',
+          popTone: 'butter',
+        });
       }
     } else {
       const result = applySpotUpgrade(state, jar.spot.id, jar.targetTier, {
         free: true,
         captionPrefix: `Finished our ${jar.tierCfg.name}!`,
       });
-      celebrateMilestoneUpgrade(result, { toastText: `${partnerName} finished the Dream Jar! Keepsake Polaroid snapped!` });
+      celebrateMilestoneUpgrade(result, {
+        toastText: `${partnerName} finished the Dream Jar! Keepsake Polaroid snapped!`,
+        popWord: 'DONE!',
+        popTone: 'butter',
+      });
     }
   } else {
     const pol = {
@@ -4681,6 +4743,10 @@ async function handleAction(action, target) {
 
     case 'pet-double': {
       petCtrl?.triggerDoublePetCelebration?.();
+      if (Date.now() - lastDoublePetPopAt > 1200) {
+        lastDoublePetPopAt = Date.now();
+        spawnComicPopWord('YAY!', { tone: 'butter' });
+      }
       state.petCare.affection = 100;
       persist({ sync: true });
       renderDrawerSheet();
@@ -4792,6 +4858,7 @@ async function handleAction(action, target) {
       persist({ sync: true });
       sound.celebrate();
       spawnPetalConfetti(18);
+      spawnComicPopWord('YAY!', { tone: 'matcha' });
       bumpElement('#coin-pill');
       renderAll();
       showToast(`Adopted ${pet.defaultName}! Now playing with ${state.pets.activeIds.length} pets.`, { icon: 'paw', tone: 'matcha', duration: 3000 });
@@ -6326,12 +6393,15 @@ function bootControllers() {
     net,
     sound,
     renderIcon,
-    onAwardCoins(amount) {
+    onAwardCoins(amount, meta) {
       const add = Math.max(1, Math.round(Number(amount) || 5));
       state.coins += add;
       persist({ sync: true });
       renderTopAwning();
       bumpElement('#coin-pill');
+      if (!meta) {
+        spawnComicPopWord('CUDDLE!', { tone: 'rose' });
+      }
     },
     onProximityChange(near) {
       const next = Boolean(near);
@@ -6374,6 +6444,8 @@ function bootControllers() {
       renderTopAwning();
       bumpElement('#coin-pill');
       spawnPetalConfetti(16);
+      lastDoublePetPopAt = Date.now();
+      spawnComicPopWord('YAY!', { tone: 'butter' });
     },
     onPetStateChange() {
       // Autonomous pet movement updates SVG transform directly in place without thrashing DOM

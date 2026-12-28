@@ -35,7 +35,7 @@ const ROOM_OBSTACLES = {
     // Baking hearth
     { type: 'rect', x1: 278, y1: 230, x2: 400, y2: 276 },
     // Grounded Floor-Standing Vintage Jukebox
-    { type: 'rect', x1: 0, y1: 326, x2: 72, y2: 402 },
+    { type: 'rect', x1: 24, y1: 326, x2: 92, y2: 402 },
     // Center lounge furniture (when spot_lounge tier >= 1)
     { type: 'rect', x1: 174, y1: 318, x2: 356, y2: 374, spotId: 'spot_lounge', minTier: 1 },
   ],
@@ -45,7 +45,7 @@ const ROOM_OBSTACLES = {
     // Right-side lily & duckling pond
     { type: 'rect', x1: 246, y1: 238, x2: 400, y2: 328 },
     // Grounded Vintage Garden Gramophone
-    { type: 'rect', x1: 0, y1: 314, x2: 64, y2: 374 },
+    { type: 'rect', x1: 24, y1: 314, x2: 88, y2: 374 },
     // Patio picnic area (when patio_picnic tier >= 1)
     { type: 'rect', x1: 66, y1: 342, x2: 250, y2: 410, spotId: 'patio_picnic', minTier: 1 },
     // Picnic basket (when patio_picnic tier === 0)
@@ -74,8 +74,8 @@ export function getRoomSeats(roomId, state) {
         scale: 0.56,
         approach: { x: 116, y: 288 },
         slots: [
-          { x: 92, y: 238, facing: 1 },
-          { x: 138, y: 238, facing: -1 },
+          { x: 86, y: 238, facing: 1 },
+          { x: 142, y: 238, facing: -1 },
         ],
       },
       seat_garden_picnic: {
@@ -86,7 +86,7 @@ export function getRoomSeats(roomId, state) {
         scale: 0.59,
         approach: { x: 158, y: 332 },
         slots: picTier === 0
-          ? [{ x: 144, y: 374, facing: 1 }, { x: 186, y: 374, facing: -1 }]
+          ? [{ x: 128, y: 374, facing: 1 }, { x: 194, y: 374, facing: -1 }]
           : [{ x: 92, y: 376, facing: 1 }, { x: 224, y: 376, facing: -1 }],
       },
     };
@@ -102,8 +102,8 @@ export function getRoomSeats(roomId, state) {
         scale: 0.60,
         approach: { x: 134, y: 372 },
         slots: [
-          { x: 214, y: 356, facing: 1 },
-          { x: 274, y: 356, facing: -1 },
+          { x: 210, y: 356, facing: 1 },
+          { x: 278, y: 356, facing: -1 },
         ],
       },
       seat_loft_window: {
@@ -114,8 +114,8 @@ export function getRoomSeats(roomId, state) {
         scale: 0.54,
         approach: { x: 204, y: 266 },
         slots: [
-          { x: 178, y: 168, facing: 1 },
-          { x: 228, y: 168, facing: -1 },
+          { x: 174, y: 168, facing: 1 },
+          { x: 234, y: 168, facing: -1 },
         ],
       },
     };
@@ -131,8 +131,8 @@ export function getRoomSeats(roomId, state) {
       scale: 0.56,
       approach: { x: 214, y: 262 },
       slots: [
-        { x: 189, y: 212, facing: 1 },
-        { x: 237, y: 212, facing: -1 },
+        { x: 184, y: 212, facing: 1 },
+        { x: 244, y: 212, facing: -1 },
       ],
     },
     seat_bakery_lounge: {
@@ -144,7 +144,7 @@ export function getRoomSeats(roomId, state) {
       approach: { x: 234, y: 392 },
       slots: lngTier === 0
         ? [{ x: 211, y: 344, facing: 1 }, { x: 299, y: 346, facing: -1 }]
-        : [{ x: 226, y: 344, facing: 1 }, { x: 282, y: 344, facing: -1 }],
+        : [{ x: 214, y: 344, facing: 1 }, { x: 278, y: 344, facing: -1 }],
     },
   };
 }
@@ -174,7 +174,7 @@ const BOT_WAYPOINTS = {
     { x: 148, y: 384 },
     { x: 232, y: 388 },
     { x: 312, y: 390 },
-    { x: 72, y: 386 },
+    { x: 102, y: 386 },
   ],
   garden: [
     { x: 96, y: 296 },
@@ -598,11 +598,11 @@ function ensureCoopStyles() {
       40% { transform: translateY(-3.5px); opacity: 1; }
     }
     @keyframes hc-coop-emote-rise {
-      0% { opacity: 0; transform: translate3d(-50%, 8px, 0) scale(0.48); }
-      18% { opacity: 1; transform: translate3d(-50%, -2px, 0) scale(1.08); }
-      32% { opacity: 1; transform: translate3d(-50%, -4px, 0) scale(1); }
-      82% { opacity: 1; transform: translate3d(-50%, -8px, 0) scale(1); }
-      100% { opacity: 0; transform: translate3d(-50%, -16px, 0) scale(0.88); }
+      0% { opacity: 0; transform: translate3d(-50%, calc(-100% + 8px), 0) scale(0.48); }
+      18% { opacity: 1; transform: translate3d(-50%, calc(-100% - 2px), 0) scale(1.08); }
+      32% { opacity: 1; transform: translate3d(-50%, calc(-100% - 4px), 0) scale(1); }
+      82% { opacity: 1; transform: translate3d(-50%, calc(-100% - 8px), 0) scale(1); }
+      100% { opacity: 0; transform: translate3d(-50%, calc(-100% - 14px), 0) scale(0.88); }
     }
     @keyframes hc-coop-burst-out {
       0% { opacity: 1; transform: translate(-50%, -50%) translate(0px, 0px) scale(0.55); }
@@ -761,35 +761,49 @@ function ensureCoopStyles() {
       position: absolute;
       left: 0;
       top: 0;
-      max-width: 196px;
-      padding: 5px 10px 6px;
-      border-radius: 14px;
-      border: 2px solid var(--ink, #4A352A);
-      background: var(--cream-hi, #FFFDF8);
-      color: var(--ink, #4A352A);
+      max-width: min(198px, calc(100vw - 32px));
+      padding: 6px 12px 7px;
+      border-radius: 16px;
+      border: 2.5px solid #3B2820;
+      background: #FFF9EE;
+      color: #3B2820;
       font-family: var(--font-body, 'Nunito', system-ui, sans-serif);
       font-size: 11.5px;
-      font-weight: 700;
-      line-height: 1.25;
+      font-weight: 800;
+      line-height: 1.26;
       text-align: center;
       word-wrap: break-word;
-      box-shadow: 0 3px 0 rgba(74, 53, 42, 0.2);
+      box-shadow: 3px 3px 0 #3B2820;
       pointer-events: none;
       transform-origin: center bottom;
       animation: hc-coop-bubble-in 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) both;
       z-index: 22;
     }
+    :where(.coop-speech-bubble)::before {
+      content: '';
+      position: absolute;
+      left: calc(50% + var(--tail-shift, 0px));
+      bottom: -11px;
+      width: 0;
+      height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 11px solid #3B2820;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
     :where(.coop-speech-bubble)::after {
       content: '';
       position: absolute;
       left: calc(50% + var(--tail-shift, 0px));
-      bottom: -6px;
-      width: 9px;
-      height: 9px;
-      background: var(--cream-hi, #FFFDF8);
-      border-right: 2px solid var(--ink, #4A352A);
-      border-bottom: 2px solid var(--ink, #4A352A);
-      transform: translateX(-50%) rotate(45deg);
+      bottom: -7px;
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 8.5px solid #FFF9EE;
+      transform: translateX(-50%);
+      pointer-events: none;
     }
 
     :where(.coop-typing-bubble) {
@@ -799,19 +813,46 @@ function ensureCoopStyles() {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 6px 10px;
-      border-radius: 999px;
-      border: 2px solid var(--ink, #4A352A);
-      background: var(--cream-hi, #FFFDF8);
-      box-shadow: 0 3px 0 rgba(74, 53, 42, 0.18);
+      max-width: min(198px, calc(100vw - 32px));
+      padding: 7px 11px;
+      border-radius: 16px;
+      border: 2.5px solid #3B2820;
+      background: #FFF9EE;
+      box-shadow: 3px 3px 0 #3B2820;
       pointer-events: none;
       z-index: 21;
     }
+    :where(.coop-typing-bubble)::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -10px;
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 10px solid #3B2820;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+    :where(.coop-typing-bubble)::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -6.5px;
+      width: 0;
+      height: 0;
+      border-left: 4.2px solid transparent;
+      border-right: 4.2px solid transparent;
+      border-top: 7.5px solid #FFF9EE;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
     :where(.coop-typing-dot) {
-      width: 5px;
-      height: 5px;
+      width: 5.5px;
+      height: 5.5px;
       border-radius: 50%;
-      background: var(--ink, #4A352A);
+      background: #3B2820;
       display: block;
       animation: hc-coop-dot-bounce 1.05s ease-in-out infinite;
     }
@@ -824,20 +865,47 @@ function ensureCoopStyles() {
       top: 0;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 4px 8px 4px 6px;
-      border-radius: 999px;
-      border: 2px solid var(--ink, #4A352A);
-      background: var(--cream-hi, #FFFDF8);
-      color: var(--ink, #4A352A);
+      gap: 5px;
+      max-width: min(198px, calc(100vw - 32px));
+      padding: 5px 10px 5px 8px;
+      border-radius: 16px;
+      border: 2.5px solid #3B2820;
+      background: #FFF9EE;
+      color: #3B2820;
       font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 11.5px;
+      font-weight: 700;
       white-space: nowrap;
-      box-shadow: 0 3px 0 rgba(74, 53, 42, 0.22);
+      box-shadow: 3px 3px 0 #3B2820;
       pointer-events: none;
       animation: hc-coop-emote-rise 2.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
       z-index: 24;
+    }
+    :where(.coop-emote-sticker)::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -10px;
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 10px solid #3B2820;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+    :where(.coop-emote-sticker)::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -6.5px;
+      width: 0;
+      height: 0;
+      border-left: 4.2px solid transparent;
+      border-right: 4.2px solid transparent;
+      border-top: 7.5px solid #FFF9EE;
+      transform: translateX(-50%);
+      pointer-events: none;
     }
 
     :where(.coop-action-pill) {
@@ -909,7 +977,6 @@ function ensureCoopStyles() {
       pointer-events: none;
       z-index: 28;
       will-change: transform;
-      filter: drop-shadow(0 2px 2px rgba(74, 53, 42, 0.2));
     }
 
     :where(.coop-burst-particle) {
@@ -1323,6 +1390,7 @@ export function createCoopController(config = {}) {
     bubbleWidthCache: { you: 0, her: 0 },
     bubbleTransformCache: { you: '', her: '' },
     typing: { you: null, her: null },
+    typingWidthCache: { you: 0, her: 0 },
     typingTransformCache: { you: '', her: '' },
     pill: null,
     pillBonusEl: null,
@@ -1337,12 +1405,17 @@ export function createCoopController(config = {}) {
     valid: false,
     svg: null,
     layer: null,
+    viewportEl: null,
     overlayRect: null,
     ctm: null,
     width: 0,
     height: 0,
     cssScaleX: 1,
     cssScaleY: 1,
+    visMinX: 0,
+    visMaxX: 0,
+    visMinY: 0,
+    visMaxY: 0,
   };
 
   // Cached modal element references (avoids 8x getElementById per frame)
@@ -1359,8 +1432,140 @@ export function createCoopController(config = {}) {
     overlayDom.bubbleWidthCache.her = 0;
     overlayDom.bubbleTransformCache.you = '';
     overlayDom.bubbleTransformCache.her = '';
+    overlayDom.typingWidthCache.you = 0;
+    overlayDom.typingWidthCache.her = 0;
     overlayDom.typingTransformCache.you = '';
     overlayDom.typingTransformCache.her = '';
+  }
+
+  function ensureProjectionCache(svg, layer) {
+    if (!layer) return false;
+    if (projectionCache.valid && projectionCache.svg === svg && projectionCache.layer === layer) {
+      return Boolean(projectionCache.overlayRect && projectionCache.overlayRect.width > 0 && projectionCache.overlayRect.height > 0);
+    }
+    projectionCache.valid = true;
+    projectionCache.svg = svg;
+    projectionCache.layer = layer;
+    const rect = layer.getBoundingClientRect?.() || null;
+    projectionCache.overlayRect = rect;
+    projectionCache.width = rect ? (layer.offsetWidth || rect.width) : 0;
+    projectionCache.height = rect ? (layer.offsetHeight || rect.height) : 0;
+    projectionCache.cssScaleX = (rect && projectionCache.width > 0) ? (rect.width / projectionCache.width) : 1;
+    projectionCache.cssScaleY = (rect && projectionCache.height > 0) ? (rect.height / projectionCache.height) : 1;
+    projectionCache.ctm = null;
+    if (svg && typeof svg.getScreenCTM === 'function') {
+      try {
+        projectionCache.ctm = svg.getScreenCTM();
+      } catch {
+        projectionCache.ctm = null;
+      }
+    }
+
+    // Visible viewport rect from #diorama-viewport converted into #coop-overlay-layer local coords
+    let visMinX = 0;
+    let visMaxX = projectionCache.width;
+    let visMinY = 0;
+    let visMaxY = projectionCache.height;
+    if (rect && rect.width > 0 && rect.height > 0 && typeof document !== 'undefined') {
+      let vpEl = projectionCache.viewportEl;
+      if (!vpEl || !vpEl.isConnected) {
+        vpEl = document.getElementById('diorama-viewport');
+        projectionCache.viewportEl = vpEl || null;
+      }
+      const vpRect = vpEl?.getBoundingClientRect?.() || null;
+      if (vpRect && vpRect.width > 0 && vpRect.height > 0) {
+        const sx = projectionCache.cssScaleX || 1;
+        const sy = projectionCache.cssScaleY || 1;
+        visMinX = (vpRect.left - rect.left) / sx;
+        visMaxX = (vpRect.right - rect.left) / sx;
+        visMinY = (vpRect.top - rect.top) / sy;
+        visMaxY = (vpRect.bottom - rect.top) / sy;
+      }
+    }
+    projectionCache.visMinX = visMinX;
+    projectionCache.visMaxX = visMaxX;
+    projectionCache.visMinY = visMinY;
+    projectionCache.visMaxY = visMaxY;
+
+    return Boolean(rect && rect.width > 0 && rect.height > 0);
+  }
+
+  function projectRoomPointCached(svg, layer, rx, ry) {
+    if (!ensureProjectionCache(svg, layer)) return null;
+    const rect = projectionCache.overlayRect;
+    const width = projectionCache.width;
+    const height = projectionCache.height;
+    const cssScaleX = projectionCache.cssScaleX || 1;
+    const cssScaleY = projectionCache.cssScaleY || 1;
+    const ctm = projectionCache.ctm;
+    const visMinX = projectionCache.visMinX;
+    const visMaxX = projectionCache.visMaxX;
+    const visMinY = projectionCache.visMinY;
+    const visMaxY = projectionCache.visMaxY;
+
+    if (ctm) {
+      try {
+        let pt = null;
+        if (typeof DOMPoint === 'function') {
+          pt = new DOMPoint(rx, ry).matrixTransform(ctm);
+        } else if (typeof svg.createSVGPoint === 'function') {
+          const raw = svg.createSVGPoint();
+          raw.x = rx;
+          raw.y = ry;
+          pt = raw.matrixTransform(ctm);
+        }
+        if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+          return {
+            x: (pt.x - rect.left) / cssScaleX,
+            y: (pt.y - rect.top) / cssScaleY,
+            width,
+            height,
+            visMinX,
+            visMaxX,
+            visMinY,
+            visMaxY,
+          };
+        }
+      } catch {
+        // Fall through to roomToOverlayPx
+      }
+    }
+    const fallback = roomToOverlayPx(svg, layer, rx, ry);
+    if (!fallback) return null;
+    return {
+      ...fallback,
+      visMinX,
+      visMaxX,
+      visMinY,
+      visMaxY,
+    };
+  }
+
+  function clampToVisibleViewport(rawX, rawY, halfW, proj) {
+    const minX = proj.visMinX + halfW + 12;
+    const maxX = proj.visMaxX - halfW - 12;
+    const x = minX <= maxX
+      ? Math.max(minX, Math.min(maxX, rawX))
+      : (proj.visMinX + proj.visMaxX) * 0.5;
+    const minY = proj.visMinY + 68;
+    const maxY = proj.visMaxY - 18;
+    const y = minY <= maxY
+      ? Math.max(minY, Math.min(maxY, rawY))
+      : (proj.visMinY + proj.visMaxY) * 0.5;
+    return { x, y };
+  }
+
+  function getActorBubbleAnchor(who) {
+    const actor = actors[who];
+    const otherWho = who === 'you' ? 'her' : 'you';
+    const otherActor = actors[otherWho];
+    let rx = actor.x;
+    const ry = actor.y - 98;
+    if (actor.seatId && otherActor && otherActor.seatId === actor.seatId) {
+      const slot = actor.seatSlot === 0 ? 0 : 1;
+      rx += slot === 0 ? -18 : 18;
+    }
+    return { x: rx, y: ry };
   }
 
   function getCachedModalEl(id) {
@@ -1892,18 +2097,20 @@ export function createCoopController(config = {}) {
     const actor = actors[who];
     if (!layer || !actor) return;
 
-    const pos = roomToOverlayPx(svg, layer, actor.x, actor.y - 84);
+    const anchor = getActorBubbleAnchor(who);
+    const pos = projectRoomPointCached(svg, layer, anchor.x, anchor.y);
     if (!pos) return;
 
     const sticker = document.createElement('div');
     sticker.className = 'coop-emote-sticker';
-    const clampedX = Math.max(46, Math.min(pos.width - 46, pos.x));
-    const clampedY = Math.max(44, pos.y);
-    sticker.style.left = `${clampedX.toFixed(1)}px`;
-    sticker.style.top = `${clampedY.toFixed(1)}px`;
-    sticker.style.transform = 'translate(-50%, -100%)';
     sticker.innerHTML = `<span class="icon-wrap">${safeRenderIcon(renderIcon, emote.icon, 16)}</span><span>${escapeHtml(emote.label)}</span>`;
     layer.appendChild(sticker);
+
+    const halfW = (sticker.offsetWidth || 88) * 0.5;
+    const clamped = clampToVisibleViewport(pos.x, pos.y, halfW, pos);
+    sticker.style.left = `${clamped.x.toFixed(1)}px`;
+    sticker.style.top = `${clamped.y.toFixed(1)}px`;
+    sticker.style.transform = 'translate3d(-50%, -100%, 0)';
 
     scheduleTimeout(() => {
       sticker.remove();
@@ -2973,6 +3180,14 @@ export function createCoopController(config = {}) {
       }
     }
 
+    // Stay cozily seated while sitting together on furniture
+    if (partner.seatId) {
+      bot.walkTarget = null;
+      botStallMs = 0;
+      partner.moving = false;
+      return;
+    }
+
     // Don't wander off mid-duet
     if (duetAlign && now < duetAlign.until) return;
     if (actorTimers[partnerWho].poseUntil > now && ['hug', 'boop', 'highfive', 'dance', 'tea'].includes(partner.pose)) {
@@ -3088,59 +3303,6 @@ export function createCoopController(config = {}) {
     const partnerWho = getPartnerWho();
     const modalOpen = modalOpenArg === null ? isModalOrGameOpen() : Boolean(modalOpenArg);
 
-    const projectHead = (rx, ry) => {
-      if (!projectionCache.valid || projectionCache.svg !== svg || projectionCache.layer !== layer) {
-        projectionCache.valid = true;
-        projectionCache.svg = svg;
-        projectionCache.layer = layer;
-        const rect = layer.getBoundingClientRect?.() || null;
-        projectionCache.overlayRect = rect;
-        projectionCache.width = rect ? (layer.offsetWidth || rect.width) : 0;
-        projectionCache.height = rect ? (layer.offsetHeight || rect.height) : 0;
-        projectionCache.cssScaleX = (rect && projectionCache.width > 0) ? (rect.width / projectionCache.width) : 1;
-        projectionCache.cssScaleY = (rect && projectionCache.height > 0) ? (rect.height / projectionCache.height) : 1;
-        projectionCache.ctm = null;
-        if (svg && typeof svg.getScreenCTM === 'function') {
-          try {
-            projectionCache.ctm = svg.getScreenCTM();
-          } catch {
-            projectionCache.ctm = null;
-          }
-        }
-      }
-      const rect = projectionCache.overlayRect;
-      if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-      const width = projectionCache.width;
-      const height = projectionCache.height;
-      const cssScaleX = projectionCache.cssScaleX;
-      const cssScaleY = projectionCache.cssScaleY;
-      const ctm = projectionCache.ctm;
-      if (ctm) {
-        try {
-          let pt = null;
-          if (typeof DOMPoint === 'function') {
-            pt = new DOMPoint(rx, ry).matrixTransform(ctm);
-          } else if (typeof svg.createSVGPoint === 'function') {
-            const raw = svg.createSVGPoint();
-            raw.x = rx;
-            raw.y = ry;
-            pt = raw.matrixTransform(ctm);
-          }
-          if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
-            return {
-              x: (pt.x - rect.left) / (cssScaleX || 1),
-              y: (pt.y - rect.top) / (cssScaleY || 1),
-              width,
-              height,
-            };
-          }
-        } catch {
-          // Fall through to roomToOverlayPx
-        }
-      }
-      return roomToOverlayPx(svg, layer, rx, ry);
-    };
-
     for (const who of ['you', 'her']) {
       const actor = actors[who];
       const timers = actorTimers[who];
@@ -3187,7 +3349,8 @@ export function createCoopController(config = {}) {
         continue;
       }
 
-      const headPos = projectHead(actor.x, actor.y - 86);
+      const anchor = getActorBubbleAnchor(who);
+      const headPos = projectRoomPointCached(svg, layer, anchor.x, anchor.y);
 
       if (bubbleEl) {
         const showBubble = needsBubble && Boolean(headPos);
@@ -3209,15 +3372,14 @@ export function createCoopController(config = {}) {
           }
           const bw = overlayDom.bubbleWidthCache[who] || 120;
           const halfW = bw * 0.5;
-          const clampedX = Math.max(halfW + 10, Math.min(headPos.width - halfW - 10, headPos.x));
-          const clampedY = Math.max(54, headPos.y);
-          const maxShift = Math.max(0, halfW - 16);
-          const tailShift = Math.max(-maxShift, Math.min(maxShift, headPos.x - clampedX));
+          const clamped = clampToVisibleViewport(headPos.x, headPos.y, halfW, headPos);
+          const maxShift = Math.max(0, halfW - 18);
+          const tailShift = Math.max(-maxShift, Math.min(maxShift, headPos.x - clamped.x));
 
-          const txKey = `${clampedX.toFixed(1)}|${clampedY.toFixed(1)}|${tailShift.toFixed(1)}`;
+          const txKey = `${clamped.x.toFixed(1)}|${clamped.y.toFixed(1)}|${tailShift.toFixed(1)}`;
           if (overlayDom.bubbleTransformCache[who] !== txKey) {
             overlayDom.bubbleTransformCache[who] = txKey;
-            bubbleEl.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+            bubbleEl.style.transform = `translate3d(${clamped.x.toFixed(1)}px, ${clamped.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
             bubbleEl.style.setProperty('--tail-shift', `${tailShift.toFixed(1)}px`);
           }
         } else if (!bubbleEl.hidden) {
@@ -3229,13 +3391,19 @@ export function createCoopController(config = {}) {
       if (typingEl) {
         const showTyping = needsTyping && Boolean(headPos);
         if (showTyping) {
-          if (typingEl.hidden) typingEl.hidden = false;
-          const clampedX = Math.max(30, Math.min(headPos.width - 30, headPos.x));
-          const clampedY = Math.max(54, headPos.y);
-          const txKey = `${clampedX.toFixed(1)}|${clampedY.toFixed(1)}`;
+          if (typingEl.hidden) {
+            typingEl.hidden = false;
+            overlayDom.typingWidthCache[who] = 0;
+          }
+          if (!overlayDom.typingWidthCache[who]) {
+            overlayDom.typingWidthCache[who] = typingEl.offsetWidth || 48;
+          }
+          const halfW = (overlayDom.typingWidthCache[who] || 48) * 0.5;
+          const clamped = clampToVisibleViewport(headPos.x, headPos.y, halfW, headPos);
+          const txKey = `${clamped.x.toFixed(1)}|${clamped.y.toFixed(1)}`;
           if (overlayDom.typingTransformCache[who] !== txKey) {
             overlayDom.typingTransformCache[who] = txKey;
-            typingEl.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+            typingEl.style.transform = `translate3d(${clamped.x.toFixed(1)}px, ${clamped.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
           }
         } else if (!typingEl.hidden) {
           typingEl.hidden = true;
@@ -3801,9 +3969,14 @@ export function createCoopController(config = {}) {
       if (remoteSeatId !== actors[partnerWho].seatId || remoteSeatSlot !== actors[partnerWho].seatSlot) {
         if (remoteSeatId) {
           applySeatPoseInPlace(partnerWho, remoteSeatId, remoteSeatSlot ?? 1);
+          remoteTarget = null;
+          return;
         } else {
           clearSeatPoseInPlace(partnerWho);
         }
+      } else if (remoteSeatId) {
+        remoteTarget = null;
+        return;
       }
 
       const wasMissing = !remoteTarget;
@@ -4012,6 +4185,11 @@ export function createCoopController(config = {}) {
     invalidateProjection();
     actorDom.you.el = null;
     actorDom.her.el = null;
+    for (const who of ['you', 'her']) {
+      if (actors[who]?.seatId) {
+        swapActorSvgSeated(who, true);
+      }
+    }
     syncSvgActors(true);
     updateOverlayPositions(performance.now());
   }
@@ -4130,6 +4308,12 @@ export function createCoopController(config = {}) {
       cameraElBound.removeEventListener('transitionend', handleCameraTransitionEnd);
       cameraElBound = null;
     }
+    projectionCache.valid = false;
+    projectionCache.svg = null;
+    projectionCache.layer = null;
+    projectionCache.viewportEl = null;
+    projectionCache.overlayRect = null;
+    projectionCache.ctm = null;
 
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       window.removeEventListener('pointermove', handleWindowPointerMove);
@@ -4170,6 +4354,16 @@ export function createCoopController(config = {}) {
 
   let lastSeatBonusAt = 0;
 
+  function resolveOccupiedSeatSlot(actor, seat) {
+    if (actor.seatSlot === 0 || actor.seatSlot === 1) return actor.seatSlot;
+    const s0 = seat?.slots?.[0];
+    const s1 = seat?.slots?.[1];
+    if (s0 && s1) {
+      return Math.abs(actor.x - s0.x) <= Math.abs(actor.x - s1.x) ? 0 : 1;
+    }
+    return 0;
+  }
+
   function applySeatPoseInPlace(who, seatId, slotIndex) {
     const st = safeGetState();
     const roomId = getActiveRoomId();
@@ -4177,7 +4371,19 @@ export function createCoopController(config = {}) {
     const seat = seats[seatId];
     const actor = actors[who];
     if (!seat || !actor) return false;
-    const safeSlot = slotIndex === 0 ? 0 : 1;
+    let safeSlot = slotIndex === 0 ? 0 : 1;
+
+    // Guarantee two actors on the same seat ALWAYS occupy opposite slots (never stack at the same x)
+    const otherWho = who === 'you' ? 'her' : 'you';
+    const otherActor = actors[otherWho];
+    if (otherActor && otherActor.seatId === seatId) {
+      const otherSlot = resolveOccupiedSeatSlot(otherActor, seat);
+      otherActor.seatSlot = otherSlot;
+      if (safeSlot === otherSlot) {
+        safeSlot = otherSlot === 0 ? 1 : 0;
+      }
+    }
+
     const slot = seat.slots[safeSlot] || seat.slots[0];
 
     actor.seatId = seatId;
@@ -4190,6 +4396,11 @@ export function createCoopController(config = {}) {
     actor.moving = false;
     actor.pose = 'seated';
     actor.expression = 'happy';
+
+    if (who === getPartnerWho()) {
+      bot.walkTarget = null;
+      botStallMs = 0;
+    }
 
     swapActorSvgSeated(who, true);
     syncStateActorsMirror();
@@ -4234,7 +4445,15 @@ export function createCoopController(config = {}) {
       return false;
     }
 
-    const slotIdx = actors[partnerWho]?.seatId === seatId && actors[partnerWho]?.seatSlot === 0 ? 1 : 0;
+    const partnerActor = actors[partnerWho];
+    const partnerAlreadyHere = Boolean(partnerActor && partnerActor.seatId === seatId);
+    let slotIdx = 0;
+    if (partnerAlreadyHere) {
+      const occupiedSlot = resolveOccupiedSeatSlot(partnerActor, seat);
+      partnerActor.seatSlot = occupiedSlot;
+      slotIdx = occupiedSlot === 0 ? 1 : 0;
+    }
+
     walkTarget = null;
     walkQueue = [];
     duetAlign = null;
@@ -4248,11 +4467,25 @@ export function createCoopController(config = {}) {
       onToast?.(`Cozy seat on ${seat.label}! Tap floor to stand up.`, { icon: 'heart', tone: 'rose', duration: 2200 });
     }
 
-    // Solo Partner Companion Bot happily joins you in the other slot!
+    // If partner is already sitting here (e.g., after a POV switch or co-op), celebrate immediately
+    if (partnerAlreadyHere) {
+      spawnBurstAtRoomPoint((actors.you.x + actors.her.x) / 2, actors[myWho].y - 46, 'hearts');
+      const now = Date.now();
+      if (now - lastSeatBonusAt > COOP_COIN_COOLDOWN_MS) {
+        lastSeatBonusAt = now;
+        onAwardCoins?.(5);
+        spawnCoinPop((actors.you.x + actors.her.x) / 2, actors[myWho].y - 54, 5);
+      }
+      return true;
+    }
+
+    // Solo Partner Companion Bot happily joins you in the unoccupied opposite slot!
     if (isBotActive() && !opts.noBotJoin) {
-      const otherSlot = slotIdx === 0 ? 1 : 0;
       scheduleTimeout(() => {
         if (destroyed || actors[myWho].seatId !== seatId) return;
+        if (actors[partnerWho]?.seatId === seatId) return;
+        const myCurrentSlot = resolveOccupiedSeatSlot(actors[myWho], seat);
+        const otherSlot = myCurrentSlot === 0 ? 1 : 0;
         applySeatPoseInPlace(partnerWho, seatId, otherSlot);
         showSpeechBubble(partnerWho, 'Saving the best seat next to you!');
         spawnBurstAtRoomPoint((actors.you.x + actors.her.x) / 2, actors[myWho].y - 46, 'hearts');
@@ -4264,13 +4497,6 @@ export function createCoopController(config = {}) {
           spawnCoinPop((actors.you.x + actors.her.x) / 2, actors[myWho].y - 54, 5);
         }
       }, 650);
-    } else if (actors[partnerWho]?.seatId === seatId) {
-      const now = Date.now();
-      if (now - lastSeatBonusAt > COOP_COIN_COOLDOWN_MS) {
-        lastSeatBonusAt = now;
-        onAwardCoins?.(5);
-        spawnCoinPop((actors.you.x + actors.her.x) / 2, actors[myWho].y - 54, 5);
-      }
     }
     return true;
   }

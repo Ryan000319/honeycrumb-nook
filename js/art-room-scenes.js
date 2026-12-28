@@ -446,24 +446,24 @@ export function buildSortedDepthStage(items = []) {
 
 const SKY_PALETTES = {
   sky_meadow: {
-    day: ['#B4DDF6', '#DCF1FC', '#FFF7E0'],
-    golden: ['#E8967B', '#F7C182', '#FEE8A9'],
-    dusk: ['#242F52', '#464373', '#7A5E83'],
+    day: ['#5DC6FF', '#BCEEFF', '#FFF9DC'],
+    golden: ['#F28D77', '#FFC37B', '#FFF2B2'],
+    dusk: ['#2F3B88', '#6458B0', '#D986BC'],
   },
   sky_sakura: {
-    day: ['#F7DCE9', '#FBEAF2', '#FFF5EC'],
-    golden: ['#EC9992', '#F8C1A2', '#FFE8BE'],
-    dusk: ['#29294F', '#524071', '#886189'],
+    day: ['#78CCFF', '#FFDCEE', '#FFF7EC'],
+    golden: ['#F49496', '#FFC4A2', '#FFF0C2'],
+    dusk: ['#34367F', '#6B52A3', '#D986BC'],
   },
   sky_harbor: {
-    day: ['#9DD0F4', '#CEEAFB', '#F4FAFF'],
-    golden: ['#E38D76', '#F6BE82', '#FDE7AA'],
-    dusk: ['#1E294A', '#37446E', '#596488'],
+    day: ['#4CC0FF', '#AEEAFF', '#F4FCFF'],
+    golden: ['#EE8974', '#FFC07C', '#FFF0B0'],
+    dusk: ['#243578', '#4A5CA0', '#8F7FB8'],
   },
   sky_rainy: {
-    day: ['#88A3B8', '#AFC5D4', '#D7E3EA'],
-    golden: ['#7A7B96', '#B79C9A', '#E5C09B'],
-    dusk: ['#222B43', '#364361', '#4E5F7B'],
+    day: ['#7BB9DE', '#B6E0F5', '#EAF7FD'],
+    golden: ['#7B7EB0', '#C4A0C4', '#FFD2A6'],
+    dusk: ['#2F3B88', '#6458B0', '#D986BC'],
   },
 };
 
@@ -511,11 +511,12 @@ function renderSkyCelestials(lighting, x, y, w, h, starCount = 5) {
   return '';
 }
 
-function renderCloud(cx, cy, scale, fill, stroke, cls) {
+function renderCloud(cx, cy, scale, fill, stroke, cls, underside = '#D4EFFF') {
   return `
     <g transform="translate(${f1(cx)}, ${f1(cy)}) scale(${f1(scale)})">
       <g class="${cls}">
-        <path d="M-22 6 C-26 6 -27 1 -21 -1 C-19 -8 -10 -11 -3 -7 C3 -13 15 -12 18 -3 C24 -2 25 5 19 6 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M-23 6 C-27 6 -28 0.5 -21.5 -1.5 C-19.5 -9 -10 -12 -3 -7.5 C3.5 -14 16 -13 19 -3.5 C25 -2.5 26 5 20 6 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M-19.5 4.4 C-12 6.2 11 6.2 18.5 4.2 C16 2 8 2.2 0 3 C-8 2.2 -16 2 -19.5 4.4 Z" fill="${underside}" opacity="0.88"/>
       </g>
     </g>
   `;
@@ -528,7 +529,6 @@ export function renderSkyViewScene(
   opts = {}
 ) {
   const safeSky = SKY_VIEWS.some((s) => s.id === skyId) ? skyId : 'sky_meadow';
-  const skyFile = safeSky.replace('_', '-');
   const mode = normLighting(lighting);
   const { x, y, w, h } = normBounds(bounds, { x: 148, y: 32, w: 136, h: 148 });
   const id = nextUid('sky');
@@ -537,67 +537,72 @@ export function renderSkyViewScene(
   const py = (t) => f1(y + h * t);
   const sc = Math.max(0.55, Math.min(1.25, Math.min(w / 145, h / 115)));
   const transparentBg = Boolean(opts?.transparentBg);
-  const imageOpacity = Number.isFinite(Number(opts?.imageOpacity)) ? Number(opts.imageOpacity) : 0.88;
 
   let sceneBody = '';
 
   if (safeSky === 'sky_meadow') {
-    const hillBack = mode === 'dusk' ? '#3B4D5F' : mode === 'golden' ? '#C4BA7B' : '#BED9A8';
-    const hillFore = mode === 'dusk' ? '#2C3D4D' : mode === 'golden' ? '#A59E62' : '#9BC383';
-    const cloudFill = mode === 'golden' ? '#FFD3B6' : CREAM_HI;
-    const cloudStroke = mode === 'golden' ? '#D68B72' : '#A8C6D6';
-    const winLit = mode === 'dusk' ? '#FFE494' : mode === 'golden' ? '#FFE9A3' : '#FFF7DC';
+    const hillFar = mode === 'dusk' ? '#4F5A96' : mode === 'golden' ? '#E4A8C2' : '#B6CDF5';
+    const hillBack = mode === 'dusk' ? '#3E5576' : mode === 'golden' ? '#A8CC74' : '#88D970';
+    const hillFore = mode === 'dusk' ? '#2E4760' : mode === 'golden' ? '#7CB55C' : '#56B254';
+    const cloudFill = mode === 'golden' ? '#FFF0DF' : '#FFFFFF';
+    const cloudUnder = mode === 'golden' ? '#FFC4A6' : '#D4EFFF';
+    const cloudStroke = mode === 'golden' ? '#E4987E' : '#7BC4EC';
+    const winLit = mode === 'dusk' ? '#FFE46E' : mode === 'golden' ? '#FFEE94' : '#FFF8CC';
     const millX = x + w * 0.73;
     const millY = y + h * 0.76;
 
     sceneBody = `
       ${renderSkyCelestials(mode, x, y, w, h, 6)}
-      ${mode !== 'dusk' ? renderCloud(x + w * 0.25, y + h * 0.3, sc * 0.95, cloudFill, cloudStroke, 'hcr-cloud-a') : ''}
-      ${mode !== 'dusk' ? renderCloud(x + w * 0.68, y + h * 0.4, sc * 0.78, cloudFill, cloudStroke, 'hcr-cloud-b') : ''}
-      <!-- Rolling clover hills -->
-      <path d="M${px(0)} ${py(0.8)} Q${px(0.28)} ${py(0.64)} ${px(0.56)} ${py(0.76)} Q${px(0.8)} ${py(0.66)} ${px(1)} ${py(0.78)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${hillBack}" stroke="${INK}" stroke-width="1.3" stroke-opacity="0.35"/>
-      <!-- Distant cottage windmill & wooden rail fence -->
-      <g transform="translate(${f1(millX)}, ${f1(millY)}) scale(${f1(sc * 0.78)})">
-        <path d="M-9 2 L-6 -20 L6 -20 L9 2 Z" fill="${mode === 'dusk' ? '#525E76' : '#F6E7D1'}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M-8 -19 L0 -28 L8 -19 Z" fill="${mode === 'dusk' ? '#6D546A' : '#D97C67'}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.25, y + h * 0.29, sc * 0.98, cloudFill, cloudStroke, 'hcr-cloud-a', cloudUnder) : ''}
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.69, y + h * 0.39, sc * 0.82, cloudFill, cloudStroke, 'hcr-cloud-b', cloudUnder) : ''}
+      <!-- Far pastel periwinkle hills for airy Ghibli depth -->
+      <path d="M${px(0)} ${py(0.75)} Q${px(0.26)} ${py(0.57)} ${px(0.54)} ${py(0.7)} Q${px(0.8)} ${py(0.59)} ${px(1)} ${py(0.72)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${hillFar}"/>
+      <!-- Rolling sunlit spring-emerald hills -->
+      <path d="M${px(0)} ${py(0.8)} Q${px(0.28)} ${py(0.64)} ${px(0.56)} ${py(0.76)} Q${px(0.8)} ${py(0.66)} ${px(1)} ${py(0.78)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${hillBack}" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.28"/>
+      <!-- Cute red-roofed storybook windmill -->
+      <g transform="translate(${f1(millX)}, ${f1(millY)}) scale(${f1(sc * 0.8)})">
+        <path d="M-9 2 L-6 -20 L6 -20 L9 2 Z" fill="${mode === 'dusk' ? '#6D76A8' : '#FFFDF5'}" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M-8.5 -19 L0 -28.5 L8.5 -19 Z" fill="${mode === 'dusk' ? '#8A5A88' : '#F26258'}" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
         <rect x="-2.5" y="-12" width="5" height="6" rx="2" fill="${winLit}" stroke="${INK}" stroke-width="1.2"/>
         <g transform="translate(0, -19)">
           <line x1="-14" y1="-12" x2="14" y2="12" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
           <line x1="14" y1="-12" x2="-14" y2="12" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="0" cy="0" r="2.6" fill="#E6B26B" stroke="${INK}" stroke-width="1.4"/>
+          <circle cx="0" cy="0" r="2.6" fill="#FFD95A" stroke="${INK}" stroke-width="1.4"/>
         </g>
       </g>
-      <!-- Tiny meadow fence posts along left slope -->
-      <g stroke="${mode === 'dusk' ? '#5C657C' : '#C89B6E'}" stroke-width="${f1(1.8 * sc)}" stroke-linecap="round">
+      <!-- Tiny sunlit meadow fence posts along left slope -->
+      <g stroke="${mode === 'dusk' ? '#707AA6' : '#E2AE76'}" stroke-width="${f1(1.8 * sc)}" stroke-linecap="round">
         <line x1="${px(0.1)}" y1="${py(0.84)}" x2="${px(0.36)}" y2="${py(0.81)}"/>
         <line x1="${px(0.14)}" y1="${py(0.79)}" x2="${px(0.14)}" y2="${py(0.89)}"/>
         <line x1="${px(0.24)}" y1="${py(0.78)}" x2="${px(0.24)}" y2="${py(0.88)}"/>
         <line x1="${px(0.34)}" y1="${py(0.77)}" x2="${px(0.34)}" y2="${py(0.87)}"/>
       </g>
-      <!-- Foreground clover hill -->
+      <!-- Foreground lush clover hill -->
       <path d="M${px(0)} ${py(0.88)} Q${px(0.34)} ${py(0.78)} ${px(0.68)} ${py(0.87)} Q${px(0.86)} ${py(0.82)} ${px(1)} ${py(0.89)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${hillFore}"/>
       ${
         mode === 'dusk'
           ? `
-        <g class="hcr-firefly-a"><circle cx="${px(0.24)}" cy="${py(0.76)}" r="4.5" fill="#FFE494" fill-opacity="0.34"/><circle cx="${px(0.24)}" cy="${py(0.76)}" r="1.7" fill="#FFF6BF"/></g>
-        <g class="hcr-firefly-b"><circle cx="${px(0.56)}" cy="${py(0.72)}" r="5" fill="#FFE494" fill-opacity="0.34"/><circle cx="${px(0.56)}" cy="${py(0.72)}" r="1.8" fill="#FFF6BF"/></g>
-        <g class="hcr-firefly-c"><circle cx="${px(0.82)}" cy="${py(0.82)}" r="4.2" fill="#FFE494" fill-opacity="0.32"/><circle cx="${px(0.82)}" cy="${py(0.82)}" r="1.5" fill="#FFF6BF"/></g>
+        <g class="hcr-firefly-a"><circle cx="${px(0.24)}" cy="${py(0.76)}" r="4.5" fill="#FFE46E" fill-opacity="0.38"/><circle cx="${px(0.24)}" cy="${py(0.76)}" r="1.7" fill="#FFF8CC"/></g>
+        <g class="hcr-firefly-b"><circle cx="${px(0.56)}" cy="${py(0.72)}" r="5" fill="#FFE46E" fill-opacity="0.38"/><circle cx="${px(0.56)}" cy="${py(0.72)}" r="1.8" fill="#FFF8CC"/></g>
+        <g class="hcr-firefly-c"><circle cx="${px(0.82)}" cy="${py(0.82)}" r="4.2" fill="#FFE46E" fill-opacity="0.34"/><circle cx="${px(0.82)}" cy="${py(0.82)}" r="1.5" fill="#FFF8CC"/></g>
       `
           : `
-        <circle cx="${px(0.18)}" cy="${py(0.92)}" r="2" fill="${CREAM_HI}"/>
-        <circle cx="${px(0.42)}" cy="${py(0.89)}" r="1.8" fill="#FFF0A6"/>
-        <circle cx="${px(0.66)}" cy="${py(0.93)}" r="1.9" fill="#F8BEC6"/>
-        <circle cx="${px(0.86)}" cy="${py(0.9)}" r="1.7" fill="${CREAM_HI}"/>
+        <circle cx="${px(0.18)}" cy="${py(0.92)}" r="2.2" fill="#FF9CB5"/>
+        <circle cx="${px(0.31)}" cy="${py(0.88)}" r="2.0" fill="#FFFFFF"/>
+        <circle cx="${px(0.45)}" cy="${py(0.9)}" r="2.1" fill="#FFE26B"/>
+        <circle cx="${px(0.66)}" cy="${py(0.93)}" r="2.2" fill="#FF9CB5"/>
+        <circle cx="${px(0.82)}" cy="${py(0.89)}" r="2.0" fill="#FFE26B"/>
+        <circle cx="${px(0.91)}" cy="${py(0.93)}" r="1.9" fill="#FFFFFF"/>
       `
       }
     `;
   } else if (safeSky === 'sky_sakura') {
-    const ridgeBack = mode === 'dusk' ? '#493D64' : mode === 'golden' ? '#CFA0A8' : '#E2C3D4';
-    const ridgeFore = mode === 'dusk' ? '#363653' : mode === 'golden' ? '#B39B7E' : '#C1D4B0';
-    const bark = mode === 'dusk' ? '#46333D' : '#6F4C42';
-    const petalA = mode === 'dusk' ? '#EBA9BE' : '#FFB7C5';
-    const petalB = mode === 'dusk' ? '#F6CAD8' : '#FFD9E3';
-    const petalC = mode === 'dusk' ? '#FFF0F5' : '#FFF3F6';
+    const ridgeBack = mode === 'dusk' ? '#584B8C' : mode === 'golden' ? '#E4A8C0' : '#C6C4F4';
+    const ridgeFore = mode === 'dusk' ? '#3F4B74' : mode === 'golden' ? '#9CC874' : '#84D674';
+    const bark = mode === 'dusk' ? '#5A3E4E' : '#85584A';
+    const petalA = mode === 'dusk' ? '#F2A4C2' : '#FF9DC0';
+    const petalB = mode === 'dusk' ? '#FAC8DC' : '#FFC8DE';
+    const petalC = mode === 'dusk' ? '#FFF0F6' : '#FFF6FA';
 
     const blossom = (bx, by, r) => `
       <g transform="translate(${f1(bx)}, ${f1(by)})">
@@ -606,13 +611,14 @@ export function renderSkyViewScene(
         <circle cx="${f1(-r * 0.35)}" cy="${f1(r * 0.45)}" r="${f1(r * 0.52)}" fill="${petalB}"/>
         <circle cx="${f1(r * 0.35)}" cy="${f1(r * 0.45)}" r="${f1(r * 0.52)}" fill="${petalA}"/>
         <circle cx="0" cy="${f1(-r * 0.58)}" r="${f1(r * 0.52)}" fill="${petalC}"/>
-        <circle cx="0" cy="0" r="${f1(r * 0.26)}" fill="#FFE38A"/>
+        <circle cx="0" cy="0" r="${f1(r * 0.26)}" fill="#FFE46E"/>
       </g>
     `;
 
     sceneBody = `
       ${renderSkyCelestials(mode, x, y, w, h, 5)}
-      <!-- Distant misty sakura park ridges -->
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.5, y + h * 0.32, sc * 0.85, '#FFFFFF', '#A8C8EE', 'hcr-cloud-a', '#E2F0FF') : ''}
+      <!-- Distant pastel sakura park ridges -->
       <path d="M${px(0)} ${py(0.76)} Q${px(0.32)} ${py(0.62)} ${px(0.64)} ${py(0.74)} Q${px(0.84)} ${py(0.66)} ${px(1)} ${py(0.75)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${ridgeBack}"/>
       <path d="M${px(0)} ${py(0.86)} Q${px(0.35)} ${py(0.76)} ${px(0.7)} ${py(0.86)} Q${px(0.88)} ${py(0.81)} ${px(1)} ${py(0.87)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${ridgeFore}"/>
       <!-- Left cherry blossom branch -->
@@ -620,7 +626,7 @@ export function renderSkyViewScene(
       <path d="M${px(-0.02)} ${py(0.28)} Q${px(0.18)} ${py(0.24)} ${px(0.36)} ${py(0.38)}" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>
       <!-- Right cherry blossom branch -->
       <path d="M${px(1.02)} ${py(0.22)} Q${px(0.82)} ${py(0.26)} ${px(0.66)} ${py(0.36)} M${px(0.86)} ${py(0.24)} Q${px(0.78)} ${py(0.14)} ${px(0.7)} ${py(0.15)}" fill="none" stroke="${bark}" stroke-width="${f1(3.6 * sc)}" stroke-linecap="round"/>
-      <!-- Gouache blossom puffs -->
+      <!-- Crisp sakura blossom puffs -->
       ${blossom(x + w * 0.1, y + h * 0.25, 10 * sc)}
       ${blossom(x + w * 0.22, y + h * 0.29, 11 * sc)}
       ${blossom(x + w * 0.31, y + h * 0.17, 8.5 * sc)}
@@ -647,10 +653,10 @@ export function renderSkyViewScene(
       </g>
     `;
   } else if (safeSky === 'sky_harbor') {
-    const seaTop = mode === 'dusk' ? '#2A3B5E' : mode === 'golden' ? '#7D9AA9' : '#73B6DD';
-    const seaBot = mode === 'dusk' ? '#1E2B47' : mode === 'golden' ? '#607F91' : '#589CC6';
-    const landFill = mode === 'dusk' ? '#384659' : mode === 'golden' ? '#9E9364' : '#9BC182';
-    const waveCol = mode === 'dusk' ? '#8CA4C9' : mode === 'golden' ? '#FDE4A6' : '#EBF7FF';
+    const seaTop = mode === 'dusk' ? '#364A88' : mode === 'golden' ? '#6CAEC8' : '#4EC0F4';
+    const seaBot = mode === 'dusk' ? '#26386D' : mode === 'golden' ? '#5290AE' : '#3CA6DF';
+    const landFill = mode === 'dusk' ? '#405672' : mode === 'golden' ? '#8AC06A' : '#6FD16A';
+    const waveCol = mode === 'dusk' ? '#B2C8F0' : mode === 'golden' ? '#FFF0B4' : '#FFFFFF';
     const lhX = x + w * 0.8;
     const lhY = y + h * 0.69;
     const boatX = x + w * 0.32;
@@ -658,43 +664,43 @@ export function renderSkyViewScene(
 
     sceneBody = `
       ${renderSkyCelestials(mode, x, y, w, h, 5)}
-      ${mode !== 'dusk' ? renderCloud(x + w * 0.24, y + h * 0.24, sc * 0.85, mode === 'golden' ? '#FFD6B8' : CREAM_HI, mode === 'golden' ? '#D68D73' : '#9EC3DB', 'hcr-cloud-a') : ''}
-      <!-- Sea horizon band -->
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.24, y + h * 0.24, sc * 0.88, mode === 'golden' ? '#FFF0DF' : '#FFFFFF', mode === 'golden' ? '#E4987E' : '#7BC4EC', 'hcr-cloud-a', mode === 'golden' ? '#FFC4A6' : '#D4EFFF') : ''}
+      <!-- Sparkling sea horizon band -->
       <rect x="${f1(x)}" y="${py(0.68)}" width="${f1(w)}" height="${f1(h * 0.34)}" fill="${seaTop}"/>
       <rect x="${f1(x)}" y="${py(0.84)}" width="${f1(w)}" height="${f1(h * 0.18)}" fill="${seaBot}"/>
-      <line x1="${f1(x)}" y1="${py(0.68)}" x2="${f1(x + w)}" y2="${py(0.68)}" stroke="${INK}" stroke-width="1.3" stroke-opacity="0.45"/>
+      <line x1="${f1(x)}" y1="${py(0.68)}" x2="${f1(x + w)}" y2="${py(0.68)}" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.38"/>
       <!-- Shimmering sea wave glints -->
-      <g stroke="${waveCol}" stroke-width="${f1(1.6 * sc)}" stroke-linecap="round" opacity="0.72">
+      <g stroke="${waveCol}" stroke-width="${f1(1.7 * sc)}" stroke-linecap="round" opacity="0.82">
         <line x1="${px(0.12)}" y1="${py(0.75)}" x2="${px(0.24)}" y2="${py(0.75)}"/>
         <line x1="${px(0.46)}" y1="${py(0.73)}" x2="${px(0.62)}" y2="${py(0.73)}"/>
         <line x1="${px(0.18)}" y1="${py(0.87)}" x2="${px(0.36)}" y2="${py(0.87)}"/>
         <line x1="${px(0.52)}" y1="${py(0.91)}" x2="${px(0.72)}" y2="${py(0.91)}"/>
       </g>
-      <!-- Rocky coastal headland on right -->
-      <path d="M${px(0.64)} ${py(0.75)} Q${px(0.76)} ${py(0.63)} ${px(1)} ${py(0.68)} L${px(1)} ${py(0.8)} Q${px(0.8)} ${py(0.82)} ${px(0.64)} ${py(0.75)} Z" fill="${landFill}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-      <!-- Striped coastal lighthouse -->
+      <!-- Sunny emerald coastal headland on right -->
+      <path d="M${px(0.64)} ${py(0.75)} Q${px(0.76)} ${py(0.63)} ${px(1)} ${py(0.68)} L${px(1)} ${py(0.8)} Q${px(0.8)} ${py(0.82)} ${px(0.64)} ${py(0.75)} Z" fill="${landFill}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+      <!-- Crisp red-and-white striped coastal lighthouse -->
       <g transform="translate(${f1(lhX)}, ${f1(lhY)}) scale(${f1(sc * 0.88)})">
         ${
           mode === 'dusk' || mode === 'golden'
-            ? `<polygon points="0,-24 -68,-38 -68,-8" fill="#FFE494" fill-opacity="${mode === 'dusk' ? '0.32' : '0.2'}"/>
-               <circle cx="0" cy="-24" r="12" fill="#FFE494" fill-opacity="${mode === 'dusk' ? '0.5' : '0.28'}"/>`
+            ? `<polygon points="0,-24 -68,-38 -68,-8" fill="#FFE680" fill-opacity="${mode === 'dusk' ? '0.36' : '0.24'}"/>
+               <circle cx="0" cy="-24" r="12" fill="#FFE680" fill-opacity="${mode === 'dusk' ? '0.54' : '0.3'}"/>`
             : ''
         }
-        <path d="M-7 2 L-5 -20 L5 -20 L7 2 Z" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-        <path d="M-6 -6 L6 -6 L5.5 -12 L-5.5 -12 Z" fill="#E36F63"/>
+        <path d="M-7 2 L-5 -20 L5 -20 L7 2 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M-6 -6 L6 -6 L5.5 -12 L-5.5 -12 Z" fill="#F4635C"/>
         <path d="M-7 2 L-5 -20 L5 -20 L7 2 Z" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
         <rect x="-6.5" y="-22" width="13" height="2.8" rx="1" fill="${INK}"/>
-        <rect x="-4" y="-28" width="8" height="6" rx="1.5" fill="#FFE68E" stroke="${INK}" stroke-width="1.5"/>
-        <path d="M-6 -28 L0 -34 L6 -28 Z" fill="#E36F63" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+        <rect x="-4" y="-28" width="8" height="6" rx="1.5" fill="#FFE67A" stroke="${INK}" stroke-width="1.5"/>
+        <path d="M-6 -28 L0 -34 L6 -28 Z" fill="#F4635C" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
       </g>
       <!-- Tiny bobbing sailboat -->
       <g transform="translate(${f1(boatX)}, ${f1(boatY)}) scale(${f1(sc * 0.85)})">
         <g class="hcr-cloud-b">
-          <path d="M-11 0 L11 0 L7 6 L-7 6 Z" fill="#D58663" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M-11 0 L11 0 L7 6 L-7 6 Z" fill="#F08A62" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
           <line x1="0" y1="0" x2="0" y2="-18" stroke="${INK}" stroke-width="1.6"/>
-          <path d="M0 -17 L10 -3 L0 -3 Z" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
-          <path d="M-1 -14 L-8 -3 L-1 -3 Z" fill="#FDE9C4" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
-          ${mode === 'dusk' ? '<circle cx="0" cy="-2" r="2.2" fill="#FFE494"/>' : ''}
+          <path d="M0 -17 L10 -3 L0 -3 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M-1 -14 L-8 -3 L-1 -3 Z" fill="#FFF0C4" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+          ${mode === 'dusk' ? '<circle cx="0" cy="-2" r="2.2" fill="#FFE46E"/>' : ''}
         </g>
       </g>
       ${
@@ -708,34 +714,35 @@ export function renderSkyViewScene(
       }
     `;
   } else {
-    // sky_rainy: Rainy Lantern Town
-    const cloudA = mode === 'dusk' ? '#3A4663' : mode === 'golden' ? '#958B9E' : '#9CB1C2';
-    const cloudB = mode === 'dusk' ? '#2E3A54' : mode === 'golden' ? '#847B91' : '#859DB0';
-    const pineFill = mode === 'dusk' ? '#243045' : mode === 'golden' ? '#585A6C' : '#657F8B';
-    const roofFill = mode === 'dusk' ? '#323A52' : mode === 'golden' ? '#6D5B65' : '#6D7E8F';
-    const rainCol = mode === 'dusk' ? '#C7DAF2' : '#EEF6FC';
-    const lampAlpha = mode === 'dusk' ? '0.6' : mode === 'golden' ? '0.42' : '0.3';
+    // sky_rainy: Crisp Rainy Lantern Town (luminous pastel sky-blue mist & glowing butter-gold cottages)
+    const cloudA = mode === 'dusk' ? '#4C5696' : mode === 'golden' ? '#B89EC2' : '#D8F0FC';
+    const cloudB = mode === 'dusk' ? '#3B4580' : mode === 'golden' ? '#A088B2' : '#C0E2F4';
+    const cloudUnder = mode === 'dusk' ? '#323B72' : mode === 'golden' ? '#927BA6' : '#9ECBE6';
+    const pineFill = mode === 'dusk' ? '#2C3F72' : mode === 'golden' ? '#5A6088' : '#588EA0';
+    const roofFill = mode === 'dusk' ? '#3B497D' : mode === 'golden' ? '#7B6480' : '#6485A2';
+    const rainCol = mode === 'dusk' ? '#DCE8FF' : '#FFFFFF';
+    const lampAlpha = mode === 'dusk' ? '0.68' : mode === 'golden' ? '0.46' : '0.36';
 
     sceneBody = `
-      <!-- Layered cozy rainclouds -->
-      ${renderCloud(x + w * 0.24, y + h * 0.22, sc * 1.15, cloudA, INK, 'hcr-cloud-a')}
-      ${renderCloud(x + w * 0.7, y + h * 0.26, sc * 1.1, cloudB, INK, 'hcr-cloud-b')}
-      <!-- Misty pine ridge -->
+      <!-- Layered crisp rainclouds -->
+      ${renderCloud(x + w * 0.24, y + h * 0.22, sc * 1.12, cloudA, '#5E7C9C', 'hcr-cloud-a', cloudUnder)}
+      ${renderCloud(x + w * 0.7, y + h * 0.26, sc * 1.06, cloudB, '#5E7C9C', 'hcr-cloud-b', cloudUnder)}
+      <!-- Misty storybook pine ridge -->
       <path d="M${px(0)} ${py(0.76)} L${px(0.1)} ${py(0.6)} L${px(0.2)} ${py(0.74)} L${px(0.32)} ${py(0.58)} L${px(0.44)} ${py(0.74)} L${px(0.58)} ${py(0.6)} L${px(0.72)} ${py(0.74)} L${px(0.86)} ${py(0.57)} L${px(1)} ${py(0.74)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${pineFill}"/>
       <!-- Cozy lantern town rooftops along lower silhouette -->
       <path d="M${px(0)} ${py(0.84)} L${px(0.16)} ${py(0.74)} L${px(0.34)} ${py(0.84)} L${px(0.34)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${roofFill}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
       <path d="M${px(0.46)} ${py(0.86)} L${px(0.64)} ${py(0.72)} L${px(0.84)} ${py(0.86)} L${px(0.84)} ${py(1)} L${px(0.46)} ${py(1)} Z" fill="${roofFill}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
-      <!-- Warm glowing amber town windows & hanging lanterns -->
-      <circle cx="${px(0.16)}" cy="${py(0.89)}" r="${f1(11 * sc)}" fill="#FFE494" fill-opacity="${lampAlpha}"/>
-      <rect x="${px(0.13)}" y="${py(0.85)}" width="${f1(w * 0.06)}" height="${f1(h * 0.08)}" rx="1.5" fill="#FFE285" stroke="${INK}" stroke-width="1.2"/>
-      <circle cx="${px(0.64)}" cy="${py(0.88)}" r="${f1(12 * sc)}" fill="#FFE494" fill-opacity="${lampAlpha}"/>
-      <rect x="${px(0.6)}" y="${py(0.84)}" width="${f1(w * 0.08)}" height="${f1(h * 0.08)}" rx="1.5" fill="#FFE285" stroke="${INK}" stroke-width="1.2"/>
-      <circle cx="${px(0.38)}" cy="${py(0.88)}" r="${f1(8 * sc)}" fill="#FFE494" fill-opacity="${lampAlpha}"/>
-      <circle cx="${px(0.38)}" cy="${py(0.88)}" r="${f1(3 * sc)}" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
-      <circle cx="${px(0.89)}" cy="${py(0.87)}" r="${f1(8 * sc)}" fill="#FFE494" fill-opacity="${lampAlpha}"/>
-      <circle cx="${px(0.89)}" cy="${py(0.87)}" r="${f1(3 * sc)}" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
-      <!-- Soft diagonal silver rain streaks -->
-      <g stroke="${rainCol}" stroke-width="1.3" stroke-linecap="round" opacity="0.62">
+      <!-- Warm glowing butter-gold town windows & hanging lanterns -->
+      <circle cx="${px(0.16)}" cy="${py(0.89)}" r="${f1(11 * sc)}" fill="#FFE46E" fill-opacity="${lampAlpha}"/>
+      <rect x="${px(0.13)}" y="${py(0.85)}" width="${f1(w * 0.06)}" height="${f1(h * 0.08)}" rx="1.5" fill="#FFE46E" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="${px(0.64)}" cy="${py(0.88)}" r="${f1(12 * sc)}" fill="#FFE46E" fill-opacity="${lampAlpha}"/>
+      <rect x="${px(0.6)}" y="${py(0.84)}" width="${f1(w * 0.08)}" height="${f1(h * 0.08)}" rx="1.5" fill="#FFE46E" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="${px(0.38)}" cy="${py(0.88)}" r="${f1(8 * sc)}" fill="#FFE46E" fill-opacity="${lampAlpha}"/>
+      <circle cx="${px(0.38)}" cy="${py(0.88)}" r="${f1(3 * sc)}" fill="#FFF5B0" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="${px(0.89)}" cy="${py(0.87)}" r="${f1(8 * sc)}" fill="#FFE46E" fill-opacity="${lampAlpha}"/>
+      <circle cx="${px(0.89)}" cy="${py(0.87)}" r="${f1(3 * sc)}" fill="#FFF5B0" stroke="${INK}" stroke-width="1.1"/>
+      <!-- Crisp diagonal sparkling rain streaks -->
+      <g stroke="${rainCol}" stroke-width="1.35" stroke-linecap="round" opacity="0.72">
         <line x1="${px(0.14)}" y1="${py(0.24)}" x2="${px(0.08)}" y2="${py(0.42)}"/>
         <line x1="${px(0.32)}" y1="${py(0.18)}" x2="${px(0.25)}" y2="${py(0.38)}"/>
         <line x1="${px(0.52)}" y1="${py(0.26)}" x2="${px(0.45)}" y2="${py(0.46)}"/>
@@ -747,9 +754,9 @@ export function renderSkyViewScene(
         <line x1="${px(0.84)}" y1="${py(0.52)}" x2="${px(0.78)}" y2="${py(0.68)}"/>
       </g>
       <!-- Cozy raindrop glass glints -->
-      <ellipse cx="${px(0.29)}" cy="${py(0.46)}" rx="1.6" ry="2.6" fill="${CREAM_HI}" opacity="0.72" class="hcr-mote-a"/>
-      <ellipse cx="${px(0.61)}" cy="${py(0.38)}" rx="1.5" ry="2.4" fill="${CREAM_HI}" opacity="0.68" class="hcr-mote-b"/>
-      <ellipse cx="${px(0.79)}" cy="${py(0.62)}" rx="1.4" ry="2.2" fill="#FFE8A3" opacity="0.62" class="hcr-mote-c"/>
+      <ellipse cx="${px(0.29)}" cy="${py(0.46)}" rx="1.6" ry="2.6" fill="${CREAM_HI}" opacity="0.8" class="hcr-mote-a"/>
+      <ellipse cx="${px(0.61)}" cy="${py(0.38)}" rx="1.5" ry="2.4" fill="${CREAM_HI}" opacity="0.76" class="hcr-mote-b"/>
+      <ellipse cx="${px(0.79)}" cy="${py(0.62)}" rx="1.4" ry="2.2" fill="#FFE8A3" opacity="0.72" class="hcr-mote-c"/>
     `;
   }
 
@@ -766,7 +773,6 @@ export function renderSkyViewScene(
     </defs>
     <g class="sky-view-scene sky-${safeSky}" clip-path="url(#${id}-clip)">
       ${transparentBg ? '' : `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-grad)"/>`}
-      ${imageOpacity > 0 ? `<image href="./assets/skies/${skyFile}.webp" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice" opacity="${imageOpacity}" style="pointer-events:none"/>` : ''}
       ${sceneBody}
     </g>
   `;
@@ -905,21 +911,29 @@ export function renderWallSurface(
       </pattern>
     `;
   } else if (patternKind === 'starry') {
+    // Clean pastel lavender-twilight gable wall gradient (#7464A6 -> #9685C4) with crisp pale-gold moon & star motifs
     patternDef = `
-      <pattern id="${id}-pat" width="54" height="54" patternUnits="userSpaceOnUse">
-        <rect width="54" height="54" fill="${p}"/>
-        <path d="M12 16 L28 11 L40 24" fill="none" stroke="${s}" stroke-width="0.8" stroke-dasharray="2 3" stroke-opacity="0.45"/>
-        <path d="M12 12 C12.5 14.5 13.5 15.5 16 16 C13.5 16.5 12.5 17.5 12 20 C11.5 17.5 10.5 16.5 8 16 C10.5 15.5 11.5 14.5 12 12 Z" fill="${s}"/>
-        <circle cx="28" cy="11" r="1.4" fill="#FFF7D4"/>
-        <circle cx="40" cy="24" r="1.6" fill="${s}"/>
-        <path d="M25 36 A4.5 4.5 0 0 1 20 30 A5 5 0 1 0 27 36 Z" fill="${s}" fill-opacity="0.9"/>
-        <circle cx="44" cy="43" r="1.2" fill="#FFF7D4" fill-opacity="0.85"/>
-        <circle cx="9" cy="42" r="1.1" fill="${s}" fill-opacity="0.75"/>
+      <linearGradient id="${id}-lav" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#7464A6"/>
+        <stop offset="55%" stop-color="#8675B6"/>
+        <stop offset="100%" stop-color="#9685C4"/>
+      </linearGradient>
+      <pattern id="${id}-pat" width="56" height="56" patternUnits="userSpaceOnUse">
+        <path d="M12 16 L30 11 L42 25" fill="none" stroke="#FFE9A3" stroke-width="0.85" stroke-dasharray="2.2 3.2" stroke-opacity="0.48"/>
+        <path d="M12 11.5 C12.6 14.3 13.7 15.4 16.5 16 C13.7 16.6 12.6 17.7 12 20.5 C11.4 17.7 10.3 16.6 7.5 16 C10.3 15.4 11.4 14.3 12 11.5 Z" fill="#FFE896"/>
+        <circle cx="30" cy="11" r="1.5" fill="#FFF9D6"/>
+        <circle cx="42" cy="25" r="1.7" fill="#FFE896"/>
+        <path d="M26 38 A4.8 4.8 0 0 1 20.5 31.5 A5.4 5.4 0 1 0 28 38 Z" fill="#FFE896" fill-opacity="0.95"/>
+        <circle cx="46" cy="44" r="1.35" fill="#FFF9D6" fill-opacity="0.9"/>
+        <circle cx="9" cy="44" r="1.25" fill="#FFE896" fill-opacity="0.82"/>
       </pattern>
     `;
+    overlay = `
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-lav)"/>
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-pat)"/>
+    `;
   } else {
-    // wainscot (wall_honey_plaster): warm sunlit cottage plaster
-    // Show sage wainscot preview band on compact swatches (h <= 96); full rooms draw their own lower molding.
+    // wainscot (wall_honey_plaster): bright clean buttercream-ivory plaster & fresh pastel mint-sage beadboard
     const showBand = h <= 96;
     const railY = y + h * 0.66;
     const panelH = Math.max(8, h * 0.34);
@@ -929,18 +943,21 @@ export function renderWallSurface(
         slats.push(`<line x1="${f1(sx)}" y1="${f1(railY)}" x2="${f1(sx)}" y2="${f1(y + h)}"/>`);
       }
     }
+    patternDef = `
+      <linearGradient id="${id}-plaster" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFDF5"/>
+        <stop offset="56%" stop-color="#FFF2D8"/>
+        <stop offset="100%" stop-color="#FDE5C0"/>
+      </linearGradient>
+    `;
     overlay = `
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${p}"/>
-      <rect x="${f1(x)}" y="${f1(y + h * 0.55)}" width="${f1(w)}" height="${f1(h * 0.45)}" fill="#F9EBD2" fill-opacity="0.48"/>
-      <circle cx="${f1(x + w * 0.14)}" cy="${f1(y + h * 0.28)}" r="1.4" fill="#E6D2B8" opacity="0.55"/>
-      <circle cx="${f1(x + w * 0.44)}" cy="${f1(y + h * 0.22)}" r="1.5" fill="#E6D2B8" opacity="0.48"/>
-      <circle cx="${f1(x + w * 0.78)}" cy="${f1(y + h * 0.34)}" r="1.3" fill="#E6D2B8" opacity="0.52"/>
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-plaster)"/>
       ${
         showBand
           ? `
-        <rect x="${f1(x)}" y="${f1(railY)}" width="${f1(w)}" height="${f1(panelH)}" fill="${s}"/>
-        <g stroke="#AEC3A1" stroke-width="1.5">${slats.join('')}</g>
-        <rect x="${f1(x)}" y="${f1(railY - 3)}" width="${f1(w)}" height="5" fill="#FFF4E2" stroke="${INK}" stroke-width="1.5"/>`
+        <rect x="${f1(x)}" y="${f1(railY)}" width="${f1(w)}" height="${f1(panelH)}" fill="#CBEAD0"/>
+        <g stroke="#9DCBA4" stroke-width="1.45">${slats.join('')}</g>
+        <rect x="${f1(x)}" y="${f1(railY - 3)}" width="${f1(w)}" height="5" fill="#FFFDF8" stroke="${INK}" stroke-width="1.5"/>`
           : ''
       }
     `;
@@ -1019,62 +1036,67 @@ export function renderFloorSurface(
         <rect x="${px(0.03)}" y="${py(0.54)}" width="${f1(w * 0.94)}" height="${f1(h * 0.4)}" fill="none" stroke="#85A576" stroke-width="4"/>
       `;
     } else {
-      // Nordic cream birch herringbone parquet
+      // Crisp luminous honey-birch attic floorboards (#F4D8AE -> #E6BE84)
       floorBody = `
-        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${p}"/>
-        <polygon points="${px(0.14)},${py(0)} ${px(0.32)},${py(0)} ${px(0.24)},${py(1)} ${px(0.02)},${py(1)}" fill="${s}" opacity="0.45"/>
-        <polygon points="${px(0.52)},${py(0)} ${px(0.7)},${py(0)} ${px(0.78)},${py(1)} ${px(0.54)},${py(1)}" fill="${s}" opacity="0.42"/>
-        <g stroke="#CBB99E" stroke-width="1.35" stroke-linecap="round" opacity="0.72">
-          ${[0.12, 0.28, 0.44, 0.6, 0.76, 0.92]
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-birch)"/>
+        <polygon points="${px(0)},${py(0)} ${px(0.14)},${py(0)} ${px(0.02)},${py(1)} ${px(0)},${py(1)}" fill="#F4D8AE" opacity="0.72"/>
+        <polygon points="${px(0.28)},${py(0)} ${px(0.42)},${py(0)} ${px(0.36)},${py(1)} ${px(0.18)},${py(1)}" fill="#F4D8AE" opacity="0.72"/>
+        <polygon points="${px(0.56)},${py(0)} ${px(0.7)},${py(0)} ${px(0.76)},${py(1)} ${px(0.58)},${py(1)}" fill="#E6BE84" opacity="0.52"/>
+        <polygon points="${px(0.84)},${py(0)} ${px(1)},${py(0)} ${px(1)},${py(1)} ${px(0.92)},${py(1)}" fill="#F4D8AE" opacity="0.72"/>
+        <g stroke="#FFF5DE" stroke-width="1.2" opacity="0.78" stroke-linecap="round">
+          ${[0.145, 0.285, 0.425, 0.565, 0.705, 0.845]
+            .map((u) => `<line x1="${px(u)}" y1="${py(0)}" x2="${px((u - 0.5) * 1.28 + 0.5)}" y2="${py(1)}"/>`)
+            .join('')}
+        </g>
+        <g stroke="#C7945A" stroke-width="1.4" stroke-linecap="round" opacity="0.68">
+          ${[0.14, 0.28, 0.42, 0.56, 0.7, 0.84]
             .map(
               (u) =>
                 `<line x1="${px(u)}" y1="${py(0)}" x2="${px((u - 0.5) * 1.28 + 0.5)}" y2="${py(1)}"/>`
             )
             .join('')}
-          ${[0.18, 0.36, 0.56, 0.78]
-            .map(
-              (v) =>
-                `<path d="M${px(0)} ${py(v)} L${px(0.16)} ${py(v + 0.07)} L${px(0.34)} ${py(v)} L${px(0.5)} ${py(v + 0.07)} L${px(0.68)} ${py(v)} L${px(0.84)} ${py(v + 0.07)} L${px(1)} ${py(v)}" fill="none"/>`
-            )
-            .join('')}
+          <line x1="${px(0.1)}" y1="${py(0.38)}" x2="${px(0.24)}" y2="${py(0.38)}"/>
+          <line x1="${px(0.42)}" y1="${py(0.26)}" x2="${px(0.56)}" y2="${py(0.26)}"/>
+          <line x1="${px(0.68)}" y1="${py(0.64)}" x2="${px(0.86)}" y2="${py(0.64)}"/>
         </g>
       `;
     }
   } else if (cfg.pattern === 'cobble') {
     const stones = [
-      [0.11, 0.14, 0.09, 0.08, '#EAE3D5'],
-      [0.31, 0.13, 0.1, 0.08, '#DFD8CA'],
-      [0.52, 0.15, 0.1, 0.08, '#E7E0D1'],
-      [0.73, 0.13, 0.1, 0.08, '#D5CEBE'],
-      [0.91, 0.15, 0.08, 0.08, '#E5DEC9'],
-      [0.06, 0.37, 0.09, 0.09, '#D8D1C2'],
-      [0.23, 0.39, 0.11, 0.09, '#EBE4D6'],
-      [0.45, 0.38, 0.11, 0.09, '#DCD5C7'],
-      [0.67, 0.4, 0.11, 0.09, '#EAE3D5'],
-      [0.88, 0.38, 0.1, 0.09, '#D6CEBE'],
-      [0.14, 0.65, 0.12, 0.1, '#E7E0D1'],
-      [0.37, 0.67, 0.12, 0.1, '#DAD2C3'],
-      [0.6, 0.66, 0.12, 0.1, '#EBE4D6'],
-      [0.83, 0.68, 0.12, 0.1, '#DED7C8'],
-      [0.08, 0.91, 0.12, 0.09, '#DCD5C7'],
-      [0.31, 0.92, 0.13, 0.09, '#EAE3D5'],
-      [0.56, 0.91, 0.13, 0.09, '#D8D0C0'],
-      [0.81, 0.92, 0.14, 0.09, '#E8E1D3'],
+      [0.11, 0.14, 0.09, 0.08, '#FCF5E5'],
+      [0.31, 0.13, 0.1, 0.08, '#F3E7CE'],
+      [0.52, 0.15, 0.1, 0.08, '#FCF5E5'],
+      [0.73, 0.13, 0.1, 0.08, '#F3E7CE'],
+      [0.91, 0.15, 0.08, 0.08, '#FCF5E5'],
+      [0.06, 0.37, 0.09, 0.09, '#F3E7CE'],
+      [0.23, 0.39, 0.11, 0.09, '#FCF5E5'],
+      [0.45, 0.38, 0.11, 0.09, '#F3E7CE'],
+      [0.67, 0.4, 0.11, 0.09, '#FCF5E5'],
+      [0.88, 0.38, 0.1, 0.09, '#F3E7CE'],
+      [0.14, 0.65, 0.12, 0.1, '#FCF5E5'],
+      [0.37, 0.67, 0.12, 0.1, '#F3E7CE'],
+      [0.6, 0.66, 0.12, 0.1, '#FCF5E5'],
+      [0.83, 0.68, 0.12, 0.1, '#F3E7CE'],
+      [0.08, 0.91, 0.12, 0.09, '#F3E7CE'],
+      [0.31, 0.92, 0.13, 0.09, '#FCF5E5'],
+      [0.56, 0.91, 0.13, 0.09, '#F3E7CE'],
+      [0.81, 0.92, 0.14, 0.09, '#FCF5E5'],
     ];
     floorBody = `
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${s}"/>
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#85D472"/>
       ${stones
         .map(
           ([ux, uy, rx, ry, col]) => `
-          <rect x="${px(ux - rx)}" y="${py(uy - ry)}" width="${f1(w * rx * 2)}" height="${f1(h * ry * 2)}" rx="${f1(Math.min(w, h) * 0.08)}" fill="${col}" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
-          <path d="M${px(ux - rx * 0.55)} ${py(uy - ry * 0.35)} L${px(ux + rx * 0.35)} ${py(uy - ry * 0.35)}" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>`
+          <rect x="${px(ux - rx)}" y="${py(uy - ry + 0.012)}" width="${f1(w * rx * 2)}" height="${f1(h * ry * 2)}" rx="${f1(Math.min(w, h) * 0.08)}" fill="#D6C5A4"/>
+          <rect x="${px(ux - rx)}" y="${py(uy - ry)}" width="${f1(w * rx * 2)}" height="${f1(h * ry * 2)}" rx="${f1(Math.min(w, h) * 0.08)}" fill="${col}" stroke="#8B735B" stroke-width="1.4" stroke-opacity="0.72"/>
+          <path d="M${px(ux - rx * 0.55)} ${py(uy - ry * 0.35)} L${px(ux + rx * 0.35)} ${py(uy - ry * 0.35)}" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.78"/>`
         )
         .join('')}
-      <!-- Soft velvet moss tufts tucked in seams -->
-      <circle cx="${px(0.2)}" cy="${py(0.26)}" r="3.2" fill="#77A35E"/>
-      <circle cx="${px(0.62)}" cy="${py(0.27)}" r="3.5" fill="#6F9A56"/>
-      <circle cx="${px(0.49)}" cy="${py(0.54)}" r="3.6" fill="#77A35E"/>
-      <circle cx="${px(0.76)}" cy="${py(0.81)}" r="3.4" fill="#6F9A56"/>
+      <!-- Fresh sunlit clover tufts tucked in lawn seams -->
+      <circle cx="${px(0.2)}" cy="${py(0.26)}" r="3.2" fill="#63BE5A"/>
+      <circle cx="${px(0.62)}" cy="${py(0.27)}" r="3.5" fill="#9EE38A"/>
+      <circle cx="${px(0.49)}" cy="${py(0.54)}" r="3.6" fill="#63BE5A"/>
+      <circle cx="${px(0.76)}" cy="${py(0.81)}" r="3.4" fill="#9EE38A"/>
     `;
   } else if (cfg.pattern === 'clover') {
     const tufts = [
@@ -1090,19 +1112,19 @@ export function renderFloorSurface(
       [0.74, 0.84],
     ];
     floorBody = `
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${p}"/>
-      <ellipse cx="${px(0.25)}" cy="${py(0.32)}" rx="${f1(w * 0.24)}" ry="${f1(h * 0.18)}" fill="#AED38E" opacity="0.45"/>
-      <ellipse cx="${px(0.76)}" cy="${py(0.68)}" rx="${f1(w * 0.26)}" ry="${f1(h * 0.2)}" fill="${s}" opacity="0.3"/>
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#85D472"/>
+      <ellipse cx="${px(0.25)}" cy="${py(0.32)}" rx="${f1(w * 0.24)}" ry="${f1(h * 0.18)}" fill="#A6E690" opacity="0.52"/>
+      <ellipse cx="${px(0.76)}" cy="${py(0.68)}" rx="${f1(w * 0.26)}" ry="${f1(h * 0.2)}" fill="#64BF5B" opacity="0.34"/>
       ${tufts
         .map(
           ([tx, ty], i) => `
           <g transform="translate(${px(tx)}, ${py(ty)})">
-            <circle cx="-3" cy="-2" r="2.7" fill="${s}"/>
-            <circle cx="3" cy="-2" r="2.7" fill="${s}"/>
-            <circle cx="0" cy="-5.2" r="2.7" fill="#89B86B"/>
+            <circle cx="-3" cy="-2" r="2.7" fill="#5CB556"/>
+            <circle cx="3" cy="-2" r="2.7" fill="#5CB556"/>
+            <circle cx="0" cy="-5.2" r="2.7" fill="#77CE6C"/>
             ${
               i % 3 === 0
-                ? `<circle cx="7" cy="2" r="2.5" fill="${CREAM_HI}" stroke="${INK}" stroke-width="0.9"/><circle cx="7" cy="2" r="1" fill="#F5CA5C"/>`
+                ? `<circle cx="7" cy="2" r="2.5" fill="#FFFFFF" stroke="${INK}" stroke-width="0.9"/><circle cx="7" cy="2" r="1.1" fill="#FFE26B"/>`
                 : ''
             }
           </g>`
@@ -1116,10 +1138,10 @@ export function renderFloorSurface(
       lines.push(`<line x1="${f1(x)}" y1="${py(rows[i])}" x2="${f1(x + w)}" y2="${py(rows[i])}"/>`);
     }
     floorBody = `
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${p}"/>
-      <polygon points="${px(0)},${py(0.24)} ${px(0.34)},${py(0.24)} ${px(0.28)},${py(0.5)} ${px(0)},${py(0.5)}" fill="#485170"/>
-      <polygon points="${px(0.54)},${py(0.5)} ${px(0.86)},${py(0.5)} ${px(0.92)},${py(0.78)} ${px(0.56)},${py(0.78)}" fill="#5E6889"/>
-      <g stroke="${s}" stroke-width="2">
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#6572A6"/>
+      <polygon points="${px(0)},${py(0.24)} ${px(0.34)},${py(0.24)} ${px(0.28)},${py(0.5)} ${px(0)},${py(0.5)}" fill="#576396"/>
+      <polygon points="${px(0.54)},${py(0.5)} ${px(0.86)},${py(0.5)} ${px(0.92)},${py(0.78)} ${px(0.56)},${py(0.78)}" fill="#7684BA"/>
+      <g stroke="#444E7C" stroke-width="2">
         ${lines.join('')}
         <line x1="${px(0.28)}" y1="${py(0)}" x2="${px(0.22)}" y2="${py(0.24)}"/>
         <line x1="${px(0.68)}" y1="${py(0)}" x2="${px(0.72)}" y2="${py(0.24)}"/>
@@ -1130,20 +1152,29 @@ export function renderFloorSurface(
         <line x1="${px(0.36)}" y1="${py(0.78)}" x2="${px(0.32)}" y2="${py(1)}"/>
         <line x1="${px(0.74)}" y1="${py(0.78)}" x2="${px(0.8)}" y2="${py(1)}"/>
       </g>
-      <circle cx="${px(0.2)}" cy="${py(0.36)}" r="1.4" fill="#FFE79B" opacity="0.72"/>
-      <circle cx="${px(0.68)}" cy="${py(0.62)}" r="1.6" fill="#FFE79B" opacity="0.78"/>
-      <circle cx="${px(0.48)}" cy="${py(0.16)}" r="1.2" fill="#FFF7D4" opacity="0.65"/>
-      <circle cx="${px(0.84)}" cy="${py(0.88)}" r="1.4" fill="#FFE79B" opacity="0.7"/>
+      <circle cx="${px(0.2)}" cy="${py(0.36)}" r="1.5" fill="#FFE79B" opacity="0.82"/>
+      <circle cx="${px(0.68)}" cy="${py(0.62)}" r="1.7" fill="#FFE79B" opacity="0.86"/>
+      <circle cx="${px(0.48)}" cy="${py(0.16)}" r="1.3" fill="#FFF7D4" opacity="0.78"/>
+      <circle cx="${px(0.84)}" cy="${py(0.88)}" r="1.5" fill="#FFE79B" opacity="0.8"/>
     `;
   } else {
-    // oak (floor_warm_oak): honey-oak perspective planks
+    // oak (floor_warm_oak): crisp alternating sunlit honey-apricot wood planks (#F5C88B, #EDB672, #E4A65E)
     floorBody = `
       <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-oak)"/>
-      <polygon points="${px(0)},${py(0)} ${px(0.12)},${py(0)} ${px(0)},${py(0.52)}" fill="${s}" opacity="0.34"/>
-      <polygon points="${px(0.24)},${py(0)} ${px(0.37)},${py(0)} ${px(0.28)},${py(1)} ${px(0.08)},${py(1)}" fill="#E5B480" opacity="0.34"/>
-      <polygon points="${px(0.5)},${py(0)} ${px(0.63)},${py(0)} ${px(0.72)},${py(1)} ${px(0.5)},${py(1)}" fill="${s}" opacity="0.28"/>
-      <polygon points="${px(0.76)},${py(0)} ${px(0.89)},${py(0)} ${px(1)},${py(0.64)} ${px(1)},${py(1)} ${px(0.93)},${py(1)}" fill="#E5B480" opacity="0.3"/>
-      <g stroke="${GRAIN}" stroke-width="1.45" opacity="0.48" stroke-linecap="round">
+      <polygon points="${px(0)},${py(0)} ${px(0.12)},${py(0)} ${px(0)},${py(0.52)}" fill="#E4A65E" opacity="0.78"/>
+      <polygon points="${px(0.24)},${py(0)} ${px(0.37)},${py(0)} ${px(0.28)},${py(1)} ${px(0.08)},${py(1)}" fill="#F5C88B" opacity="0.78"/>
+      <polygon points="${px(0.5)},${py(0)} ${px(0.63)},${py(0)} ${px(0.72)},${py(1)} ${px(0.5)},${py(1)}" fill="#E4A65E" opacity="0.72"/>
+      <polygon points="${px(0.76)},${py(0)} ${px(0.89)},${py(0)} ${px(1)},${py(0.64)} ${px(1)},${py(1)} ${px(0.93)},${py(1)}" fill="#F5C88B" opacity="0.75"/>
+      <!-- Bright thin cream-gold bevel highlights along sunlit board edges -->
+      <g stroke="#FFEBC0" stroke-width="1.35" opacity="0.76" stroke-linecap="round">
+        <line x1="${px(0.126)}" y1="${py(0)}" x2="${px(-0.052)}" y2="${py(1)}"/>
+        <line x1="${px(0.246)}" y1="${py(0)}" x2="${px(0.088)}" y2="${py(1)}"/>
+        <line x1="${px(0.376)}" y1="${py(0)}" x2="${px(0.288)}" y2="${py(1)}"/>
+        <line x1="${px(0.506)}" y1="${py(0)}" x2="${px(0.508)}" y2="${py(1)}"/>
+        <line x1="${px(0.636)}" y1="${py(0)}" x2="${px(0.728)}" y2="${py(1)}"/>
+        <line x1="${px(0.766)}" y1="${py(0)}" x2="${px(0.938)}" y2="${py(1)}"/>
+      </g>
+      <g stroke="#C88340" stroke-width="1.5" opacity="0.68" stroke-linecap="round">
         <line x1="${px(0.12)}" y1="${py(0)}" x2="${px(-0.06)}" y2="${py(1)}"/>
         <line x1="${px(0.24)}" y1="${py(0)}" x2="${px(0.08)}" y2="${py(1)}"/>
         <line x1="${px(0.37)}" y1="${py(0)}" x2="${px(0.28)}" y2="${py(1)}"/>
@@ -1156,7 +1187,7 @@ export function renderFloorSurface(
         <line x1="${px(0.32)}" y1="${py(0.62)}" x2="${px(0.5)}" y2="${py(0.62)}"/>
         <line x1="${px(0.68)}" y1="${py(0.74)}" x2="${px(0.88)}" y2="${py(0.74)}"/>
       </g>
-      <g fill="none" stroke="${GRAIN}" stroke-width="1.25" stroke-linecap="round" opacity="0.44">
+      <g fill="none" stroke="#C88340" stroke-width="1.2" stroke-linecap="round" opacity="0.4">
         <path d="M${px(0.14)} ${py(0.66)} Q${px(0.2)} ${py(0.64)} ${px(0.25)} ${py(0.66)}"/>
         <path d="M${px(0.56)} ${py(0.48)} Q${px(0.62)} ${py(0.46)} ${px(0.67)} ${py(0.49)}"/>
         <ellipse cx="${px(0.21)}" cy="${py(0.82)}" rx="4.5" ry="1.8"/>
@@ -1171,14 +1202,19 @@ export function renderFloorSurface(
         <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"/>
       </clipPath>
       <linearGradient id="${id}-oak" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${s}"/>
-        <stop offset="45%" stop-color="${p}"/>
-        <stop offset="100%" stop-color="#E3B17E"/>
+        <stop offset="0%" stop-color="#EDB672"/>
+        <stop offset="48%" stop-color="#F5C88B"/>
+        <stop offset="100%" stop-color="#EDB672"/>
+      </linearGradient>
+      <linearGradient id="${id}-birch" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#F4D8AE"/>
+        <stop offset="52%" stop-color="#EECA96"/>
+        <stop offset="100%" stop-color="#E6BE84"/>
       </linearGradient>
     </defs>
     <g class="floor-surface floor-${cfg.id}" clip-path="url(#${id}-clip)">
       ${floorBody}
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(Math.min(10, h * 0.08))}" fill="${INK}" fill-opacity="0.08"/>
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(Math.min(10, h * 0.08))}" fill="#3B2820" fill-opacity="0.08"/>
     </g>
   `;
 }
@@ -1266,89 +1302,124 @@ export function renderOverscanFloorSurface(
       `;
       floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-tatami)"/>`;
     } else {
-      const seams = [];
-      const topStep = 64;
-      for (let k = -11; k <= 11; k += 1) {
-        const tx = cx + k * topStep;
-        const bx = cx + (tx - cx) * (1 + (maxY - horizonY) / 360);
-        if (k % 2 === 0) {
-          const tx2 = tx + topStep;
-          const bx2 = cx + (tx2 - cx) * (1 + (maxY - horizonY) / 360);
-          seams.push(
-            `<polygon points="${f1(tx)},${f1(horizonY)} ${f1(tx2)},${f1(horizonY)} ${f1(bx2)},${f1(maxY)} ${f1(bx)},${f1(maxY)}" fill="${s}" opacity="0.34"/>`
-          );
-        }
-        seams.push(
-          `<line x1="${f1(tx)}" y1="${f1(horizonY)}" x2="${f1(bx)}" y2="${f1(maxY)}" stroke="#CBB99E" stroke-width="1.35" opacity="0.7"/>`
+      // Crisp luminous honey-birch attic floorboards (#F4D8AE -> #E6BE84) with perspective seams & cream bevel highlights
+      const plankStep = 56;
+      const flare = (pyVal) => 1 + (pyVal - horizonY) / 310;
+      const botFlare = flare(maxY);
+      const birchPalette = ['#F4D8AE', '#EECA96', '#E6BE84'];
+      const strips = [];
+      const bevels = [];
+      const lines = [];
+      const joints = [];
+      for (let k = -13; k <= 13; k += 1) {
+        const topL = cx + k * plankStep;
+        const topR = topL + plankStep;
+        const botL = cx + (topL - cx) * botFlare;
+        const botR = cx + (topR - cx) * botFlare;
+        const col = birchPalette[((k % 3) + 3) % 3];
+        strips.push(
+          `<polygon points="${f1(topL)},${f1(horizonY)} ${f1(topR)},${f1(horizonY)} ${f1(botR)},${f1(maxY)} ${f1(botL)},${f1(maxY)}" fill="${col}"/>`
         );
+        bevels.push(
+          `<line x1="${f1(topL + 1.8)}" y1="${f1(horizonY)}" x2="${f1(botL + 2.4)}" y2="${f1(maxY)}"/>`
+        );
+        lines.push(
+          `<line x1="${f1(topL)}" y1="${f1(horizonY)}" x2="${f1(botL)}" y2="${f1(maxY)}"/>`
+        );
+        for (let j = 0; j < 4; j += 1) {
+          const jy = horizonY + 48 + ((Math.abs(k * 67 + j * 131) % 108) + j * 145);
+          if (jy < maxY - 12) {
+            const jf = flare(jy);
+            const jl = cx + (topL - cx) * jf;
+            const jr = cx + (topR - cx) * jf;
+            joints.push(`<line x1="${f1(jl)}" y1="${f1(jy)}" x2="${f1(jr)}" y2="${f1(jy)}"/>`);
+          }
+        }
       }
-      extraDefs = `
-        <pattern id="${id}-chev" width="128" height="44" patternUnits="userSpaceOnUse">
-          <path d="M0 14 L32 0 L64 14 L96 0 L128 14" fill="none" stroke="#CBB99E" stroke-width="1.3" opacity="0.62"/>
-          <path d="M0 36 L32 22 L64 36 L96 22 L128 36" fill="none" stroke="#CBB99E" stroke-width="1.2" opacity="0.5"/>
-        </pattern>
-      `;
       floorBody = `
-        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${p}"/>
-        ${seams.join('')}
-        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-chev)"/>
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#EECA96"/>
+        ${strips.join('')}
+        <g stroke="#FFF6E2" stroke-width="1.3" opacity="0.72" stroke-linecap="round">
+          ${bevels.join('')}
+        </g>
+        <g stroke="#C7945A" stroke-width="1.35" opacity="0.62" stroke-linecap="round">
+          ${lines.join('')}
+          ${joints.join('')}
+        </g>
       `;
     }
   } else if (cfg.pattern === 'cobble') {
+    // Crisp warm-cream beveled flagstones (#FCF5E5 / #F3E7CE with #D6C5A4 bevels) on vibrant meadow clover-mint lawn (#85D472)
     extraDefs = `
       <pattern id="${id}-cobble" width="200" height="100" patternUnits="userSpaceOnUse">
-        <rect width="200" height="100" fill="${s}"/>
-        <rect x="6" y="6" width="54" height="36" rx="14" fill="#EAE3D5" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
-        <path d="M18 16 L46 16" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
-        <rect x="68" y="4" width="60" height="38" rx="15" fill="#DFD8CA" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
-        <path d="M82 14 L112 14" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.52"/>
-        <rect x="136" y="7" width="58" height="35" rx="14" fill="#E7E0D1" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
-        <rect x="-24" y="50" width="56" height="40" rx="15" fill="#D8D1C2" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
-        <rect x="38" y="50" width="62" height="42" rx="16" fill="#EBE4D6" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
-        <path d="M52 62 L84 62" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
-        <rect x="108" y="49" width="60" height="42" rx="15" fill="#DCD5C7" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
-        <rect x="176" y="50" width="56" height="40" rx="15" fill="#D8D1C2" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
-        <circle cx="64" cy="45" r="3.4" fill="#77A35E"/>
-        <circle cx="132" cy="46" r="3.1" fill="#6F9A56"/>
-        <circle cx="104" cy="94" r="3.5" fill="#77A35E"/>
-        <circle cx="32" cy="92" r="2.8" fill="#6F9A56"/>
+        <rect width="200" height="100" fill="#85D472"/>
+        <ellipse cx="48" cy="28" rx="34" ry="18" fill="#9AE286" opacity="0.5"/>
+        <ellipse cx="152" cy="76" rx="38" ry="18" fill="#9AE286" opacity="0.46"/>
+        <!-- Row 1 flagstones with clean bottom bevels -->
+        <rect x="6" y="9" width="54" height="36" rx="13" fill="#D6C5A4"/>
+        <rect x="6" y="6" width="54" height="36" rx="13" fill="#FCF5E5" stroke="#8C745C" stroke-width="1.5" stroke-opacity="0.72"/>
+        <path d="M18 14 L46 14" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.82"/>
+        <rect x="68" y="7" width="60" height="38" rx="14" fill="#D6C5A4"/>
+        <rect x="68" y="4" width="60" height="38" rx="14" fill="#F3E7CE" stroke="#8C745C" stroke-width="1.5" stroke-opacity="0.72"/>
+        <path d="M82 12 L112 12" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.76"/>
+        <rect x="136" y="10" width="58" height="35" rx="13" fill="#D6C5A4"/>
+        <rect x="136" y="7" width="58" height="35" rx="13" fill="#FCF5E5" stroke="#8C745C" stroke-width="1.5" stroke-opacity="0.72"/>
+        <path d="M148 15 L178 15" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+        <!-- Row 2 flagstones with clean bottom bevels -->
+        <rect x="-24" y="53" width="56" height="40" rx="14" fill="#D6C5A4"/>
+        <rect x="-24" y="50" width="56" height="40" rx="14" fill="#F3E7CE" stroke="#8C745C" stroke-width="1.5" stroke-opacity="0.72"/>
+        <rect x="38" y="53" width="62" height="42" rx="15" fill="#D6C5A4"/>
+        <rect x="38" y="50" width="62" height="42" rx="15" fill="#FCF5E5" stroke="#8C745C" stroke-width="1.5" stroke-opacity="0.72"/>
+        <path d="M52 59 L84 59" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.82"/>
+        <rect x="108" y="52" width="60" height="42" rx="14" fill="#D6C5A4"/>
+        <rect x="108" y="49" width="60" height="42" rx="14" fill="#F3E7CE" stroke="#8C745C" stroke-width="1.5" stroke-opacity="0.72"/>
+        <path d="M122 58 L152 58" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.76"/>
+        <rect x="176" y="53" width="56" height="40" rx="14" fill="#D6C5A4"/>
+        <rect x="176" y="50" width="56" height="40" rx="14" fill="#F3E7CE" stroke="#8C745C" stroke-width="1.5" stroke-opacity="0.72"/>
+        <!-- Vibrant clover-mint tufts & tiny meadow blossoms -->
+        <circle cx="64" cy="46" r="3.4" fill="#5DB858"/>
+        <circle cx="132" cy="47" r="3.2" fill="#63C25D"/>
+        <circle cx="104" cy="95" r="3.5" fill="#5DB858"/>
+        <circle cx="33" cy="93" r="2.2" fill="#FFFFFF"/>
+        <circle cx="33" cy="93" r="0.95" fill="#FFE26B"/>
+        <circle cx="172" cy="46" r="2.1" fill="#FFADBF"/>
       </pattern>
     `;
     floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-cobble)"/>`;
   } else if (cfg.pattern === 'clover') {
     extraDefs = `
       <pattern id="${id}-clover" width="200" height="100" patternUnits="userSpaceOnUse">
-        <rect width="200" height="100" fill="${p}"/>
-        <ellipse cx="52" cy="36" rx="44" ry="22" fill="#AED38E" opacity="0.42"/>
-        <ellipse cx="154" cy="74" rx="48" ry="24" fill="${s}" opacity="0.28"/>
+        <rect width="200" height="100" fill="#85D472"/>
+        <ellipse cx="52" cy="36" rx="44" ry="22" fill="#A6E690" opacity="0.5"/>
+        <ellipse cx="154" cy="74" rx="48" ry="24" fill="#62BC58" opacity="0.34"/>
         <g transform="translate(28, 26)">
-          <circle cx="-3" cy="-2" r="2.7" fill="${s}"/>
-          <circle cx="3" cy="-2" r="2.7" fill="${s}"/>
-          <circle cx="0" cy="-5.2" r="2.7" fill="#89B86B"/>
-          <circle cx="8" cy="2" r="2.5" fill="${CREAM_HI}" stroke="${INK}" stroke-width="0.9"/>
-          <circle cx="8" cy="2" r="1" fill="#F5CA5C"/>
+          <circle cx="-3" cy="-2" r="2.7" fill="#58B252"/>
+          <circle cx="3" cy="-2" r="2.7" fill="#58B252"/>
+          <circle cx="0" cy="-5.2" r="2.7" fill="#77CE6C"/>
+          <circle cx="8" cy="2" r="2.5" fill="#FFFFFF" stroke="${INK}" stroke-width="0.9"/>
+          <circle cx="8" cy="2" r="1.1" fill="#FFE26B"/>
         </g>
         <g transform="translate(96, 18)">
-          <circle cx="-3" cy="-2" r="2.5" fill="${s}"/>
-          <circle cx="3" cy="-2" r="2.5" fill="${s}"/>
-          <circle cx="0" cy="-5" r="2.5" fill="#89B86B"/>
+          <circle cx="-3" cy="-2" r="2.5" fill="#58B252"/>
+          <circle cx="3" cy="-2" r="2.5" fill="#58B252"/>
+          <circle cx="0" cy="-5" r="2.5" fill="#77CE6C"/>
         </g>
         <g transform="translate(158, 30)">
-          <circle cx="-3" cy="-2" r="2.7" fill="${s}"/>
-          <circle cx="3" cy="-2" r="2.7" fill="${s}"/>
-          <circle cx="0" cy="-5.2" r="2.7" fill="#89B86B"/>
+          <circle cx="-3" cy="-2" r="2.7" fill="#58B252"/>
+          <circle cx="3" cy="-2" r="2.7" fill="#58B252"/>
+          <circle cx="0" cy="-5.2" r="2.7" fill="#77CE6C"/>
         </g>
         <g transform="translate(56, 72)">
-          <circle cx="-3" cy="-2" r="2.7" fill="${s}"/>
-          <circle cx="3" cy="-2" r="2.7" fill="${s}"/>
-          <circle cx="0" cy="-5.2" r="2.7" fill="#89B86B"/>
+          <circle cx="-3" cy="-2" r="2.7" fill="#58B252"/>
+          <circle cx="3" cy="-2" r="2.7" fill="#58B252"/>
+          <circle cx="0" cy="-5.2" r="2.7" fill="#77CE6C"/>
         </g>
         <g transform="translate(132, 78)">
-          <circle cx="-3" cy="-2" r="2.6" fill="${s}"/>
-          <circle cx="3" cy="-2" r="2.6" fill="${s}"/>
-          <circle cx="0" cy="-5.1" r="2.6" fill="#89B86B"/>
-          <circle cx="7" cy="2" r="2.4" fill="${CREAM_HI}" stroke="${INK}" stroke-width="0.9"/>
-          <circle cx="7" cy="2" r="0.95" fill="#F5CA5C"/>
+          <circle cx="-3" cy="-2" r="2.6" fill="#58B252"/>
+          <circle cx="3" cy="-2" r="2.6" fill="#58B252"/>
+          <circle cx="0" cy="-5.1" r="2.6" fill="#77CE6C"/>
+          <circle cx="7" cy="2" r="2.4" fill="#FFADBF" stroke="${INK}" stroke-width="0.9"/>
+          <circle cx="7" cy="2" r="0.95" fill="#FFE26B"/>
         </g>
       </pattern>
     `;
@@ -1356,10 +1427,10 @@ export function renderOverscanFloorSurface(
   } else if (cfg.pattern === 'slate') {
     extraDefs = `
       <pattern id="${id}-slate" width="240" height="120" patternUnits="userSpaceOnUse">
-        <rect width="240" height="120" fill="${p}"/>
-        <rect x="0" y="0" width="110" height="58" fill="#485170" opacity="0.65"/>
-        <rect x="112" y="60" width="126" height="58" fill="#5E6889" opacity="0.58"/>
-        <g stroke="${s}" stroke-width="2">
+        <rect width="240" height="120" fill="#6572A6"/>
+        <rect x="0" y="0" width="110" height="58" fill="#576396" opacity="0.72"/>
+        <rect x="112" y="60" width="126" height="58" fill="#7684BA" opacity="0.65"/>
+        <g stroke="#444E7C" stroke-width="2">
           <line x1="0" y1="60" x2="240" y2="60"/>
           <line x1="0" y1="120" x2="240" y2="120"/>
           <line x1="110" y1="0" x2="104" y2="60"/>
@@ -1367,19 +1438,21 @@ export function renderOverscanFloorSurface(
           <line x1="56" y1="60" x2="50" y2="120"/>
           <line x1="168" y1="60" x2="174" y2="120"/>
         </g>
-        <circle cx="48" cy="28" r="1.4" fill="#FFE79B" opacity="0.72"/>
-        <circle cx="176" cy="88" r="1.6" fill="#FFE79B" opacity="0.78"/>
-        <circle cx="152" cy="24" r="1.2" fill="#FFF7D4" opacity="0.65"/>
-        <circle cx="88" cy="96" r="1.4" fill="#FFE79B" opacity="0.7"/>
+        <circle cx="48" cy="28" r="1.5" fill="#FFE79B" opacity="0.82"/>
+        <circle cx="176" cy="88" r="1.7" fill="#FFE79B" opacity="0.86"/>
+        <circle cx="152" cy="24" r="1.3" fill="#FFF7D4" opacity="0.78"/>
+        <circle cx="88" cy="96" r="1.5" fill="#FFE79B" opacity="0.8"/>
       </pattern>
     `;
     floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-slate)"/>`;
   } else {
-    // oak (floor_warm_oak): true 1:1 perspective honey-oak floorboards across -440..840, 238..840
+    // oak (floor_warm_oak): crisp alternating sunlit honey-apricot wood planks (#F5C88B, #EDB672, #E4A65E) with bright cream-gold bevel edges
     const plankStep = 50;
     const flare = (pyVal) => 1 + (pyVal - horizonY) / 300;
     const botFlare = flare(maxY);
+    const oakPalette = ['#F5C88B', '#EDB672', '#E4A65E'];
     const strips = [];
+    const bevels = [];
     const lines = [];
     const joints = [];
     for (let k = -14; k <= 14; k += 1) {
@@ -1387,11 +1460,13 @@ export function renderOverscanFloorSurface(
       const topR = topL + plankStep;
       const botL = cx + (topL - cx) * botFlare;
       const botR = cx + (topR - cx) * botFlare;
-      if (Math.abs(k) % 2 === 1) {
-        strips.push(
-          `<polygon points="${f1(topL)},${f1(horizonY)} ${f1(topR)},${f1(horizonY)} ${f1(botR)},${f1(maxY)} ${f1(botL)},${f1(maxY)}" fill="${k % 4 === 0 ? s : '#E5B480'}" opacity="0.32"/>`
-        );
-      }
+      const col = oakPalette[((k % 3) + 3) % 3];
+      strips.push(
+        `<polygon points="${f1(topL)},${f1(horizonY)} ${f1(topR)},${f1(horizonY)} ${f1(botR)},${f1(maxY)} ${f1(botL)},${f1(maxY)}" fill="${col}"/>`
+      );
+      bevels.push(
+        `<line x1="${f1(topL + 1.8)}" y1="${f1(horizonY)}" x2="${f1(botL + 2.5)}" y2="${f1(maxY)}"/>`
+      );
       lines.push(
         `<line x1="${f1(topL)}" y1="${f1(horizonY)}" x2="${f1(botL)}" y2="${f1(maxY)}"/>`
       );
@@ -1407,13 +1482,16 @@ export function renderOverscanFloorSurface(
       }
     }
     floorBody = `
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-oak)"/>
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#EDB672"/>
       ${strips.join('')}
-      <g stroke="${GRAIN}" stroke-width="1.45" opacity="0.46" stroke-linecap="round">
+      <g stroke="#FFEBC0" stroke-width="1.4" opacity="0.76" stroke-linecap="round">
+        ${bevels.join('')}
+      </g>
+      <g stroke="#C88340" stroke-width="1.5" opacity="0.66" stroke-linecap="round">
         ${lines.join('')}
         ${joints.join('')}
       </g>
-      <g fill="none" stroke="${GRAIN}" stroke-width="1.25" stroke-linecap="round" opacity="0.4">
+      <g fill="none" stroke="#C88340" stroke-width="1.2" stroke-linecap="round" opacity="0.42">
         <path d="M56 372 Q80 368 100 373"/>
         <path d="M224 335 Q248 331 268 336"/>
         <path d="M-120 412 Q-92 408 -72 414"/>
@@ -1430,15 +1508,19 @@ export function renderOverscanFloorSurface(
         <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"/>
       </clipPath>
       <linearGradient id="${id}-oak" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${s}"/>
-        <stop offset="30%" stop-color="${p}"/>
-        <stop offset="100%" stop-color="#E3B17E"/>
+        <stop offset="0%" stop-color="#EDB672"/>
+        <stop offset="45%" stop-color="#F5C88B"/>
+        <stop offset="100%" stop-color="#E4A65E"/>
+      </linearGradient>
+      <linearGradient id="${id}-base-ao" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3B2820" stop-opacity="0.1"/>
+        <stop offset="100%" stop-color="#3B2820" stop-opacity="0"/>
       </linearGradient>
       ${extraDefs}
     </defs>
     <g class="floor-surface floor-${cfg.id}" clip-path="url(#${id}-clip)">
       ${floorBody}
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="10" fill="${INK}" fill-opacity="0.08"/>
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="20" fill="url(#${id}-base-ao)"/>
     </g>
   `;
 }
@@ -1756,69 +1838,70 @@ export function renderGardenSpotArt(spotId, tier = 0, lighting = 'day', uid = 'h
   if (spotId === 'patio_pond') {
     // Anchored right patio around (318, 282)
     if (t === 0) {
-      // Half-Barrel Water Basin / Terracotta Birdbath
+      // Sparkling sky-turquoise half-barrel water basin
       return `
         <ellipse cx="318" cy="316" rx="46" ry="10" fill="${SHADOW}"/>
-        <!-- Coopered oak half-barrel tub -->
-        <path d="M276 266 L282 308 C288 318 348 318 354 308 L360 266 Z" fill="#C98D57" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-        <!-- Barrel staves & iron hoops -->
+        <!-- Coopered warm honey-cedar half-barrel tub -->
+        <path d="M276 266 L282 308 C288 318 348 318 354 308 L360 266 Z" fill="#E6A564" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+        <!-- Barrel staves & bronze hoops -->
         <path d="M296 274 L298 313 M318 275 L318 315 M340 274 L338 313" stroke="${GRAIN}" stroke-width="1.5"/>
-        <path d="M278 282 Q318 292 358 282 M280 299 Q318 309 356 299" fill="none" stroke="#5A4B44" stroke-width="3.6"/>
-        <!-- Rim & sparkling water surface -->
-        <ellipse cx="318" cy="266" rx="42" ry="14" fill="#DFAA74" stroke="${INK}" stroke-width="2.5"/>
-        <ellipse cx="318" cy="266" rx="35" ry="10.5" fill="#8CCAE8" stroke="${INK}" stroke-width="2"/>
-        <!-- Ripples & tiny lily pad -->
-        <path d="M296 265 Q306 262 316 265 M324 270 Q334 268 342 270" fill="none" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.72"/>
-        <path d="M332 263 A8 5 0 1 1 328 260 L324 263 Z" fill="#82B66A" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
-        <!-- River pebbles at base -->
-        <ellipse cx="278" cy="312" rx="8" ry="4.5" fill="#CFC7B8" stroke="${INK}" stroke-width="1.7"/>
-        <ellipse cx="358" cy="311" rx="7" ry="4" fill="#DFD7C8" stroke="${INK}" stroke-width="1.7"/>
+        <path d="M278 282 Q318 292 358 282 M280 299 Q318 309 356 299" fill="none" stroke="#6E5548" stroke-width="3.6"/>
+        <!-- Rim & sparkling sky-turquoise water surface -->
+        <ellipse cx="318" cy="266" rx="42" ry="14" fill="#F2BE7E" stroke="${INK}" stroke-width="2.5"/>
+        <ellipse cx="318" cy="266" rx="35" ry="10.5" fill="#5ACCF5" stroke="${INK}" stroke-width="2"/>
+        <!-- Crisp white ripples & bright lime-emerald lily pad -->
+        <path d="M295 265 Q306 261.5 317 265 M323 270 Q334 267.5 343 270" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" opacity="0.9"/>
+        <path d="M332 263 A8 5 0 1 1 328 260 L324 263 Z" fill="#7AD966" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+        <circle cx="332" cy="261.5" r="2.6" fill="#FFADBF" stroke="${INK}" stroke-width="1"/>
+        <!-- Warm cream pebbles at base -->
+        <ellipse cx="278" cy="312" rx="8" ry="4.5" fill="#F5EBDA" stroke="${INK}" stroke-width="1.7"/>
+        <ellipse cx="358" cy="311" rx="7" ry="4" fill="#E9DEC8" stroke="${INK}" stroke-width="1.7"/>
       `;
     }
 
     if (t === 1) {
-      // Mossy Stone Lily Pond with calico koi
+      // Sunlit Stone Lily Pond with sparkling turquoise water & calico koi
       return `
         <ellipse cx="318" cy="296" rx="64" ry="30" fill="${SHADOW}"/>
-        <!-- Pond water -->
-        <ellipse cx="318" cy="288" rx="56" ry="26" fill="#7CC2E2" stroke="${INK}" stroke-width="2.4"/>
-        <ellipse cx="318" cy="291" rx="44" ry="18" fill="#63AED2" opacity="0.55"/>
-        <!-- Calico orange-and-white koi gliding -->
+        <!-- Sparkling sky-turquoise pond water -->
+        <ellipse cx="318" cy="288" rx="56" ry="26" fill="#5ACCF5" stroke="${INK}" stroke-width="2.4"/>
+        <ellipse cx="318" cy="291" rx="44" ry="18" fill="#42B8EB" opacity="0.58"/>
+        <!-- Calico coral-orange-and-white koi gliding -->
         <g transform="translate(306, 290) rotate(-14)">
-          <path d="M-14 0 C-10 -6 4 -6 12 0 C4 6 -10 6 -14 0 Z" fill="#F28952" stroke="${INK}" stroke-width="1.6"/>
-          <path d="M12 0 L19 -5 L17 0 L19 5 Z" fill="#F7A778" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
-          <ellipse cx="-2" cy="-1" rx="4.5" ry="2.6" fill="${CREAM_HI}"/>
+          <path d="M-14 0 C-10 -6 4 -6 12 0 C4 6 -10 6 -14 0 Z" fill="#FF8955" stroke="${INK}" stroke-width="1.6"/>
+          <path d="M12 0 L19 -5 L17 0 L19 5 Z" fill="#FFAE7E" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+          <ellipse cx="-2" cy="-1" rx="4.5" ry="2.6" fill="#FFFFFF"/>
           <circle cx="-9" cy="-1.5" r="1.1" fill="${INK}"/>
         </g>
-        <!-- Water ripples -->
-        <path d="M328 282 Q340 278 350 282 M288 298 Q304 302 320 298" fill="none" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.68"/>
-        <!-- Blooming pink water lily & lily pads -->
-        <path d="M342 293 A11 6.5 0 1 1 336 289 L331 293 Z" fill="#82B66A" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+        <!-- Crisp white water ripples -->
+        <path d="M328 282 Q340 278 350 282 M288 298 Q304 302 320 298" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.86"/>
+        <!-- Blooming sakura-pink water lily & bright lime-emerald lily pads -->
+        <path d="M342 293 A11 6.5 0 1 1 336 289 L331 293 Z" fill="#7AD966" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
         <g transform="translate(337, 290)">
-          <ellipse cx="-4" cy="0" rx="4.5" ry="3" fill="#F7A6B8" stroke="${INK}" stroke-width="1.3"/>
-          <ellipse cx="4" cy="0" rx="4.5" ry="3" fill="#F7A6B8" stroke="${INK}" stroke-width="1.3"/>
-          <ellipse cx="0" cy="-3" rx="4" ry="3.2" fill="#FFD3DE" stroke="${INK}" stroke-width="1.3"/>
-          <circle cx="0" cy="-1" r="2" fill="#FFE066"/>
+          <ellipse cx="-4" cy="0" rx="4.5" ry="3" fill="#FF9CB8" stroke="${INK}" stroke-width="1.3"/>
+          <ellipse cx="4" cy="0" rx="4.5" ry="3" fill="#FF9CB8" stroke="${INK}" stroke-width="1.3"/>
+          <ellipse cx="0" cy="-3" rx="4" ry="3.2" fill="#FFD4E2" stroke="${INK}" stroke-width="1.3"/>
+          <circle cx="0" cy="-1" r="2" fill="#FFE26B"/>
         </g>
-        <!-- Rounded river stones & velvet moss rim -->
+        <!-- Rounded warm-cream river stones & fresh clover-emerald moss rim -->
         ${[
-          [266, 286, 13, 8, '#D7D0C2'],
-          [282, 268, 14, 8, '#E4DDD0'],
-          [308, 261, 15, 7.5, '#CEC7B8'],
-          [336, 263, 14, 8, '#E5DEC9'],
-          [362, 274, 13, 8, '#D4CDBF'],
-          [366, 295, 13, 8, '#E3DCCF'],
-          [344, 310, 14, 7.5, '#CFC8B9'],
-          [314, 314, 15, 7.5, '#E4DDD0'],
-          [284, 307, 13, 7.5, '#D3CCC0'],
+          [266, 286, 13, 8, '#F3E7CE'],
+          [282, 268, 14, 8, '#FCF5E5'],
+          [308, 261, 15, 7.5, '#EBE0C8'],
+          [336, 263, 14, 8, '#FCF5E5'],
+          [362, 274, 13, 8, '#F3E7CE'],
+          [366, 295, 13, 8, '#FCF5E5'],
+          [344, 310, 14, 7.5, '#EBE0C8'],
+          [314, 314, 15, 7.5, '#FCF5E5'],
+          [284, 307, 13, 7.5, '#F3E7CE'],
         ]
           .map(
             ([sx, sy, rx, ry, col]) =>
               `<ellipse cx="${sx}" cy="${sy}" rx="${rx}" ry="${ry}" fill="${col}" stroke="${INK}" stroke-width="2"/>`
           )
           .join('')}
-        <ellipse cx="274" cy="274" rx="7" ry="4" fill="#86B66C" stroke="${INK}" stroke-width="1.4"/>
-        <ellipse cx="354" cy="267" rx="7" ry="4" fill="#86B66C" stroke="${INK}" stroke-width="1.4"/>
+        <ellipse cx="274" cy="274" rx="7" ry="4" fill="#7AD966" stroke="${INK}" stroke-width="1.4"/>
+        <ellipse cx="354" cy="267" rx="7" ry="4" fill="#7AD966" stroke="${INK}" stroke-width="1.4"/>
       `;
     }
 
@@ -1914,29 +1997,29 @@ export function renderGardenSpotArt(spotId, tier = 0, lighting = 'day', uid = 'h
   if (spotId === 'patio_picnic') {
     // Anchored foreground around (158, 368)
     if (t === 0) {
-      // Checkered Gingham Picnic Cloth & Wicker Basket
+      // Juicy Strawberry-Gingham Picnic Cloth & Honey Wicker Basket
       return `
         <ellipse cx="158" cy="378" rx="86" ry="30" fill="${SHADOW}"/>
-        <!-- Perspective gingham picnic blanket -->
-        <polygon points="94,344 222,344 244,404 72,404" fill="#FFF8EC" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-        <!-- Rose gingham stripes -->
-        <polygon points="118,344 140,344 134,404 106,404" fill="#F29AA6" fill-opacity="0.5"/>
-        <polygon points="164,344 186,344 196,404 168,404" fill="#F29AA6" fill-opacity="0.5"/>
-        <polygon points="86,364 230,364 236,382 80,382" fill="#F29AA6" fill-opacity="0.45"/>
+        <!-- Perspective crisp strawberry-gingham picnic blanket -->
+        <polygon points="94,344 222,344 244,404 72,404" fill="#FFFDF8" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+        <!-- Strawberry-pink gingham stripes -->
+        <polygon points="118,344 140,344 134,404 106,404" fill="#FFA2BB" fill-opacity="0.72"/>
+        <polygon points="164,344 186,344 196,404 168,404" fill="#FFA2BB" fill-opacity="0.72"/>
+        <polygon points="86,364 230,364 236,382 80,382" fill="#FFA2BB" fill-opacity="0.62"/>
         <polygon points="94,344 222,344 244,404 72,404" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-        <!-- Wicker picnic basket -->
+        <!-- Warm honey wicker picnic basket -->
         <g transform="translate(114, 358)">
           <path d="M-16 -4 C-16 -20 16 -20 16 -4" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
-          <rect x="-20" y="-4" width="40" height="24" rx="5" fill="#D9A066" stroke="${INK}" stroke-width="2.3"/>
+          <rect x="-20" y="-4" width="40" height="24" rx="5" fill="#EBB472" stroke="${INK}" stroke-width="2.3"/>
           <path d="M-18 4 L18 4 M-18 12 L18 12 M-8 -3 L-8 19 M8 -3 L8 19" stroke="${GRAIN}" stroke-width="1.3"/>
-          <rect x="-22" y="-8" width="44" height="8" rx="3" fill="#E6B680" stroke="${INK}" stroke-width="2.2"/>
+          <rect x="-22" y="-8" width="44" height="8" rx="3" fill="#F7CB92" stroke="${INK}" stroke-width="2.2"/>
         </g>
-        <!-- Ceramic plate with fresh strawberries & warm mug -->
-        <ellipse cx="176" cy="378" rx="18" ry="8" fill="${CREAM_HI}" stroke="${INK}" stroke-width="2"/>
-        <circle cx="170" cy="376" r="4" fill="#E66E79" stroke="${INK}" stroke-width="1.4"/>
-        <circle cx="180" cy="375" r="4" fill="#E66E79" stroke="${INK}" stroke-width="1.4"/>
-        <circle cx="175" cy="380" r="3.8" fill="#F4A0AE" stroke="${INK}" stroke-width="1.3"/>
-        <rect x="196" y="366" width="13" height="13" rx="3.5" fill="#A9CF8E" stroke="${INK}" stroke-width="2"/>
+        <!-- Ceramic plate with glossy ruby strawberries & vibrant mint mug -->
+        <ellipse cx="176" cy="378" rx="18" ry="8" fill="#FFFFFF" stroke="${INK}" stroke-width="2"/>
+        <circle cx="170" cy="376" r="4" fill="#FF607C" stroke="${INK}" stroke-width="1.4"/>
+        <circle cx="180" cy="375" r="4" fill="#FF607C" stroke="${INK}" stroke-width="1.4"/>
+        <circle cx="175" cy="380" r="3.8" fill="#FF92AE" stroke="${INK}" stroke-width="1.3"/>
+        <rect x="196" y="366" width="13" height="13" rx="3.5" fill="#5ECBBF" stroke="${INK}" stroke-width="2"/>
       `;
     }
 
@@ -2057,73 +2140,113 @@ export function renderGardenDioramaBody({
   };
 
   const safeSky = SKY_VIEWS.some((s) => s.id === skyId) ? skyId : 'sky_sakura';
-  const skyFile = safeSky.replace('_', '-');
-  const [sk0, sk1, sk2] = SKY_PALETTES[safeSky][mode];
-  const hedgeCol = mode === 'dusk' ? '#3B5647' : mode === 'golden' ? '#79995A' : '#7CB064';
-  const hedgeHi = mode === 'dusk' ? '#4C6B59' : mode === 'golden' ? '#95B56E' : '#96C77A';
+  const [sk0, sk1, sk2] =
+    mode === 'day' && safeSky === 'sky_sakura'
+      ? ['#54C3FF', '#B4ECFF', '#FFF8DB']
+      : SKY_PALETTES[safeSky][mode];
+  const wingInk = '#3B2820';
 
-  const hedgeSegments = [];
-  for (let hx = WORLD_BLEED.x; hx < WORLD_BLEED.x + WORLD_BLEED.w; hx += 160) {
-    hedgeSegments.push(`
-      <path d="M${hx} 166 C${hx + 14} 140 ${hx + 48} 136 ${hx + 66} 152 C${hx + 82} 132 ${hx + 124} 134 ${hx + 140} 152 C${hx + 150} 140 ${hx + 156} 146 ${hx + 160} 166 L${hx + 160} 174 L${hx} 174 Z" fill="${hedgeCol}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M${hx + 24} 154 C${hx + 38} 143 ${hx + 56} 144 ${hx + 66} 154 M${hx + 94} 152 C${hx + 112} 142 ${hx + 132} 143 ${hx + 142} 154" fill="none" stroke="${hedgeHi}" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="${hx + 52}" cy="150" r="2.6" fill="#FFF7E2"/>
-      <circle cx="${hx + 122}" cy="149" r="2.6" fill="#F8BEC6"/>
-    `);
-  }
+  const farHillFill = mode === 'dusk' ? '#585F9E' : mode === 'golden' ? '#E4A8C6' : '#B6CDF5';
+  const midHillTop = mode === 'dusk' ? '#3E5E76' : mode === 'golden' ? '#9FD074' : '#8CD975';
+  const midHillBot = mode === 'dusk' ? '#2B465E' : mode === 'golden' ? '#70B05B' : '#60BA5E';
+  const treeDark = mode === 'dusk' ? '#2A4A52' : mode === 'golden' ? '#5EA656' : '#4EA952';
+  const treeLit = mode === 'dusk' ? '#426B70' : mode === 'golden' ? '#92D472' : '#8CE076';
+  const hedgeBase = mode === 'dusk' ? '#2F5B4F' : mode === 'golden' ? '#5DA858' : '#57B359';
+  const hedgeCrown = mode === 'dusk' ? '#467D6B' : mode === 'golden' ? '#8BD070' : '#82D46E';
+  const cloudFill = mode === 'golden' ? '#FFF1DF' : '#FFFFFF';
+  const cloudUnder = mode === 'golden' ? '#FFC4A6' : '#D4EFFF';
+  const cloudStroke = mode === 'golden' ? '#E4987E' : '#7BC4EC';
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const activeTrack = state?.activeTrackId || state?.jukebox?.activeTrackId || 'track_none';
   const isPlayingMusic = Boolean(activeTrack && activeTrack !== 'track_none');
   const gardenGramophone = `
-    <g class="room-jukebox-prop garden-gramophone" data-action="tap-jukebox" data-depth-y="358" transform="translate(36, 358)" role="button" tabindex="0" aria-label="Garden Gramophone" style="cursor:pointer">
+    <g class="room-jukebox-prop garden-gramophone" data-action="tap-jukebox" transform="translate(58, 358)" role="button" tabindex="0" aria-label="Garden Gramophone" style="cursor:pointer">
       <rect x="-24" y="-64" width="48" height="72" fill="transparent"/>
       <ellipse cx="0" cy="4" rx="22" ry="6.5" fill="${SHADOW}"/>
-      <!-- Turned oak garden pedestal -->
-      <path d="M-16 3 L-12 -32 L12 -32 L16 3 Z" fill="#C98F59" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="-15" y="-34" width="30" height="7" rx="2.5" fill="#DFAA74" stroke="${INK}" stroke-width="1.8"/>
-      <rect x="-18" y="-3" width="36" height="7" rx="3" fill="#B57A48" stroke="${INK}" stroke-width="1.8"/>
-      <!-- Spinning vinyl platter & brass horn -->
+      <!-- Turned honey-oak garden pedestal -->
+      <path d="M-16 3 L-12 -32 L12 -32 L16 3 Z" fill="#E3A566" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="-15" y="-34" width="30" height="7" rx="2.5" fill="#F2BE80" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="-18" y="-3" width="36" height="7" rx="3" fill="#CE8E52" stroke="${INK}" stroke-width="1.8"/>
+      <!-- Spinning vinyl platter & sunny brass horn -->
       <ellipse cx="0" cy="-35" rx="14" ry="4.6" fill="#322B30" stroke="${INK}" stroke-width="1.5"/>
-      <ellipse cx="0" cy="-35" rx="5" ry="1.8" fill="${isPlayingMusic ? '#F29AA6' : '#E5B25D'}"/>
-      <path d="M8 -35 C12 -46 8 -57 -4 -60 C-14 -63 -21 -54 -15 -45 C-9 -42 0 -44 6 -41" fill="#E8B85C" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-      <ellipse cx="-14" cy="-52" rx="5.5" ry="9.5" transform="rotate(-18 -14 -52)" fill="#F7D586" stroke="${INK}" stroke-width="1.8"/>
-      <circle cx="0" cy="-42" r="${isPlayingMusic ? 16 : 9}" fill="#FFE494" fill-opacity="${isPlayingMusic ? '0.26' : '0.1'}" style="pointer-events:none"/>
+      <ellipse cx="0" cy="-35" rx="5" ry="1.8" fill="${isPlayingMusic ? '#FF94B2' : '#FFE06B'}"/>
+      <path d="M8 -35 C12 -46 8 -57 -4 -60 C-14 -63 -21 -54 -15 -45 C-9 -42 0 -44 6 -41" fill="#F5C758" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <ellipse cx="-14" cy="-52" rx="5.5" ry="9.5" transform="rotate(-18 -14 -52)" fill="#FFE588" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="0" cy="-42" r="${isPlayingMusic ? 16 : 9}" fill="#FFE680" fill-opacity="${isPlayingMusic ? '0.28' : '0.1'}" style="pointer-events:none"/>
       ${
         isPlayingMusic
           ? `<g class="hcr-music-a" transform="translate(-8, -74)" pointer-events="none">
                <path d="M0 9 L0 -2 L8 -4 L8 7" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-               <circle cx="-2" cy="9.5" r="2.2" fill="#F295A3" stroke="${INK}" stroke-width="1.1"/>
-               <circle cx="6" cy="7.5" r="2.2" fill="#FFE27A" stroke="${INK}" stroke-width="1.1"/>
+               <circle cx="-2" cy="9.5" r="2.2" fill="#FF92AE" stroke="${INK}" stroke-width="1.1"/>
+               <circle cx="6" cy="7.5" r="2.2" fill="#FFE46E" stroke="${INK}" stroke-width="1.1"/>
              </g>
              <g class="hcr-music-b" transform="translate(8, -66)" pointer-events="none">
                <path d="M0 8 L0 -1 Q5 0 6 3" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
-               <circle cx="-1.8" cy="8.4" r="2" fill="#98C379" stroke="${INK}" stroke-width="1.1"/>
+               <circle cx="-1.8" cy="8.4" r="2" fill="#7AD966" stroke="${INK}" stroke-width="1.1"/>
              </g>`
           : ''
       }
     </g>
   `;
   const showInteractiveOverlays = state?.ui?.activeDrawer !== 'decor';
-  const depthItems = [
-    { depthY: 358, markup: gardenGramophone },
-    ...actors,
-  ];
-
-  if (tiers.patio_picnic === 0) {
-    const giftOnCloth = embedCounterGiftParcel(state?.counterGift, 130, 344, 0.42, 340);
-    if (giftOnCloth) {
-      depthItems.push({ depthY: 340, markup: giftOnCloth });
-    }
-  } else {
-    const picnicAndGift = `${renderGardenSpotArt('patio_picnic', tiers.patio_picnic, mode, uid)}${embedCounterGiftParcel(state?.counterGift, 130, 328, 0.42)}`;
-    depthItems.push({
-      depthY: 396,
-      markup: wrapSpot('patio_picnic', picnicAndGift, 'data-depth-y="396"'),
-    });
-  }
-
+  const giftParcelY = tiers.patio_picnic === 0 ? 344 : 328;
+  const gardenGiftParcel = embedCounterGiftParcel(state?.counterGift, 130, giftParcelY, 0.42);
   const gSkyGradId = `${uid}-ovsky`;
+
+  // Helper for vibrant pastel lavender wisteria & sakura-pink blossom racemes
+  const wisteriaCluster = (wx, wy, len, swayCls, isSakura = false) => `
+    <g transform="translate(${wx}, ${wy})">
+      <g class="${swayCls}">
+        <path d="M0 0 Q-2 ${(len * 0.5).toFixed(1)} 1 ${len}" fill="none" stroke="#53A854" stroke-width="1.5" stroke-linecap="round"/>
+        <ellipse cx="-3" cy="${(len * 0.16).toFixed(1)}" rx="8.5" ry="6" fill="${isSakura ? '#FF9EBA' : '#B590F5'}" stroke="${wingInk}" stroke-width="1.1"/>
+        <ellipse cx="4" cy="${(len * 0.24).toFixed(1)}" rx="7.5" ry="5.5" fill="${isSakura ? '#FFB8CD' : '#CAAAF9'}" stroke="${wingInk}" stroke-width="1.1"/>
+        <ellipse cx="-2" cy="${(len * 0.44).toFixed(1)}" rx="7" ry="5.5" fill="${isSakura ? '#FFD0DF' : '#DAC2FC'}" stroke="${wingInk}" stroke-width="1.1"/>
+        <ellipse cx="3" cy="${(len * 0.62).toFixed(1)}" rx="5.8" ry="4.8" fill="${isSakura ? '#FFE2EC' : '#E8D8FE'}" stroke="${wingInk}" stroke-width="1"/>
+        <ellipse cx="-1" cy="${(len * 0.8).toFixed(1)}" rx="4.5" ry="3.8" fill="${isSakura ? '#FFF0F5' : '#F3EBFF'}" stroke="${wingInk}" stroke-width="0.9"/>
+        <circle cx="1" cy="${len}" r="2.8" fill="#FFFFFF" stroke="${wingInk}" stroke-width="0.85"/>
+      </g>
+    </g>
+  `;
+
+  // Helper for cute puffy storybook hilltop trees on the mid spring-green hills
+  const hilltopTree = (tx, ty, sc = 1) => `
+    <g transform="translate(${tx}, ${ty}) scale(${sc})">
+      <rect x="-2.2" y="2" width="4.4" height="12" rx="1.5" fill="#9E6E4E"/>
+      <circle cx="-7" cy="0" r="8.5" fill="${treeDark}"/>
+      <circle cx="7" cy="0" r="8.5" fill="${treeDark}"/>
+      <circle cx="0" cy="-7" r="10.5" fill="${treeLit}"/>
+      <circle cx="-5" cy="-3" r="6.5" fill="${treeLit}"/>
+    </g>
+  `;
+
+  // GPU-composited Garden living atmosphere layer (drifting sakura/wisteria petals + dusk/golden fireflies)
+  const gardenPetals = [
+    [76, 86, '#FFADBF', 'ghibli-petal-1'],
+    [164, 62, '#CDB5F7', 'ghibli-petal-2'],
+    [258, 78, '#FFD4E0', 'ghibli-petal-3'],
+    [336, 94, '#CDB5F7', 'ghibli-petal-1'],
+    [118, 214, '#FFADBF', 'ghibli-petal-2'],
+    [292, 198, '#E0CCFF', 'ghibli-petal-3'],
+    [452, 118, '#FFD4E0', 'ghibli-petal-1'],
+  ];
+  const gardenFireflies =
+    mode === 'dusk' || mode === 'golden'
+      ? [
+          [78, 178, 'ghibli-firefly-1'],
+          [144, 152, 'ghibli-firefly-2'],
+          [232, 146, 'ghibli-firefly-1'],
+          [322, 174, 'ghibli-firefly-2'],
+          [194, 272, 'ghibli-firefly-1'],
+          [348, 248, 'ghibli-firefly-2'],
+          [-48, 168, 'ghibli-firefly-1'],
+        ]
+      : [
+          [146, 134, 'ghibli-mote-1'],
+          [224, 118, 'ghibli-mote-2'],
+          [284, 168, 'ghibli-mote-3'],
+          [188, 258, 'ghibli-mote-1'],
+        ];
 
   return `
     <defs>
@@ -2132,75 +2255,290 @@ export function renderGardenDioramaBody({
         <stop offset="56%" stop-color="${sk1}"/>
         <stop offset="100%" stop-color="${sk2}"/>
       </linearGradient>
+      <linearGradient id="${uid}-garden-midhill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${midHillTop}"/>
+        <stop offset="100%" stop-color="${midHillBot}"/>
+      </linearGradient>
+      <linearGradient id="${uid}-garden-terra" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#FFB088"/>
+        <stop offset="48%" stop-color="#F08A62"/>
+        <stop offset="100%" stop-color="#CA6742"/>
+      </linearGradient>
+      <linearGradient id="${uid}-garden-copper" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFD0A6"/>
+        <stop offset="48%" stop-color="#EC8858"/>
+        <stop offset="100%" stop-color="#B85934"/>
+      </linearGradient>
+      <linearGradient id="${uid}-garden-lemon" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFF79E"/>
+        <stop offset="52%" stop-color="#FFE048"/>
+        <stop offset="100%" stop-color="#F0AC22"/>
+      </linearGradient>
+      <linearGradient id="${uid}-garden-canopy" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#9BE87E"/>
+        <stop offset="52%" stop-color="#65C262"/>
+        <stop offset="100%" stop-color="#449D4A"/>
+      </linearGradient>
+      <linearGradient id="${uid}-garden-ao" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3B2820" stop-opacity="0.1"/>
+        <stop offset="100%" stop-color="#3B2820" stop-opacity="0"/>
+      </linearGradient>
     </defs>
 
-    <!-- 1. Full-bleed open-air garden sky backdrop + focal animated sky view -->
-    <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="500" fill="url(#${gSkyGradId})"/>
-    <image href="./assets/skies/${skyFile}.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="500" preserveAspectRatio="xMidYMid slice" opacity="0.78" style="pointer-events:none"/>
-    <image href="./assets/rooms/garden-backdrop.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.22" style="pointer-events:none"/>
-    ${renderSkyViewScene(skyId, mode, { x: 0, y: 0, w: 400, h: 185 }, { transparentBg: true, imageOpacity: 0 })}
+    <!-- 1. Crystal-clear 3-Plane Atmospheric Perspective Garden Sky & Rolling Hills (ZERO raster smudges!) -->
+    <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="520" fill="url(#${gSkyGradId})"/>
+    <!-- Full-bleed layered fluffy white Ghibli cumulus clouds with sky-blue undersides -->
+    <g pointer-events="none">
+      ${mode === 'dusk' ? renderSkyCelestials('dusk', -80, -24, 560, 148, 6) : ''}
+      ${mode !== 'dusk' ? renderCloud(-120, 48, 1.35, cloudFill, cloudStroke, 'hcr-cloud-a', cloudUnder) : ''}
+      ${mode !== 'dusk' ? renderCloud(64, 56, 1.12, cloudFill, cloudStroke, 'hcr-cloud-b', cloudUnder) : ''}
+      ${mode !== 'dusk' ? renderCloud(212, 36, 1.28, cloudFill, cloudStroke, 'hcr-cloud-a', cloudUnder) : ''}
+      ${mode !== 'dusk' ? renderCloud(342, 62, 1.06, cloudFill, cloudStroke, 'hcr-cloud-b', cloudUnder) : ''}
+      ${mode !== 'dusk' ? renderCloud(510, 44, 1.38, cloudFill, cloudStroke, 'hcr-cloud-a', cloudUnder) : ''}
+    </g>
+    <!-- Custom center sky accents if user selected harbor/rainy/meadow/sakura -->
+    ${
+      safeSky !== 'sky_sakura'
+        ? `<g pointer-events="none">${renderSkyViewScene(skyId, mode, { x: 0, y: 0, w: 400, h: 168 }, { transparentBg: true })}</g>`
+        : ''
+    }
 
-    <!-- 2. Repeating lush cottage garden hedge peeking over the low terrace wall -->
-    <g class="garden-hedge">
-      ${hedgeSegments.join('')}
+    <!-- Plane 1: Far soft pastel periwinkle-sky rolling hills (#B6CDF5) for airy atmospheric depth -->
+    <path d="M${WORLD_BLEED.x} 138 Q-280 74 -120 112 Q24 62 174 108 Q298 66 446 112 Q620 68 840 124 L840 176 L${WORLD_BLEED.x} 176 Z" fill="${farHillFill}" pointer-events="none"/>
+
+    <!-- Plane 2: Mid sunlit vibrant spring-green rolling hills (#8CD975 -> #60BA5E) with puffy storybook trees -->
+    <g pointer-events="none">
+      <path d="M${WORLD_BLEED.x} 152 Q-260 100 -94 134 Q68 92 214 128 Q352 96 508 136 Q676 96 840 144 L840 176 L${WORLD_BLEED.x} 176 Z" fill="url(#${uid}-garden-midhill)"/>
+      <!-- Crisp sunlit hill ridge highlight -->
+      <path d="M-260 114 Q-176 114 -94 134 M-18 114 Q68 92 146 112 M276 114 Q352 96 436 116" fill="none" stroke="#B6F09A" stroke-width="2.6" stroke-linecap="round" opacity="0.65"/>
+      <!-- Cute puffy storybook hilltop trees -->
+      ${hilltopTree(-164, 118, 0.92)}
+      ${hilltopTree(-22, 114, 0.85)}
+      ${hilltopTree(114, 108, 0.82)}
+      ${hilltopTree(248, 118, 0.78)}
+      ${hilltopTree(362, 110, 0.88)}
+      ${hilltopTree(520, 122, 0.92)}
     </g>
 
-    <!-- 3. Full-bleed low cottage garden terrace wall styled by active wallpaper + coping stone -->
+    <!-- Plane 3: Foreground crisp vibrant emerald-mint garden hedge (#57B359 + #82D46E crowns) dotted with blossoms -->
+    <g class="garden-hedge" pointer-events="none">
+      <path d="M${WORLD_BLEED.x} 168 C-380 124 -300 132 -236 148 C-188 122 -118 118 -64 142 C-18 122 34 124 74 142 C106 130 144 132 178 148 C214 136 254 138 288 148 C322 128 378 122 434 142 C486 118 564 120 634 146 C704 124 786 128 840 150 L840 170 L${WORLD_BLEED.x} 170 Z" fill="${hedgeBase}" stroke="${wingInk}" stroke-width="1.6" stroke-opacity="0.45"/>
+      <!-- Sunlit scalloped emerald leafy crowns -->
+      <path d="M-320 154 C-270 134 -212 138 -164 152 C-122 132 -66 132 -24 148 C14 134 54 136 86 152 C116 142 152 144 184 156 C220 146 256 146 292 156 C332 136 388 134 436 150 C486 132 552 134 612 154 C676 136 764 138 840 156 L840 170 L-320 170 Z" fill="${hedgeCrown}"/>
+      <path d="M-196 146 Q-154 134 -116 144 M-28 144 Q14 130 58 142 M116 148 Q154 138 188 148 M296 148 Q342 132 394 144 M488 144 Q536 132 586 144" fill="none" stroke="#B6F09A" stroke-width="3" stroke-linecap="round" opacity="0.72"/>
+      <!-- Cheerful sakura-pink (#FFADBF), butter-yellow (#FFE26B), and lavender (#CDB5F7) hedge blossoms -->
+      ${[
+        [-112, 146, '#FFADBF'], [-72, 152, '#FFE26B'], [-26, 142, '#CDB5F7'],
+        [24, 148, '#FFADBF'], [56, 140, '#FFE26B'], [92, 150, '#CDB5F7'],
+        [136, 151, '#FFADBF'], [172, 154, '#FFE26B'], [228, 152, '#CDB5F7'],
+        [272, 150, '#FFADBF'], [318, 146, '#FFE26B'], [354, 141, '#FFADBF'],
+        [394, 148, '#CDB5F7'], [446, 145, '#FFE26B'], [504, 148, '#FFADBF'],
+      ]
+        .map(
+          ([bx, by, col]) => `
+          <circle cx="${bx}" cy="${by}" r="3.8" fill="${col}" stroke="${wingInk}" stroke-width="0.95"/>
+          <circle cx="${bx}" cy="${by}" r="1.2" fill="#FFFDF7"/>`
+        )
+        .join('')}
+    </g>
+
+    <!-- 3. Full-bleed crisp full-opacity cottage garden terrace wall & bright cream coping stone -->
     ${renderWallSurface(wallId, { x: WORLD_BLEED.x, y: 164, w: WORLD_BLEED.w, h: 74 })}
-    <rect x="${WORLD_BLEED.x}" y="158" width="${WORLD_BLEED.w}" height="9" fill="#EFE4D2" stroke="${INK}" stroke-width="2.1"/>
-    <rect x="${WORLD_BLEED.x}" y="226" width="${WORLD_BLEED.w}" height="12" fill="${INK}" fill-opacity="0.09" style="pointer-events:none"/>
-    <line x1="${WORLD_BLEED.x}" y1="238" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="238" stroke="${INK}" stroke-width="2.3"/>
+    <rect x="${WORLD_BLEED.x}" y="159" width="${WORLD_BLEED.w}" height="8.5" fill="#FFF8E8" stroke="${INK}" stroke-width="1.9"/>
+    <line x1="${WORLD_BLEED.x}" y1="161.5" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="161.5" stroke="#FFFFFF" stroke-width="1.4" opacity="0.82"/>
+    <rect x="${WORLD_BLEED.x}" y="167.5" width="${WORLD_BLEED.w}" height="10" fill="url(#${uid}-garden-ao)" style="pointer-events:none"/>
+    <line x1="${WORLD_BLEED.x}" y1="238" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="238" stroke="${INK}" stroke-width="2"/>
 
-    <!-- 4. Full-bleed patio terrace ground styled by active flooring (1:1 tile density) -->
+    <!-- 4. Full-bleed crystal-clear sunlit flagstone terrace resting on vibrant clover-mint lawn -->
     ${renderOverscanFloorSurface(floorId)}
-    <rect x="${WORLD_BLEED.x}" y="238" width="${WORLD_BLEED.w}" height="24" fill="${INK}" fill-opacity="0.07" style="pointer-events:none"/>
+    <rect x="${WORLD_BLEED.x}" y="238" width="${WORLD_BLEED.w}" height="18" fill="url(#${uid}-garden-ao)" style="pointer-events:none"/>
 
-    <!-- 4b. Wide-screen garden patio side wings grounded in front of wall/floor -->
-    <g class="garden-side-wings" pointer-events="none" opacity="0.98">
-      <!-- Left wing terracotta citrus tree -->
-      <ellipse cx="-24" cy="284" rx="34" ry="8" fill="${SHADOW}"/>
-      <path d="M-44 236 L-38 282 L-10 282 L-4 236 Z" fill="#D58262" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="-48" y="230" width="48" height="10" rx="4" fill="#E39576" stroke="${INK}" stroke-width="2"/>
-      <path d="M-24 230 L-24 190" stroke="#855A3E" stroke-width="6" stroke-linecap="round"/>
-      <circle cx="-36" cy="178" r="24" fill="#7FB264" stroke="${INK}" stroke-width="2"/>
-      <circle cx="-12" cy="174" r="22" fill="#90C273" stroke="${INK}" stroke-width="2"/>
-      <circle cx="-24" cy="158" r="24" fill="#9AD07A" stroke="${INK}" stroke-width="2"/>
-      <circle cx="-32" cy="170" r="4.8" fill="#F6B948" stroke="${INK}" stroke-width="1.2"/>
-      <circle cx="-14" cy="166" r="4.5" fill="#F6B948" stroke="${INK}" stroke-width="1.2"/>
-      <circle cx="-22" cy="184" r="4.4" fill="#F6B948" stroke="${INK}" stroke-width="1.2"/>
-      <!-- Right wing blooming rose trellis -->
-      <g stroke="#DFC7A8" stroke-width="4" stroke-linecap="round">
-        <line x1="420" y1="126" x2="420" y2="268"/>
-        <line x1="476" y1="126" x2="476" y2="268"/>
-        <line x1="414" y1="152" x2="482" y2="152"/>
-        <line x1="414" y1="190" x2="482" y2="190"/>
-        <line x1="414" y1="228" x2="482" y2="228"/>
+    <!-- 4b. Studio Ghibli Illustrated Garden Side Wings (Wisteria, Sakura, Citrus Tree, Copper Can, Rose Trellis) -->
+    <g class="garden-side-wings" pointer-events="none">
+      <!-- Cascading Overhead Lavender Wisteria & Sakura-Pink Pergola Blossoms (Left & Right) -->
+      <path d="M-156 -4 C-112 18 -56 14 -8 28 M404 24 C456 12 510 18 552 -2" fill="none" stroke="#7A5640" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M-148 4 C-102 22 -52 18 -14 30 M410 26 C460 16 508 22 546 4" fill="none" stroke="#57B359" stroke-width="2.4" stroke-linecap="round"/>
+      <!-- Vivid emerald foliage sprays -->
+      ${[
+        [-132, 12], [-96, 18], [-58, 16], [-22, 24], [422, 22], [462, 16], [502, 18], [534, 10],
+      ]
+        .map(
+          ([lx, ly], idx) => `
+          <ellipse cx="${lx}" cy="${ly}" rx="10" ry="4.6" transform="rotate(${idx % 2 === 0 ? -18 : 18} ${lx} ${ly})" fill="${idx % 2 === 0 ? '#65C262' : '#8FDB7B'}" stroke="${wingInk}" stroke-width="1.1"/>`
+        )
+        .join('')}
+      ${wisteriaCluster(-132, 16, 62, 'hcr-mote-a', false)}
+      ${wisteriaCluster(-92, 22, 74, 'hcr-mote-b', true)}
+      ${wisteriaCluster(-48, 20, 58, 'hcr-mote-a', false)}
+      ${wisteriaCluster(-16, 28, 46, 'hcr-mote-b', true)}
+      ${wisteriaCluster(424, 24, 54, 'hcr-mote-b', true)}
+      ${wisteriaCluster(464, 18, 72, 'hcr-mote-a', false)}
+      ${wisteriaCluster(506, 20, 64, 'hcr-mote-b', true)}
+      ${wisteriaCluster(538, 12, 50, 'hcr-mote-a', false)}
+
+      <!-- LEFT WING: Lush Layered Citrus Lemon Tree in Ribbed Terracotta Pot -->
+      <g class="ghibli-citrus-tree" transform="translate(-38, 284)">
+        <ellipse cx="0" cy="4" rx="34" ry="8" fill="${SHADOW}"/>
+        <!-- Ribbed terracotta saucer & flared pot -->
+        <ellipse cx="0" cy="1" rx="26" ry="6" fill="#B25D3D" stroke="${wingInk}" stroke-width="1.8"/>
+        <path d="M-24 -44 L-18 0 C-17 3 17 3 18 0 L24 -44 Z" fill="url(#${uid}-garden-terra)" stroke="${wingInk}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M-22 -30 Q0 -25 22 -30 M-20 -16 Q0 -11 20 -16" fill="none" stroke="#8C4227" stroke-width="1.4" opacity="0.58"/>
+        <path d="M-16 -38 L-12 -8" stroke="#F8C4A4" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>
+        <rect x="-28" y="-50" width="56" height="9" rx="4.5" fill="url(#${uid}-garden-terra)" stroke="${wingInk}" stroke-width="2"/>
+        <!-- Gnarled woody trunk & forks -->
+        <path d="M0 -48 C-2 -68 -4 -82 -10 -96 M0 -68 C8 -78 14 -88 18 -96 M-2 -74 L2 -106" fill="none" stroke="#6E4731" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M0 -48 C-2 -68 -4 -82 -10 -96 M0 -68 C8 -78 14 -88 18 -96" fill="none" stroke="${wingInk}" stroke-width="1.9" stroke-linecap="round"/>
+        <!-- Deep underside foliage silhouette -->
+        <circle cx="-18" cy="-102" r="24" fill="#4E7E43" stroke="${wingInk}" stroke-width="1.8"/>
+        <circle cx="18" cy="-100" r="23" fill="#4E7E43" stroke="${wingInk}" stroke-width="1.8"/>
+        <!-- Mid lush emerald crown & sunlit top puffs -->
+        <circle cx="-16" cy="-112" r="24" fill="url(#${uid}-garden-canopy)" stroke="${wingInk}" stroke-width="1.8"/>
+        <circle cx="16" cy="-110" r="23" fill="url(#${uid}-garden-canopy)" stroke="${wingInk}" stroke-width="1.8"/>
+        <circle cx="0" cy="-126" r="26" fill="url(#${uid}-garden-canopy)" stroke="${wingInk}" stroke-width="1.8"/>
+        <!-- Glossy leaf highlight accents -->
+        <path d="M-12 -140 Q0 -146 12 -139 M-26 -118 Q-18 -126 -10 -120 M12 -118 Q22 -124 28 -114" fill="none" stroke="#CBE99A" stroke-width="2.4" stroke-linecap="round" opacity="0.72"/>
+        <!-- Shaded golden lemons with calyxes & tiny white citrus blossoms -->
+        ${[
+          [-18, -108, -18],
+          [16, -104, 16],
+          [-2, -122, -8],
+          [8, -134, 22],
+          [-24, -124, -24],
+        ]
+          .map(
+            ([lx, ly, rot]) => `
+            <g transform="translate(${lx}, ${ly}) rotate(${rot})">
+              <ellipse cx="0" cy="0" rx="5.2" ry="6.8" fill="url(#${uid}-garden-lemon)" stroke="${wingInk}" stroke-width="1.4"/>
+              <path d="M-2 -3 A3.5 4.5 0 0 1 1 -4.5" fill="none" stroke="${CREAM_HI}" stroke-width="1.3" stroke-linecap="round" opacity="0.78"/>
+              <ellipse cx="0" cy="-7" rx="3" ry="1.6" fill="#5D9249" stroke="${wingInk}" stroke-width="0.9"/>
+            </g>`
+          )
+          .join('')}
+        <circle cx="4" cy="-108" r="3" fill="${CREAM_HI}" stroke="${wingInk}" stroke-width="0.9"/>
+        <circle cx="4" cy="-108" r="1.1" fill="#F2BE49"/>
+        <circle cx="-11" cy="-134" r="2.8" fill="${CREAM_HI}" stroke="${wingInk}" stroke-width="0.9"/>
+        <circle cx="-11" cy="-134" r="1" fill="#F2BE49"/>
       </g>
-      <circle cx="430" cy="158" r="14" fill="#78AB5E" stroke="${INK}" stroke-width="1.6"/>
-      <circle cx="464" cy="174" r="16" fill="#88BA6D" stroke="${INK}" stroke-width="1.6"/>
-      <circle cx="438" cy="198" r="14" fill="#78AB5E" stroke="${INK}" stroke-width="1.6"/>
-      <circle cx="434" cy="156" r="5.5" fill="#F69EA9" stroke="${INK}" stroke-width="1.2"/>
-      <circle cx="466" cy="170" r="6" fill="#FFD1D8" stroke="${INK}" stroke-width="1.2"/>
-      <circle cx="450" cy="192" r="5.5" fill="#F69EA9" stroke="${INK}" stroke-width="1.2"/>
-      <!-- Fluttering sunlit butterflies -->
-      <g class="hcr-mote-a" transform="translate(-76, 128)">
-        <ellipse cx="-3" cy="0" rx="4" ry="3" fill="#FFE68C" stroke="${INK}" stroke-width="1"/>
-        <ellipse cx="3" cy="0" rx="4" ry="3" fill="#FFE68C" stroke="${INK}" stroke-width="1"/>
+
+      <!-- LEFT WING FOREGROUND: Vintage Copper Watering Can & Small Terracotta Herb Pots -->
+      <g class="ghibli-copper-can-and-herbs" transform="translate(-100, 286)">
+        <ellipse cx="0" cy="4" rx="28" ry="6.5" fill="${SHADOW}"/>
+        <!-- Small rosemary herb pot tucked behind -->
+        <g transform="translate(-26, -4)">
+          <path d="M-11 -16 L-8 0 L8 0 L11 -16 Z" fill="url(#${uid}-garden-terra)" stroke="${wingInk}" stroke-width="1.6" stroke-linejoin="round"/>
+          <rect x="-12.5" y="-19" width="25" height="4.5" rx="2" fill="#E3926D" stroke="${wingInk}" stroke-width="1.5"/>
+          <path d="M-4 -19 C-8 -28 -10 -34 -8 -40 M0 -19 C0 -30 2 -38 1 -44 M5 -19 C9 -27 12 -32 10 -38" fill="none" stroke="#5E9150" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="-8" cy="-34" r="2.4" fill="#9BC97C"/>
+          <circle cx="1" cy="-39" r="2.5" fill="#A9D48A"/>
+          <circle cx="10" cy="-33" r="2.3" fill="#89BA6A"/>
+        </g>
+        <!-- Tiny blooming thyme pot -->
+        <g transform="translate(26, 2)">
+          <path d="M-9 -13 L-7 0 L7 0 L9 -13 Z" fill="url(#${uid}-garden-terra)" stroke="${wingInk}" stroke-width="1.5" stroke-linejoin="round"/>
+          <rect x="-10.5" y="-16" width="21" height="4" rx="1.8" fill="#E3926D" stroke="${wingInk}" stroke-width="1.4"/>
+          <circle cx="-4" cy="-18" r="5" fill="#7AB05E" stroke="${wingInk}" stroke-width="1.2"/>
+          <circle cx="4" cy="-19" r="5.5" fill="#90C372" stroke="${wingInk}" stroke-width="1.2"/>
+          <circle cx="-1" cy="-23" r="2.2" fill="#D2A8F0" stroke="${wingInk}" stroke-width="0.9"/>
+          <circle cx="5" cy="-22" r="2" fill="#F8C2CE" stroke="${wingInk}" stroke-width="0.9"/>
+        </g>
+        <!-- Vintage hammered copper watering can -->
+        <g transform="translate(0, 0)">
+          <!-- Long angled spout & flared perforated brass rose sprinkler -->
+          <path d="M12 -10 L32 -28 L35 -24 L14 -3 Z" fill="url(#${uid}-garden-copper)" stroke="${wingInk}" stroke-width="1.7" stroke-linejoin="round"/>
+          <ellipse cx="35" cy="-27" rx="4.5" ry="6.8" transform="rotate(-42 35 -27)" fill="#EFC26E" stroke="${wingInk}" stroke-width="1.5"/>
+          <!-- Curved rear & top carrying handles -->
+          <path d="M-14 -24 C-26 -24 -26 -4 -14 -4" fill="none" stroke="#B66039" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M-14 -24 C-26 -24 -26 -4 -14 -4" fill="none" stroke="${wingInk}" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M-12 -28 C-10 -41 8 -41 11 -28" fill="none" stroke="#B66039" stroke-width="3.6" stroke-linecap="round"/>
+          <path d="M-12 -28 C-10 -41 8 -41 11 -28" fill="none" stroke="${wingInk}" stroke-width="1.6" stroke-linecap="round"/>
+          <!-- Tapered copper body -->
+          <path d="M-14 -28 L14 -28 L17 0 C17 3 -17 3 -17 0 Z" fill="url(#${uid}-garden-copper)" stroke="${wingInk}" stroke-width="1.9" stroke-linejoin="round"/>
+          <ellipse cx="0" cy="-28" rx="14" ry="4" fill="#9A4E2E" stroke="${wingInk}" stroke-width="1.6"/>
+          <path d="M-14 -28 C-4 -24 4 -24 14 -28" fill="none" stroke="#F8C8A2" stroke-width="1.5"/>
+          <path d="M-9 -22 L-11 -6" stroke="#FCE0C4" stroke-width="2.2" stroke-linecap="round" opacity="0.62"/>
+        </g>
       </g>
-      <g class="hcr-mote-b" transform="translate(446, 110)">
-        <ellipse cx="-3" cy="0" rx="4" ry="2.8" fill="#F9C1CE" stroke="${INK}" stroke-width="1"/>
-        <ellipse cx="3" cy="0" rx="4" ry="2.8" fill="#F9C1CE" stroke="${INK}" stroke-width="1"/>
+
+      <!-- RIGHT WING: Arched Climbing Pink Garden Rose Trellis & Sunlit Butterflies -->
+      <g class="ghibli-rose-trellis">
+        <ellipse cx="466" cy="272" rx="48" ry="8" fill="${SHADOW}"/>
+        <!-- Arched cottage-cream weathered wooden trellis frame -->
+        <path d="M424 270 L424 136 C424 104 508 104 508 136 L508 270" fill="none" stroke="#EFE1C9" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M424 270 L424 136 C424 104 508 104 508 136 L508 270" fill="none" stroke="${wingInk}" stroke-width="2.1" stroke-linecap="round"/>
+        <!-- Diagonal diamond lattice slats -->
+        <g stroke="#E6D2B2" stroke-width="3.4" stroke-linecap="round">
+          <line x1="426" y1="154" x2="506" y2="154"/>
+          <line x1="426" y1="194" x2="506" y2="194"/>
+          <line x1="426" y1="234" x2="506" y2="234"/>
+          <line x1="426" y1="156" x2="496" y2="226"/>
+          <line x1="448" y1="126" x2="506" y2="184"/>
+          <line x1="506" y1="156" x2="436" y2="226"/>
+          <line x1="484" y1="126" x2="426" y2="184"/>
+        </g>
+        <g stroke="${wingInk}" stroke-width="1.1" stroke-opacity="0.55" stroke-linecap="round">
+          <line x1="426" y1="154" x2="506" y2="154"/>
+          <line x1="426" y1="194" x2="506" y2="194"/>
+          <line x1="426" y1="234" x2="506" y2="234"/>
+        </g>
+        <!-- Wooden trellis planter box at foot -->
+        <rect x="416" y="250" width="100" height="22" rx="4.5" fill="#C98D57" stroke="${wingInk}" stroke-width="2"/>
+        <line x1="420" y1="261" x2="512" y2="261" stroke="${GRAIN}" stroke-width="1.3"/>
+        <!-- Climbing thorny rose canes & layered toothed leaves -->
+        <path d="M442 250 C432 214 452 178 440 144 C434 126 456 112 478 118 M488 250 C498 210 474 184 494 148" fill="none" stroke="#4D7E42" stroke-width="3.2" stroke-linecap="round"/>
+        ${[
+          [432, 224, -28], [452, 206, 22], [434, 174, -20], [454, 146, 24],
+          [474, 124, -14], [496, 152, 26], [482, 186, -24], [498, 214, 18], [468, 232, -16],
+        ]
+          .map(
+            ([lx, ly, rot], i) => `
+            <ellipse cx="${lx}" cy="${ly}" rx="10" ry="6" transform="rotate(${rot} ${lx} ${ly})" fill="${i % 2 === 0 ? '#6DA256' : '#8CC16E'}" stroke="${wingInk}" stroke-width="1.4"/>`
+          )
+          .join('')}
+        <!-- Spiral-layered blush & coral garden roses -->
+        ${[
+          [438, 162, 8, '#F48C9D', '#FFD6DF'],
+          [464, 134, 8.5, '#F69EAC', '#FFE2E8'],
+          [492, 166, 8, '#EA7B8F', '#FFC8D4'],
+          [452, 198, 7.5, '#F8B0BC', '#FFE8EE'],
+          [486, 208, 8.2, '#F48C9D', '#FFD6DF'],
+          [436, 224, 6.8, '#F69EAC', '#FFE2E8'],
+          [476, 234, 6.5, '#EA7B8F', '#FFC8D4'],
+        ]
+          .map(
+            ([rx, ry, r, outer, inner]) => `
+            <g transform="translate(${rx}, ${ry})">
+              <circle cx="0" cy="0" r="${r}" fill="${outer}" stroke="${wingInk}" stroke-width="1.5"/>
+              <path d="M${(-r * 0.52).toFixed(1)} 0 A${(r * 0.52).toFixed(1)} ${(r * 0.52).toFixed(1)} 0 1 1 ${(r * 0.45).toFixed(1)} ${(r * 0.25).toFixed(1)}" fill="${inner}" stroke="${wingInk}" stroke-width="1.1" stroke-linecap="round"/>
+              <circle cx="0" cy="0" r="${(r * 0.24).toFixed(1)}" fill="#F06D82"/>
+            </g>`
+          )
+          .join('')}
+      </g>
+
+      <!-- Fluttering sunlit watercolor butterflies -->
+      <g transform="translate(-78, 126)">
+        <g class="hcr-mote-a">
+          <ellipse cx="-4" cy="-1" rx="4.5" ry="3.2" transform="rotate(-18 -4 -1)" fill="#FFE68C" stroke="${wingInk}" stroke-width="1"/>
+          <ellipse cx="4" cy="-1" rx="4.5" ry="3.2" transform="rotate(18 4 -1)" fill="#FFE68C" stroke="${wingInk}" stroke-width="1"/>
+          <line x1="0" y1="-3" x2="0" y2="3" stroke="${wingInk}" stroke-width="1.2" stroke-linecap="round"/>
+        </g>
+      </g>
+      <g transform="translate(454, 102)">
+        <g class="hcr-mote-b">
+          <ellipse cx="-4" cy="-1" rx="4.4" ry="3" transform="rotate(-18 -4 -1)" fill="#F9C1CE" stroke="${wingInk}" stroke-width="1"/>
+          <ellipse cx="4" cy="-1" rx="4.4" ry="3" transform="rotate(18 4 -1)" fill="#F9C1CE" stroke="${wingInk}" stroke-width="1"/>
+          <line x1="0" y1="-3" x2="0" y2="3" stroke="${wingInk}" stroke-width="1.2" stroke-linecap="round"/>
+        </g>
       </g>
     </g>
 
-    <!-- 5. Back & mid-plane garden spots (flat T0 picnic blanket stays on floor layer) -->
+    <!-- 5. Back & mid-plane garden spots -->
     ${wrapSpot('patio_pergola', renderGardenSpotArt('patio_pergola', tiers.patio_pergola, mode, uid))}
     ${wrapSpot('patio_swing', renderGardenSpotArt('patio_swing', tiers.patio_swing, mode, uid))}
     ${wrapSpot('patio_pond', renderGardenSpotArt('patio_pond', tiers.patio_pond, mode, uid))}
     ${renderQuestionJarProp(state, 222, 152, { shelf: false, scale: 0.88 })}
-    ${tiers.patio_picnic === 0 ? wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', 0, mode, uid)) : ''}
 
-    <!-- 5a. Interactive Garden props & Sit Together seat zones (active outside Decor mode) -->
+    <!-- 5a. Interactive Garden back-plane props & swing seat zones (active outside Decor mode) -->
     ${showInteractiveOverlays ? `
       <g class="room-interactive-zones">
         <rect x="74" y="18" width="256" height="84" rx="18" fill="transparent" data-action="room-prop" data-prop-id="garden_pergola" role="button" tabindex="0" aria-label="Shake Pergola Petals" style="cursor:pointer"/>
@@ -2209,16 +2547,49 @@ export function renderGardenDioramaBody({
       </g>
     ` : ''}
 
-    <!-- 5b. Chalk anchors below #room-depth-stage so avatars always win clicks -->
-    ${chalkAnchorsMarkup}
     ${petStageShell}
 
-    <!-- 6. Unified dynamic Y-depth stage (gramophone, picnic T1-3, avatars, pets) -->
-    ${buildSortedDepthStage(depthItems)}
-    ${showInteractiveOverlays ? `
-      <ellipse cx="158" cy="368" rx="82" ry="34" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_picnic" role="button" tabindex="0" aria-label="Sit on Picnic Spot" style="cursor:pointer"/>
-    ` : ''}
+    <!-- 6. All foreground furniture & props cleanly layered BEFORE #room-depth-stage -->
+    <g id="room-furniture-stage" class="room-furniture-stage">
+      ${gardenGramophone}
+      ${wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', tiers.patio_picnic, mode, uid))}
+      ${showInteractiveOverlays ? `
+        <ellipse cx="158" cy="368" rx="82" ry="34" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_picnic" role="button" tabindex="0" aria-label="Sit on Picnic Spot" style="cursor:pointer"/>
+      ` : ''}
+      ${gardenGiftParcel}
+    </g>
+
+    <!-- 6a. Chalk anchors (Decor mode only, above furniture and below avatars) -->
+    ${chalkAnchorsMarkup}
+
+    <!-- 7. Strict Actors-On-Top dynamic Y-depth stage (ONLY living actors: you, her, pets) -->
+    ${buildSortedDepthStage(actors)}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
+
+    <!-- 8. GPU-composited Studio Ghibli Garden living atmosphere layer -->
+    <g class="room-atmosphere-fx garden-atmosphere-fx" pointer-events="none">
+      ${gardenPetals
+        .map(
+          ([px, py, col, cls]) => `
+          <g transform="translate(${px}, ${py})">
+            <g class="${cls}">
+              <ellipse cx="0" cy="0" rx="4.2" ry="2.4" fill="${col}" stroke="${wingInk}" stroke-width="0.7" stroke-opacity="0.45"/>
+            </g>
+          </g>`
+        )
+        .join('')}
+      ${gardenFireflies
+        .map(
+          ([fx, fy, cls]) => `
+          <g transform="translate(${fx}, ${fy})">
+            <g class="${cls}">
+              <circle cx="0" cy="0" r="${mode === 'day' ? '4.4' : '6.5'}" fill="#FFE488" fill-opacity="${mode === 'day' ? '0.24' : '0.36'}"/>
+              <circle cx="0" cy="0" r="${mode === 'day' ? '1.7' : '2.2'}" fill="#FFF9C4"/>
+            </g>
+          </g>`
+        )
+        .join('')}
+    </g>
   `;
 }
 
@@ -2295,19 +2666,59 @@ export function renderLoftSpotArt(
     'sky_rainy';
 
   if (spotId === 'loft_skylight') {
-    // Anchored at (200, 112), clipping renderSkyViewScene inside sloped attic roof glass
+    // Anchored at (200, 112), clipping crisp magical pastel twilight sky inside sloped attic roof glass
     const clipId = nextUid(`${uid}-skyclip`);
+    const twGradId = nextUid(`${uid}-lofttw`);
     const skyBounds = { x: 132, y: 34, w: 144, h: 122 };
     const skyClipShape =
       t === 3
         ? '<path d="M138 148 L146 66 C152 44 176 34 204 34 C232 34 256 44 262 66 L270 148 Z"/>'
         : '<polygon points="150,42 258,42 270,148 138,148"/>';
 
+    const useTwilightVista = skyId === 'sky_rainy' || mode === 'dusk';
+    const loftTwilightVista = `
+      <defs>
+        <linearGradient id="${twGradId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2F3B88"/>
+          <stop offset="36%" stop-color="#6458B0"/>
+          <stop offset="72%" stop-color="#D986BC"/>
+          <stop offset="100%" stop-color="#FFC4A2"/>
+        </linearGradient>
+      </defs>
+      <rect x="132" y="34" width="144" height="122" fill="url(#${twGradId})"/>
+      <!-- Crisp golden crescent moon & soft halo -->
+      <circle cx="234" cy="66" r="17" fill="#FFE46E" fill-opacity="0.24"/>
+      <g transform="translate(234, 66)">
+        <path d="M5 7 A9 9 0 0 1 -3 -7 A10 10 0 1 0 10 6 A8.5 8.5 0 0 1 5 7 Z" fill="#FFE46E" stroke="${INK}" stroke-width="1.35" stroke-linejoin="round"/>
+      </g>
+      <!-- Sparkling four-point pastel twilight stars -->
+      <g fill="#FFF9D6">
+        <path d="M166 56 L167.3 59.3 L170.6 60.6 L167.3 61.9 L166 65.2 L164.7 61.9 L161.4 60.6 L164.7 59.3 Z" class="hcr-star-a"/>
+        <path d="M194 49 L195 51.6 L197.6 52.6 L195 53.6 L194 56.2 L193 53.6 L190.4 52.6 L193 51.6 Z" class="hcr-star-b"/>
+        <path d="M214 78 L215.1 80.9 L218 82 L215.1 83.1 L214 86 L212.9 83.1 L210 82 L212.9 80.9 Z" class="hcr-star-c"/>
+        <path d="M178 86 L179 88.4 L181.4 89.4 L179 90.4 L178 92.8 L177 90.4 L174.6 89.4 L177 88.4 Z" class="hcr-star-a"/>
+        <circle cx="252" cy="84" r="1.4" class="hcr-star-b"/>
+        <circle cx="158" cy="78" r="1.2" class="hcr-star-c"/>
+      </g>
+      <!-- Deep indigo-teal storybook mountain range -->
+      <path d="M132 132 L158 104 L184 124 L214 98 L244 122 L268 106 L278 124 L278 156 L132 156 Z" fill="#3B4E8A"/>
+      <path d="M132 140 L166 118 L198 134 L232 114 L264 136 L278 130 L278 156 L132 156 Z" fill="#2A3E6E"/>
+      <!-- Glowing butter-gold cottage rooftops & windows nestled along valley -->
+      <path d="M158 148 L158 137 L168 130 L178 137 L178 148 Z" fill="#3D4C7F" stroke="${INK}" stroke-width="1.2"/>
+      <rect x="164" y="138" width="5.5" height="6" rx="1" fill="#FFE46E"/>
+      <rect x="171" y="139" width="4" height="5" rx="0.8" fill="#FFF3B2"/>
+      <path d="M222 148 L222 135 L234 127 L246 135 L246 148 Z" fill="#3D4C7F" stroke="${INK}" stroke-width="1.2"/>
+      <rect x="228" y="137" width="6" height="6.5" rx="1" fill="#FFE46E"/>
+      <rect x="236" y="138" width="4.5" height="5.5" rx="0.8" fill="#FFF3B2"/>
+      <circle cx="198" cy="142" r="2.2" fill="#FFE46E"/>
+      <circle cx="208" cy="144" r="1.8" fill="#FFF3B2"/>
+    `;
+
     const clippedSky = `
       <defs><clipPath id="${clipId}">${skyClipShape}</clipPath></defs>
       <g clip-path="url(#${clipId})">
-        ${renderSkyViewScene(skyId, mode, skyBounds)}
-        <path d="M156 76 L186 48 M224 128 L256 96" stroke="${CREAM_HI}" stroke-width="3.2" stroke-linecap="round" opacity="0.26"/>
+        ${useTwilightVista ? loftTwilightVista : renderSkyViewScene(skyId, mode, skyBounds)}
+        <path d="M156 76 L186 48 M224 128 L256 96" stroke="${CREAM_HI}" stroke-width="3.2" stroke-linecap="round" opacity="0.24"/>
       </g>
     `;
 
@@ -2418,20 +2829,20 @@ export function renderLoftSpotArt(
     const plushieMarkup = renderLoftShelfPlushies(state, t);
 
     if (t === 0) {
-      // Stacked Wooden Apple Crates
+      // Stacked Caramel-Honey Wooden Apple Crates
       return `
         <ellipse cx="70" cy="244" rx="54" ry="8" fill="${SHADOW}"/>
-        <!-- Two rows of rustic wooden crate cubbies -->
-        <rect x="20" y="132" width="98" height="36" rx="4" fill="#B88250" stroke="${INK}" stroke-width="2.4"/>
-        <rect x="20" y="168" width="98" height="36" rx="4" fill="#B88250" stroke="${INK}" stroke-width="2.4"/>
-        <rect x="20" y="204" width="98" height="36" rx="4" fill="#C9925D" stroke="${INK}" stroke-width="2.4"/>
+        <!-- Two rows of warm honey-caramel wooden crate cubbies -->
+        <rect x="20" y="132" width="98" height="36" rx="4" fill="#E3A564" stroke="${INK}" stroke-width="2.4"/>
+        <rect x="20" y="168" width="98" height="36" rx="4" fill="#E3A564" stroke="${INK}" stroke-width="2.4"/>
+        <rect x="20" y="204" width="98" height="36" rx="4" fill="#EEB676" stroke="${INK}" stroke-width="2.4"/>
         <!-- Inner cubby recesses -->
-        <rect x="25" y="136" width="28" height="27" rx="2.5" fill="#8C5D38" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="55" y="136" width="28" height="27" rx="2.5" fill="#8C5D38" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="85" y="136" width="28" height="27" rx="2.5" fill="#8C5D38" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="25" y="172" width="28" height="27" rx="2.5" fill="#8C5D38" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="55" y="172" width="28" height="27" rx="2.5" fill="#8C5D38" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="85" y="172" width="28" height="27" rx="2.5" fill="#8C5D38" stroke="${INK}" stroke-width="1.6"/>
+        <rect x="25" y="136" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
+        <rect x="55" y="136" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
+        <rect x="85" y="136" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
+        <rect x="25" y="172" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
+        <rect x="55" y="172" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
+        <rect x="85" y="172" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
         <!-- Lower crate slats -->
         <line x1="22" y1="216" x2="116" y2="216" stroke="${GRAIN}" stroke-width="1.8"/>
         <line x1="22" y1="228" x2="116" y2="228" stroke="${GRAIN}" stroke-width="1.8"/>
@@ -2539,21 +2950,21 @@ export function renderLoftSpotArt(
       : '';
 
     if (t === 0) {
-      // Suitcase Turntable / Portable Cassette Crate + Cocoa Mug
+      // Vibrant Mint-Teal Suitcase Vinyl Turntable Crate + Cocoa Mug
       return `
         <ellipse cx="334" cy="248" rx="48" ry="8" fill="${SHADOW}"/>
-        <!-- Apple crate stand -->
-        <rect x="294" y="204" width="76" height="42" rx="4" fill="#C9925D" stroke="${INK}" stroke-width="2.5"/>
+        <!-- Warm caramel-honey crate stand -->
+        <rect x="294" y="204" width="76" height="42" rx="4" fill="#E6A968" stroke="${INK}" stroke-width="2.5"/>
         <line x1="296" y1="218" x2="368" y2="218" stroke="${GRAIN}" stroke-width="1.6"/>
         <line x1="296" y1="232" x2="368" y2="232" stroke="${GRAIN}" stroke-width="1.6"/>
-        <!-- Portable mint suitcase turntable -->
-        <rect x="298" y="182" width="54" height="22" rx="4.5" fill="#A6CFBC" stroke="${INK}" stroke-width="2.3"/>
-        <polygon points="300,182 306,158 348,158 350,182" fill="#89B8A3" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+        <!-- Vibrant mint-teal suitcase turntable (#62D4C4) -->
+        <rect x="298" y="182" width="54" height="22" rx="4.5" fill="#62D4C4" stroke="${INK}" stroke-width="2.3"/>
+        <polygon points="300,182 306,158 348,158 350,182" fill="#85E6D8" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
         <!-- Spinning vinyl record -->
         <ellipse cx="324" cy="186" rx="16" ry="5.5" fill="#3B3538" stroke="${INK}" stroke-width="1.6"/>
-        <ellipse cx="324" cy="186" rx="5.5" ry="2.2" fill="#F29AA6"/>
+        <ellipse cx="324" cy="186" rx="5.5" ry="2.2" fill="#FF92AE"/>
         <!-- Warm cocoa mug beside player -->
-        <rect x="356" y="191" width="12" height="13" rx="3" fill="#FFF6E8" stroke="${INK}" stroke-width="1.9"/>
+        <rect x="356" y="191" width="12" height="13" rx="3" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9"/>
         <path d="M368 194 Q373 194 372 200 L368 201" fill="none" stroke="${INK}" stroke-width="1.7"/>
         <path d="M360 187 C359 183 363 181 361 177" fill="none" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" class="hcr-steam"/>
         ${musicNotes}
@@ -2648,19 +3059,20 @@ export function renderLoftSpotArt(
   if (spotId === 'loft_bed') {
     // Anchored foreground-center-right around (244, 352)
     if (t === 0) {
-      // Tatami Quilted Floor Futon Nest
+      // Pastel Rose, Sage & Butter Quilted Cloud Floor Futon Nest
       return `
         <ellipse cx="244" cy="390" rx="88" ry="20" fill="${SHADOW}"/>
-        <!-- Woven straw tatami mat -->
-        <rect x="160" y="346" width="168" height="52" rx="7" fill="#E6D7AD" stroke="${INK}" stroke-width="2.5"/>
-        <rect x="165" y="351" width="158" height="42" rx="4" fill="none" stroke="#85A576" stroke-width="4"/>
-        <!-- Quilted puffy cream-and-sage cotton futon -->
-        <rect x="174" y="330" width="140" height="58" rx="14" fill="#FFF9EE" stroke="${INK}" stroke-width="2.6"/>
-        <path d="M178 360 Q244 352 310 360 L310 382 Q244 388 178 382 Z" fill="#B5D3A0" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
-        <path d="M210 358 L208 384 M244 356 L244 385 M278 358 L280 384" stroke="#89AD74" stroke-width="1.5"/>
-        <!-- Twin plump pillows -->
-        <ellipse cx="212" cy="342" rx="22" ry="11" fill="#F8D2D8" stroke="${INK}" stroke-width="2.2"/>
-        <ellipse cx="276" cy="342" rx="22" ry="11" fill="#FFEAA5" stroke="${INK}" stroke-width="2.2"/>
+        <!-- Warm woven straw tatami mat with fresh sage-mint trim -->
+        <rect x="160" y="346" width="168" height="52" rx="7" fill="#F5E8C4" stroke="${INK}" stroke-width="2.5"/>
+        <rect x="165" y="351" width="158" height="42" rx="4" fill="none" stroke="#85D48E" stroke-width="4"/>
+        <!-- Quilted puffy cream, sage & rose Cloud Bed quilt -->
+        <rect x="174" y="330" width="140" height="58" rx="14" fill="#FFFDF6" stroke="${INK}" stroke-width="2.6"/>
+        <path d="M178 360 Q244 352 310 360 L310 382 Q244 388 178 382 Z" fill="#A4E0AE" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+        <rect x="220" y="357" width="48" height="27" fill="#FFA8BC" stroke="${INK}" stroke-width="1.5"/>
+        <path d="M210 358 L208 384 M244 356 L244 385 M278 358 L280 384" stroke="#7AC286" stroke-width="1.4"/>
+        <!-- Twin plump pastel rose & sunny butter pillows -->
+        <ellipse cx="212" cy="342" rx="22" ry="11" fill="#FFB2C6" stroke="${INK}" stroke-width="2.2"/>
+        <ellipse cx="276" cy="342" rx="22" ry="11" fill="#FFE67C" stroke="${INK}" stroke-width="2.2"/>
       `;
     }
 
@@ -2786,23 +3198,11 @@ export function renderLoftDioramaBody({
   };
 
   const skyId = style.skyId || 'sky_rainy';
-  const skyFile = (SKY_VIEWS.some((s) => s.id === skyId) ? skyId : 'sky_rainy').replace('_', '-');
   const loftState = state ? { ...state, _previewSkyId: skyId } : { _previewSkyId: skyId };
+  const wingInk = '#3B2820';
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const showInteractiveOverlays = state?.ui?.activeDrawer !== 'decor';
-  const bedDepthY = tiers.loft_bed === 0 ? 350 : 394;
-  const depthItems = [
-    {
-      depthY: bedDepthY,
-      markup: wrapSpot(
-        'loft_bed',
-        renderLoftSpotArt('loft_bed', tiers.loft_bed, mode, uid, loftState),
-        `data-depth-y="${bedDepthY}"`
-      ),
-    },
-    ...actors,
-  ];
 
   // Extended sloped attic plank seam lines across outer eaves (slope ~0.90)
   const plankSeams = [];
@@ -2812,66 +3212,265 @@ export function renderLoftDioramaBody({
     plankSeams.push(`<line x1="${WORLD_BLEED.x + WORLD_BLEED.w}" y1="${f1(oy + 396)}" x2="200" y2="${f1(oy - 180)}"/>`);
   }
 
+  // GPU-composited Loft living atmosphere layer (pulsing starlight sparkles + cozy drifting golden motes)
+  const loftStars = [
+    [154, 108, 1.0, 'ghibli-star-1'],
+    [232, 92, 0.85, 'ghibli-star-2'],
+    [186, 174, 0.9, 'ghibli-star-1'],
+    [258, 158, 0.78, 'ghibli-star-2'],
+    [-68, 96, 0.92, 'ghibli-star-1'],
+    [474, 88, 0.95, 'ghibli-star-2'],
+    [324, 134, 0.82, 'ghibli-star-1'],
+  ];
+  const loftAmberMotes = [
+    [118, 224, 2.0, 'ghibli-mote-1'],
+    [206, 248, 2.2, 'ghibli-mote-2'],
+    [276, 276, 1.9, 'ghibli-mote-3'],
+    [152, 312, 2.1, 'ghibli-mote-1'],
+    [336, 294, 1.8, 'ghibli-mote-2'],
+    [452, 206, 2.0, 'ghibli-mote-3'],
+  ];
+
   return `
-    <!-- 1. Full-bleed twilight sky wash & attic timber roof eaves planking -->
+    <!-- 1. Crisp Magical Pastel Twilight Attic Shell (ZERO raster smudges!) -->
     <defs>
       <clipPath id="${gableClipId}">
         <polygon points="-136,240 200,-58 536,240"/>
       </clipPath>
+      <linearGradient id="${uid}-loft-eaves" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#524682"/>
+        <stop offset="100%" stop-color="#6B5C9E"/>
+      </linearGradient>
+      <linearGradient id="${uid}-loft-rafter" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#F2B876"/>
+        <stop offset="52%" stop-color="#E09A58"/>
+        <stop offset="100%" stop-color="#C67D3E"/>
+      </linearGradient>
+      <linearGradient id="${uid}-loft-moonbeam" x1="0.45" y1="0" x2="0.25" y2="1">
+        <stop offset="0%" stop-color="#EEF3FF" stop-opacity="${mode === 'dusk' ? '0.28' : '0.22'}"/>
+        <stop offset="55%" stop-color="#DCE6FF" stop-opacity="${mode === 'dusk' ? '0.16' : '0.12'}"/>
+        <stop offset="100%" stop-color="#DCE6FF" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="${uid}-loft-moonpool" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#EEF3FF" stop-opacity="0.46"/>
+        <stop offset="60%" stop-color="#DCE6FF" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="#DCE6FF" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="${uid}-loft-trunk-dark" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#D48B58"/>
+        <stop offset="52%" stop-color="#B66E3E"/>
+        <stop offset="100%" stop-color="#8A4E2A"/>
+      </linearGradient>
+      <linearGradient id="${uid}-loft-trunk-warm" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#F7C286"/>
+        <stop offset="55%" stop-color="#E09A58"/>
+        <stop offset="100%" stop-color="#BE783C"/>
+      </linearGradient>
+      <linearGradient id="${uid}-loft-dormer-wood" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#EEB472"/>
+        <stop offset="50%" stop-color="#D89252"/>
+        <stop offset="100%" stop-color="#B5713B"/>
+      </linearGradient>
+      <linearGradient id="${uid}-loft-recess" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#6A4A64"/>
+        <stop offset="100%" stop-color="#876382"/>
+      </linearGradient>
+      <linearGradient id="${uid}-loft-quilt" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFB0C4"/>
+        <stop offset="55%" stop-color="#FF88A4"/>
+        <stop offset="100%" stop-color="#E06282"/>
+      </linearGradient>
+      <linearGradient id="${uid}-loft-ao" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3B2820" stop-opacity="0.1"/>
+        <stop offset="100%" stop-color="#3B2820" stop-opacity="0"/>
+      </linearGradient>
     </defs>
-    <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="540" fill="#7C553D"/>
-    <image href="./assets/skies/${skyFile}.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="320" preserveAspectRatio="xMidYMid slice" opacity="0.24" style="pointer-events:none"/>
-    <!-- Sloped attic roof plank seams extending seamlessly across wide screens -->
-    <g stroke="#5F3F2C" stroke-width="2" opacity="0.62">
+
+    <!-- Clean pastel twilight-indigo outer sloped roof eaves -->
+    <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="540" fill="url(#${uid}-loft-eaves)"/>
+    <!-- Crisp sloped attic roof plank seams extending seamlessly across wide screens -->
+    <g stroke="#3F346B" stroke-width="1.8" opacity="0.52">
       ${plankSeams.join('')}
     </g>
 
-    <!-- 2. Pitched gable upper wall styled by active wallpaper (extends cleanly to rafters) -->
+    <!-- 2. Crisp full-opacity pastel lavender-twilight gable wall & luminous honey-birch attic floorboards -->
     <g clip-path="url(#${gableClipId})">
       ${renderWallSurface(wallId, { x: WORLD_BLEED.x, y: WORLD_BLEED.topY, w: WORLD_BLEED.w, h: 540 })}
     </g>
-
-    <!-- 3. Exposed A-frame honey-timber rafters extended along exact slopes (-0.881 / +0.881) -->
-    <polygon points="-136,238 200,-58 200,-40 -114,238" fill="#C98F59" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-    <polygon points="536,238 200,-58 200,-40 514,238" fill="#C98F59" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-    <rect x="112" y="0" width="176" height="16" fill="#B87E4B" stroke="${INK}" stroke-width="2.4"/>
-    <!-- Subtle ridge fairy string for tall viewports -->
-    <path d="M126 16 Q200 32 274 16" fill="none" stroke="${INK}" stroke-width="1.3" opacity="0.55" style="pointer-events:none"/>
-    <circle cx="160" cy="22" r="2.6" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
-    <circle cx="200" cy="26" r="2.8" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
-    <circle cx="240" cy="22" r="2.6" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
-    <!-- Full-bleed baseboard trim -->
-    <rect x="${WORLD_BLEED.x}" y="229" width="${WORLD_BLEED.w}" height="10" fill="#CE9764" stroke="${INK}" stroke-width="2.2"/>
-
-    <!-- 4. Full-bleed attic floorboards styled by active flooring (1:1 tile density) -->
     ${renderOverscanFloorSurface(floorId)}
-    <rect x="${WORLD_BLEED.x}" y="238" width="${WORLD_BLEED.w}" height="24" fill="${INK}" fill-opacity="0.1" style="pointer-events:none"/>
 
-    <!-- 4b. Painterly attic backdrop wash (upgraded when loft-backdrop.webp loads) -->
-    <image href="./assets/rooms/loft-backdrop.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.24" style="pointer-events:none"/>
+    <!-- Crisp pale-periwinkle skylight moonlight pool cast across center floorboards & soft diagonal moonbeam -->
+    <ellipse cx="196" cy="316" rx="134" ry="62" fill="url(#${uid}-loft-moonpool)" style="pointer-events:none"/>
+    <polygon points="154,56 254,56 272,390 88,390" fill="url(#${uid}-loft-moonbeam)" style="pointer-events:none"/>
 
-    <!-- 4c. Wide-screen attic side-wings (vintage trunks, star lanterns, stacked books) -->
-    <g class="loft-side-wings" pointer-events="none" opacity="0.94">
-      <ellipse cx="-80" cy="276" rx="44" ry="8" fill="${SHADOW}"/>
-      <rect x="-118" y="236" width="76" height="38" rx="6" fill="#9E6A46" stroke="${INK}" stroke-width="2"/>
-      <rect x="-108" y="210" width="56" height="28" rx="5" fill="#C98D57" stroke="${INK}" stroke-width="1.9"/>
-      <line x1="-102" y1="236" x2="-102" y2="274" stroke="#E5B25D" stroke-width="3"/>
-      <line x1="-58" y1="236" x2="-58" y2="274" stroke="#E5B25D" stroke-width="3"/>
-      <!-- Hanging amber paper star lanterns -->
-      <line x1="-68" y1="-20" x2="-68" y2="92" stroke="${INK}" stroke-width="1.3" opacity="0.6"/>
-      <circle cx="-68" cy="100" r="20" fill="#FFE494" fill-opacity="0.22"/>
-      <path d="M-68 86 L-63 96 L-52 98 L-60 105 L-58 116 L-68 110 L-78 116 L-76 105 L-84 98 L-73 96 Z" fill="#FFE8A3" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-      <line x1="472" y1="-20" x2="472" y2="86" stroke="${INK}" stroke-width="1.3" opacity="0.6"/>
-      <circle cx="472" cy="96" r="22" fill="#FFE494" fill-opacity="0.22"/>
-      <path d="M472 80 L477 92 L490 94 L481 102 L483 114 L472 108 L461 114 L463 102 L454 94 L467 92 Z" fill="#F8D2D8" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-      <!-- Right wing dormer bookshelf -->
-      <rect x="448" y="156" width="84" height="106" rx="5" fill="#8C593D" stroke="${INK}" stroke-width="2"/>
-      <rect x="456" y="164" width="68" height="24" rx="2" fill="#5D3A28"/>
-      <rect x="456" y="196" width="68" height="24" rx="2" fill="#5D3A28"/>
-      <rect x="462" y="168" width="9" height="20" rx="1.5" fill="#F29EA8"/>
-      <rect x="473" y="170" width="8" height="18" rx="1.5" fill="#FFE285"/>
-      <rect x="483" y="166" width="9" height="22" rx="1.5" fill="#A5CC8F"/>
-      <rect x="498" y="200" width="10" height="20" rx="1.5" fill="#9BB9D6"/>
+    <!-- 3. Warm sunlit caramel-honey A-frame rafters (#E09A58) with crisp amber rim highlights -->
+    <polygon points="-136,238 200,-58 200,-40 -114,238" fill="url(#${uid}-loft-rafter)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+    <line x1="-122" y1="234" x2="198" y2="-48" stroke="#FFE4AD" stroke-width="2.2" stroke-linecap="round" opacity="0.72" style="pointer-events:none"/>
+    <polygon points="536,238 200,-58 200,-40 514,238" fill="url(#${uid}-loft-rafter)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+    <line x1="522" y1="234" x2="202" y2="-48" stroke="#FFE4AD" stroke-width="2.2" stroke-linecap="round" opacity="0.72" style="pointer-events:none"/>
+    <rect x="112" y="0" width="176" height="16" fill="#E09A58" stroke="${INK}" stroke-width="2.3"/>
+    <line x1="116" y1="3.5" x2="284" y2="3.5" stroke="#FFE4AD" stroke-width="1.8" opacity="0.68"/>
+    <!-- Subtle ridge fairy string & glowing mini amber origami bulbs on center beam -->
+    <path d="M126 16 Q200 32 274 16" fill="none" stroke="${INK}" stroke-width="1.3" opacity="0.6" style="pointer-events:none"/>
+    <circle cx="160" cy="22" r="3" fill="#FFE46E" stroke="${INK}" stroke-width="1.1"/>
+    <circle cx="200" cy="26" r="3.2" fill="#FFE46E" stroke="${INK}" stroke-width="1.1"/>
+    <circle cx="240" cy="22" r="3" fill="#FFE46E" stroke="${INK}" stroke-width="1.1"/>
+    <!-- Full-bleed honey-caramel baseboard trim & crisp floor contact shadow -->
+    <rect x="${WORLD_BLEED.x}" y="229" width="${WORLD_BLEED.w}" height="10" fill="#E09A58" stroke="${INK}" stroke-width="2"/>
+    <line x1="${WORLD_BLEED.x}" y1="231.5" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="231.5" stroke="#FFE4AD" stroke-width="1.4" opacity="0.58"/>
+    <rect x="${WORLD_BLEED.x}" y="238" width="${WORLD_BLEED.w}" height="20" fill="url(#${uid}-loft-ao)" style="pointer-events:none"/>
+
+    <!-- 4. Studio Ghibli Illustrated Attic Side Wings (Steamer Trunks, Knitted Quilt, Origami Star Lanterns, Dormer Reading Alcove) -->
+    <g class="loft-side-wings" pointer-events="none">
+      <!-- LEFT WING: Hanging Glowing Golden-Butter Origami Star Lantern (#FFE46E) -->
+      <line x1="-70" y1="-20" x2="-70" y2="84" stroke="${wingInk}" stroke-width="1.4" opacity="0.72"/>
+      <circle cx="-70" cy="99" r="34" fill="url(#${uid}-lamp-halo)" opacity="0.86"/>
+      <path d="M-70 81 L-64 94 L-50 96 L-60 105 L-58 119 L-70 112 L-82 119 L-80 105 L-90 96 L-76 94 Z"
+            fill="#FFE46E" stroke="${wingInk}" stroke-width="1.7" stroke-linejoin="round"/>
+      <!-- Faceted origami fold ridges -->
+      <path d="M-70 81 L-70 102 M-50 96 L-70 102 M-58 119 L-70 102 M-82 119 L-70 102 M-90 96 L-70 102"
+            stroke="#E5A22E" stroke-width="1.15" opacity="0.82"/>
+      <circle cx="-70" cy="102" r="3.4" fill="#FFFDF0"/>
+
+      <!-- LEFT WING: Vintage Buckled Leather Steamer Trunks & Folded Knitted Berry-Rose Quilt -->
+      <g class="ghibli-steamer-trunks">
+        <ellipse cx="-80" cy="279" rx="58" ry="9.5" fill="${SHADOW}"/>
+        <!-- Lower large chestnut leather steamer trunk -->
+        <rect x="-132" y="232" width="104" height="44" rx="7" fill="url(#${uid}-loft-trunk-dark)" stroke="${wingInk}" stroke-width="2.1"/>
+        <line x1="-130" y1="246" x2="-30" y2="246" stroke="${wingInk}" stroke-width="1.6"/>
+        <!-- Brass corner protectors with rivets -->
+        <path d="M-132 242 L-132 232 L-121 232 M-28 242 L-28 232 L-39 232 M-132 266 L-132 276 L-121 276 M-28 266 L-28 276 L-39 276"
+              fill="none" stroke="#E8BA5D" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Stitched leather cinch straps & gleaming brass buckles -->
+        <rect x="-112" y="232" width="8" height="44" fill="#B87A46" stroke="${wingInk}" stroke-width="1.3"/>
+        <rect x="-56" y="232" width="8" height="44" fill="#B87A46" stroke="${wingInk}" stroke-width="1.3"/>
+        <rect x="-113.5" y="248" width="11" height="8" rx="1.6" fill="#F2C864" stroke="${wingInk}" stroke-width="1.2"/>
+        <rect x="-57.5" y="248" width="11" height="8" rx="1.6" fill="#F2C864" stroke="${wingInk}" stroke-width="1.2"/>
+        <!-- Center brass latch & vintage travel stickers -->
+        <rect x="-85" y="242" width="10" height="9" rx="2" fill="#F2C864" stroke="${wingInk}" stroke-width="1.3"/>
+        <g transform="translate(-96, 260) rotate(-10)">
+          <rect x="-7" y="-5" width="14" height="10" rx="1.5" fill="#FFF4DE" stroke="${wingInk}" stroke-width="0.9"/>
+          <path d="M-5 3 L0 -2 L5 3 Z" fill="#7CA865"/>
+        </g>
+        <g transform="translate(-68, 262) rotate(12)">
+          <circle cx="0" cy="0" r="5" fill="#F5B2BE" stroke="${wingInk}" stroke-width="0.9"/>
+          <circle cx="0" cy="0" r="2.2" fill="#FFE79B"/>
+        </g>
+
+        <!-- Upper honey-cognac steamer case -->
+        <g transform="translate(-82, 217) rotate(-2)">
+          <rect x="-38" y="-15" width="76" height="30" rx="6" fill="url(#${uid}-loft-trunk-warm)" stroke="${wingInk}" stroke-width="2"/>
+          <line x1="-36" y1="-4" x2="36" y2="-4" stroke="${wingInk}" stroke-width="1.5"/>
+          <rect x="-24" y="-15" width="6.5" height="30" fill="#7D4C2D" stroke="${wingInk}" stroke-width="1.2"/>
+          <rect x="17.5" y="-15" width="6.5" height="30" fill="#7D4C2D" stroke="${wingInk}" stroke-width="1.2"/>
+          <rect x="-25.5" y="-4" width="9.5" height="7" rx="1.5" fill="#F2C864" stroke="${wingInk}" stroke-width="1.1"/>
+          <rect x="16" y="-4" width="9.5" height="7" rx="1.5" fill="#F2C864" stroke="${wingInk}" stroke-width="1.1"/>
+          <path d="M-9 -15 C-9 -21 9 -21 9 -15" fill="none" stroke="${wingInk}" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+
+        <!-- Folded knitted berry-rose quilt blanket draped cozily over the top trunk -->
+        <g transform="translate(-76, 198)">
+          <path d="M-30 6 C-32 -2 -20 -6 0 -5 C20 -6 30 -1 30 6 C28 13 14 14 0 13 C-16 14 -28 13 -30 6 Z"
+                fill="url(#${uid}-loft-quilt)" stroke="${wingInk}" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M-24 2 C-12 6 12 6 24 2 M-22 8 C-10 11 10 11 22 8" fill="none" stroke="#FCD4DC" stroke-width="1.3" stroke-dasharray="3.5 2.5" stroke-linecap="round" opacity="0.82"/>
+          <!-- Draped knitted corner & fringe tassels -->
+          <path d="M18 5 C26 7 32 16 28 28 C23 30 16 29 14 24 C17 17 16 11 18 5 Z"
+                fill="#DA7486" stroke="${wingInk}" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M16 27 L15 32 M21 29 L21 34 M26 28 L27 33" stroke="#FFF4E2" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+      </g>
+
+      <!-- RIGHT WING: Hanging Glowing Golden-Butter Origami Star Lantern (#FFE46E) -->
+      <line x1="472" y1="-20" x2="472" y2="76" stroke="${wingInk}" stroke-width="1.4" opacity="0.72"/>
+      <circle cx="472" cy="92" r="34" fill="url(#${uid}-lamp-halo)" opacity="0.88"/>
+      <path d="M472 72 L478 86 L493 88 L482 98 L485 113 L472 105 L459 113 L462 98 L451 88 L466 86 Z"
+            fill="#FFE46E" stroke="${wingInk}" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M472 72 L472 95 M493 88 L472 95 M485 113 L472 95 M459 113 L472 95 M451 88 L472 95"
+            stroke="#E5A22E" stroke-width="1.15" opacity="0.8"/>
+      <circle cx="472" cy="95" r="3.4" fill="#FFFDF0"/>
+
+      <!-- RIGHT WING: Ghibli Dormer Reading Alcove (Sloped Timber Bookshelf, Telescope, Snow Globe, Journals, Mugs) -->
+      <g class="ghibli-dormer-alcove">
+        <ellipse cx="484" cy="272" rx="60" ry="9" fill="${SHADOW}"/>
+        <!-- Carved sloped-top dormer timber bookcase echoing attic roof pitch -->
+        <path d="M428 268 L428 144 L452 132 L540 162 L540 268 Z"
+              fill="url(#${uid}-loft-dormer-wood)" stroke="${wingInk}" stroke-width="2.2" stroke-linejoin="round"/>
+        <!-- Sloped wooden crown cornice -->
+        <path d="M424 146 L451 129 L544 161 L541 167 L452 136 L427 151 Z"
+              fill="#DFAA74" stroke="${wingInk}" stroke-width="1.8" stroke-linejoin="round"/>
+
+        <!-- Tiny Brass Tripod Telescope perched on left dormer roof ledge -->
+        <g transform="translate(454, 130)">
+          <line x1="0" y1="-10" x2="-9" y2="5" stroke="${wingInk}" stroke-width="1.9" stroke-linecap="round"/>
+          <line x1="0" y1="-10" x2="0" y2="6" stroke="${wingInk}" stroke-width="1.7" stroke-linecap="round"/>
+          <line x1="0" y1="-10" x2="9" y2="5" stroke="${wingInk}" stroke-width="1.9" stroke-linecap="round"/>
+          <g transform="translate(0, -14) rotate(-26)">
+            <rect x="-15" y="-3.5" width="30" height="7" rx="2.8" fill="#E8B85C" stroke="${wingInk}" stroke-width="1.6"/>
+            <rect x="11" y="-4.5" width="6.5" height="9" rx="1.8" fill="#F8D882" stroke="${wingInk}" stroke-width="1.5"/>
+            <line x1="-10" y1="-1.5" x2="8" y2="-1.5" stroke="${CREAM_HI}" stroke-width="1.3" stroke-linecap="round" opacity="0.72"/>
+          </g>
+        </g>
+
+        <!-- Glowing Glass Snow Globe perched beside telescope -->
+        <g transform="translate(500, 146)">
+          <circle cx="0" cy="-12" r="16" fill="#FFE696" fill-opacity="0.28"/>
+          <circle cx="0" cy="-12" r="11" fill="#DDEFFB" fill-opacity="0.88" stroke="${wingInk}" stroke-width="1.6"/>
+          <!-- Tiny golden snow-dusted cottage inside snow globe -->
+          <path d="M-6 -6 L-6 -11 L0 -15 L6 -11 L6 -6 Z" fill="#FFF3D4" stroke="${wingInk}" stroke-width="1"/>
+          <path d="M-7 -11 L0 -16 L7 -11 Z" fill="#D9695B" stroke="${wingInk}" stroke-width="0.9"/>
+          <circle cx="-4" cy="-16" r="1.1" fill="${CREAM_HI}"/>
+          <circle cx="4" cy="-17" r="1.2" fill="#FFE696"/>
+          <circle cx="0" cy="-19" r="1" fill="${CREAM_HI}"/>
+          <path d="M-6 -16 A7 7 0 0 1 -1 -20" fill="none" stroke="${CREAM_HI}" stroke-width="1.4" stroke-linecap="round" opacity="0.85"/>
+          <path d="M-9 -2 L9 -2 L7 -6 L-7 -6 Z" fill="#7D4C2F" stroke="${wingInk}" stroke-width="1.5" stroke-linejoin="round"/>
+        </g>
+
+        <!-- Upper Recessed Shelf: Cheerful Coral, Butter, Sky & Mint Books with Brass Clasps -->
+        <rect x="436" y="164" width="96" height="36" rx="3.5" fill="url(#${uid}-loft-recess)" stroke="${wingInk}" stroke-width="1.7"/>
+        <rect x="441" y="169" width="11" height="29" rx="1.8" fill="#6FD68A" stroke="${wingInk}" stroke-width="1.4"/>
+        <line x1="442" y1="176" x2="451" y2="176" stroke="#FFF29C" stroke-width="1.6"/>
+        <line x1="442" y1="191" x2="451" y2="191" stroke="#FFF29C" stroke-width="1.6"/>
+        <rect x="452" y="167" width="12" height="31" rx="1.8" fill="#FF7F9A" stroke="${wingInk}" stroke-width="1.4"/>
+        <rect x="456" y="179" width="4" height="6" rx="1" fill="#FFE46E" stroke="${wingInk}" stroke-width="0.8"/>
+        <rect x="464" y="172" width="10" height="26" rx="1.8" fill="#6CC0FA" stroke="${wingInk}" stroke-width="1.4"/>
+        <line x1="465" y1="179" x2="473" y2="179" stroke="#FFF29C" stroke-width="1.4"/>
+        <!-- Leaning butter-gold journal -->
+        <g transform="translate(485, 184) rotate(16)">
+          <rect x="-5" y="-14" width="10" height="28" rx="1.8" fill="#FFE06B" stroke="${wingInk}" stroke-width="1.4"/>
+          <line x1="-4" y1="-6" x2="4" y2="-6" stroke="#FFFDF6" stroke-width="1.3"/>
+          <line x1="-4" y1="6" x2="4" y2="6" stroke="#FFFDF6" stroke-width="1.3"/>
+        </g>
+        <!-- Wax-sealed keepsake letter & tiny brass candle -->
+        <g transform="translate(514, 187) rotate(-8)">
+          <rect x="-11" y="-8" width="22" height="15" rx="2" fill="#FFF7E6" stroke="${wingInk}" stroke-width="1.3"/>
+          <path d="M-10 -7 L0 1 L10 -7" fill="none" stroke="${wingInk}" stroke-width="1"/>
+          <circle cx="0" cy="1" r="2.6" fill="#D95D6D" stroke="${wingInk}" stroke-width="0.9"/>
+        </g>
+
+        <!-- Middle Recessed Shelf: Stacked Ceramic Mugs & Antique Sketchbooks -->
+        <rect x="436" y="206" width="96" height="32" rx="3.5" fill="url(#${uid}-loft-recess)" stroke="${wingInk}" stroke-width="1.7"/>
+        <!-- Stacked handmade stoneware mugs -->
+        <g transform="translate(454, 229)">
+          <rect x="-9" y="-6" width="17" height="13" rx="3.5" fill="#FFF6E6" stroke="${wingInk}" stroke-width="1.5"/>
+          <path d="M8 -3 C13 -3 13 4 8 4" fill="none" stroke="${wingInk}" stroke-width="1.6"/>
+          <circle cx="-3" cy="0" r="1.1" fill="#C98F59"/>
+          <circle cx="2" cy="2" r="1" fill="#C98F59"/>
+          <!-- Second mug tilted cozily atop first -->
+          <g transform="translate(1, -13) rotate(-6)">
+            <rect x="-8" y="-5" width="15" height="11" rx="3" fill="#A6C892" stroke="${wingInk}" stroke-width="1.5"/>
+            <path d="M7 -2 C11 -2 11 3 7 3" fill="none" stroke="${wingInk}" stroke-width="1.5"/>
+          </g>
+        </g>
+        <!-- Horizontal parchment sketchbooks & rolled star-chart scroll -->
+        <rect x="478" y="227" width="46" height="9" rx="2" fill="#E69B7B" stroke="${wingInk}" stroke-width="1.4"/>
+        <rect x="482" y="218" width="40" height="9" rx="2" fill="#FFF3DC" stroke="${wingInk}" stroke-width="1.4"/>
+        <rect x="488" y="211" width="32" height="7" rx="3.5" fill="#F5E4C3" stroke="${wingInk}" stroke-width="1.3"/>
+        <line x1="504" y1="211" x2="504" y2="218" stroke="#D96A7A" stroke-width="2.2"/>
+
+        <!-- Lower Recessed Cubby with Woven Wicker Storage Basket -->
+        <rect x="436" y="244" width="96" height="18" rx="3" fill="#B87E4E" stroke="${wingInk}" stroke-width="1.6"/>
+        <path d="M442 250 L526 250 M442 256 L526 256 M464 245 L464 261 M484 245 L484 261 M504 245 L504 261" stroke="${wingInk}" stroke-width="1" opacity="0.45"/>
+      </g>
     </g>
 
     <!-- 5. Back & mid-plane loft spots + skylight-sill gift parcel + compact Question Jar -->
@@ -2881,7 +3480,7 @@ export function renderLoftDioramaBody({
     ${renderQuestionJarProp(state, 102, 100, { shelf: true, scale: 0.84 })}
     ${embedCounterGiftParcel(state?.counterGift, 174, 114, 0.38)}
 
-    <!-- 5a. Interactive Loft props & Sit Together seat zones (active outside Decor mode) -->
+    <!-- 5a. Interactive Loft back-plane props & skylight seat zones (active outside Decor mode) -->
     ${showInteractiveOverlays ? `
       <g class="room-interactive-zones">
         <rect x="142" y="38" width="124" height="96" rx="12" fill="transparent" data-action="room-prop" data-prop-id="loft_skylight" role="button" tabindex="0" aria-label="Wish on a Shooting Star" style="cursor:pointer"/>
@@ -2891,16 +3490,47 @@ export function renderLoftDioramaBody({
       </g>
     ` : ''}
 
-    <!-- 5b. Chalk anchors below #room-depth-stage so avatars always win clicks -->
-    ${chalkAnchorsMarkup}
     ${petStageShell}
 
-    <!-- 6. Unified dynamic Y-depth stage (loft bed, avatars, pets) -->
-    ${buildSortedDepthStage(depthItems)}
-    ${showInteractiveOverlays ? `
-      <rect x="156" y="330" width="176" height="62" rx="16" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_bed" role="button" tabindex="0" aria-label="Sit on Loft Bed" style="cursor:pointer"/>
-    ` : ''}
+    <!-- 6. All foreground furniture cleanly layered BEFORE #room-depth-stage -->
+    <g id="room-furniture-stage" class="room-furniture-stage">
+      ${wrapSpot('loft_bed', renderLoftSpotArt('loft_bed', tiers.loft_bed, mode, uid, loftState))}
+      ${showInteractiveOverlays ? `
+        <rect x="156" y="330" width="176" height="62" rx="16" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_bed" role="button" tabindex="0" aria-label="Sit on Loft Bed" style="cursor:pointer"/>
+      ` : ''}
+    </g>
+
+    <!-- 6a. Chalk anchors (Decor mode only, above furniture and below avatars) -->
+    ${chalkAnchorsMarkup}
+
+    <!-- 7. Strict Actors-On-Top dynamic Y-depth stage (ONLY living actors: you, her, pets) -->
+    ${buildSortedDepthStage(actors)}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
+
+    <!-- 8. GPU-composited Studio Ghibli Loft living atmosphere layer -->
+    <g class="room-atmosphere-fx loft-atmosphere-fx" pointer-events="none">
+      ${loftStars
+        .map(
+          ([sx, sy, sc, cls]) => `
+          <g transform="translate(${sx}, ${sy}) scale(${sc})">
+            <g class="${cls}">
+              <path d="M0 -6 C0.9 -2 2 -0.9 6 0 C2 0.9 0.9 2 0 6 C-0.9 2 -2 0.9 -6 0 C-2 -0.9 -0.9 -2 0 -6 Z" fill="#FFF8D2"/>
+            </g>
+          </g>`
+        )
+        .join('')}
+      ${loftAmberMotes
+        .map(
+          ([mx, my, r, cls]) => `
+          <g transform="translate(${mx}, ${my})">
+            <g class="${cls}">
+              <circle cx="0" cy="0" r="${(r * 2.5).toFixed(1)}" fill="#FFE084" fill-opacity="0.24"/>
+              <circle cx="0" cy="0" r="${r}" fill="#FFF1B8"/>
+            </g>
+          </g>`
+        )
+        .join('')}
+    </g>
   `;
 }
 

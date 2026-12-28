@@ -237,28 +237,27 @@ export function ensureCoupleQolStyles() {
     style.textContent = `
       :where(.qol-paper) {
         position: relative;
-        background: linear-gradient(180deg, #FFFDF8 0%, #FDF4E6 100%);
-        border: 1px solid rgba(74, 53, 42, 0.08);
-        border-radius: 22px;
-        padding: 14px;
-        box-shadow:
-          0 6px 18px rgba(74, 53, 42, 0.08),
-          0 1px 3px rgba(74, 53, 42, 0.06);
+        background: var(--cream-hi, #FFF9EE);
+        border: 2.5px solid var(--ink, #3B2820);
+        border-radius: 20px;
+        padding: 13px;
+        box-shadow: var(--shadow-comic-lg, 4px 5px 0 #3B2820);
         display: flex;
         flex-direction: column;
         gap: 10px;
+        contain: layout style;
       }
       :where(.qol-paper--rose) {
-        background: linear-gradient(180deg, #FFF9FA 0%, #FDECEF 100%);
+        background: var(--rose-soft, #FDE8ED);
       }
       :where(.qol-paper--butter) {
-        background: linear-gradient(180deg, #FFFDF4 0%, #FEF3D1 100%);
+        background: var(--butter-soft, #FEF5D8);
       }
       :where(.qol-paper--matcha) {
-        background: linear-gradient(180deg, #F8FCF4 0%, #EAF4E2 100%);
+        background: var(--matcha-soft, #EAF4E2);
       }
       :where(.qol-paper--sky) {
-        background: linear-gradient(180deg, #F7FAFE 0%, #E7F0FB 100%);
+        background: var(--lavender-soft, #F2ECFA);
       }
       :where(.qol-head) {
         display: flex;
@@ -266,6 +265,12 @@ export function ensureCoupleQolStyles() {
         justify-content: space-between;
         gap: 8px;
         flex-wrap: wrap;
+        padding: 7px 10px;
+        border-radius: 13px;
+        border: 2px solid var(--ink, #3B2820);
+        background-color: var(--butter-soft, #FEF5D8);
+        background-image: var(--halftone-dots, radial-gradient(rgba(59, 40, 32, 0.08) 1.2px, transparent 1.2px));
+        background-size: 8px 8px;
       }
       :where(.qol-title-row) {
         display: inline-flex;
@@ -277,14 +282,14 @@ export function ensureCoupleQolStyles() {
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 14.5px;
         font-weight: 700;
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
         line-height: 1.2;
       }
       :where(.qol-sub) {
         margin: 0;
         font-size: 12px;
-        font-weight: 600;
-        color: var(--ink-soft, #7A5C4B);
+        font-weight: 700;
+        color: var(--ink-soft, #644638);
         line-height: 1.35;
       }
       :where(.qol-ticket) {
@@ -293,55 +298,58 @@ export function ensureCoupleQolStyles() {
         gap: 4px;
         padding: 4px 10px;
         border-radius: 999px;
-        background: rgba(255, 253, 248, 0.9);
-        color: var(--ink, #4A352A);
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        color: var(--ink, #3B2820);
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 11px;
         font-weight: 700;
-        box-shadow: 0 2px 6px rgba(74, 53, 42, 0.08);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
         white-space: nowrap;
       }
       :where(.qol-ticket--rose) {
-        background: #FADAE2;
-        color: #8F3F52;
+        background: var(--rose, #F7B7C4);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-ticket--matcha) {
-        background: #DDF0CF;
-        color: #466936;
+        background: var(--matcha, #A8CC92);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-ticket--butter) {
-        background: #FDE9B2;
-        color: #7E5918;
+        background: var(--butter, #F6CE65);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-ticket--sky) {
-        background: #DCE8F8;
-        color: #3D5A87;
+        background: var(--lavender, #C3B0DF);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-prompt) {
-        padding: 12px 14px;
-        border-radius: 18px;
-        background: rgba(255, 253, 248, 0.85);
+        padding: 11px 13px;
+        border-radius: 15px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 15px;
         font-weight: 700;
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
         line-height: 1.32;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(74, 53, 42, 0.05);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
       }
       :where(.qol-input) {
         width: 100%;
-        min-height: 42px;
-        padding: 9px 13px;
-        border-radius: 15px;
-        border: 1px solid rgba(74, 53, 42, 0.14);
-        background: #FFFDF9;
-        color: var(--ink, #4A352A);
+        min-width: 0;
+        min-height: 40px;
+        padding: 8px 12px;
+        border-radius: 13px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        color: var(--ink, #3B2820);
         font-size: 16px;
-        font-weight: 600;
-        box-shadow: inset 0 1px 3px rgba(74, 53, 42, 0.06);
+        font-weight: 700;
+        box-shadow: inset 0 2px 0 rgba(59, 40, 32, 0.08);
       }
       :where(.qol-input:focus) {
-        outline: 2px solid #E47A56;
+        outline: 2.5px solid var(--terracotta, #E88765);
         outline-offset: 1px;
       }
       :where(.qol-pebble-btn) {
@@ -349,46 +357,46 @@ export function ensureCoupleQolStyles() {
         align-items: center;
         justify-content: center;
         gap: 6px;
-        min-height: 38px;
-        padding: 8px 14px;
-        border: none;
+        min-height: 36px;
+        padding: 7px 13px;
+        border: 2px solid var(--ink, #3B2820);
         border-radius: 999px;
-        background: #F5E7D0;
-        color: var(--ink, #4A352A);
+        background: var(--cream, #FBF0DC);
+        color: var(--ink, #3B2820);
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 12.5px;
         font-weight: 700;
-        box-shadow: 0 3px 0 rgba(74, 53, 42, 0.14), 0 4px 12px rgba(74, 53, 42, 0.08);
-        transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
+        transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.14s ease;
         cursor: pointer;
       }
       :where(.qol-pebble-btn:active) {
-        transform: translateY(2px);
-        box-shadow: 0 1px 0 rgba(74, 53, 42, 0.14);
+        transform: translate3d(1.5px, 2px, 0);
+        box-shadow: 0.5px 1px 0 var(--ink, #3B2820);
       }
       :where(.qol-pebble-btn--primary) {
-        background: linear-gradient(180deg, #F09474 0%, #E47A56 100%);
-        color: #FFFDF9;
+        background: var(--terracotta, #E88765);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-pebble-btn--rose) {
-        background: linear-gradient(180deg, #F2A0B1 0%, #E58195 100%);
-        color: #FFFDF9;
+        background: var(--rose, #F7B7C4);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-pebble-btn--matcha) {
-        background: linear-gradient(180deg, #A3CA89 0%, #8CB872 100%);
-        color: #FFFDF9;
+        background: var(--matcha, #A8CC92);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-pebble-btn--butter) {
-        background: linear-gradient(180deg, #F9DA89 0%, #F2C96B 100%);
-        color: #4A352A;
+        background: var(--butter, #F6CE65);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-pebble-btn--ghost) {
-        background: rgba(255, 253, 248, 0.78);
-        box-shadow: 0 2px 6px rgba(74, 53, 42, 0.07);
+        background: var(--cream-hi, #FFF9EE);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-pebble-btn--danger) {
-        background: #FDE7EC;
-        color: #A13A4B;
+        background: var(--rose-soft, #FDE8ED);
+        color: #8F2F45;
       }
       :where(.qol-reveal-grid) {
         display: grid;
@@ -402,46 +410,46 @@ export function ensureCoupleQolStyles() {
       }
       :where(.qol-answer-slip) {
         padding: 10px 12px;
-        border-radius: 16px;
-        background: rgba(255, 253, 248, 0.9);
-        box-shadow: 0 3px 10px rgba(74, 53, 42, 0.06);
+        border-radius: 14px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
         display: flex;
         flex-direction: column;
         gap: 4px;
       }
       :where(.qol-answer-slip.is-locked) {
-        background: repeating-linear-gradient(
-          -18deg,
-          rgba(245, 231, 208, 0.55) 0 10px,
-          rgba(255, 253, 248, 0.7) 10px 20px
-        );
+        background-color: var(--cream, #FBF0DC);
+        background-image: var(--halftone-dots, radial-gradient(rgba(59, 40, 32, 0.08) 1.2px, transparent 1.2px));
+        background-size: 8px 8px;
       }
       :where(.qol-answer-label) {
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 11px;
         font-weight: 700;
-        color: var(--ink-soft, #7A5C4B);
+        color: var(--ink-soft, #644638);
       }
       :where(.qol-answer-text) {
         font-size: 13px;
-        font-weight: 600;
-        color: var(--ink, #4A352A);
+        font-weight: 700;
+        color: var(--ink, #3B2820);
         line-height: 1.35;
       }
       :where(.qol-history-list) {
         display: flex;
         flex-direction: column;
         gap: 6px;
-        padding-top: 6px;
-        border-top: 1px dashed rgba(74, 53, 42, 0.16);
+        padding-top: 8px;
+        border-top: 2px dashed rgba(59, 40, 32, 0.25);
       }
       :where(.qol-history-item) {
         padding: 8px 10px;
-        border-radius: 14px;
-        background: rgba(255, 253, 248, 0.66);
+        border-radius: 12px;
+        border: 1.8px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
         font-size: 11.5px;
         line-height: 1.3;
-        color: var(--ink-soft, #7A5C4B);
+        color: var(--ink-soft, #644638);
       }
       :where(.qol-mood-row) {
         display: flex;
@@ -453,21 +461,24 @@ export function ensureCoupleQolStyles() {
         align-items: center;
         gap: 5px;
         padding: 6px 11px;
-        border: none;
+        border: 2px solid var(--ink, #3B2820);
         border-radius: 999px;
-        background: rgba(255, 253, 248, 0.85);
-        color: var(--ink, #4A352A);
+        background: var(--cream-hi, #FFF9EE);
+        color: var(--ink, #3B2820);
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 12px;
         font-weight: 700;
-        box-shadow: 0 2px 6px rgba(74, 53, 42, 0.07);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
         cursor: pointer;
-        transition: transform 0.14s ease, box-shadow 0.14s ease;
+        transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.14s ease;
+      }
+      :where(.qol-mood-pill:active) {
+        transform: translate3d(1.5px, 2px, 0);
+        box-shadow: 0.5px 1px 0 var(--ink, #3B2820);
       }
       :where(.qol-mood-pill.is-active) {
-        background: #FDE9B2;
-        box-shadow: 0 0 0 2px rgba(228, 122, 86, 0.55), 0 3px 10px rgba(74, 53, 42, 0.1);
-        transform: translateY(-1px);
+        background: var(--butter, #F6CE65);
+        color: var(--ink, #3B2820);
       }
       :where(.qol-nudge-btn) {
         display: inline-flex;
@@ -475,17 +486,22 @@ export function ensureCoupleQolStyles() {
         justify-content: center;
         gap: 7px;
         width: 100%;
-        min-height: 44px;
-        padding: 10px 16px;
-        border: none;
+        min-height: 42px;
+        padding: 9px 16px;
+        border: 2px solid var(--ink, #3B2820);
         border-radius: 999px;
-        background: linear-gradient(135deg, #F5A0B2 0%, #E47A56 100%);
-        color: #FFFDF9;
+        background: var(--rose, #F7B7C4);
+        color: var(--ink, #3B2820);
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 13.5px;
         font-weight: 700;
-        box-shadow: 0 6px 18px rgba(229, 129, 149, 0.36), 0 2px 0 rgba(166, 67, 82, 0.25);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
         cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+      }
+      :where(.qol-nudge-btn:active) {
+        transform: translate3d(1.5px, 2px, 0);
+        box-shadow: 0.5px 1px 0 var(--ink, #3B2820);
       }
       :where(.qol-cal-hero) {
         display: flex;
@@ -494,28 +510,29 @@ export function ensureCoupleQolStyles() {
         flex-wrap: wrap;
       }
       :where(.qol-medallion) {
-        width: 78px;
-        height: 78px;
+        width: 76px;
+        height: 76px;
         border-radius: 50%;
-        background: radial-gradient(circle at 30% 25%, #FFFDF6 0%, #FDE4A5 70%, #F3CA73 100%);
+        border: 2.5px solid var(--ink, #3B2820);
+        background: var(--butter, #F6CE65);
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        box-shadow: 0 6px 16px rgba(196, 150, 53, 0.24), inset 0 2px 0 rgba(255, 255, 255, 0.8);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
       }
       :where(.qol-medallion__num) {
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 23px;
         font-weight: 800;
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
         line-height: 1;
       }
       :where(.qol-medallion__lbl) {
         font-size: 10px;
         font-weight: 800;
-        color: #7A5C4B;
+        color: var(--ink-soft, #644638);
         text-transform: uppercase;
         letter-spacing: 0.04em;
       }
@@ -529,10 +546,11 @@ export function ensureCoupleQolStyles() {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 9px 12px;
-        border-radius: 15px;
-        background: rgba(255, 253, 248, 0.84);
-        box-shadow: 0 2px 8px rgba(74, 53, 42, 0.05);
+        padding: 8px 11px;
+        border-radius: 14px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
       }
       :where(.qol-wheel-wrap) {
         display: flex;
@@ -542,25 +560,28 @@ export function ensureCoupleQolStyles() {
       }
       :where(.qol-wheel-stage) {
         position: relative;
-        width: 224px;
-        height: 224px;
+        width: 214px;
+        height: 214px;
+        border-radius: 50%;
+        border: 2.5px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        box-shadow: var(--shadow-comic-lg, 4px 5px 0 #3B2820);
         display: flex;
         align-items: center;
         justify-content: center;
       }
       :where(.qol-wheel-peg) {
         position: absolute;
-        top: -8px;
+        top: -10px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 3;
-        filter: drop-shadow(0 3px 4px rgba(74, 53, 42, 0.25));
       }
       :where(.qol-wheel-svg) {
-        width: 212px;
-        height: 212px;
+        width: 204px;
+        height: 204px;
         transition: transform 3.2s cubic-bezier(0.18, 0.86, 0.24, 1);
-        filter: drop-shadow(0 10px 18px rgba(74, 53, 42, 0.16));
+        will-change: transform;
       }
       :where(.qol-chip-row) {
         display: flex;
@@ -574,11 +595,12 @@ export function ensureCoupleQolStyles() {
         gap: 5px;
         padding: 4px 10px;
         border-radius: 999px;
-        background: rgba(255, 253, 248, 0.86);
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
         font-size: 11.5px;
         font-weight: 700;
-        color: var(--ink, #4A352A);
-        box-shadow: 0 2px 5px rgba(74, 53, 42, 0.06);
+        color: var(--ink, #3B2820);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
       }
       :where(.qol-slice-chip button) {
         border: none;
@@ -587,16 +609,20 @@ export function ensureCoupleQolStyles() {
         display: inline-flex;
         align-items: center;
         cursor: pointer;
-        color: #8F5A4B;
+        color: var(--ink-soft, #644638);
       }
       :where(.qol-arcade-strip) {
         display: flex;
         flex-direction: column;
         gap: 9px;
-        padding: 12px;
-        border-radius: 20px;
-        background: linear-gradient(180deg, #FFFDF7 0%, #FBF0DC 100%);
-        box-shadow: 0 5px 16px rgba(74, 53, 42, 0.07);
+        padding: 11px;
+        border-radius: 18px;
+        border: 2.5px solid var(--ink, #3B2820);
+        background-color: var(--butter-soft, #FEF5D8);
+        background-image: var(--halftone-dots, radial-gradient(rgba(59, 40, 32, 0.08) 1.2px, transparent 1.2px));
+        background-size: 8px 8px;
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
+        contain: layout style;
       }
       :where(.qol-quest-grid) {
         display: grid;
@@ -609,38 +635,43 @@ export function ensureCoupleQolStyles() {
         }
       }
       :where(.qol-quest-pill) {
-        padding: 8px 10px;
-        border-radius: 14px;
-        background: rgba(255, 253, 248, 0.86);
+        padding: 7px 9px;
+        border-radius: 13px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
         display: flex;
         flex-direction: column;
         gap: 3px;
-        box-shadow: 0 2px 6px rgba(74, 53, 42, 0.05);
+        box-shadow: 1.5px 2px 0 var(--ink, #3B2820);
       }
       :where(.qol-quest-pill.is-done) {
-        background: #EAF4E2;
+        background: var(--matcha-soft, #EAF4E2);
       }
       :where(.qol-star-track) {
         position: relative;
         height: 12px;
         border-radius: 999px;
-        background: rgba(74, 53, 42, 0.09);
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
         overflow: hidden;
       }
       :where(.qol-star-fill) {
         height: 100%;
         border-radius: 999px;
-        background: linear-gradient(90deg, #F4C960 0%, #E88B68 100%);
+        background: linear-gradient(90deg, var(--butter, #F6CE65) 0%, var(--terracotta, #E88765) 100%);
         transition: width 0.35s ease;
       }
       :where(.qol-rested-ribbon) {
         display: flex;
         align-items: center;
         gap: 7px;
-        padding: 7px 12px;
-        border-radius: 999px;
-        background: linear-gradient(90deg, #FEF1C6 0%, #FCE2E8 100%);
-        color: #6B442D;
+        padding: 7px 11px;
+        border-radius: 14px;
+        border: 2px solid var(--ink, #3B2820);
+        background-color: var(--rose-soft, #FDE8ED);
+        background-image: var(--halftone-dots, radial-gradient(rgba(59, 40, 32, 0.08) 1.2px, transparent 1.2px));
+        background-size: 8px 8px;
+        color: var(--ink, #3B2820);
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 11.5px;
         font-weight: 700;
@@ -648,8 +679,9 @@ export function ensureCoupleQolStyles() {
       :where(.qol-settings-stack) {
         display: flex;
         flex-direction: column;
-        gap: 11px;
-        min-width: 248px;
+        gap: 10px;
+        min-width: 0;
+        width: 100%;
       }
       :where(.qol-slider-row) {
         display: flex;
@@ -658,7 +690,7 @@ export function ensureCoupleQolStyles() {
       }
       :where(.qol-slider-row input[type="range"]) {
         width: 100%;
-        accent-color: #E47A56;
+        accent-color: var(--terracotta, #E88765);
       }
       :where(.qol-guide-tabs) {
         display: flex;
@@ -669,16 +701,18 @@ export function ensureCoupleQolStyles() {
         display: flex;
         align-items: flex-start;
         gap: 10px;
-        padding: 11px 12px;
-        border-radius: 17px;
-        background: rgba(255, 253, 248, 0.9);
-        box-shadow: 0 3px 10px rgba(74, 53, 42, 0.06);
+        padding: 10px 12px;
+        border-radius: 15px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
       }
       :where(.qol-guide-icon) {
-        width: 38px;
-        height: 38px;
-        border-radius: 13px;
-        background: #FDF1DA;
+        width: 36px;
+        height: 36px;
+        border-radius: 11px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--butter-soft, #FEF5D8);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -691,8 +725,8 @@ export function ensureCoupleQolStyles() {
         flex-wrap: wrap;
       }
       :where(.qol-inline-form > .qol-input) {
-        flex: 1;
-        min-width: 150px;
+        flex: 1 1 130px;
+        min-width: 0;
       }
       :where(.qol-row-between) {
         display: flex;
@@ -1484,11 +1518,11 @@ function renderWheelSvgMarkup(slices, rotationDeg) {
     const shortLbl = cleanText(label, 12);
 
     return `
-      <path d="M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z" fill="${fill}" stroke="#FFFDF8" stroke-width="2"/>
+      <path d="M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z" fill="${fill}" stroke="#3B2820" stroke-width="1.6"/>
       <text
         x="${tx.toFixed(1)}"
         y="${ty.toFixed(1)}"
-        fill="#4A352A"
+        fill="#3B2820"
         font-size="8.6"
         font-weight="800"
         text-anchor="middle"
@@ -1505,11 +1539,11 @@ function renderWheelSvgMarkup(slices, rotationDeg) {
       style="transform: rotate(${Number(rotationDeg || 0).toFixed(1)}deg);"
       aria-label="Wooden decision spinner wheel"
     >
-      <circle cx="100" cy="100" r="96" fill="#C9935B"/>
-      <circle cx="100" cy="100" r="91" fill="#E6BE8A"/>
+      <circle cx="100" cy="100" r="96" fill="#C9935B" stroke="#3B2820" stroke-width="2.4"/>
+      <circle cx="100" cy="100" r="90" fill="#E6BE8A" stroke="#3B2820" stroke-width="1.6"/>
       ${wedges}
-      <circle cx="100" cy="100" r="14" fill="#A66F41"/>
-      <circle cx="100" cy="100" r="9" fill="#FDE5A8"/>
+      <circle cx="100" cy="100" r="14" fill="#A66F41" stroke="#3B2820" stroke-width="2"/>
+      <circle cx="100" cy="100" r="8" fill="#F6CE65" stroke="#3B2820" stroke-width="1.6"/>
     </svg>
   `;
 }
@@ -1559,8 +1593,8 @@ export function renderSpinnerWheelSection(state) {
       <div class="qol-wheel-wrap">
         <div class="qol-wheel-stage">
           <svg class="qol-wheel-peg" width="26" height="28" viewBox="0 0 26 28" aria-hidden="true">
-            <path d="M13 26 L3 7 C2 4 4 2 7 2 L19 2 C22 2 24 4 23 7 Z" fill="#C96645" stroke="#FFFDF8" stroke-width="2" stroke-linejoin="round"/>
-            <circle cx="13" cy="9" r="3" fill="#FDE5A8"/>
+            <path d="M13 26 L3 7 C2 4 4 2 7 2 L19 2 C22 2 24 4 23 7 Z" fill="#E88765" stroke="#3B2820" stroke-width="2.2" stroke-linejoin="round"/>
+            <circle cx="13" cy="9" r="3" fill="#FEF5D8" stroke="#3B2820" stroke-width="1.4"/>
           </svg>
           ${renderWheelSvgMarkup(wheel.slices, wheel.rotation)}
         </div>

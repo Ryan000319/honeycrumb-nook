@@ -1,6 +1,6 @@
 // Honeycrumb Nook: Chibi Mochi Avatar, Duo Room Staging, Closet Stickers & Polaroid Vignettes
-// Anti-Slop Kawaii Vector Art: Usagi Shima x Animal Crossing x Boba Story proportions
-// Strict Rules: ZERO raw Unicode emojis, ZERO em-dashes, ZERO en-dashes. Warm #4A352A espresso outlines.
+// Anti-Slop Kawaii Vector Art: Studio Ghibli x Usagi Shima x Animal Crossing proportions
+// Strict Rules: ZERO raw Unicode emojis, ZERO em-dashes, ZERO en-dashes. Deep #3B2820 espresso outlines.
 
 import {
   SKIN_TONES,
@@ -13,7 +13,7 @@ import {
   getSpotTierConfig,
 } from './catalog.js';
 
-const INK = '#4A352A';
+const INK = '#3B2820';
 
 export function ensureAvatarMotionStyles() {
   if (typeof document === 'undefined' || !document.head) return;
@@ -34,26 +34,26 @@ export function ensureAvatarMotionStyles() {
       50% { transform: translateY(-2.2px) scale(1.06); }
     }
     @keyframes hc-walk-bob {
-      0%, 100% { transform: translateY(0px) rotate(0deg); }
-      25% { transform: translateY(-4.8px) rotate(-2.8deg); }
-      50% { transform: translateY(0.5px) rotate(0deg); }
-      75% { transform: translateY(-4.8px) rotate(2.8deg); }
+      0%, 100% { transform: translateY(0px) rotate(0deg) scale(1.01, 0.99); }
+      25% { transform: translateY(-4.6px) rotate(-2.4deg) scale(0.985, 1.02); }
+      50% { transform: translateY(0.6px) rotate(0deg) scale(1.015, 0.985); }
+      75% { transform: translateY(-4.6px) rotate(2.4deg) scale(0.985, 1.02); }
     }
     @keyframes hc-leg-step-l {
       0%, 100% { transform: translateY(0px) rotate(0deg); }
-      25% { transform: translateY(-6.2px) rotate(20deg); }
+      25% { transform: translateY(-6px) rotate(19deg); }
       50% { transform: translateY(0px) rotate(0deg); }
-      75% { transform: translateY(1.2px) rotate(-15deg); }
+      75% { transform: translateY(1px) rotate(-14deg); }
     }
     @keyframes hc-leg-step-r {
       0%, 100% { transform: translateY(0px) rotate(0deg); }
-      25% { transform: translateY(1.2px) rotate(-15deg); }
+      25% { transform: translateY(1px) rotate(-14deg); }
       50% { transform: translateY(0px) rotate(0deg); }
-      75% { transform: translateY(-6.2px) rotate(20deg); }
+      75% { transform: translateY(-6px) rotate(19deg); }
     }
     @keyframes hc-arm-swing-l {
       0%, 100% { transform: rotate(0deg); }
-      25% { transform: rotate(-22deg); }
+      25% { transform: rotate(-21deg); }
       50% { transform: rotate(0deg); }
       75% { transform: rotate(18deg); }
     }
@@ -61,7 +61,7 @@ export function ensureAvatarMotionStyles() {
       0%, 100% { transform: rotate(0deg); }
       25% { transform: rotate(18deg); }
       50% { transform: rotate(0deg); }
-      75% { transform: rotate(-22deg); }
+      75% { transform: rotate(-21deg); }
     }
     @keyframes hc-shadow-pulse {
       0%, 100% { transform: scale(1, 1); }
@@ -121,6 +121,36 @@ export function ensureAvatarMotionStyles() {
       0%, 100% { transform: translateY(0px) scale(1); }
       50% { transform: translateY(-3px) scale(1.08); }
     }
+    @keyframes hc-idle-breathe {
+      0%, 100% { transform: translateY(0px) scale(1, 1); }
+      50% { transform: translateY(-1.3px) scale(1.01, 1.015); }
+    }
+    @keyframes hc-seated-kick-l {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-2px) rotate(4deg); }
+    }
+    @keyframes hc-seated-kick-r {
+      0%, 100% { transform: translateY(0px) rotate(2deg); }
+      50% { transform: translateY(-2px) rotate(-4deg); }
+    }
+    @keyframes hc-hair-breeze {
+      0%, 100% { transform: rotate(-1.3deg); }
+      50% { transform: rotate(1.9deg); }
+    }
+    @keyframes hc-cuddle-sway-l {
+      0%, 100% { transform: rotate(2deg) translateX(1.2px); }
+      50% { transform: rotate(4deg) translateX(2.5px); }
+    }
+    @keyframes hc-cuddle-sway-r {
+      0%, 100% { transform: rotate(-2deg) translateX(-1.2px); }
+      50% { transform: rotate(-4deg) translateX(-2.5px); }
+    }
+    @keyframes hc-cuddle-heart-rise {
+      0% { transform: translateY(4px) scale(0.76); opacity: 0; }
+      22% { transform: translateY(-2px) scale(1); opacity: 0.92; }
+      72% { transform: translateY(-13px) scale(1.04); opacity: 0.85; }
+      100% { transform: translateY(-20px) scale(0.92); opacity: 0; }
+    }
     .eye-blink {
       transform-box: fill-box;
       transform-origin: 50% 55%;
@@ -143,10 +173,46 @@ export function ensureAvatarMotionStyles() {
       transform-box: fill-box;
       transform-origin: 50% 95%;
     }
+    .chibi-breathe-wrap {
+      transform-box: fill-box;
+      transform-origin: 50% 92%;
+      animation: hc-idle-breathe 3.4s ease-in-out infinite;
+    }
+    .partner-her .chibi-breathe-wrap {
+      animation-delay: 1.35s;
+    }
+    .is-walking .chibi-breathe-wrap,
+    .chibi-walk-rig.is-walking .chibi-breathe-wrap {
+      animation: none;
+    }
+    .chibi-hair-breeze {
+      transform-box: fill-box;
+      transform-origin: 50% 10%;
+      animation: hc-hair-breeze 3.8s ease-in-out infinite;
+    }
+    .partner-her .chibi-hair-breeze {
+      animation-delay: 1.5s;
+    }
     .chibi-leg-left,
     .chibi-leg-right {
       transform-box: fill-box;
       transform-origin: 50% 10%;
+    }
+    .chibi-toe-anim-l {
+      transform-box: fill-box;
+      transform-origin: 50% 15%;
+      animation: hc-seated-kick-l 2.6s ease-in-out infinite;
+    }
+    .chibi-toe-anim-r {
+      transform-box: fill-box;
+      transform-origin: 50% 15%;
+      animation: hc-seated-kick-r 2.6s ease-in-out 1.3s infinite;
+    }
+    .partner-her .chibi-toe-anim-l {
+      animation-delay: 0.65s;
+    }
+    .partner-her .chibi-toe-anim-r {
+      animation-delay: 1.95s;
     }
     .arm-left {
       transform-box: fill-box;
@@ -162,26 +228,26 @@ export function ensureAvatarMotionStyles() {
     }
     .is-walking .chibi-walk-rig,
     .chibi-walk-rig.is-walking {
-      animation: hc-walk-bob 0.36s ease-in-out infinite;
+      animation: hc-walk-bob 0.38s cubic-bezier(0.36, 0, 0.64, 1) infinite;
     }
     .is-walking .chibi-leg-left,
     .chibi-walk-rig.is-walking .chibi-leg-left {
-      animation: hc-leg-step-l 0.36s ease-in-out infinite;
+      animation: hc-leg-step-l 0.38s cubic-bezier(0.36, 0, 0.64, 1) infinite;
     }
     .is-walking .chibi-leg-right,
     .chibi-walk-rig.is-walking .chibi-leg-right {
-      animation: hc-leg-step-r 0.36s ease-in-out infinite;
+      animation: hc-leg-step-r 0.38s cubic-bezier(0.36, 0, 0.64, 1) infinite;
     }
     .is-walking .arm-left,
     .chibi-walk-rig.is-walking .arm-left {
-      animation: hc-arm-swing-l 0.36s ease-in-out infinite;
+      animation: hc-arm-swing-l 0.38s cubic-bezier(0.36, 0, 0.64, 1) infinite;
     }
     .is-walking .arm-right,
     .chibi-walk-rig.is-walking .arm-right {
-      animation: hc-arm-swing-r 0.36s ease-in-out infinite;
+      animation: hc-arm-swing-r 0.38s cubic-bezier(0.36, 0, 0.64, 1) infinite;
     }
     .is-walking .chibi-ground-shadow {
-      animation: hc-shadow-pulse 0.36s ease-in-out infinite;
+      animation: hc-shadow-pulse 0.38s cubic-bezier(0.36, 0, 0.64, 1) infinite;
     }
     .diorama-stage .coop-actor[data-action="tap-avatar"].is-hopping,
     .diorama-stage .coop-actor[data-action="tap-avatar"].is-twirling,
@@ -230,56 +296,43 @@ export function ensureAvatarMotionStyles() {
       transform-origin: center;
       animation: hc-duet-pop 1.35s ease-in-out infinite;
     }
-    @keyframes hc-idle-breathe {
-      0%, 100% { transform: translateY(0px) scaleY(1); }
-      50% { transform: translateY(-1.2px) scaleY(1.016); }
-    }
-    @keyframes hc-seated-swing {
-      0%, 100% { transform: rotate(-3deg); }
-      50% { transform: rotate(4deg); }
-    }
-    @keyframes hc-cuddle-sway-l {
-      0%, 100% { transform: rotate(2.5deg) translateX(1.5px); }
-      50% { transform: rotate(5.2deg) translateX(3px); }
-    }
-    @keyframes hc-cuddle-sway-r {
-      0%, 100% { transform: rotate(-2.5deg) translateX(-1.5px); }
-      50% { transform: rotate(-5.2deg) translateX(-3px); }
-    }
-    .coop-actor:not(.is-walking):not(.is-seated) .chibi-walk-rig {
-      animation: hc-idle-breathe 3.6s ease-in-out infinite;
-    }
-    .partner-her:not(.is-walking):not(.is-seated) .chibi-walk-rig {
-      animation-delay: 1.4s;
-    }
-    .coop-actor.is-seated .chibi-legs-seated .chibi-leg-left {
-      transform-box: fill-box;
-      transform-origin: 50% 10%;
-      animation: hc-seated-swing 2.8s ease-in-out infinite;
-    }
-    .coop-actor.is-seated .chibi-legs-seated .chibi-leg-right {
-      transform-box: fill-box;
-      transform-origin: 50% 10%;
-      animation: hc-seated-swing 2.8s ease-in-out 1.4s infinite;
-    }
     .coop-actor.is-cuddling-left .coop-actor-motion {
-      animation: hc-cuddle-sway-l 2.8s ease-in-out infinite;
+      animation: hc-cuddle-sway-l 3.2s ease-in-out infinite;
     }
     .coop-actor.is-cuddling-right .coop-actor-motion {
-      animation: hc-cuddle-sway-r 2.8s ease-in-out infinite;
+      animation: hc-cuddle-sway-r 3.2s ease-in-out infinite;
+    }
+    .chibi-cuddle-heart-1,
+    .chibi-cuddle-heart-2 {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .coop-actor.is-cuddling-left .chibi-cuddle-heart-1 {
+      animation: hc-cuddle-heart-rise 3.2s ease-in-out infinite;
+    }
+    .coop-actor.is-cuddling-right .chibi-cuddle-heart-2 {
+      animation: hc-cuddle-heart-rise 3.2s ease-in-out 1.6s infinite;
     }
     @media (prefers-reduced-motion: reduce) {
       .eye-blink,
       .steam-wisp,
       .floating-heart,
       .chibi-walk-rig,
+      .chibi-breathe-wrap,
+      .chibi-hair-breeze,
       .chibi-ground-shadow,
       .chibi-leg-left,
       .chibi-leg-right,
+      .chibi-toe-anim-l,
+      .chibi-toe-anim-r,
       .arm-left,
       .arm-right,
       .coop-actor-motion,
-      .duo-duet-fx {
+      .duo-duet-fx,
+      .chibi-cuddle-heart-1,
+      .chibi-cuddle-heart-2 {
         animation: none !important;
       }
     }
@@ -559,13 +612,17 @@ function renderHairBack(hairId, hc) {
         <g class="hair-back hair-twin-puffs">
           <path d="M 26 44 C 20 56, 21 77, 34 86 L 86 86 C 99 77, 100 56, 94 44 C 86 24, 34 24, 26 44 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <path d="M 24 61 C 12 60, 6 69, 9 79 C 11 87, 21 90, 29 84 C 33 78, 32 65, 24 61 Z"
-            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <path d="M 14 70 C 13 65, 19 64, 22 67" fill="none" stroke="${hc.hi}" stroke-width="2.5" stroke-linecap="round" opacity="0.72" />
+          <g class="chibi-hair-breeze">
+            <path d="M 24 61 C 12 60, 6 69, 9 79 C 11 87, 21 90, 29 84 C 33 78, 32 65, 24 61 Z"
+              fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M 14 70 C 13 65, 19 64, 22 67" fill="none" stroke="${hc.hi}" stroke-width="2.5" stroke-linecap="round" opacity="0.72" />
+          </g>
           <ellipse cx="26" cy="70" rx="3.2" ry="5.2" transform="rotate(14 26 70)" fill="#F6B89A" stroke="${INK}" stroke-width="2" />
-          <path d="M 96 61 C 108 60, 114 69, 111 79 C 109 87, 99 90, 91 84 C 87 78, 88 65, 96 61 Z"
-            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <path d="M 106 70 C 107 65, 101 64, 98 67" fill="none" stroke="${hc.hi}" stroke-width="2.5" stroke-linecap="round" opacity="0.72" />
+          <g class="chibi-hair-breeze">
+            <path d="M 96 61 C 108 60, 114 69, 111 79 C 109 87, 99 90, 91 84 C 87 78, 88 65, 96 61 Z"
+              fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M 106 70 C 107 65, 101 64, 98 67" fill="none" stroke="${hc.hi}" stroke-width="2.5" stroke-linecap="round" opacity="0.72" />
+          </g>
           <ellipse cx="94" cy="70" rx="3.2" ry="5.2" transform="rotate(-14 94 70)" fill="#F6B89A" stroke="${INK}" stroke-width="2" />
         </g>
       `;
@@ -576,7 +633,7 @@ function renderHairBack(hairId, hc) {
           <path d="M 26 42 C 19 52, 19 72, 29 84 C 37 89, 83 89, 91 84 C 101 72, 101 52, 94 42 C 86 24, 34 24, 26 42 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
           <!-- Chunky woven side braid draping gently over right shoulder -->
-          <g class="braid-tail">
+          <g class="braid-tail chibi-hair-breeze">
             <path d="M 86 73 C 96 76, 98 85, 92 90 C 99 94, 99 102, 92 106 C 97 110, 95 117, 89 118 C 82 117, 81 110, 86 106 C 80 102, 81 94, 86 90 C 80 85, 81 76, 86 73 Z"
               fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
             <path d="M 84.5 82 Q 91 84 95 81 M 83.5 92 Q 91 95 95.5 91 M 84 102 Q 91 105 95 101"
@@ -601,9 +658,11 @@ function renderHairBack(hairId, hc) {
           <path d="M 27 42 C 21 52, 21 69, 27 78 C 34 85, 86 85, 93 78 C 99 69, 99 52, 93 42 C 85 24, 35 24, 27 42 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
           <!-- Swishy high ponytail behind crown -->
-          <path d="M 62 18 C 78 6, 102 15, 106 38 C 109 53, 105 68, 97 74 C 95 62, 97 49, 90 38 C 84 29, 73 25, 64 25 Z"
-            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <path d="M 74 17 C 87 17, 98 28, 101 44" fill="none" stroke="${hc.hi}" stroke-width="2.6" stroke-linecap="round" opacity="0.72" />
+          <g class="chibi-hair-breeze">
+            <path d="M 62 18 C 78 6, 102 15, 106 38 C 109 53, 105 68, 97 74 C 95 62, 97 49, 90 38 C 84 29, 73 25, 64 25 Z"
+              fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M 74 17 C 87 17, 98 28, 101 44" fill="none" stroke="${hc.hi}" stroke-width="2.6" stroke-linecap="round" opacity="0.72" />
+          </g>
         </g>
       `;
 
@@ -685,6 +744,12 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
     case 'hair_curtain_flow':
       return `
         <g class="hair-front hair-curtain-flow">
+          ${underFullHat ? '' : `
+            <g class="chibi-hair-breeze">
+              <path d="M 58.5 23.5 C 58 18.2, 63.8 16.5, 65.5 20.5 C 63 20.6, 61.4 21.8, 61 24"
+                fill="${hc.fill}" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+          `}
           <!-- Swept center-parted fluffy curtain bangs, open ears & short sideburns -->
           <path d="M 25 57
             C 21 39, 34 22, 60 22
@@ -710,13 +775,15 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
         <g class="hair-front hair-textured-quiff">
           ${underFullHat ? '' : `
             <!-- Voluminous swept-up textured front quiff crest -->
-            <path d="M 31 35
-              C 33 19, 49 12, 65 13
-              C 79 14, 88 22, 88 33
-              C 79 27, 65 25, 51 28
-              C 42 30, 35 32, 31 35 Z"
-              fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
-            <path d="M 43 22 C 53 16, 68 16, 78 21" fill="none" stroke="${hc.hi}" stroke-width="2.9" stroke-linecap="round" opacity="0.85" />
+            <g class="chibi-hair-breeze">
+              <path d="M 31 35
+                C 33 19, 49 12, 65 13
+                C 79 14, 88 22, 88 33
+                C 79 27, 65 25, 51 28
+                C 42 30, 35 32, 31 35 Z"
+                fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+              <path d="M 43 22 C 53 16, 68 16, 78 21" fill="none" stroke="${hc.hi}" stroke-width="2.9" stroke-linecap="round" opacity="0.85" />
+            </g>
           `}
           <!-- Clean short sides with open ears & swept forehead line -->
           <path d="M 25.5 56
@@ -780,9 +847,11 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
         <g class="hair-front hair-spiky-tuft">
           ${underFullHat ? '' : `
             <!-- Playful anime-cozy spiky crown tufts -->
-            <path d="M 35 29 L 33 17 L 45 23 L 52 10 L 60 21 L 70 11 L 74 23 L 86 18 L 83 30 Z"
-              fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
-            <path d="M 48 21 L 52 14 L 56 20 M 65 21 L 69 15 L 72 21" fill="none" stroke="${hc.hi}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.82" />
+            <g class="chibi-hair-breeze">
+              <path d="M 35 29 L 33 17 L 45 23 L 52 10 L 60 21 L 70 11 L 74 23 L 86 18 L 83 30 Z"
+                fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+              <path d="M 48 21 L 52 14 L 56 20 M 65 21 L 69 15 L 72 21" fill="none" stroke="${hc.hi}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.82" />
+            </g>
           `}
           <!-- Short jagged fringe with open ears -->
           <path d="M 25 57
@@ -819,6 +888,12 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
     case 'hair_wavy_bob':
       return `
         <g class="hair-front hair-wavy-bob">
+          ${underFullHat ? '' : `
+            <g class="chibi-hair-breeze">
+              <path d="M 59 25 C 58.2 19.6, 63.8 18, 65.4 21.8 C 63 22, 61.5 23.2, 61.2 25.4"
+                fill="${hc.fill}" stroke="${INK}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+          `}
           <path d="M 22 61
             C 19 42, 34 24, 60 24
             C 86 24, 101 42, 98 61
@@ -858,14 +933,16 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
       return `
         <g class="hair-front hair-cinnamon-bun">
           ${underFullHat ? '' : `
-            <path d="M 43 27
-              C 40 16, 48 6, 60 6
-              C 72 6, 80 16, 77 27
-              C 73 32, 47 32, 43 27 Z"
-              fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-            <path d="M 52 14 C 56 10, 66 10, 69 16 C 70 20, 65 23, 60 22 C 56 21, 56 17, 60 16"
-              fill="none" stroke="${hc.hi}" stroke-width="2.4" stroke-linecap="round" opacity="0.85" />
-            <path d="M 50 18 C 53 12, 65 11, 70 17" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" opacity="0.45" />
+            <g class="chibi-hair-breeze">
+              <path d="M 43 27
+                C 40 16, 48 6, 60 6
+                C 72 6, 80 16, 77 27
+                C 73 32, 47 32, 43 27 Z"
+                fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+              <path d="M 52 14 C 56 10, 66 10, 69 16 C 70 20, 65 23, 60 22 C 56 21, 56 17, 60 16"
+                fill="none" stroke="${hc.hi}" stroke-width="2.4" stroke-linecap="round" opacity="0.85" />
+              <path d="M 50 18 C 53 12, 65 11, 70 17" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" opacity="0.45" />
+            </g>
           `}
           <path d="M 23 59
             C 21 40, 36 25, 60 25
@@ -986,9 +1063,11 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
         <g class="hair-front hair-half-up-knot">
           ${underFullHat ? '' : `
             <!-- Cute relaxed top-knot bun + tiny cream tie -->
-            <path d="M 48 25 C 45 15, 52 8, 60 8 C 68 8, 75 15, 72 25 C 68 29, 52 29, 48 25 Z"
-              fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
-            <path d="M 54 15 C 58 12, 65 13, 66 18" fill="none" stroke="${hc.hi}" stroke-width="2.2" stroke-linecap="round" opacity="0.8" />
+            <g class="chibi-hair-breeze">
+              <path d="M 48 25 C 45 15, 52 8, 60 8 C 68 8, 75 15, 72 25 C 68 29, 52 29, 48 25 Z"
+                fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+              <path d="M 54 15 C 58 12, 65 13, 66 18" fill="none" stroke="${hc.hi}" stroke-width="2.2" stroke-linecap="round" opacity="0.8" />
+            </g>
             <rect x="53.5" y="23.5" width="13" height="4.2" rx="2.1" fill="#F5CFA8" stroke="${INK}" stroke-width="1.6" />
           `}
           <path d="M 22 60
@@ -1028,8 +1107,10 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
       return `
         <g class="hair-front hair-fluffy-crop">
           ${underFullHat ? '' : `
-            <path d="M 57 25 C 57 17, 65 14, 68 20 C 65 20, 62 22, 62 26"
-              fill="${hc.fill}" stroke="${INK}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+            <g class="chibi-hair-breeze">
+              <path d="M 57 25 C 57 17, 65 14, 68 20 C 65 20, 62 22, 62 26"
+                fill="${hc.fill}" stroke="${INK}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
           `}
           <path d="M 22 60
             C 19 42, 32 23, 60 23
@@ -1052,14 +1133,14 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Ground Shadow, Legs, Shoes & Cozy Seated Forward-Sole Ovals
+// 2. Ground Shadow, Legs, Shoes & Cozy Tucked Seated Chibi Feet
 // ---------------------------------------------------------------------------
 
 function renderGroundShadow(seated) {
   if (seated) {
-    return `<ellipse class="chibi-ground-shadow" cx="60" cy="134" rx="28" ry="5.5" fill="#6E4B39" opacity="0.16" />`;
+    return `<ellipse class="chibi-ground-shadow chibi-seat-cushion-shadow" cx="60" cy="133.5" rx="25" ry="5" fill="#5D3F31" opacity="0.2" />`;
   }
-  return `<ellipse class="chibi-ground-shadow" cx="60" cy="138.5" rx="26" ry="5.5" fill="#6E4B39" opacity="0.16" />`;
+  return `<ellipse class="chibi-ground-shadow" cx="60" cy="138.5" rx="26" ry="5.5" fill="#5D3F31" opacity="0.16" />`;
 }
 
 function getFootwearPalette(outfitId) {
@@ -1083,24 +1164,104 @@ function getFootwearPalette(outfitId) {
   }
 }
 
+function renderSeatedLapContour(style = 'feminine') {
+  const hemY = style === 'feminine' ? 123.2 : 121.8;
+  return `
+    <g class="chibi-seated-lap-fold" aria-hidden="true">
+      <!-- Soft curved lap tuck shadow under seated hem -->
+      <path d="M 36.5 ${(hemY - 0.8).toFixed(1)} Q 60 ${(hemY + 4.4).toFixed(1)} 83.5 ${(hemY - 0.8).toFixed(1)} Q 60 ${(hemY + 1.4).toFixed(1)} 36.5 ${(hemY - 0.8).toFixed(1)} Z"
+        fill="${INK}" opacity="0.16" />
+      <!-- Gentle bent-knee lap crease arcs -->
+      <path d="M 40.5 ${(hemY - 3.6).toFixed(1)} Q 49.5 ${(hemY - 0.6).toFixed(1)} 57.5 ${(hemY - 2.4).toFixed(1)}"
+        fill="none" stroke="${INK}" stroke-width="1.45" stroke-linecap="round" opacity="0.34" />
+      <path d="M 62.5 ${(hemY - 2.4).toFixed(1)} Q 70.5 ${(hemY - 0.6).toFixed(1)} 79.5 ${(hemY - 3.6).toFixed(1)}"
+        fill="none" stroke="${INK}" stroke-width="1.45" stroke-linecap="round" opacity="0.34" />
+    </g>
+  `;
+}
+
+function renderSeatedShoeSide(side, cx, style, palette) {
+  const { shoeMain, shoeShade, sockFill, cuffColor } = palette;
+  const isLeft = side === 'left';
+  const animCls = isLeft ? 'chibi-toe-anim-l' : 'chibi-toe-anim-r';
+  const outerCls = isLeft ? 'chibi-seated-foot-l' : 'chibi-seated-foot-r';
+  const tilt = isLeft ? `rotate(6 ${cx} 125)` : `rotate(-6 ${cx} 125)`;
+  const cy = 127.5;
+  const cuffFill = cuffColor || sockFill;
+
+  // Tucked bent-knee / folded knit sock cuff above dainty shoe
+  const sockMarkup = `
+    <rect x="${(cx - 5.3).toFixed(1)}" y="119.3" width="10.6" height="6.8" rx="4" fill="${sockFill}" stroke="${INK}" stroke-width="2.1" />
+    <rect x="${(cx - 5.9).toFixed(1)}" y="118.8" width="11.8" height="3.5" rx="1.75" fill="${cuffFill}" stroke="${INK}" stroke-width="1.55" />
+    <path d="M ${(cx - 2.4).toFixed(1)} 119.5 L ${(cx - 2.4).toFixed(1)} 121.6 M ${cx.toFixed(1)} 119.5 L ${cx.toFixed(1)} 121.6 M ${(cx + 2.4).toFixed(1)} 119.5 L ${(cx + 2.4).toFixed(1)} 121.6"
+      stroke="${INK}" stroke-width="1" stroke-linecap="round" opacity="0.38" />
+  `;
+
+  let shoeMarkup = '';
+  if (style === 'masculine') {
+    // Compact rounded seated sneakers with cream sole, rubber toe-cap & cross-laces
+    shoeMarkup = `
+      <ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="7.8" ry="5.6" fill="${shoeMain}" stroke="${INK}" stroke-width="2.35" />
+      <!-- Cream rubber sole band along bottom arc -->
+      <path d="M ${(cx - 7.3).toFixed(1)} 128.4 Q ${cx.toFixed(1)} 132.4 ${(cx + 7.3).toFixed(1)} 128.4 C ${(cx + 6.6).toFixed(1)} 132.5, ${(cx - 6.6).toFixed(1)} 132.5, ${(cx - 7.3).toFixed(1)} 128.4 Z"
+        fill="#FFF7EB" stroke="${INK}" stroke-width="1.35" stroke-linejoin="round" />
+      <!-- Rounded cream rubber toe-cap -->
+      <path d="M ${(cx - 4.4).toFixed(1)} 128.6 C ${(cx - 3.6).toFixed(1)} 125.6, ${(cx + 3.6).toFixed(1)} 125.6, ${(cx + 4.4).toFixed(1)} 128.6 Q ${cx.toFixed(1)} 130.6 ${(cx - 4.4).toFixed(1)} 128.6 Z"
+        fill="#FFF7EB" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" />
+      <!-- Crisp shoelace cross-ticks -->
+      <path d="M ${(cx - 2.2).toFixed(1)} 123.6 L ${(cx + 2.2).toFixed(1)} 125.4 M ${(cx + 2.2).toFixed(1)} 123.6 L ${(cx - 2.2).toFixed(1)} 125.4"
+        stroke="#FFF8EE" stroke-width="1.35" stroke-linecap="round" />
+    `;
+  } else if (style === 'cozy') {
+    // Plump cottage clogs with warm cork sole & brass side rivet dot
+    const rivetX = isLeft ? cx - 4.2 : cx + 4.2;
+    shoeMarkup = `
+      <ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="7.6" ry="5.5" fill="${shoeMain}" stroke="${INK}" stroke-width="2.35" />
+      <!-- Warm cork sole curve -->
+      <path d="M ${(cx - 6.8).toFixed(1)} 129.0 Q ${cx.toFixed(1)} 133.2 ${(cx + 6.8).toFixed(1)} 129.0"
+        fill="none" stroke="#DFB482" stroke-width="2.4" stroke-linecap="round" />
+      <!-- Cozy saddle instep strap & tiny brass buckle dot -->
+      <path d="M ${(cx - 5.2).toFixed(1)} 124.8 Q ${cx.toFixed(1)} 126.8 ${(cx + 5.2).toFixed(1)} 124.8"
+        fill="none" stroke="${shoeShade}" stroke-width="1.7" stroke-linecap="round" />
+      <circle cx="${rivetX.toFixed(1)}" cy="125.2" r="1.25" fill="#F2C85B" stroke="${INK}" stroke-width="0.9" />
+      <ellipse cx="${(cx - 1.4).toFixed(1)}" cy="127.8" rx="2.1" ry="1.0" fill="#FFFDF7" opacity="0.45" />
+    `;
+  } else {
+    // Feminine: dainty rounded Mary Janes with instep strap & tiny gold buckle dot
+    const buckleX = isLeft ? cx - 3.6 : cx + 3.6;
+    shoeMarkup = `
+      <ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="7.4" ry="5.4" fill="${shoeMain}" stroke="${INK}" stroke-width="2.35" />
+      <!-- Soft sole underside shade -->
+      <path d="M ${(cx - 5.2).toFixed(1)} 130.4 Q ${cx.toFixed(1)} 132.4 ${(cx + 5.2).toFixed(1)} 130.4"
+        fill="none" stroke="${shoeShade}" stroke-width="1.6" stroke-linecap="round" />
+      <!-- Knit sock instep peek & Mary Jane strap -->
+      <ellipse cx="${cx.toFixed(1)}" cy="124.0" rx="4.2" ry="1.8" fill="${sockFill}" />
+      <path d="M ${(cx - 5.5).toFixed(1)} 125.0 Q ${cx.toFixed(1)} 127.2 ${(cx + 5.5).toFixed(1)} 125.0"
+        fill="none" stroke="${INK}" stroke-width="1.85" stroke-linecap="round" />
+      <circle cx="${buckleX.toFixed(1)}" cy="125.4" r="1.35" fill="#F5CC5F" stroke="${INK}" stroke-width="0.9" />
+      <ellipse cx="${(cx - 1.5).toFixed(1)}" cy="128.4" rx="2.1" ry="1.0" fill="#FFFDF7" opacity="0.52" />
+    `;
+  }
+
+  return `
+    <g class="${outerCls}" transform="${tilt}">
+      <g class="${animCls}">
+        ${sockMarkup}
+        ${shoeMarkup}
+      </g>
+    </g>
+  `;
+}
+
 function renderLegsAndShoes(outfitId, seated, style = 'feminine') {
-  const { shoeMain, shoeShade, sockFill, solePad, cuffColor } = getFootwearPalette(outfitId);
+  const palette = getFootwearPalette(outfitId);
+  const { shoeMain, shoeShade, sockFill, cuffColor } = palette;
 
   if (seated) {
     return `
-      <g class="chibi-legs-seated">
-        <g class="chibi-leg-left" transform="rotate(-11 45 128)">
-          <rect x="37" y="116" width="16" height="12" rx="6" fill="${sockFill}" stroke="${INK}" stroke-width="2.2" />
-          <ellipse cx="45" cy="129.5" rx="${style === 'masculine' ? '10.2' : '9.5'}" ry="7.6" fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" />
-          <ellipse cx="45" cy="130.3" rx="6.2" ry="4.7" fill="${solePad}" stroke="${INK}" stroke-width="1.5" />
-          <path d="M 41.5 130.5 Q 45 132.6 48.5 130.5" fill="none" stroke="${shoeShade}" stroke-width="1.3" stroke-linecap="round" opacity="0.6" />
-        </g>
-        <g class="chibi-leg-right" transform="rotate(11 75 128)">
-          <rect x="67" y="116" width="16" height="12" rx="6" fill="${sockFill}" stroke="${INK}" stroke-width="2.2" />
-          <ellipse cx="75" cy="129.5" rx="${style === 'masculine' ? '10.2' : '9.5'}" ry="7.6" fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" />
-          <ellipse cx="75" cy="130.3" rx="6.2" ry="4.7" fill="${solePad}" stroke="${INK}" stroke-width="1.5" />
-          <path d="M 71.5 130.5 Q 75 132.6 78.5 130.5" fill="none" stroke="${shoeShade}" stroke-width="1.3" stroke-linecap="round" opacity="0.6" />
-        </g>
+      <g class="chibi-legs-seated legs-seated-${escapeXml(style)}">
+        ${renderSeatedShoeSide('left', 50.5, style, palette)}
+        ${renderSeatedShoeSide('right', 69.5, style, palette)}
       </g>
     `;
   }
@@ -1231,9 +1392,9 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
     expression === 'face_starstruck';
   const shiftX = style === 'masculine' ? 2.2 : style === 'cozy' ? 1.0 : 0;
 
-  const leftArm = cheerfulLift
+  const leftArmInner = cheerfulLift
     ? `
-      <g class="arm-left"${shiftX ? ` transform="translate(${(-shiftX).toFixed(1)} 0)"` : ''}>
+      <g class="arm-left">
         <path d="M 40 90 C 31 92, 24 98, 25 106 C 26 111, 33 111, 37 107 L 42 100 Z"
           fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         <path d="M 26.5 104 Q 31 107 35 104" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -1242,7 +1403,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
       </g>
     `
     : `
-      <g class="arm-left"${shiftX ? ` transform="translate(${(-shiftX).toFixed(1)} 0)"` : ''}>
+      <g class="arm-left">
         <path d="M 41 90 C 32 94, 27 103, 29 111 C 31 115, 37 114, 39 109 L 43 100 Z"
           fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         <path d="M 29.8 109 Q 34 111 38 108.5" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -1251,9 +1412,9 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
       </g>
     `;
 
-  const rightArm = hasProp
+  const rightArmInner = hasProp
     ? `
-      <g class="arm-right arm-holding"${shiftX ? ` transform="translate(${shiftX.toFixed(1)} 0)"` : ''}>
+      <g class="arm-right arm-holding">
         <path d="M 79 90 C 88 92, 95 98, 93 106 C 91 110, 85 110, 82 105 L 77 99 Z"
           fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         <path d="M 84.5 104 Q 88.5 106.8 92.5 104" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -1264,7 +1425,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
     `
     : cheerfulLift
       ? `
-        <g class="arm-right"${shiftX ? ` transform="translate(${shiftX.toFixed(1)} 0)"` : ''}>
+        <g class="arm-right">
           <path d="M 80 90 C 89 92, 96 98, 95 106 C 94 111, 87 111, 83 107 L 78 100 Z"
             fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
           <path d="M 85 104 Q 89 107 93.5 104" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -1273,7 +1434,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
         </g>
       `
       : `
-        <g class="arm-right"${shiftX ? ` transform="translate(${shiftX.toFixed(1)} 0)"` : ''}>
+        <g class="arm-right">
           <path d="M 79 90 C 88 94, 93 103, 91 111 C 89 115, 83 114, 81 109 L 77 100 Z"
             fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
           <path d="M 82 108.5 Q 86 111 90.2 109" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -1281,6 +1442,13 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
           ${hidePaws ? '' : `<ellipse cx="87.5" cy="113" rx="5.2" ry="4.8" fill="${skin.fill}" stroke="${INK}" stroke-width="2.3" />`}
         </g>
       `;
+
+  const leftArm = shiftX
+    ? `<g class="arm-offset-l" transform="translate(${(-shiftX).toFixed(1)} 0)">${leftArmInner}</g>`
+    : leftArmInner;
+  const rightArm = shiftX
+    ? `<g class="arm-offset-r" transform="translate(${shiftX.toFixed(1)} 0)">${rightArmInner}</g>`
+    : rightArmInner;
 
   return { leftArm, rightArm };
 }
@@ -1313,8 +1481,22 @@ function getPantsPalette(outfitId) {
   }
 }
 
-function renderTrouserLegs(outfitId, style = 'masculine') {
+function renderTrouserLegs(outfitId, style = 'masculine', seated = false) {
   const p = getPantsPalette(outfitId);
+  if (seated) {
+    return `
+      <g class="trouser-legs trouser-legs-seated">
+        <path d="M 39.5 110 L 80.5 110 C 82.4 115, 81.4 122.2, 76 123.2 L 44 123.2 C 38.6 122.2, 37.6 115, 39.5 110 Z"
+          fill="${p.main}" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
+        <path d="M 42.5 119.4 Q 50.5 122.0 58 119.4 M 62 119.4 Q 69.5 122.0 77.5 119.4"
+          fill="none" stroke="${p.cuff}" stroke-width="3.0" stroke-linecap="round" />
+        <path d="M 42.5 119.4 Q 50.5 122.0 58 119.4 M 62 119.4 Q 69.5 122.0 77.5 119.4"
+          fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" opacity="0.7" />
+        <path d="M 60 113.5 L 60 121.8" stroke="${p.shade}" stroke-width="1.8" stroke-linecap="round" opacity="0.6" />
+      </g>
+    `;
+  }
+
   const lx1 = style === 'masculine' ? 39.5 : 40.5;
   const lx2 = style === 'masculine' ? 58.5 : 58.8;
   const rx1 = style === 'masculine' ? 61.5 : 61.2;
@@ -1352,9 +1534,9 @@ function renderTopSilhouette(style, fill, strokeWidth = 2.5) {
   return `<path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z" fill="${fill}" stroke="${INK}" stroke-width="${strokeWidth}" stroke-linejoin="round" />`;
 }
 
-function renderOutfitTorso(outfitId, style = 'feminine') {
+function renderOutfitTorso(outfitId, style = 'feminine', seated = false) {
   const isBoxy = style === 'masculine' || style === 'cozy';
-  const pantsMarkup = isBoxy ? renderTrouserLegs(outfitId, style) : '';
+  const pantsMarkup = isBoxy ? renderTrouserLegs(outfitId, style, seated) : '';
 
   switch (outfitId) {
     case 'out_baker_apron':
@@ -2170,6 +2352,32 @@ function renderStyleLashes(style) {
   `;
 }
 
+function renderGhibliIrisEye(cx, cy, rx = 4.5, ry = 5.3, opts = {}) {
+  const { sparkleMain = false, pinFill = '#FFF8E8' } = opts;
+  const xL = (cx - rx * 0.72).toFixed(1);
+  const xR = (cx + rx * 0.72).toFixed(1);
+  const yArc = (cy + ry * 0.34).toFixed(1);
+  const yBot = (cy + ry * 0.94).toFixed(1);
+  const yMid = (cy + ry * 0.64).toFixed(1);
+  const hiX = (cx - rx * 0.36).toFixed(1);
+  const hiY = (cy - ry * 0.4).toFixed(1);
+  const pinX = (cx + rx * 0.45).toFixed(1);
+  const pinY = (cy + ry * 0.44).toFixed(1);
+
+  const mainCatchlight = sparkleMain
+    ? `${renderSparkle(Number(hiX), Number(hiY), 2.95, '#FFFDF8', null, 0)}`
+    : `<ellipse cx="${hiX}" cy="${hiY}" rx="1.85" ry="1.65" transform="rotate(-18 ${hiX} ${hiY})" fill="#FFFDF8" />`;
+
+  return `
+    <ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${INK}" />
+    <path d="M ${xL} ${yArc} Q ${cx.toFixed(1)} ${yBot} ${xR} ${yArc} Q ${cx.toFixed(1)} ${yMid} ${xL} ${yArc} Z" fill="#A46F56" opacity="0.9" />
+    <ellipse cx="${cx.toFixed(1)}" cy="${(cy + ry * 0.48).toFixed(1)}" rx="${(rx * 0.56).toFixed(1)}" ry="${(ry * 0.25).toFixed(1)}" fill="#A46F56" opacity="0.46" />
+    ${mainCatchlight}
+    <circle cx="${pinX}" cy="${pinY}" r="${sparkleMain ? '1.08' : '0.92'}" fill="${pinFill}" />
+    <circle cx="${(cx + rx * 0.28).toFixed(1)}" cy="${(cy - ry * 0.56).toFixed(1)}" r="0.48" fill="#FFFDF8" opacity="0.72" />
+  `;
+}
+
 function renderFace(expression = 'normal', look = null) {
   const resolved = normalizeLook(look, look && look.who ? look.who : 'you');
   const style = resolved.style || 'feminine';
@@ -2233,14 +2441,8 @@ function renderFace(expression = 'normal', look = null) {
         </g>
         <g class="eye-blink" style="${blinkStyle}">
           ${renderStyleLashes(style)}
-          <ellipse cx="43.5" cy="65.2" rx="4.8" ry="5.8" fill="#3B261E" />
-          <ellipse cx="43.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
-          <circle cx="41.9" cy="63.0" r="2.0" fill="#FFFDF7" />
-          <circle cx="45.6" cy="67.8" r="0.95" fill="#FFFDF7" />
-          <ellipse cx="76.5" cy="65.2" rx="4.8" ry="5.8" fill="#3B261E" />
-          <ellipse cx="76.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
-          <circle cx="74.9" cy="63.0" r="2.0" fill="#FFFDF7" />
-          <circle cx="78.6" cy="67.8" r="0.95" fill="#FFFDF7" />
+          ${renderGhibliIrisEye(43.5, 65.2, 4.8, 5.8)}
+          ${renderGhibliIrisEye(76.5, 65.2, 4.8, 5.8)}
         </g>
         <ellipse cx="60" cy="73.6" rx="2.5" ry="2.8" fill="#E88B97" stroke="${INK}" stroke-width="1.8" />
         <ellipse cx="59.4" cy="72.8" rx="0.85" ry="0.65" fill="#FFCFD8" opacity="0.85" />
@@ -2253,8 +2455,14 @@ function renderFace(expression = 'normal', look = null) {
       <g class="face-happy">
         ${getStyleCheeks(style, 0.12)}
         <g class="eyes-happy">
+          <path d="M 39.2 67.6 Q 43.5 63.0 47.8 67.6" fill="none" stroke="#A46F56" stroke-width="1.7" stroke-linecap="round" opacity="0.46" />
+          <path d="M 72.2 67.6 Q 76.5 63.0 80.8 67.6" fill="none" stroke="#A46F56" stroke-width="1.7" stroke-linecap="round" opacity="0.46" />
           <path d="M 38.2 67.2 Q 43.5 60.5 48.8 67.2" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round" />
           <path d="M 71.2 67.2 Q 76.5 60.5 81.8 67.2" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round" />
+          <circle cx="40.8" cy="63.4" r="1.15" fill="#FFFDF8" />
+          <circle cx="46.2" cy="66.2" r="0.7" fill="#FFF6D2" />
+          <circle cx="73.8" cy="63.4" r="1.15" fill="#FFFDF8" />
+          <circle cx="79.2" cy="66.2" r="0.7" fill="#FFF6D2" />
         </g>
         <path d="M 55.2 71.4 Q 60 72.4 64.8 71.4 Q 64.4 77.2 60 77.2 Q 55.6 77.2 55.2 71.4 Z"
           fill="#E57A86" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
@@ -2277,14 +2485,8 @@ function renderFace(expression = 'normal', look = null) {
         </g>
         <g class="eye-blink" style="${blinkStyle}">
           ${renderStyleLashes(style)}
-          <ellipse cx="43.5" cy="65.6" rx="4.7" ry="5.5" fill="#3B261E" />
-          <ellipse cx="43.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
-          ${renderSparkle(42.2, 63.8, 2.7, '#FFFDF7', null, 0)}
-          <circle cx="45.6" cy="68.3" r="0.95" fill="#FFF7F0" />
-          <ellipse cx="76.5" cy="65.6" rx="4.7" ry="5.5" fill="#3B261E" />
-          <ellipse cx="76.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
-          ${renderSparkle(75.2, 63.8, 2.7, '#FFFDF7', null, 0)}
-          <circle cx="78.6" cy="68.3" r="0.95" fill="#FFF7F0" />
+          ${renderGhibliIrisEye(43.5, 65.6, 4.7, 5.5, { sparkleMain: true, pinFill: '#FFF7F0' })}
+          ${renderGhibliIrisEye(76.5, 65.6, 4.7, 5.5, { sparkleMain: true, pinFill: '#FFF7F0' })}
         </g>
         <path d="M 53.8 72.5 Q 56.9 76.4 60 72.8 Q 63.1 76.4 66.2 72.5"
           fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
@@ -2304,14 +2506,8 @@ function renderFace(expression = 'normal', look = null) {
           ${renderStyleBrows(style, hc, -0.5)}
           <g class="eye-blink" style="${blinkStyle}">
             ${renderStyleLashes(style)}
-            <ellipse cx="43.5" cy="65.6" rx="4.9" ry="5.8" fill="#3B261E" />
-            <ellipse cx="43.5" cy="68.8" rx="3.2" ry="1.9" fill="#9B6148" opacity="0.82" />
-            ${renderSparkle(42.1, 63.6, 3.0, '#FFFDF7', null, 0)}
-            <circle cx="45.8" cy="68.2" r="1.1" fill="#FFF6C4" />
-            <ellipse cx="76.5" cy="65.6" rx="4.9" ry="5.8" fill="#3B261E" />
-            <ellipse cx="76.5" cy="68.8" rx="3.2" ry="1.9" fill="#9B6148" opacity="0.82" />
-            ${renderSparkle(75.1, 63.6, 3.0, '#FFFDF7', null, 0)}
-            <circle cx="78.8" cy="68.2" r="1.1" fill="#FFF6C4" />
+            ${renderGhibliIrisEye(43.5, 65.6, 4.9, 5.8, { sparkleMain: true, pinFill: '#FFF6C4' })}
+            ${renderGhibliIrisEye(76.5, 65.6, 4.9, 5.8, { sparkleMain: true, pinFill: '#FFF6C4' })}
           </g>
           <path d="M 55.2 72.5 Q 60 76.8 64.8 72.5" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" />
         </g>
@@ -2348,12 +2544,8 @@ function renderFace(expression = 'normal', look = null) {
           ${renderStyleBrows(style, hc, -0.4)}
           <g class="eye-blink" style="${blinkStyle}">
             ${renderStyleLashes(style)}
-            <ellipse cx="43.5" cy="65.6" rx="4.5" ry="5.3" fill="#3B261E" />
-            <circle cx="42.1" cy="63.6" r="1.85" fill="#FFFDF7" />
-            <circle cx="45.2" cy="67.7" r="0.9" fill="#FFFDF7" />
-            <ellipse cx="76.5" cy="65.6" rx="4.5" ry="5.3" fill="#3B261E" />
-            <circle cx="75.1" cy="63.6" r="1.85" fill="#FFFDF7" />
-            <circle cx="78.2" cy="67.7" r="0.9" fill="#FFFDF7" />
+            ${renderGhibliIrisEye(43.5, 65.6, 4.5, 5.3)}
+            ${renderGhibliIrisEye(76.5, 65.6, 4.5, 5.3)}
           </g>
           <!-- Cute :3 cat mouth -->
           <path d="M 53.6 72.4 Q 56.8 76.6 60 72.6 Q 63.2 76.6 66.4 72.4"
@@ -2552,14 +2744,8 @@ function renderFace(expression = 'normal', look = null) {
           ${renderStyleBrows(style, hc, 0)}
           <g class="eye-blink" style="${blinkStyle}">
             ${renderStyleLashes(style)}
-            <ellipse cx="43.5" cy="65.6" rx="4.4" ry="5.2" fill="#3B261E" />
-            <ellipse cx="43.5" cy="68.4" rx="2.7" ry="1.5" fill="#7D4E3A" opacity="0.68" />
-            <circle cx="42" cy="63.6" r="1.75" fill="#FFFDF7" />
-            <circle cx="45.3" cy="67.8" r="0.85" fill="#FFFDF7" />
-            <ellipse cx="76.5" cy="65.6" rx="4.4" ry="5.2" fill="#3B261E" />
-            <ellipse cx="76.5" cy="68.4" rx="2.7" ry="1.5" fill="#7D4E3A" opacity="0.68" />
-            <circle cx="75" cy="63.6" r="1.75" fill="#FFFDF7" />
-            <circle cx="78.3" cy="67.8" r="0.85" fill="#FFFDF7" />
+            ${renderGhibliIrisEye(43.5, 65.5, 4.5, 5.3)}
+            ${renderGhibliIrisEye(76.5, 65.5, 4.5, 5.3)}
           </g>
           <path d="M 55.8 72.5 Q 60 76.2 64.2 72.5"
             fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" />
@@ -3001,7 +3187,7 @@ export function renderChibiAvatar(look, options = {}) {
     <radialGradient id="${avGradId}_sheen" cx="42%" cy="28%" r="65%">
       <stop offset="0%" stop-color="#FFFDF7" stop-opacity="0.28"/>
       <stop offset="55%" stop-color="#FFF8E8" stop-opacity="0.06"/>
-      <stop offset="100%" stop-color="#4A352A" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#3B2820" stop-opacity="0.09"/>
     </radialGradient>
     <radialGradient id="${avGradId}_blush" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#FF9EB2" stop-opacity="0.34"/>
@@ -3016,24 +3202,68 @@ export function renderChibiAvatar(look, options = {}) {
   });
   const walkCls = moving && !seated ? ' is-walking' : '';
 
+  const cuddleHeartsMarkup = seated
+    ? `
+      <g class="chibi-cuddle-hearts" aria-hidden="true">
+        <g class="chibi-cuddle-heart-1">
+          <path d="${heartPath(92, 22, 0.92)}" fill="#F7B7C4" stroke="#3B2820" stroke-width="1.5" stroke-linejoin="round" />
+          <ellipse cx="90.1" cy="20.0" rx="1.0" ry="0.65" transform="rotate(-25 90.1 20.0)" fill="#FFF8F9" opacity="0.88" />
+        </g>
+        <g class="chibi-cuddle-heart-2">
+          <path d="${heartPath(101, 33, 0.68)}" fill="#F7B7C4" stroke="#3B2820" stroke-width="1.5" stroke-linejoin="round" />
+          <ellipse cx="99.6" cy="31.5" rx="0.75" ry="0.48" transform="rotate(-25 99.6 31.5)" fill="#FFF8F9" opacity="0.88" />
+        </g>
+      </g>
+    `
+    : '';
+
+  const bodyRigMarkup = seated
+    ? `
+      <g class="chibi-seated-offset" transform="translate(0 5)">
+        <g class="chibi-walk-rig">
+          <g class="chibi-breathe-wrap">
+            ${renderHairBack(resolved.hair, hc)}
+            ${arms.leftArm}
+            ${renderOutfitTorso(resolved.outfit, resolved.style, true)}
+            ${renderSeatedLapContour(resolved.style)}
+            ${renderLegsAndShoes(resolved.outfit, true, resolved.style)}
+            ${arms.rightArm}
+            ${renderMochiHead(skin, resolved.style)}
+            <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
+            <ellipse cx="38" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
+            <ellipse cx="82" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
+            <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
+            ${renderHairFront(resolved.hair, hc, resolved.hat)}
+            ${renderHat(resolved.hat)}
+          </g>
+        </g>
+        ${cuddleHeartsMarkup}
+      </g>
+    `
+    : `
+      <g class="chibi-walk-rig${walkCls}">
+        <g class="chibi-breathe-wrap">
+          ${renderHairBack(resolved.hair, hc)}
+          ${renderLegsAndShoes(resolved.outfit, false, resolved.style)}
+          ${arms.leftArm}
+          ${renderOutfitTorso(resolved.outfit, resolved.style, false)}
+          ${arms.rightArm}
+          ${renderMochiHead(skin, resolved.style)}
+          <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
+          <ellipse cx="38" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
+          <ellipse cx="82" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
+          <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
+          ${renderHairFront(resolved.hair, hc, resolved.hat)}
+          ${renderHat(resolved.hat)}
+        </g>
+      </g>
+    `;
+
   const characterLayers = `
     ${painterlyDefs}
     <g class="chibi-body-layers"${flipX ? ' transform="translate(120 0) scale(-1 1)"' : ''}>
       ${renderGroundShadow(seated)}
-      <g class="chibi-walk-rig${walkCls}">
-        ${renderHairBack(resolved.hair, hc)}
-        ${renderLegsAndShoes(resolved.outfit, seated, resolved.style)}
-        ${arms.leftArm}
-        ${renderOutfitTorso(resolved.outfit, resolved.style)}
-        ${arms.rightArm}
-        ${renderMochiHead(skin, resolved.style)}
-        <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
-        <ellipse cx="38" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
-        <ellipse cx="82" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
-        <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
-        ${renderHairFront(resolved.hair, hc, resolved.hat)}
-        ${renderHat(resolved.hat)}
-      </g>
+      ${bodyRigMarkup}
     </g>
     ${speechText ? renderSpeechSticker(speechText, 60, standalone ? 10 : -10, standalone) : ''}
   `;
@@ -3944,6 +4174,7 @@ function buildDuoStageData(state) {
       });
 
       const walkClass = actor.moving ? ' is-walking' : '';
+      const seatedClass = actor.seated ? ' is-seated' : '';
       const dir = actor.facing === 'left' ? -1 : 1;
       const flipAttr = ` transform="scale(${dir}, 1)"`;
       const poseRigTransform =
@@ -3953,7 +4184,7 @@ function buildDuoStageData(state) {
 
       const markup = `
       <g id="${actor.id}"
-         class="duo-avatar-hit duo-avatar-${actor.who} coop-actor${walkClass}${actor.animClass}"
+         class="duo-avatar-hit duo-avatar-${actor.who} coop-actor${walkClass}${seatedClass}${actor.animClass}"
          data-avatar-actor="${actor.who}"
          data-depth-y="${Math.round(actor.y)}"
          data-action="tap-avatar"
@@ -4756,7 +4987,7 @@ export function renderPolaroidSVG(polaroid, youLook, herLook) {
         <!-- Subtle glossy printed-photo sheen across top-left corner -->
         <polygon points="0,0 82,0 0,68" fill="#FFFDF7" opacity="0.14" />
         <!-- Crisp warm inner photo frame edge -->
-        <rect x="1.2" y="1.2" width="217.6" height="172.6" rx="4" fill="none" stroke="#4A352A" stroke-opacity="0.18" stroke-width="2.4" />
+        <rect x="1.2" y="1.2" width="217.6" height="172.6" rx="4" fill="none" stroke="#3B2820" stroke-opacity="0.18" stroke-width="2.4" />
       </g>
     </svg>
   `;
