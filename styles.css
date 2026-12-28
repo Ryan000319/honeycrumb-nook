@@ -8256,3 +8256,151 @@ html[data-view="ipad-portrait"] .studio-header {
   gap: 4px !important;
   padding: 4px 8px !important;
 }
+
+/* 7. Visual Safari Share & Add to Home Screen Spotlight Coach */
+.ios-a2hs-coach {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(59, 40, 32, 0.56);
+  display: flex;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+}
+
+.ios-a2hs-coach[hidden] {
+  display: none !important;
+}
+
+.ios-a2hs-wrap {
+  width: min(420px, calc(100vw - 20px));
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ios-a2hs-wrap[data-anchor="bottom"] {
+  margin: auto auto 0 auto;
+}
+
+.ios-a2hs-wrap[data-anchor="top-right"] {
+  margin: 0 0 auto auto;
+  align-items: flex-end;
+}
+
+.ios-a2hs-card {
+  width: 100%;
+  background: #FFFBF2;
+  border: 2.5px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 4px 5px 0 var(--ink);
+  padding: 14px 14px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--ink);
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  contain: layout style;
+}
+
+.ios-a2hs-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ios-a2hs-title {
+  margin: 3px 0 0;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 19px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.ios-a2hs-sub {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--ink-soft);
+}
+
+.ios-a2hs-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ios-a2hs-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #FFFDF7;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 2px 2.5px 0 var(--ink);
+  padding: 8px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.ios-a2hs-icon-chip {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 2px solid var(--ink);
+  background: #DDF0FB;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 1.5px 2px 0 var(--ink);
+}
+
+.ios-a2hs-icon-chip--matcha {
+  background: #DDF3D2;
+}
+
+.ios-a2hs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ios-a2hs-btn {
+  flex: 1 1 92px;
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  justify-content: center;
+}
+
+@keyframes a2hsArrowBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(7px); }
+}
+
+.ios-a2hs-pointer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  animation: a2hsArrowBounce 1.1s ease-in-out infinite;
+}
+
+.ios-a2hs-pointer--up-right {
+  margin-right: 12px;
+}
+
+html.is-reduced-motion .ios-a2hs-pointer,
+html[data-power-mode="cool"] .ios-a2hs-pointer {
+  animation: none;
+}

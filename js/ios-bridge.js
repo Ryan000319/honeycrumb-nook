@@ -53,6 +53,13 @@ export function isIosDevice() {
   return /Macintosh/i.test(ua) && Number(navigator.maxTouchPoints || 0) > 1;
 }
 
+export function isIpadDevice() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/iPad/i.test(ua)) return true;
+  return /Macintosh/i.test(ua) && Number(navigator.maxTouchPoints || 0) > 1;
+}
+
 export function isStandalonePwa() {
   if (typeof window === 'undefined') return false;
   if (window.navigator && window.navigator.standalone === true) return true;
@@ -68,6 +75,82 @@ export function isIosSafari() {
   const ua = navigator.userAgent || '';
   const isOtherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua);
   return /Safari/i.test(ua) && !isOtherBrowser;
+}
+
+export function getInstallBrowserKind() {
+  if (isNativeIosApp()) return 'native-ios';
+  if (isStandalonePwa()) return 'standalone';
+  if (isIosDevice()) {
+    const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+    if (/CriOS/i.test(ua)) return 'ios-chrome';
+    const isInAppOrOther =
+      /FxiOS|EdgiOS|OPiOS|DuckDuckGo|FBAN|FBAV|Instagram|Line\/|MicroMessenger|WhatsApp|Twitter|Snapchat|GSA/i.test(ua) ||
+      !/Safari/i.test(ua);
+    if (isInAppOrOther) return 'ios-inapp';
+    return isIpadDevice() ? 'ios-ipad-safari' : 'ios-safari';
+  }
+  return 'desktop-web';
+}
+
+let deferredInstallPrompt = null;
+let installPromptHooked = false;
+
+export function initInstallPromptCapture() {
+  if (installPromptHooked || typeof window === 'undefined') return;
+  installPromptHooked = true;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    try {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    } catch {
+      // Ignore prompt capture errors
+    }
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+  });
+}
+
+export function canTriggerNativeInstallPrompt() {
+  return Boolean(deferredInstallPrompt && typeof deferredInstallPrompt.prompt === 'function');
+}
+
+export async function triggerNativeInstallPrompt() {
+  if (!canTriggerNativeInstallPrompt()) {
+    return { ok: false, outcome: 'unavailable' };
+  }
+  const promptEvt = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  try {
+    await promptEvt.prompt();
+    const choice = await promptEvt.userChoice;
+    return { ok: true, outcome: choice?.outcome || 'dismissed' };
+  } catch {
+    return { ok: false, outcome: 'error' };
+  }
+}
+
+export async function shareAppLink({ url = CLOUD_API_ORIGIN, title = 'Second Home', text = 'Join our cozy Second Home!' } = {}) {
+  const safeUrl = String(url || CLOUD_API_ORIGIN);
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      await navigator.share({ title, text, url: safeUrl });
+      return { ok: true, method: 'share' };
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      return { ok: false, canceled: true };
+    }
+  }
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(safeUrl);
+      return { ok: true, method: 'clipboard' };
+    }
+  } catch {
+    // Fallback below
+  }
+  return { ok: false, method: 'manual', url: safeUrl };
 }
 
 export function getApiOrigin() {
@@ -513,6 +596,7 @@ export function syncNativeAnniversaries(state) {
 
 export function initIosBridge(callbacks = {}) {
   bridgeCallbacks = callbacks || {};
+  initInstallPromptCapture();
   powerGovernor.init();
 
   if (typeof window !== 'undefined') {
@@ -612,13 +696,173 @@ export function isIosPillDismissed() {
 export function renderIosInstallPillHtml() {
   return `
     <div class="ios-install-pill__inner">
-      <button type="button" class="ios-install-pill__main" data-action="open-ios-download">
-        ${renderIcon('appleApp', 15)}
-        <span>Get iOS App</span>
+      <button type="button" class="ios-install-pill__main" data-action="open-homescreen-coach">
+        ${renderIcon('shareIos', 15)}
+        <span>Add to Home Screen</span>
       </button>
       <button type="button" class="ios-install-pill__close" data-action="dismiss-ios-pill" aria-label="Dismiss iOS app banner">
         ${renderIcon('close', 11)}
       </button>
+    </div>
+  `;
+}
+
+function renderShareBoxSvg() {
+  return `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#3B2820" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 3v12"/>
+    <path d="m8 7 4-4 4 4"/>
+    <path d="M6 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/>
+  </svg>`;
+}
+
+function renderAddPlusBoxSvg() {
+  return `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#3B2820" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="4"/>
+    <path d="M12 8v8"/>
+    <path d="M8 12h8"/>
+  </svg>`;
+}
+
+function renderSafariCompassSvg() {
+  return `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#3B2820" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" fill="#DDF0FB"/>
+    <polygon points="15.5,8.5 13.4,13.4 8.5,15.5 10.6,10.6" fill="#E87A88" stroke="#3B2820" stroke-width="1.6"/>
+  </svg>`;
+}
+
+function renderPointerArrowSvg(dir = 'down') {
+  if (dir === 'up-right') {
+    return `<svg viewBox="0 0 36 36" width="32" height="32" fill="none" aria-hidden="true">
+      <path d="M8 28 L27 9 M17 9 L27 9 L27 19" stroke="#3B2820" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M8 28 L27 9 M17 9 L27 9 L27 19" stroke="#FCE08B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
+    <path d="M18 5 L18 29 M9 21 L18 30 L27 21" stroke="#3B2820" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18 5 L18 29 M9 21 L18 30 L27 21" stroke="#FCE08B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+export function renderHomeScreenCoachHtml(opts = {}) {
+  const kind = opts.kind || getInstallBrowserKind();
+  const shareUrl = String(opts.url || CLOUD_API_ORIGIN);
+  let anchor = 'center';
+  let title = 'Add Second Home to Your Home Screen';
+  let subtitle = 'Follow these quick taps so you can open Second Home like a real app.';
+  let stepsHtml = '';
+  let pointerHtml = '';
+
+  if (kind === 'ios-safari') {
+    anchor = 'bottom';
+    title = 'Tap the Share Button Below';
+    subtitle = 'Look straight down at the bottom bar of Safari.';
+    pointerHtml = `<div class="ios-a2hs-pointer ios-a2hs-pointer--down" aria-hidden="true">${renderPointerArrowSvg('down')}</div>`;
+    stepsHtml = `
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderShareBoxSvg()}</span>
+        <span>Tap the <strong>Share</strong> icon (square with up arrow) at the bottom of Safari. <em>If you only see <strong>...</strong> in the corner, tap <strong>...</strong> first, then tap <strong>Share</strong>.</em></span>
+      </li>
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderAddPlusBoxSvg()}</span>
+        <span>Scroll down inside that menu and tap <strong>Add to Home Screen</strong>.</span>
+      </li>
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip ios-a2hs-icon-chip--matcha">${renderIcon('check', 18)}</span>
+        <span>Tap <strong>Add</strong> in the top-right corner!</span>
+      </li>
+    `;
+  } else if (kind === 'ios-ipad-safari') {
+    anchor = 'top-right';
+    title = 'Tap Share in the Top Toolbar';
+    subtitle = 'Look at the top-right corner of iPad Safari.';
+    pointerHtml = `<div class="ios-a2hs-pointer ios-a2hs-pointer--up-right" aria-hidden="true">${renderPointerArrowSvg('up-right')}</div>`;
+    stepsHtml = `
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderShareBoxSvg()}</span>
+        <span>Tap the <strong>Share</strong> icon (square with up arrow) at the top right of Safari.</span>
+      </li>
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderAddPlusBoxSvg()}</span>
+        <span>Tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</span>
+      </li>
+    `;
+  } else if (kind === 'ios-chrome') {
+    anchor = 'top-right';
+    title = 'Tap Share in the Address Bar';
+    subtitle = 'In Chrome on iPhone, Share sits at the top right of the URL bar.';
+    pointerHtml = `<div class="ios-a2hs-pointer ios-a2hs-pointer--up-right" aria-hidden="true">${renderPointerArrowSvg('up-right')}</div>`;
+    stepsHtml = `
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderShareBoxSvg()}</span>
+        <span>Tap the <strong>Share</strong> icon at the top right of Chrome's address bar.</span>
+      </li>
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderAddPlusBoxSvg()}</span>
+        <span>Choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>. (Or copy the link and open it in Safari.)</span>
+      </li>
+    `;
+  } else if (kind === 'ios-inapp') {
+    anchor = 'center';
+    title = 'Open This Link in Safari First';
+    subtitle = 'In-app browsers (Messages, WhatsApp, Instagram, Telegram) hide the Add to Home Screen button.';
+    stepsHtml = `
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderSafariCompassSvg()}</span>
+        <span>Tap the <strong>Safari compass</strong> button in the bottom corner, OR tap <strong>Copy Link</strong> below and paste it into <strong>Safari</strong>.</span>
+      </li>
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderShareBoxSvg()}</span>
+        <span>Once inside Safari, tap <strong>Share</strong> (square with up arrow) and choose <strong>Add to Home Screen</strong>.</span>
+      </li>
+    `;
+  } else {
+    anchor = 'center';
+    title = 'Add Second Home to Your Phone';
+    subtitle = 'Open this link in Safari on your iPhone or iPad to add it in 10 seconds.';
+    stepsHtml = `
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderSafariCompassSvg()}</span>
+        <span>Open <strong>${esc(shareUrl.replace(/^https?:\/\//i, ''))}</strong> in <strong>Safari</strong> on iPhone or iPad.</span>
+      </li>
+      <li class="ios-a2hs-step">
+        <span class="ios-a2hs-icon-chip">${renderShareBoxSvg()}</span>
+        <span>Tap the <strong>Share</strong> icon (square with up arrow), then tap <strong>Add to Home Screen</strong>.</span>
+      </li>
+    `;
+  }
+
+  return `
+    <div class="ios-a2hs-wrap" data-anchor="${esc(anchor)}">
+      ${anchor === 'top-right' ? pointerHtml : ''}
+      <div class="ios-a2hs-card">
+        <div class="ios-a2hs-head">
+          <div>
+            <span class="ios-dl-badge">Quick 10-Second Setup</span>
+            <h2 id="ios-a2hs-title" class="ios-a2hs-title">${esc(title)}</h2>
+          </div>
+          <button type="button" class="pebble-tool-btn ios-dl-close" data-action="close-homescreen-coach" aria-label="Close guide">
+            ${renderIcon('close', 16)}
+          </button>
+        </div>
+        <p class="ios-a2hs-sub">${esc(subtitle)}</p>
+        <ol class="ios-a2hs-steps">
+          ${stepsHtml}
+        </ol>
+        <div class="ios-a2hs-actions">
+          <button type="button" class="cozy-btn cozy-btn--matcha ios-a2hs-btn" data-action="share-app-link">
+            ${renderIcon('shareIos', 16)}
+            <span>Share Link</span>
+          </button>
+          <button type="button" class="cozy-btn cozy-btn--butter ios-a2hs-btn" data-action="copy-app-link">
+            ${renderIcon('link', 15)}
+            <span>Copy Link</span>
+          </button>
+          <button type="button" class="cozy-btn cozy-btn--oat ios-a2hs-btn" data-action="close-homescreen-coach">
+            <span>Got It</span>
+          </button>
+        </div>
+      </div>
+      ${anchor === 'bottom' ? pointerHtml : ''}
     </div>
   `;
 }
@@ -722,6 +966,14 @@ export function renderIosDownloadModalHtml(releaseInfo, opts = {}) {
       </div>
 
       <div class="ios-dl-actions">
+        <button type="button" class="cozy-btn cozy-btn--matcha ios-dl-cta" data-action="open-homescreen-coach">
+          ${renderIcon('shareIos', 17)}
+          <span>Add to Home Screen (No Computer)</span>
+        </button>
+        <button type="button" class="cozy-btn cozy-btn--sky ios-dl-cta" data-action="share-app-link">
+          ${renderIcon('link', 16)}
+          <span>Share Link</span>
+        </button>
         ${hasDirectBinary ? actions.join('') : ''}
         ${fallbackLinks}
         <button type="button" class="cozy-btn cozy-btn--oat ios-dl-cta" data-action="copy-ios-page-link">

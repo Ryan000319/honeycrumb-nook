@@ -100,6 +100,10 @@ import {
   isIosDevice,
   isStandalonePwa,
   isIosPillDismissed,
+  getInstallBrowserKind,
+  canTriggerNativeInstallPrompt,
+  triggerNativeInstallPrompt,
+  shareAppLink,
   initIosBridge,
   syncNativeSnapshot,
   setNativeLiveActivity,
@@ -108,6 +112,7 @@ import {
   fetchIosReleaseInfo,
   renderIosDownloadModalHtml,
   renderIosInstallPillHtml,
+  renderHomeScreenCoachHtml,
 } from './ios-bridge.js';
 import {
   ensureRewardsState,
@@ -351,6 +356,7 @@ let wheelTickTimer = null;
 let wheelSpinTimer = null;
 let iosPillDismissed = isIosPillDismissed();
 let liveActivityActive = false;
+let homeScreenCoachOpen = false;
 let iosDialogBound = false;
 let lastPushTokenPayload = null;
 
@@ -445,6 +451,7 @@ const dom = {
   celebrationOverlay: document.getElementById('celebration-overlay'),
   iosInstallPill: document.getElementById('ios-install-pill'),
   iosDownloadDialog: document.getElementById('ios-download-dialog'),
+  iosHomeScreenCoach: document.getElementById('ios-homescreen-coach'),
   fxOverlay: document.getElementById('fx-overlay'),
   cameraFlash: document.getElementById('camera-flash'),
 };
@@ -1339,9 +1346,53 @@ function renderSettingsPopover() {
   dom.settingsPopover.innerHTML = renderSettingsPopoverHtml(state, {
     isMuted: sound.isMuted(),
     isNativeIos: isNativeIosApp(),
+    isStandalonePwa: isStandalonePwa(),
     powerLabel: powerGovernor.getStatusLabel(),
     liveActivityActive,
   });
+}
+
+function getCurrentRoomShareUrl() {
+  const code = state.roomCode ? `?room=${encodeURIComponent(state.roomCode)}` : '';
+  return `${CLOUD_API_ORIGIN}/${code}`;
+}
+
+function closeHomeScreenCoach() {
+  homeScreenCoachOpen = false;
+  if (dom.iosHomeScreenCoach) {
+    dom.iosHomeScreenCoach.hidden = true;
+    dom.iosHomeScreenCoach.innerHTML = '';
+  }
+  syncScenePauseState();
+  renderIosInstallPill();
+}
+
+async function openHomeScreenCoach() {
+  if (isNativeIosApp() || isStandalonePwa()) {
+    showToast('Second Home is already on your Home Screen!', { icon: 'check', tone: 'matcha', duration: 2200 });
+    return;
+  }
+  if (canTriggerNativeInstallPrompt()) {
+    const res = await triggerNativeInstallPrompt();
+    if (res.outcome === 'accepted') {
+      showToast('Added Second Home to your Home Screen!', { icon: 'heart', tone: 'matcha', duration: 2600 });
+    }
+    return;
+  }
+  if (dom.iosDownloadDialog && dom.iosDownloadDialog.open && typeof dom.iosDownloadDialog.close === 'function') {
+    dom.iosDownloadDialog.close();
+  }
+  state.ui.settingsOpen = false;
+  renderSettingsPopover();
+  if (!dom.iosHomeScreenCoach) return;
+  dom.iosHomeScreenCoach.innerHTML = renderHomeScreenCoachHtml({
+    kind: getInstallBrowserKind(),
+    url: getCurrentRoomShareUrl(),
+  });
+  dom.iosHomeScreenCoach.hidden = false;
+  homeScreenCoachOpen = true;
+  syncScenePauseState();
+  renderIosInstallPill();
 }
 
 function syncScenePauseState() {
@@ -1352,7 +1403,8 @@ function syncScenePauseState() {
     state.ui.guidebookOpen ||
     Boolean(activeQolModal) ||
     Boolean(state.ui.polaroidModal) ||
-    iosOpen
+    iosOpen ||
+    homeScreenCoachOpen
   );
   powerGovernor.setSceneOccluded(occluded);
 }
@@ -1364,6 +1416,7 @@ function renderIosInstallPill() {
     isNativeIosApp() ||
     isStandalonePwa() ||
     iosPillDismissed ||
+    homeScreenCoachOpen ||
     view !== 'iphone' ||
     !state.onboarding?.completed ||
     state.ui.activeDrawer ||
@@ -5519,6 +5572,45 @@ async function handleAction(action, target) {
       break;
     }
 
+    case 'open-homescreen-coach': {
+      sound.pop();
+      openHomeScreenCoach();
+      break;
+    }
+
+    case 'close-homescreen-coach': {
+      sound.woodClick();
+      closeHomeScreenCoach();
+      break;
+    }
+
+    case 'copy-app-link': {
+      sound.bell();
+      const url = getCurrentRoomShareUrl();
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Link copied! Open Safari and paste it in the address bar.', { icon: 'link', tone: 'matcha', duration: 2800 });
+      } catch {
+        showToast(`Open ${url}`, { icon: 'link', tone: 'sky', duration: 3200 });
+      }
+      break;
+    }
+
+    case 'share-app-link': {
+      sound.bell();
+      const res = await shareAppLink({
+        url: getCurrentRoomShareUrl(),
+        title: 'Second Home',
+        text: 'Join our cozy Second Home!',
+      });
+      if (res.method === 'clipboard') {
+        showToast('Link copied! Open Safari and paste it in the address bar.', { icon: 'link', tone: 'matcha', duration: 2800 });
+      } else if (!res.ok && !res.canceled) {
+        showToast(`Share ${getCurrentRoomShareUrl()}`, { icon: 'link', tone: 'sky', duration: 3200 });
+      }
+      break;
+    }
+
     case 'set-power-mode': {
       const mode = target.dataset.powerMode || 'auto';
       sound.woodClick();
@@ -6225,6 +6317,10 @@ document.addEventListener('click', (e) => {
     renderTourOverlay();
   }
 
+  if (homeScreenCoachOpen && e.target === dom.iosHomeScreenCoach) {
+    closeHomeScreenCoach();
+  }
+
   if (state.ui.polaroidModal && e.target === dom.celebrationOverlay) {
     state.ui.polaroidModal = null;
     renderCelebrationOverlay();
@@ -6518,7 +6614,9 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key !== 'Escape') return;
-  if (state.ui.expressionFanOpen) {
+  if (homeScreenCoachOpen) {
+    closeHomeScreenCoach();
+  } else if (state.ui.expressionFanOpen) {
     state.ui.expressionFanOpen = false;
     renderExpressionDock();
   } else if (activeQolModal) {

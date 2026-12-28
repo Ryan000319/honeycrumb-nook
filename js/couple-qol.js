@@ -1817,6 +1817,12 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
           </button>
         </div>
       ` : `
+        ${!opts?.isStandalonePwa ? `
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" data-action="open-homescreen-coach">
+            ${safeIcon('shareIos', 15)}
+            <span>Add to Home Screen</span>
+          </button>
+        ` : ''}
         <button type="button" class="qol-pebble-btn qol-pebble-btn--sky" data-action="open-ios-download">
           ${safeIcon('appleApp', 15)}
           <span>Get iOS App</span>
