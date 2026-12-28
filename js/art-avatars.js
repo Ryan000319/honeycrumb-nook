@@ -380,6 +380,10 @@ const VALID_FACE_IDS = new Set([
   'face_dramatic_shock',
   'face_shy_swirl',
   'face_cool_shades',
+  'face_kissy_blush',
+  'face_heart_eyes',
+  'face_tiny_uwu',
+  'face_sun_grin',
 ]);
 
 const DEFAULT_LOOKS = {
@@ -444,7 +448,8 @@ function isFullCrownHat(hatId) {
     hatId === 'hat_bucket_sage' ||
     hatId === 'hat_sailor_cap' ||
     hatId === 'hat_paris_beret' ||
-    hatId === 'hat_beach_sunhat'
+    hatId === 'hat_beach_sunhat' ||
+    hatId === 'hat_aurora_fur_hood'
   );
 }
 
@@ -486,7 +491,8 @@ function renderSparkle(cx, cy, r = 5, fill = '#FFF5C2', stroke = INK, strokeWidt
 // 1. Hair Layers (16 Categorized Styles: 6 Male, 6 Female, 4 Cozy)
 // ---------------------------------------------------------------------------
 
-function renderHairBack(hairId, hc) {
+function renderHairBack(hairId, hc, hatId = 'hat_none') {
+  const underFullHat = isFullCrownHat(hatId);
   switch (hairId) {
     // --- 6 Male Styles: Open ears, clean sideburns, short tapered nape (<= y:79) ---
     case 'hair_curtain_flow':
@@ -727,6 +733,32 @@ function renderHairBack(hairId, hc) {
 
     case 'hair_boy_curls':
     case 'hair_beach_messy':
+    case 'hair_mediterranean_waves':
+      return `
+        <g class="hair-back hair-mediterranean-waves">
+          <path d="M 19 46 C 12 64, 12 86, 20 98 C 28 100, 38 94, 48 92 L 72 92 C 82 94, 92 100, 100 98 C 108 86, 108 64, 101 46 C 93 22, 27 22, 19 46 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 24 62 Q 19 72 25 82 Q 21 89 28 94 M 96 62 Q 101 72 95 82 Q 99 89 92 94"
+            fill="none" stroke="${hc.hi}" stroke-width="2.6" stroke-linecap="round" opacity="0.7" />
+        </g>
+      `;
+
+    case 'hair_nordic_braid':
+      return `
+        <g class="hair-back hair-nordic-braid">
+          <path d="M 22 44 C 17 53, 18 68, 25 74 L 95 74 C 102 68, 103 53, 98 44 C 91 22, 29 22, 22 44 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 26 70 C 20 79, 21 90, 26 97 C 32 97, 35 90, 33 78 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
+          <path d="M 94 70 C 100 79, 99 90, 94 97 C 88 97, 85 90, 87 78 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
+          <path d="M 22 79 Q 28 82 33 79 M 23 87 Q 28 90 32 87 M 98 79 Q 92 82 87 79 M 97 87 Q 92 90 88 87"
+            fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" />
+          <circle cx="27" cy="94" r="3.4" fill="#8CE8D0" stroke="${INK}" stroke-width="1.5" />
+          <circle cx="93" cy="94" r="3.4" fill="#8CE8D0" stroke="${INK}" stroke-width="1.5" />
+        </g>
+      `;
+
     case 'hair_winter_fluff':
       return `
         <g class="hair-back ${hairId}">
@@ -741,15 +773,14 @@ function renderHairBack(hairId, hc) {
         <g class="hair-back ${hairId}">
           <path d="M 21 44 C 15 62, 14 82, 22 96 C 30 98, 42 94, 48 92 L 72 92 C 78 94, 90 98, 98 96 C 106 82, 105 62, 99 44 C 92 22, 28 22, 21 44 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          ${hairId === 'hair_ribbon_halfup' ? `<rect x="44" y="25" width="32" height="7" rx="3.5" fill="#F291A3" stroke="${INK}" stroke-width="1.6"/>` : ''}
+          ${hairId === 'hair_ribbon_halfup' && !underFullHat ? `<rect x="44" y="25" width="32" height="7" rx="3.5" fill="#F291A3" stroke="${INK}" stroke-width="1.6"/>` : ''}
         </g>
       `;
 
     case 'hair_space_buns':
       return `
         <g class="hair-back hair-space-buns">
-          <circle cx="24" cy="30" r="12" fill="${hc.fill}" stroke="${INK}" stroke-width="2.5"/>
-          <circle cx="96" cy="30" r="12" fill="${hc.fill}" stroke="${INK}" stroke-width="2.5"/>
+          ${underFullHat ? '' : `<circle cx="24" cy="30" r="12" fill="${hc.fill}" stroke="${INK}" stroke-width="2.5"/><circle cx="96" cy="30" r="12" fill="${hc.fill}" stroke="${INK}" stroke-width="2.5"/>`}
           <path d="M 24 44 C 18 54, 18 68, 26 76 L 94 76 C 102 68, 102 54, 96 44 C 90 24, 30 24, 24 44 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         </g>
@@ -1140,6 +1171,8 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
 
     case 'hair_boy_curls':
     case 'hair_beach_messy':
+    case 'hair_mediterranean_waves':
+    case 'hair_nordic_braid':
     case 'hair_winter_fluff':
       return `
         <g class="hair-front ${hairId}">
@@ -1156,7 +1189,7 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
         <g class="hair-front ${hairId}">
           <path d="M 21 62 C 18 39, 34 21, 60 21 C 86 21, 102 39, 99 62 C 95 69, 91 58, 86 50 C 78 54, 68 50, 60 44 C 52 50, 42 54, 34 50 C 29 58, 25 69, 21 62 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-          ${hairId === 'hair_ribbon_halfup' ? `<path d="M 46 31 L 60 36 L 74 31" fill="none" stroke="#F291A3" stroke-width="4" stroke-linecap="round"/>` : ''}
+          ${hairId === 'hair_ribbon_halfup' && !underFullHat ? `<path d="M 46 31 L 60 36 L 74 31" fill="none" stroke="#F291A3" stroke-width="4" stroke-linecap="round"/>` : ''}
           <path d="M 36 37 Q 48 30 56 35 M 64 35 Q 74 30 84 37" fill="none" stroke="${hc.hi}" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
         </g>
       `;
@@ -1230,6 +1263,10 @@ function getFootwearPalette(outfitId) {
     case 'out_alps_parka':
     case 'out_alps_fairisle':
       return { shoeMain: '#8A5E48', shoeShade: '#694432', sockFill: '#FFFFFF', solePad: '#D8ECFA', cuffColor: '#FFFFFF' };
+    case 'out_santorini_linen':
+      return { shoeMain: '#C89E74', shoeShade: '#A27850', sockFill: '#FFFFFF', solePad: '#DCEBFB', cuffColor: '#3B78C8' };
+    case 'out_nordic_star_knit':
+      return { shoeMain: '#4F647A', shoeShade: '#394A5C', sockFill: '#E6F9F3', solePad: '#C8EDE2', cuffColor: '#8CE8D0' };
     default:
       return { shoeMain: '#8D5B43', shoeShade: '#704531', sockFill: '#FFF8EE', solePad: '#EED6BC', cuffColor: '' };
   }
@@ -1460,6 +1497,8 @@ function getSleevePalette(outfitId) {
     case 'out_kyoto_haori': return { fill: '#556898', shade: '#40507A', cuff: '#9AD48E' };
     case 'out_alps_parka': return { fill: '#C7E0FA', shade: '#A4C6EA', cuff: '#FFFFFF' };
     case 'out_alps_fairisle': return { fill: '#E88383', shade: '#CC6868', cuff: '#FFF9EE' };
+    case 'out_santorini_linen': return { fill: '#F6FAFF', shade: '#DCE8F7', cuff: '#3B78C8' };
+    case 'out_nordic_star_knit': return { fill: '#3F5D78', shade: '#2D4459', cuff: '#8CE8D0' };
     case 'out_cream_knit':
     default:
       return { fill: '#FFF3DF', shade: '#EFDBBE', cuff: '#F2DCBC' };
@@ -1570,6 +1609,8 @@ function getPantsPalette(outfitId) {
     case 'out_kyoto_haori': return { main: '#48526E', shade: '#363E54', cuff: '#707B9B' };
     case 'out_alps_parka': return { main: '#5A6D8A', shade: '#44546C', cuff: '#FFFFFF' };
     case 'out_alps_fairisle': return { main: '#5F6678', shade: '#4A505E', cuff: '#FFF6EC' };
+    case 'out_santorini_linen': return { main: '#4A82C9', shade: '#3665A4', cuff: '#F6FAFF' };
+    case 'out_nordic_star_knit': return { main: '#324861', shade: '#233345', cuff: '#8CE8D0' };
     case 'out_cream_knit':
     default:
       return { main: '#8A7968', shade: '#6E5F50', cuff: '#B19F8D' };
@@ -2101,7 +2142,9 @@ function renderOutfitTorso(outfitId, style = 'feminine', seated = false) {
     case 'out_kyoto_yukata':
     case 'out_kyoto_haori':
     case 'out_alps_parka':
-    case 'out_alps_fairisle': {
+    case 'out_alps_fairisle':
+    case 'out_santorini_linen':
+    case 'out_nordic_star_knit': {
       const palette = {
         out_mint_polo:      ['#9ED8C1', '#FFF8EE', 'collar'],
         out_peach_sundress: ['#FFC3A6', '#FFF6E8', 'dress'],
@@ -2115,20 +2158,28 @@ function renderOutfitTorso(outfitId, style = 'feminine', seated = false) {
         out_kyoto_haori:    ['#556898', '#9AD48E', 'trench'],
         out_alps_parka:     ['#C7E0FA', '#FFFFFF', 'fleece'],
         out_alps_fairisle:  ['#E88383', '#FFF9EE', 'stripe'],
+        out_santorini_linen: ['#F6FAFF', '#3B78C8', 'linen'],
+        out_nordic_star_knit: ['#3F5D78', '#8CE8D0', 'nordic'],
       }[outfitId];
       const [mainC, accC, motif] = palette;
       const bodyMarkup = (isBoxy || motif !== 'dress')
         ? `${pantsMarkup}${renderTopSilhouette(style, mainC)}`
         : `<path d="M 43 85 C 37 97, 32 115, 31 124.5 C 46 127.5, 74 127.5, 89 124.5 C 88 115, 83 97, 77 85 Z" fill="${mainC}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />`;
       const motifArt = motif === 'stripe'
-        ? `<line x1="40" y1="96" x2="80" y2="96" stroke="${accC}" stroke-width="4"/><line x1="38" y1="106" x2="82" y2="106" stroke="${accC}" stroke-width="4"/>`
+        ? `<line x1="${isBoxy ? 39 : 36}" y1="96" x2="${isBoxy ? 81 : 84}" y2="96" stroke="${accC}" stroke-width="4"/><line x1="${isBoxy ? 38 : 34}" y1="106" x2="${isBoxy ? 82 : 86}" y2="106" stroke="${accC}" stroke-width="4"/>`
         : motif === 'trench'
-          ? `<rect x="40" y="102" width="40" height="5" rx="2" fill="${accC}" stroke="${INK}" stroke-width="1.3"/><line x1="60" y1="88" x2="60" y2="112" stroke="${INK}" stroke-width="1.5"/>`
+          ? `<rect x="${isBoxy ? 39 : 35}" y="102" width="${isBoxy ? 42 : 50}" height="5" rx="2" fill="${accC}" stroke="${INK}" stroke-width="1.3"/><line x1="60" y1="87" x2="60" y2="${isBoxy ? 112 : 122}" stroke="${INK}" stroke-width="1.5"/>`
           : motif === 'kimono'
-            ? `<path d="M 46 86 L 64 102 M 74 86 L 56 102" stroke="${accC}" stroke-width="2.4" stroke-linecap="round"/><rect x="38" y="104" width="44" height="7" rx="2" fill="${accC}" stroke="${INK}" stroke-width="1.5"/>`
+            ? `<path d="M 46 86 L 64 102 M 74 86 L 56 102" stroke="${accC}" stroke-width="2.4" stroke-linecap="round"/><rect x="36" y="104" width="48" height="7" rx="2" fill="${accC}" stroke="${INK}" stroke-width="1.5"/>`
             : motif === 'dots'
               ? `<circle cx="48" cy="96" r="3" fill="${accC}"/><circle cx="70" cy="98" r="3.2" fill="#FFE680"/><circle cx="58" cy="106" r="2.6" fill="${accC}"/>`
-              : `<path d="M 46 86 Q 60 95 74 86" fill="none" stroke="${accC}" stroke-width="4.5" stroke-linecap="round"/>`;
+              : motif === 'fleece'
+                ? `<path d="M 42 89 C 46 84, 53 84, 56 89 C 59 84, 66 84, 69 89 C 73 84, 78 85, 78 90 L 42 90 Z" fill="${accC}" stroke="${INK}" stroke-width="1.6"/><circle cx="47" cy="99" r="2.2" fill="${accC}" opacity="0.65"/><circle cx="62" cy="95" r="2.4" fill="${accC}" opacity="0.65"/><circle cx="72" cy="102" r="2.2" fill="${accC}" opacity="0.65"/><rect x="40" y="107" width="40" height="4.5" rx="2" fill="${accC}" stroke="${INK}" stroke-width="1.3"/>`
+                : motif === 'linen'
+                  ? `<path d="M 47 86 L 60 95 L 73 86" fill="none" stroke="${accC}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="36" y="103" width="48" height="5" rx="2" fill="${accC}" stroke="${INK}" stroke-width="1.3"/><path d="M 40 116 L 80 116" stroke="${accC}" stroke-width="2" stroke-dasharray="4 3" opacity="0.8"/>`
+                  : motif === 'nordic'
+                    ? `<path d="M 41 96 L 46 91 L 51 96 L 56 91 L 60 96 L 64 91 L 69 96 L 74 91 L 79 96" fill="none" stroke="${accC}" stroke-width="2.4" stroke-linejoin="round"/><circle cx="60" cy="104" r="2.6" fill="#FFE688" stroke="${INK}" stroke-width="1"/><path d="M 43 87 Q 60 93 77 87" fill="none" stroke="#FFF9EE" stroke-width="3.4" stroke-linecap="round"/>`
+                    : `<path d="M 46 86 Q 60 95 74 86" fill="none" stroke="${accC}" stroke-width="4.5" stroke-linecap="round"/>`;
       return `<g class="outfit-torso ${outfitId}">${bodyMarkup}${motifArt}</g>`;
     }
 
@@ -2363,6 +2414,10 @@ function renderProp(propId) {
       return `<g class="chibi-prop prop-kyoto-dango"><line x1="94" y1="118" x2="104" y2="86" stroke="#B68052" stroke-width="2.2" stroke-linecap="round"/><circle cx="103" cy="90" r="4.6" fill="#F9B8C8" stroke="${INK}" stroke-width="1.5"/><circle cx="100.5" cy="98" r="4.6" fill="#FFFDF7" stroke="${INK}" stroke-width="1.5"/><circle cx="98" cy="106" r="4.6" fill="#A6D990" stroke="${INK}" stroke-width="1.5"/></g>`;
     case 'prop_alps_cocoa':
       return `<g class="chibi-prop prop-alps-cocoa"><rect x="90" y="96" width="18" height="16" rx="4" fill="#E87A88" stroke="${INK}" stroke-width="2"/><path d="M 108 100 Q 114 104 108 108" fill="none" stroke="${INK}" stroke-width="2"/><circle cx="95" cy="96" r="3" fill="#FFFFFF" stroke="${INK}" stroke-width="1.2"/><circle cx="102" cy="95" r="3" fill="#FFFFFF" stroke="${INK}" stroke-width="1.2"/></g>`;
+    case 'prop_lemon_gelato':
+      return `<g class="chibi-prop prop-lemon-gelato"><path d="M 94 104 L 104 104 L 99 120 Z" fill="#E9B97E" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/><circle cx="99" cy="99" r="7.2" fill="#FFF08A" stroke="${INK}" stroke-width="1.9"/><circle cx="97" cy="96.5" r="2.2" fill="#FFFDF4" opacity="0.8"/><path d="M 101 92 Q 106 87 108 92 Q 104 94 101 92 Z" fill="#8CC46A" stroke="${INK}" stroke-width="1.3"/></g>`;
+    case 'prop_star_lantern':
+      return `<g class="chibi-prop prop-star-lantern"><path d="M 94 94 Q 99 86 104 94" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><rect x="91" y="94" width="16" height="20" rx="5" fill="#B8F0DF" stroke="${INK}" stroke-width="1.9"/><rect x="89" y="93" width="20" height="3.5" rx="1.5" fill="#465C7C" stroke="${INK}" stroke-width="1.5"/><rect x="89" y="112" width="20" height="3.5" rx="1.5" fill="#465C7C" stroke="${INK}" stroke-width="1.5"/>${renderSparkle(99, 104, 4.6, '#FFF7B8', INK, 1.0)}</g>`;
 
     case 'prop_none':
     default:
@@ -3309,7 +3364,7 @@ function renderHat(hatId) {
     case 'hat_straw_boater':
       return `<g class="chibi-hat hat-straw-boater"><ellipse cx="60" cy="37" rx="44" ry="10" fill="#F2CC74" stroke="${INK}" stroke-width="2.4"/><rect x="32" y="18" width="56" height="20" rx="8" fill="#F8DA8B" stroke="${INK}" stroke-width="2.4"/><rect x="32" y="29" width="56" height="6" fill="#E87A88" stroke="${INK}" stroke-width="1.6"/></g>`;
     case 'hat_bunny_hood':
-      return `<g class="chibi-hat hat-bunny-hood"><ellipse cx="32" cy="14" rx="9" ry="19" transform="rotate(-18 32 14)" fill="#FFF9F0" stroke="${INK}" stroke-width="2.4"/><ellipse cx="88" cy="14" rx="9" ry="19" transform="rotate(18 88 14)" fill="#FFF9F0" stroke="${INK}" stroke-width="2.4"/><ellipse cx="32" cy="16" rx="4.5" ry="12" transform="rotate(-18 32 16)" fill="#F9B8C8"/><ellipse cx="88" cy="16" rx="4.5" ry="12" transform="rotate(18 88 16)" fill="#F9B8C8"/><path d="M 24 41 C 24 22, 42 15, 60 15 C 78 15, 96 22, 96 41 Z" fill="#FFF9F0" stroke="${INK}" stroke-width="2.4"/></g>`;
+      return `<g class="chibi-hat hat-bunny-hood"><ellipse cx="32" cy="20" rx="8.5" ry="15" transform="rotate(-18 32 20)" fill="#FFF9F0" stroke="${INK}" stroke-width="2.4"/><ellipse cx="88" cy="20" rx="8.5" ry="15" transform="rotate(18 88 20)" fill="#FFF9F0" stroke="${INK}" stroke-width="2.4"/><ellipse cx="32" cy="21" rx="4.2" ry="9.5" transform="rotate(-18 32 21)" fill="#F9B8C8"/><ellipse cx="88" cy="21" rx="4.2" ry="9.5" transform="rotate(18 88 21)" fill="#F9B8C8"/><path d="M 24 41 C 24 22, 42 15, 60 15 C 78 15, 96 22, 96 41 Z" fill="#FFF9F0" stroke="${INK}" stroke-width="2.4"/></g>`;
     case 'hat_bucket_sage':
       return `<g class="chibi-hat hat-bucket-sage"><path d="M 20 42 C 26 32, 94 32, 100 42 C 94 48, 26 48, 20 42 Z" fill="#8FB88A" stroke="${INK}" stroke-width="2.4"/><path d="M 30 39 L 36 18 Q 60 13 84 18 L 90 39 Z" fill="#A6CB9E" stroke="${INK}" stroke-width="2.4"/></g>`;
     case 'hat_heart_headband':
@@ -3326,6 +3381,10 @@ function renderHat(hatId) {
       return `<g class="chibi-hat hat-kyoto-kitsune" transform="translate(80, 28) rotate(14)"><path d="M -14 10 L -16 -10 L -5 0 L 5 0 L 16 -10 L 14 10 Q 0 18 -14 10 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="2"/><path d="M -12 -6 L -7 0 M 12 -6 L 7 0" stroke="#EB6C6C" stroke-width="2.2" stroke-linecap="round"/><circle cx="0" cy="6" r="2.2" fill="#EB6C6C"/></g>`;
     case 'hat_alps_earmuffs':
       return `<g class="chibi-hat hat-alps-earmuffs"><path d="M 21 56 C 20 18, 100 18, 99 56" fill="none" stroke="#7BA6D6" stroke-width="5.5" stroke-linecap="round"/><circle cx="21" cy="58" r="12" fill="#FFFDF7" stroke="${INK}" stroke-width="2.4"/><circle cx="99" cy="58" r="12" fill="#FFFDF7" stroke="${INK}" stroke-width="2.4"/></g>`;
+    case 'hat_laurel_wreath':
+      return `<g class="chibi-hat hat-laurel-wreath"><path d="M 26 42 Q 60 22 94 42" fill="none" stroke="#B68B2E" stroke-width="4" stroke-linecap="round"/><ellipse cx="34" cy="34" rx="5.5" ry="2.8" transform="rotate(-38 34 34)" fill="#F2CA52" stroke="${INK}" stroke-width="1.5"/><ellipse cx="45" cy="27" rx="5.5" ry="2.8" transform="rotate(-24 45 27)" fill="#FFE076" stroke="${INK}" stroke-width="1.5"/><ellipse cx="60" cy="24" rx="5.8" ry="2.8" fill="#F2CA52" stroke="${INK}" stroke-width="1.5"/><ellipse cx="75" cy="27" rx="5.5" ry="2.8" transform="rotate(24 75 27)" fill="#FFE076" stroke="${INK}" stroke-width="1.5"/><ellipse cx="86" cy="34" rx="5.5" ry="2.8" transform="rotate(38 86 34)" fill="#F2CA52" stroke="${INK}" stroke-width="1.5"/></g>`;
+    case 'hat_aurora_fur_hood':
+      return `<g class="chibi-hat hat-aurora-fur-hood"><path d="M 22 44 C 21 18, 40 12, 60 12 C 80 12, 99 18, 98 44 Z" fill="#466580" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M 20 42 C 20 34, 29 31, 37 34 C 45 30, 54 31, 60 34 C 66 31, 75 30, 83 34 C 91 31, 100 34, 100 42 C 100 48, 84 44, 60 44 C 36 44, 20 48, 20 42 Z" fill="#F5FBFF" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><circle cx="60" cy="22" r="2.6" fill="#8CE8D0" stroke="${INK}" stroke-width="1.2"/></g>`;
 
     case 'hat_none':
     default:
@@ -3441,7 +3500,7 @@ export function renderChibiAvatar(look, options = {}) {
       <g class="chibi-seated-offset" transform="translate(0 5)">
         <g class="chibi-walk-rig">
           <g class="chibi-breathe-wrap">
-            ${renderHairBack(resolved.hair, hc)}
+            ${renderHairBack(resolved.hair, hc, resolved.hat)}
             ${arms.leftArm}
             ${renderOutfitTorso(resolved.outfit, resolved.style, true)}
             ${renderSeatedLapContour(resolved.style)}
@@ -3462,7 +3521,7 @@ export function renderChibiAvatar(look, options = {}) {
     : `
       <g class="chibi-walk-rig${walkCls}">
         <g class="chibi-breathe-wrap">
-          ${renderHairBack(resolved.hair, hc)}
+          ${renderHairBack(resolved.hair, hc, resolved.hat)}
           ${renderLegsAndShoes(resolved.outfit, false, resolved.style)}
           ${arms.leftArm}
           ${renderOutfitTorso(resolved.outfit, resolved.style, false)}
@@ -4644,6 +4703,54 @@ export function renderClosetThumbnail(category, itemId, activeLook) {
           ${renderHat(itemId)}
         </g>
       `;
+    } else if (itemId === 'hat_alps_earmuffs') {
+      content = `
+        <g transform="translate(44 47) scale(0.76) translate(-60 -44)">
+          ${renderHat(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'hat_beach_sunhat') {
+      content = `
+        <g transform="translate(44 47) scale(0.76) translate(-60 -30)">
+          ${renderHat(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'hat_straw_boater') {
+      content = `
+        <g transform="translate(44 47) scale(0.8) translate(-60 -31)">
+          ${renderHat(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'hat_bunny_hood') {
+      content = `
+        <g transform="translate(44 50) scale(0.82) translate(-60 -25)">
+          ${renderHat(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'hat_toast_clip') {
+      content = `
+        <g transform="translate(44 44) scale(1.85) translate(-80 -26)">
+          ${renderHat(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'hat_kyoto_kitsune') {
+      content = `
+        <g transform="translate(44 45) scale(1.62) translate(-80 -28)">
+          ${renderHat(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'hat_laurel_wreath') {
+      content = `
+        <g transform="translate(44 48) scale(0.92) translate(-60 -32)">
+          ${renderHat(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'hat_aurora_fur_hood') {
+      content = `
+        <g transform="translate(44 49) scale(0.84) translate(-60 -29)">
+          ${renderHat(itemId)}
+        </g>
+      `;
     } else {
       content = `
         <g transform="translate(44 47) scale(0.9) translate(-60 -30)">
@@ -4704,6 +4811,36 @@ export function renderClosetThumbnail(category, itemId, activeLook) {
           ${renderProp(itemId)}
         </g>
       `;
+    } else if (itemId === 'prop_bouquet') {
+      content = `
+        <g transform="translate(44 45) scale(1.75) translate(-99 -107)">
+          ${renderProp(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'prop_sparkler') {
+      content = `
+        <g transform="translate(44 46) scale(1.48) translate(-101 -99)">
+          ${renderProp(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'prop_alps_cocoa') {
+      content = `
+        <g transform="translate(44 46) scale(1.8) translate(-101 -103)">
+          ${renderProp(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'prop_lemon_gelato') {
+      content = `
+        <g transform="translate(44 46) scale(1.7) translate(-99 -104)">
+          ${renderProp(itemId)}
+        </g>
+      `;
+    } else if (itemId === 'prop_star_lantern') {
+      content = `
+        <g transform="translate(44 46) scale(1.62) translate(-99 -102)">
+          ${renderProp(itemId)}
+        </g>
+      `;
     } else {
       content = `
         <g transform="translate(44 46) scale(1.65) translate(-97 -100)">
@@ -4726,6 +4863,75 @@ export function renderClosetThumbnail(category, itemId, activeLook) {
 
 function renderPolaroidBackdrop(spotId, tier = 0) {
   switch (spotId) {
+    case 'dest_paris':
+      return `
+        <g class="polaroid-bg bg-dest-paris">
+          <rect x="0" y="0" width="220" height="175" fill="#F8C8D4" />
+          <path d="M 0 112 Q 110 88 220 112 L 220 175 L 0 175 Z" fill="#C9D8B8" stroke="${INK}" stroke-width="2" />
+          <path d="M 110 22 L 104 66 L 88 124 L 98 124 L 110 92 L 122 124 L 132 124 L 116 66 Z" fill="#9E8278" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+          <line x1="94" y1="84" x2="126" y2="84" stroke="${INK}" stroke-width="2" />
+          <rect x="0" y="132" width="220" height="46" fill="#E8D8CA" stroke="${INK}" stroke-width="2.2" />
+        </g>
+      `;
+    case 'dest_beach':
+      return `
+        <g class="polaroid-bg bg-dest-beach">
+          <rect x="0" y="0" width="220" height="106" fill="#9DE4FA" />
+          <circle cx="176" cy="40" r="18" fill="#FFE680" stroke="${INK}" stroke-width="2" />
+          <rect x="0" y="96" width="220" height="36" fill="#6ECBE6" stroke="${INK}" stroke-width="2" />
+          <path d="M 0 128 Q 55 120 110 128 T 220 128 L 220 175 L 0 175 Z" fill="#FCE5B0" stroke="${INK}" stroke-width="2.2" />
+          <circle cx="38" cy="146" r="16" fill="#FF9CA6" stroke="${INK}" stroke-width="1.8" opacity="0.8" />
+        </g>
+      `;
+    case 'dest_kyoto':
+      return `
+        <g class="polaroid-bg bg-dest-kyoto">
+          <rect x="0" y="0" width="220" height="132" fill="#FBE6EE" />
+          <path d="M 0 92 Q 110 74 220 92 L 220 132 L 0 132 Z" fill="#B6D6A6" stroke="${INK}" stroke-width="1.8" />
+          <rect x="66" y="42" width="8" height="90" fill="#D95656" stroke="${INK}" stroke-width="1.8" />
+          <rect x="146" y="42" width="8" height="90" fill="#D95656" stroke="${INK}" stroke-width="1.8" />
+          <path d="M 52 46 Q 110 38 168 46 L 164 56 Q 110 49 56 56 Z" fill="#E36262" stroke="${INK}" stroke-width="1.8" />
+          <circle cx="32" cy="54" r="22" fill="#F9B8CE" stroke="${INK}" stroke-width="1.8" />
+          <circle cx="192" cy="52" r="20" fill="#F9B8CE" stroke="${INK}" stroke-width="1.8" />
+          <rect x="0" y="132" width="220" height="46" fill="#E8D7C5" stroke="${INK}" stroke-width="2.2" />
+        </g>
+      `;
+    case 'dest_alps':
+      return `
+        <g class="polaroid-bg bg-dest-alps">
+          <rect x="0" y="0" width="220" height="136" fill="#8CC0F0" />
+          <polygon points="0,126 60,42 126,126" fill="#D6E6F4" stroke="${INK}" stroke-width="2" />
+          <polygon points="94,126 158,34 220,126" fill="#E8F2FA" stroke="${INK}" stroke-width="2" />
+          <polygon points="60,42 40,70 60,64 80,70" fill="#FFFFFF" />
+          <polygon points="158,34 138,62 158,56 178,62" fill="#FFFFFF" />
+          <rect x="0" y="128" width="220" height="50" fill="#B88E68" stroke="${INK}" stroke-width="2.2" />
+        </g>
+      `;
+    case 'dest_santorini':
+      return `
+        <g class="polaroid-bg bg-dest-santorini">
+          <rect x="0" y="0" width="220" height="96" fill="#FFB8A6" />
+          <circle cx="110" cy="78" r="24" fill="#FFE68C" opacity="0.85" />
+          <rect x="0" y="88" width="220" height="44" fill="#5A9BE2" stroke="${INK}" stroke-width="2" />
+          <rect x="18" y="66" width="54" height="66" fill="#FFFFFF" stroke="${INK}" stroke-width="2" />
+          <path d="M 20 66 A 25 22 0 0 1 70 66 Z" fill="#3B78C8" stroke="${INK}" stroke-width="2" />
+          <rect x="150" y="72" width="52" height="60" fill="#FFFFFF" stroke="${INK}" stroke-width="2" />
+          <path d="M 152 72 A 24 20 0 0 1 200 72 Z" fill="#4686DA" stroke="${INK}" stroke-width="2" />
+          <rect x="0" y="132" width="220" height="46" fill="#F2F7FC" stroke="${INK}" stroke-width="2.2" />
+        </g>
+      `;
+    case 'dest_aurora':
+      return `
+        <g class="polaroid-bg bg-dest-aurora">
+          <rect x="0" y="0" width="220" height="136" fill="#2A3E6D" />
+          <path d="M 0 58 Q 55 18 110 48 T 220 34 L 220 72 Q 150 90 100 62 T 0 78 Z" fill="#7BF2C8" opacity="0.52" />
+          <path d="M 0 42 Q 70 70 140 28 T 220 50 L 220 66 Q 140 44 70 80 T 0 58 Z" fill="#B699FA" opacity="0.4" />
+          ${renderSparkle(44, 24, 4, '#FFF6C8', null, 0)}
+          ${renderSparkle(178, 22, 4.4, '#FFF6C8', null, 0)}
+          <path d="M 0 120 Q 110 106 220 120 L 220 175 L 0 175 Z" fill="#E6F2FA" stroke="${INK}" stroke-width="2" />
+          <rect x="0" y="134" width="220" height="44" fill="#9AAEC0" stroke="${INK}" stroke-width="2.2" />
+        </g>
+      `;
     case 'spot_window': {
       const isNight = tier >= 3;
       const skyFill = isNight ? '#39466E' : '#FDE9C9';
@@ -5135,11 +5341,13 @@ function renderPolaroidBackdrop(spotId, tier = 0) {
 export function renderPolaroidSVG(polaroid, youLook, herLook) {
   const meta = polaroid && typeof polaroid === 'object' ? polaroid : {};
   const fallbackSpot =
-    meta.roomId === 'garden'
-      ? 'patio_swing'
-      : meta.roomId === 'loft'
-        ? 'loft_bed'
-        : 'spot_lounge';
+    meta.roomId && meta.roomId.startsWith('dest_')
+      ? meta.roomId
+      : meta.roomId === 'garden'
+        ? 'patio_swing'
+        : meta.roomId === 'loft'
+          ? 'loft_bed'
+          : 'spot_lounge';
   const spotId = meta.spotId || fallbackSpot;
   const tier = typeof meta.tier === 'number' ? meta.tier : 0;
   const spotCfg = getSpotConfig(spotId);

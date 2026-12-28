@@ -1745,10 +1745,9 @@ html[data-view="iphone"] .coin-pill {
 }
 
 .jar-popover .washi-tape,
-.room-unlock-popover .washi-tape {
-  top: -9px;
-  left: 50%;
-  transform: translateX(-50%) rotate(-1.5deg);
+.room-unlock-popover .washi-tape,
+.polaroid-modal .washi-tape {
+  display: none !important;
 }
 
 .jar-popover__head {
@@ -2246,6 +2245,7 @@ html[data-view="ipad-landscape"] .drawer-close-btn {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -2497,6 +2497,7 @@ html[data-view="ipad-portrait"] .swatch-card-grid {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
 }
@@ -2583,6 +2584,7 @@ html[data-view="ipad-portrait"] .closet-grid {
   font-family: var(--font-display);
   font-size: 9.8px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .closet-card__tag--shared {
@@ -2742,6 +2744,16 @@ html[data-view="ipad-portrait"] .pet-grid {
   display: flex;
   align-items: center;
   gap: 7px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.pet-card__head:disabled {
+  cursor: default;
 }
 
 .pet-card__art {
@@ -2754,17 +2766,24 @@ html[data-view="ipad-portrait"] .pet-grid {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
-.pet-card__art svg {
+.pet-card__art svg,
+.pet-card__art img {
   width: 44px;
   height: 44px;
+  object-fit: cover;
+  border-radius: 10px;
 }
 
 .pet-card__name {
   font-family: var(--font-display);
   font-size: 12.5px;
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pet-card__species {
@@ -4477,6 +4496,8 @@ html[data-view="iphone"] .game-screen[data-camera="room"] .diorama-camera {
 /* Die-Cut Glass Dream Jar Medallion */
 .dream-jar-medallion {
   position: relative;
+  height: auto;
+  min-height: 36px;
   border: none !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -4749,6 +4770,9 @@ html[data-view="ipad-portrait"] .expression-dock {
 /* Curved Pop-Out Watercolor Sticker Fan */
 .expression-fan {
   width: min(326px, calc(100vw - 28px));
+  max-height: min(340px, 52dvh);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: rgba(255, 250, 241, 0.98);
   border-radius: 30px 36px 28px 18px / 28px 26px 34px 16px;
   padding: 12px 12px 14px;
@@ -4865,7 +4889,6 @@ html[data-view="ipad-portrait"] .expression-dock {
 }
 
 .floating-chat-capsule:focus-within {
-  width: min(320px, calc(100vw - 88px));
   background: #FFFDF9;
   box-shadow: 0 10px 26px -6px rgba(74, 53, 42, 0.22), 0 0 0 2.5px rgba(228, 122, 86, 0.4);
 }
@@ -4943,6 +4966,9 @@ html[data-view="ipad-portrait"] .expression-dock {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  max-height: min(220px, 38dvh);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* ---------- Collapsible Floating Midori Sketchbook (Desktop & iPad Landscape) ---------- */
@@ -5043,6 +5069,8 @@ html[data-view="desktop"] .dock-key--rewards,
 html[data-view="ipad-landscape"] .dock-key--rewards { background: var(--butter-soft) !important; color: #8F6B1E; }
 html[data-view="desktop"] .dock-key--coop,
 html[data-view="ipad-landscape"] .dock-key--coop { background: var(--lavender-soft) !important; color: var(--lavender-deep); }
+html[data-view="desktop"] .dock-key--travel,
+html[data-view="ipad-landscape"] .dock-key--travel { background: #DFF1FC !important; color: #2D5578; }
 
 html[data-view="desktop"] .play-overlay,
 html[data-view="desktop"] .drawer-sheet,
@@ -6228,7 +6256,7 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .tour-card
     gap: 9px !important;
   }
   .welcome-preview-arch {
-    height: 114px !important;
+    height: 112px !important;
   }
   .welcome-preview-arch svg {
     height: 104px !important;
@@ -7252,6 +7280,8 @@ html[data-view="desktop"] .dock-key--rewards,
 html[data-view="ipad-landscape"] .dock-key--rewards { background: var(--butter-soft) !important; }
 html[data-view="desktop"] .dock-key--coop,
 html[data-view="ipad-landscape"] .dock-key--coop { background: var(--lavender-soft) !important; }
+html[data-view="desktop"] .dock-key--travel,
+html[data-view="ipad-landscape"] .dock-key--travel { background: #DFF1FC !important; }
 
 html[data-view="desktop"] .dock-key.is-active.dock-key--play,
 html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--play { background: var(--terracotta) !important; }
@@ -7265,6 +7295,8 @@ html[data-view="desktop"] .dock-key.is-active.dock-key--rewards,
 html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--rewards { background: var(--butter) !important; }
 html[data-view="desktop"] .dock-key.is-active.dock-key--coop,
 html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--coop { background: var(--lavender) !important; }
+html[data-view="desktop"] .dock-key.is-active.dock-key--travel,
+html[data-view="ipad-landscape"] .dock-key.is-active.dock-key--travel { background: #9FD4F5 !important; }
 
 html[data-view="desktop"] .play-overlay,
 html[data-view="desktop"] .drawer-sheet,
@@ -8929,91 +8961,402 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .travel-tr
   background: #FCE08B;
 }
 
-.room-pennant--travel {
-  background: #DFF1FC;
-}
-
-.room-pennant--travel.is-active {
-  background: #FCE08B;
-}
-
 .mobile-room-trigger.is-traveling {
   background: #DFF1FC;
 }
 
-.mobile-room-option--travel {
-  background: #EEF8FE;
-  border-top: 2px dashed #9AC2DA;
-}
-
-/* --- 4. Travel & Passport Modal, Limited Boutique & Destination Badges --- */
-.travel-modal-card {
-  width: min(640px, 100%);
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow: hidden;
-}
-
-.travel-tabs {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.travel-modal-body {
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding-right: 2px;
-  min-height: 0;
-}
-
+/* --- 4. Travel Airmail Postcards, Boarding Pass Tickets & Bucket List --- */
 .travel-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 10px;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
 
 .travel-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 9px;
-  border-radius: 16px;
-  border: 2.2px solid #3B2820;
+  gap: 0;
+  padding: 0;
+  border-radius: 18px;
+  border: 2.3px solid #3B2820;
   background: #FFFDF7;
-  box-shadow: 2.5px 3px 0 #3B2820;
+  box-shadow: 2.5px 3.5px 0 #3B2820;
+  overflow: hidden;
 }
 
 .travel-card.is-active {
-  background: #FFF5D8;
+  background: #FFF8E1;
+}
+
+.airmail-frame {
+  padding: 6px;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #F2858F 0 10px,
+    #FFFDF7 10px 18px,
+    #78B2E6 18px 28px,
+    #FFFDF7 28px 36px
+  );
+  border-bottom: 2px solid #3B2820;
 }
 
 .travel-card__art {
   position: relative;
-  display: flex;
-  justify-content: center;
+  display: block;
+  width: 100%;
+  aspect-ratio: 7 / 4;
+  border-radius: 11px;
+  border: 2px solid #3B2820;
+  overflow: hidden;
+  background: var(--dest-tint, #CFE9FF);
 }
 
+.travel-card__art img,
 .travel-card__art svg {
   width: 100%;
-  height: auto;
-  max-width: 240px;
+  height: 100%;
+  object-fit: cover;
   display: block;
 }
 
-.travel-stamp-chip {
+.postcard-media {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.postcard-img {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  padding: 2px 7px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.travel-stamp-chip,
+.travel-live-chip {
+  position: absolute;
+  top: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
   border-radius: 999px;
-  border: 1.6px solid #3B2820;
-  background: #C9EAB5;
+  border: 1.8px solid #3B2820;
   font-size: 10px;
   font-weight: 800;
   color: #3B2820;
+  box-shadow: 1.5px 2px 0 #3B2820;
+}
+
+.travel-stamp-chip {
+  right: 7px;
+  background: #C9EAB5;
+}
+
+.travel-live-chip {
+  left: 7px;
+  background: #FCE69C;
+}
+
+.boarding-pass {
+  display: flex;
+  flex-direction: column;
+  background: #FFFDF7;
+}
+
+.travel-card.is-active .boarding-pass {
+  background: #FFF9E4;
+}
+
+.boarding-pass__main {
+  padding: 10px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.boarding-pass__route {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.airport-code {
+  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #3B2820;
+}
+
+.flight-arc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #C86D52;
+}
+
+.boarding-pass__class {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid #3B2820;
+  background: var(--dest-tint, #DFF1FC);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #3B2820;
+}
+
+.boarding-pass__meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.boarding-pass__meta > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.boarding-pass__meta small {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #8A6E5C;
+}
+
+.boarding-pass__meta strong {
+  font-size: 11px;
+  color: #3B2820;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.boarding-pass__perf {
+  height: 0;
+  border-top: 2px dashed #C7AC96;
+  margin: 0 12px;
+}
+
+.boarding-pass__stub {
+  padding: 9px 12px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: #FAF2E4;
+}
+
+.boarding-pass__stay {
+  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  color: #5C4033;
+}
+
+.boarding-barcode {
+  display: block;
+  flex-shrink: 0;
+}
+
+.boarding-stub__btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.boarding-tear-btn {
+  margin-left: auto;
+}
+
+.travel-bucket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.bucket-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 2px solid #3B2820;
+  background: #FFFDF7;
+  box-shadow: 2px 2.5px 0 #3B2820;
+}
+
+.bucket-card.is-ready {
+  background: #FFF5CC;
+}
+
+.bucket-card.is-claimed {
+  background: #EEF8E6;
+}
+
+.bucket-card__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bucket-card__info strong {
+  font-size: 12px;
+  color: #3B2820;
+}
+
+.bucket-card__info > span {
+  font-size: 10.5px;
+  color: #6B5040;
+}
+
+.bucket-meter {
+  height: 7px;
+  border-radius: 999px;
+  border: 1.5px solid #3B2820;
+  background: #F4E9D8;
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.bucket-meter__fill {
+  display: block;
+  height: 100%;
+  background: #8CC46A;
+}
+
+.bucket-card__action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bucket-card__prog {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #5C4033;
+}
+
+.bucket-reward-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1.5px solid #3B2820;
+  background: #FFF0C4;
+  font-size: 10px;
+  font-weight: 800;
+  color: #3B2820;
+}
+
+/* Boarding Pass Flight Takeoff Transition (GPU transform & opacity only) */
+.flight-transition-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 125;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(255, 249, 238, 0.78);
+  pointer-events: none;
+}
+
+.flight-transition-overlay[hidden] {
+  display: none !important;
+}
+
+.flight-transition__card {
+  width: min(320px, 90vw);
+  padding: 20px 18px;
+  border-radius: 22px;
+  border: 3px solid #3B2820;
+  background: var(--dest-tint, #DFF1FC);
+  box-shadow: 4px 5px 0 #3B2820;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  opacity: 0;
+  transform: scale(0.88) translateY(14px);
+}
+
+.flight-transition-overlay.is-flying .flight-transition__card {
+  animation: flightCardPop 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.flight-transition__plane {
+  color: #3B2820;
+  transform: translateX(-60px) rotate(-10deg);
+}
+
+.flight-transition-overlay.is-flying .flight-transition__plane {
+  animation: flightPlaneSwoop 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.flight-transition__route {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 22px;
+  font-weight: 700;
+  color: #3B2820;
+}
+
+.flight-transition__dots {
+  width: 58px;
+  height: 0;
+  border-top: 2.5px dashed #3B2820;
+}
+
+.flight-transition__meta {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #5C4033;
+}
+
+.flight-transition__stamp {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2.2px solid #3B2820;
+  background: #FFF9E4;
+  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  color: #3B2820;
+  transform: rotate(-4deg);
+}
+
+@keyframes flightCardPop {
+  0% { opacity: 0; transform: scale(0.86) translateY(16px); }
+  16%, 78% { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0; transform: scale(1.04) translateY(-10px); }
+}
+
+@keyframes flightPlaneSwoop {
+  0% { transform: translate(-72px, 10px) rotate(-14deg); }
+  55% { transform: translate(6px, -6px) rotate(-4deg); }
+  100% { transform: translate(84px, -22px) rotate(6deg); }
 }
 
 .travel-card__title {
@@ -9183,9 +9526,10 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .travel-tr
 .passport-stamp.is-stamped {
   border-style: solid;
   border-color: #3B2820;
-  background: #FFF6DC;
+  background: var(--dest-tint, #FFF6DC);
   color: #3B2820;
   box-shadow: 2.5px 3px 0 #3B2820;
+  transform: rotate(var(--stamp-tilt, -2deg));
 }
 
 .closet-card__tag--dest {
@@ -9194,7 +9538,7 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .travel-tr
   border-color: #3B2820 !important;
 }
 
-/* Pause new v13/v14 loops under reduced motion, cool mode, or occluded scene */
+/* Pause v15 loops under reduced motion, cool mode, or occluded scene */
 html.is-reduced-motion .voice-eq i,
 html.is-reduced-motion .coop-hand-link,
 html.is-reduced-motion .voice-dock-btn.is-partner-calling,
@@ -9208,7 +9552,7 @@ html[data-power-mode="cool"] .voice-dock-btn.is-partner-calling,
 }
 
 /* ==========================================================================
-   SECOND HOME v14: Clean Simple UI, Voice Button Beside Chat, Centered Sheets
+   SECOND HOME v15: Clean Simple UI, Voice Button Beside Chat, Centered Sheets
    Zero backdrop-filter blurs, zero drop-shadow filters, GPU-only keyframes.
    ========================================================================== */
 
@@ -9219,9 +9563,10 @@ html[data-view="ipad-portrait"] .bottom-dock {
   right: 12px !important;
   margin: 0 auto !important;
   width: auto !important;
+  height: 64px !important;
   max-width: min(440px, calc(100% - 24px)) !important;
-  padding: 5px 6px !important;
-  gap: 2px !important;
+  padding: 6px 8px !important;
+  gap: 4px !important;
   display: grid !important;
   grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
   align-items: center;
@@ -9230,6 +9575,7 @@ html[data-view="ipad-portrait"] .bottom-dock {
 
 html[data-view="iphone"] .dock-key,
 html[data-view="ipad-portrait"] .dock-key {
+  height: 44px !important;
   font-size: 9.5px !important;
   padding: 3px 1px !important;
   min-width: 0 !important;
@@ -9362,6 +9708,10 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .expressio
 }
 
 /* 3. Centered Edge-Safe Drawers & Play Sheet (zero bottom/side edge touching) */
+#drawer-sheet {
+  padding: 0 !important;
+}
+
 html[data-view="iphone"] .drawer-sheet,
 html[data-view="ipad-portrait"] .drawer-sheet {
   left: 12px !important;
@@ -9370,7 +9720,7 @@ html[data-view="ipad-portrait"] .drawer-sheet {
   width: auto !important;
   max-width: min(560px, calc(100% - 24px)) !important;
   bottom: calc(82px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px)) !important;
-  padding: 0 0 14px 0 !important;
+  padding: 0 !important;
   box-sizing: border-box !important;
 }
 
@@ -9403,14 +9753,14 @@ html[data-view="ipad-portrait"] .play-overlay {
 }
 
 .clipboard-paper {
-  padding: 4px 4px 14px !important;
+  padding: 8px 8px 14px !important;
   box-sizing: border-box !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
 }
 
 .specials-grid {
-  padding: 2px 2px 6px !important;
+  padding: 12px 4px 8px !important;
   gap: 10px !important;
 }
 
@@ -9473,5 +9823,60 @@ html[data-view="ipad-portrait"] .play-overlay {
 
 /* Ensure Travel drawer cards fit comfortably inside #drawer-sheet */
 .drawer-scroll .travel-grid {
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: 1fr;
+}
+
+/* ==========================================================================
+   SECOND HOME v15: Audit Layout Polish (Zero Clipping, Crisp Spacing)
+   ========================================================================== */
+.coop-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.spot-card__top {
+  flex-wrap: wrap;
+}
+
+.mobile-room-menu {
+  padding-bottom: 10px !important;
+}
+
+html[data-view="ipad-landscape"] .special-card__btn {
+  padding: 5px 8px !important;
+  font-size: 10.5px !important;
+}
+
+html[data-view="ipad-landscape"] .pet-care-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+html[data-traveling="true"] .toast-ribbon {
+  margin-top: 44px;
+}
+
+@media (max-width: 420px) {
+  .voice-dock-label {
+    display: none;
+  }
+  .voice-dock-btn--pill {
+    width: 44px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .voice-dock-btn--pill.is-speaking {
+    width: auto;
+    min-width: 44px;
+    padding: 0 9px;
+    border-radius: 999px;
+  }
+  .top-awning {
+    min-height: 44px;
+  }
+}
+
+html.is-reduced-motion .flight-transition-overlay.is-flying .flight-transition__card,
+html.is-reduced-motion .flight-transition-overlay.is-flying .flight-transition__plane {
+  animation: none !important;
 }

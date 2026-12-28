@@ -12,6 +12,20 @@ const GRAIN = '#6E5041';
 const CREAM_HI = '#FFFDF7';
 const SHADOW = 'rgba(74,53,42,0.15)';
 
+function mixHex(hexA, hexB, t) {
+  const parse = (h) => {
+    const clean = String(h || '#FFFFFF').replace('#', '');
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
+    const n = parseInt(full, 16);
+    return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [255, 255, 255];
+  };
+  const a = parse(hexA);
+  const b = parse(hexB);
+  const k = Math.max(0, Math.min(1, t));
+  const ch = (i) => Math.round(a[i] + (b[i] - a[i]) * k).toString(16).padStart(2, '0');
+  return `#${ch(0)}${ch(1)}${ch(2)}`;
+}
+
 export const WORLD_BLEED = {
   x: -440,
   w: 1280,
@@ -490,6 +504,16 @@ const SKY_PALETTES = {
     golden: ['#EE9F94', '#F8D4BC', '#EEF6FC'],
     dusk: ['#2F4278', '#6882B8', '#DCE9FA'],
   },
+  sky_aegean_sunset: {
+    day: ['#5CB4FA', '#B8E4FF', '#FFF5E2'],
+    golden: ['#F79680', '#FFCBA0', '#FFF2C8'],
+    dusk: ['#354A8C', '#7F78B8', '#F2B8B0'],
+  },
+  sky_aurora_fjord: {
+    day: ['#3F67A8', '#79B4DC', '#DFF8F0'],
+    golden: ['#324A8A', '#6D76B8', '#C6DCE8'],
+    dusk: ['#172348', '#294B76', '#6BE4BF'],
+  },
 };
 
 function renderSkyCelestials(lighting, x, y, w, h, starCount = 5) {
@@ -740,48 +764,81 @@ export function renderSkyViewScene(
     `;
   } else if (safeSky === 'sky_aurora_glow') {
     sceneBody = `
-      ${renderSkyCelestials('dusk', x, y, w, h, 7)}
+      ${renderSkyCelestials(mode, x, y, w, h, 7)}
       <path d="M${px(0)} ${py(0.42)} Q${px(0.28)} ${py(0.18)} ${px(0.56)} ${py(0.38)} T${px(1)} ${py(0.24)} L${px(1)} ${py(0.44)} Q${px(0.72)} ${py(0.6)} ${px(0.42)} ${py(0.48)} T${px(0)} ${py(0.6)} Z" fill="#8CF0CE" fill-opacity="0.52"/>
       <path d="M${px(0)} ${py(0.56)} Q${px(0.3)} ${py(0.36)} ${px(0.6)} ${py(0.52)} T${px(1)} ${py(0.38)} L${px(1)} ${py(0.58)} Q${px(0.68)} ${py(0.72)} ${px(0.36)} ${py(0.6)} T${px(0)} ${py(0.7)} Z" fill="#CDB4F8" fill-opacity="0.46"/>
-      <path d="M${px(0)} ${py(0.84)} Q${px(0.25)} ${py(0.66)} ${px(0.5)} ${py(0.78)} Q${px(0.76)} ${py(0.62)} ${px(1)} ${py(0.8)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="#394B82"/>
+      <path d="M${px(0)} ${py(0.84)} Q${px(0.25)} ${py(0.66)} ${px(0.5)} ${py(0.78)} Q${px(0.76)} ${py(0.62)} ${px(1)} ${py(0.8)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${mode === 'dusk' ? '#2A3A6A' : '#394B82'}"/>
     `;
   } else if (safeSky === 'sky_paris_twilight') {
+    const pRoof = mode === 'dusk' ? '#515D8C' : mode === 'golden' ? '#927B9B' : '#8898BC';
+    const pTower = mode === 'dusk' ? '#D694AA' : mode === 'golden' ? '#F2B49E' : '#E8A6B8';
     sceneBody = `
-      ${renderCloud(x + w * 0.24, y + h * 0.26, sc * 0.85, '#FFE8EC', '#D698AA', 'hcr-cloud-a', '#F4C6D2')}
-      ${renderCloud(x + w * 0.78, y + h * 0.22, sc * 0.78, '#FFEBD6', '#D698AA', 'hcr-cloud-b', '#F6C8B8')}
-      <path d="M${px(0)} ${py(0.82)} L${px(0.28)} ${py(0.72)} L${px(0.34)} ${py(1)} L${px(0)} ${py(1)} Z" fill="#8898BC" stroke="${INK}" stroke-width="1.2"/>
-      <path d="M${px(0.66)} ${py(0.82)} L${px(0.88)} ${py(0.7)} L${px(1)} ${py(0.8)} L${px(1)} ${py(1)} L${px(0.66)} ${py(1)} Z" fill="#8898BC" stroke="${INK}" stroke-width="1.2"/>
-      <path d="M${px(0.5)} ${py(0.22)} L${px(0.53)} ${py(0.58)} L${px(0.62)} ${py(0.96)} L${px(0.54)} ${py(0.96)} Q${px(0.5)} ${py(0.76)} ${px(0.46)} ${py(0.96)} L${px(0.38)} ${py(0.96)} L${px(0.47)} ${py(0.58)} Z" fill="#E8A6B8" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+      ${renderSkyCelestials(mode, x, y, w, h, 5)}
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.24, y + h * 0.26, sc * 0.85, '#FFE8EC', '#D698AA', 'hcr-cloud-a', '#F4C6D2') : ''}
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.78, y + h * 0.22, sc * 0.78, '#FFEBD6', '#D698AA', 'hcr-cloud-b', '#F6C8B8') : ''}
+      <path d="M${px(0)} ${py(0.82)} L${px(0.28)} ${py(0.72)} L${px(0.34)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${pRoof}" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0.66)} ${py(0.82)} L${px(0.88)} ${py(0.7)} L${px(1)} ${py(0.8)} L${px(1)} ${py(1)} L${px(0.66)} ${py(1)} Z" fill="${pRoof}" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0.5)} ${py(0.22)} L${px(0.53)} ${py(0.58)} L${px(0.62)} ${py(0.96)} L${px(0.54)} ${py(0.96)} Q${px(0.5)} ${py(0.76)} ${px(0.46)} ${py(0.96)} L${px(0.38)} ${py(0.96)} L${px(0.47)} ${py(0.58)} Z" fill="${pTower}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
       <circle cx="${px(0.5)}" cy="${py(0.21)}" r="${f1(2.8 * sc)}" fill="#FFE67A" stroke="${INK}" stroke-width="1"/>
+      ${mode === 'dusk' ? `<circle cx="${px(0.5)}" cy="${py(0.45)}" r="${f1(2 * sc)}" fill="#FFF6B8"/><circle cx="${px(0.5)}" cy="${py(0.65)}" r="${f1(2.2 * sc)}" fill="#FFF6B8"/>` : ''}
     `;
   } else if (safeSky === 'sky_coral_cove') {
+    const seaFill = mode === 'dusk' ? '#2A5C88' : mode === 'golden' ? '#3CA8BC' : '#4CC2DA';
     sceneBody = `
-      <circle cx="${px(0.74)}" cy="${py(0.26)}" r="${f1(12 * sc)}" fill="#FFE67A" stroke="${INK}" stroke-width="1.5"/>
-      ${renderCloud(x + w * 0.28, y + h * 0.24, sc * 0.9, '#FFFFFF', '#76CCE4', 'hcr-cloud-a', '#CEF2FC')}
-      <rect x="${px(0)}" y="${py(0.62)}" width="${f1(w)}" height="${f1(h * 0.38)}" fill="#4CC2DA"/>
+      ${renderSkyCelestials(mode, x, y, w, h, 4)}
+      ${mode !== 'dusk' ? `<circle cx="${px(0.74)}" cy="${py(0.26)}" r="${f1(12 * sc)}" fill="${mode === 'golden' ? '#FFC27A' : '#FFE67A'}" stroke="${INK}" stroke-width="1.5"/>` : ''}
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.28, y + h * 0.24, sc * 0.9, '#FFFFFF', '#76CCE4', 'hcr-cloud-a', '#CEF2FC') : ''}
+      <rect x="${px(0)}" y="${py(0.62)}" width="${f1(w)}" height="${f1(h * 0.38)}" fill="${seaFill}"/>
       <path d="M${px(0)} ${py(0.74)} Q${px(0.25)} ${py(0.68)} ${px(0.5)} ${py(0.74)} T${px(1)} ${py(0.72)}" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>
       <path d="M${px(0)} ${py(0.86)} Q${px(0.3)} ${py(0.8)} ${px(0.6)} ${py(0.86)} T${px(1)} ${py(0.84)}" fill="none" stroke="#D8F8FC" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
     `;
   } else if (safeSky === 'sky_kyoto_lanterns') {
+    const hillCol = mode === 'dusk' ? '#585A8C' : mode === 'golden' ? '#CE9FB8' : '#C4C9EA';
+    const lanternGlow = mode === 'dusk' ? '0.45' : '0.2';
     sceneBody = `
-      <path d="M${px(0)} ${py(0.78)} Q${px(0.3)} ${py(0.54)} ${px(0.6)} ${py(0.74)} Q${px(0.82)} ${py(0.58)} ${px(1)} ${py(0.76)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="#C4C9EA"/>
+      ${renderSkyCelestials(mode, x, y, w, h, 5)}
+      <path d="M${px(0)} ${py(0.78)} Q${px(0.3)} ${py(0.54)} ${px(0.6)} ${py(0.74)} Q${px(0.82)} ${py(0.58)} ${px(1)} ${py(0.76)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${hillCol}"/>
       <path d="M${px(0.56)} ${py(0.52)} L${px(0.78)} ${py(0.64)} L${px(0.34)} ${py(0.64)} Z" fill="#70728E" stroke="${INK}" stroke-width="1.2"/>
       <rect x="${px(0.42)}" y="${py(0.64)}" width="${f1(w * 0.28)}" height="${f1(h * 0.36)}" fill="#A86854" stroke="${INK}" stroke-width="1.2"/>
       <circle cx="${px(0.14)}" cy="${py(0.16)}" r="${f1(18 * sc)}" fill="#FFB8CE" stroke="${INK}" stroke-width="1.3"/>
       <circle cx="${px(0.88)}" cy="${py(0.18)}" r="${f1(16 * sc)}" fill="#FFD2E0" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="${px(0.24)}" cy="${py(0.36)}" r="${f1(11 * sc)}" fill="#FFE488" fill-opacity="${lanternGlow}"/>
       <circle cx="${px(0.24)}" cy="${py(0.36)}" r="${f1(6.5 * sc)}" fill="#FFE488" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="${px(0.78)}" cy="${py(0.34)}" r="${f1(11 * sc)}" fill="#FFE488" fill-opacity="${lanternGlow}"/>
       <circle cx="${px(0.78)}" cy="${py(0.34)}" r="${f1(6.5 * sc)}" fill="#FFE488" stroke="${INK}" stroke-width="1.3"/>
     `;
   } else if (safeSky === 'sky_alpine_peaks') {
+    const peakA = mode === 'dusk' ? '#5872A8' : '#98C0EA';
+    const peakB = mode === 'dusk' ? '#6F88BE' : '#B2D4F4';
     sceneBody = `
-      ${renderCloud(x + w * 0.28, y + h * 0.22, sc * 0.85, '#FFFFFF', '#8CC2EC', 'hcr-cloud-a', '#D8EEFA')}
-      <path d="M${px(0)} ${py(0.92)} L${px(0.28)} ${py(0.42)} L${px(0.58)} ${py(0.92)} Z" fill="#98C0EA" stroke="${INK}" stroke-width="1.3"/>
+      ${renderSkyCelestials(mode, x, y, w, h, 5)}
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.28, y + h * 0.22, sc * 0.85, '#FFFFFF', '#8CC2EC', 'hcr-cloud-a', '#D8EEFA') : ''}
+      <path d="M${px(0)} ${py(0.92)} L${px(0.28)} ${py(0.42)} L${px(0.58)} ${py(0.92)} Z" fill="${peakA}" stroke="${INK}" stroke-width="1.3"/>
       <path d="M${px(0.28)} ${py(0.42)} L${px(0.4)} ${py(0.62)} L${px(0.28)} ${py(0.58)} L${px(0.16)} ${py(0.62)} Z" fill="#FFFFFF"/>
-      <path d="M${px(0.42)} ${py(0.96)} L${px(0.72)} ${py(0.34)} L${px(1)} ${py(0.94)} Z" fill="#B2D4F4" stroke="${INK}" stroke-width="1.4"/>
+      <path d="M${px(0.42)} ${py(0.96)} L${px(0.72)} ${py(0.34)} L${px(1)} ${py(0.94)} Z" fill="${peakB}" stroke="${INK}" stroke-width="1.4"/>
       <path d="M${px(0.72)} ${py(0.34)} L${px(0.86)} ${py(0.58)} L${px(0.72)} ${py(0.53)} L${px(0.58)} ${py(0.58)} Z" fill="#FFFFFF"/>
       <circle cx="${px(0.2)}" cy="${py(0.32)}" r="${f1(2.2 * sc)}" fill="#FFFFFF"/>
       <circle cx="${px(0.52)}" cy="${py(0.26)}" r="${f1(2.4 * sc)}" fill="#FFFFFF"/>
       <circle cx="${px(0.84)}" cy="${py(0.38)}" r="${f1(2 * sc)}" fill="#FFFFFF"/>
+    `;
+  } else if (safeSky === 'sky_aegean_sunset') {
+    const seaFill = mode === 'dusk' ? '#2A4E8E' : '#408EE0';
+    sceneBody = `
+      ${renderSkyCelestials(mode, x, y, w, h, 4)}
+      ${mode !== 'dusk' ? `<circle cx="${px(0.5)}" cy="${py(0.58)}" r="${f1(16 * sc)}" fill="#FFD68A" stroke="${INK}" stroke-width="1.4"/>` : ''}
+      <rect x="${px(0)}" y="${py(0.66)}" width="${f1(w)}" height="${f1(h * 0.34)}" fill="${seaFill}"/>
+      <path d="M${px(0)} ${py(0.86)} L${px(0.12)} ${py(0.62)} L${px(0.32)} ${py(0.68)} L${px(0.32)} ${py(1)} L${px(0)} ${py(1)} Z" fill="#FFFDF9" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0.12)} ${py(0.64)} A${f1(12 * sc)} ${f1(10 * sc)} 0 0 1 ${px(0.3)} ${py(0.64)} Z" fill="#3B78C8" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0.68)} ${py(0.7)} L${px(0.86)} ${py(0.58)} L${px(1)} ${py(0.66)} L${px(1)} ${py(1)} L${px(0.68)} ${py(1)} Z" fill="#FFFDF9" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0.74)} ${py(0.6)} A${f1(11 * sc)} ${f1(9 * sc)} 0 0 1 ${px(0.92)} ${py(0.6)} Z" fill="#3B78C8" stroke="${INK}" stroke-width="1.2"/>
+    `;
+  } else if (safeSky === 'sky_aurora_fjord') {
+    sceneBody = `
+      ${renderSkyCelestials(mode === 'day' ? 'dusk' : mode, x, y, w, h, 7)}
+      <path d="M${px(0)} ${py(0.46)} Q${px(0.28)} ${py(0.16)} ${px(0.58)} ${py(0.4)} T${px(1)} ${py(0.22)} L${px(1)} ${py(0.44)} Q${px(0.7)} ${py(0.62)} ${px(0.36)} ${py(0.46)} T${px(0)} ${py(0.62)} Z" fill="#76F2CA" fill-opacity="0.58"/>
+      <path d="M${px(0)} ${py(0.58)} Q${px(0.3)} ${py(0.38)} ${px(0.62)} ${py(0.54)} T${px(1)} ${py(0.36)} L${px(1)} ${py(0.54)} Q${px(0.66)} ${py(0.7)} ${px(0.34)} ${py(0.58)} T${px(0)} ${py(0.7)} Z" fill="#B99FF6" fill-opacity="0.46"/>
+      <path d="M${px(0)} ${py(0.86)} L${px(0.22)} ${py(0.6)} L${px(0.44)} ${py(0.84)} L${px(0.68)} ${py(0.56)} L${px(0.88)} ${py(0.78)} L${px(1)} ${py(0.66)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="#233860"/>
+      <rect x="${px(0)}" y="${py(0.86)}" width="${f1(w)}" height="${f1(h * 0.14)}" fill="#2B5B78"/>
     `;
   } else {
     // sky_rainy: Crisp Rainy Lantern Town (luminous pastel sky-blue mist & glowing butter-gold cottages)
@@ -909,17 +966,20 @@ export function renderWallSurface(
       </pattern>
     `;
   } else if (patternKind === 'botanical') {
+    const stemCol = mixHex(s, INK, 0.34);
+    const leafAlt = mixHex(s, '#FFFFFF', 0.25);
+    const centerDot = cfg.id === 'wall_lavender_toile' ? '#FFE69C' : '#F2C864';
     patternDef = `
       <pattern id="${id}-pat" width="44" height="44" patternUnits="userSpaceOnUse">
         <rect width="44" height="44" fill="${p}"/>
-        <path d="M12 34 Q18 22 28 11" fill="none" stroke="#7BA66A" stroke-width="1.5" stroke-linecap="round"/>
-        <ellipse cx="16" cy="24" rx="5" ry="2.6" transform="rotate(-38 16 24)" fill="${s}" stroke="#6B935B" stroke-width="0.9"/>
-        <ellipse cx="23" cy="23" rx="5" ry="2.6" transform="rotate(28 23 23)" fill="${s}" stroke="#6B935B" stroke-width="0.9"/>
-        <ellipse cx="24" cy="14" rx="4.5" ry="2.4" transform="rotate(-35 24 14)" fill="#A8C698" stroke="#6B935B" stroke-width="0.9"/>
-        <circle cx="34" cy="31" r="2.8" fill="${CREAM_HI}" stroke="#8CB07A" stroke-width="0.9"/>
-        <circle cx="34" cy="31" r="1.1" fill="#F2C864"/>
-        <circle cx="8" cy="12" r="2.1" fill="${CREAM_HI}" stroke="#8CB07A" stroke-width="0.8"/>
-        <circle cx="8" cy="12" r="0.9" fill="#F2C864"/>
+        <path d="M12 34 Q18 22 28 11" fill="none" stroke="${stemCol}" stroke-width="1.5" stroke-linecap="round"/>
+        <ellipse cx="16" cy="24" rx="5" ry="2.6" transform="rotate(-38 16 24)" fill="${s}" stroke="${stemCol}" stroke-width="0.9"/>
+        <ellipse cx="23" cy="23" rx="5" ry="2.6" transform="rotate(28 23 23)" fill="${s}" stroke="${stemCol}" stroke-width="0.9"/>
+        <ellipse cx="24" cy="14" rx="4.5" ry="2.4" transform="rotate(-35 24 14)" fill="${leafAlt}" stroke="${stemCol}" stroke-width="0.9"/>
+        <circle cx="34" cy="31" r="2.8" fill="${CREAM_HI}" stroke="${stemCol}" stroke-width="0.9"/>
+        <circle cx="34" cy="31" r="1.1" fill="${centerDot}"/>
+        <circle cx="8" cy="12" r="2.1" fill="${CREAM_HI}" stroke="${stemCol}" stroke-width="0.8"/>
+        <circle cx="8" cy="12" r="0.9" fill="${centerDot}"/>
       </pattern>
     `;
   } else if (patternKind === 'berry') {
@@ -939,22 +999,40 @@ export function renderWallSurface(
       </pattern>
     `;
   } else if (patternKind === 'brick') {
-    patternDef = `
-      <pattern id="${id}-pat" width="44" height="24" patternUnits="userSpaceOnUse">
-        <rect width="44" height="24" fill="${p}"/>
-        <rect x="2" y="2" width="19" height="9" rx="2.5" fill="${s}" fill-opacity="0.72" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
-        <rect x="23" y="2" width="19" height="9" rx="2.5" fill="#EDD0BA" fill-opacity="0.76" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
-        <rect x="-8" y="13" width="19" height="9" rx="2.5" fill="#EDD0BA" fill-opacity="0.7" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
-        <rect x="13" y="13" width="19" height="9" rx="2.5" fill="${s}" fill-opacity="0.68" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
-        <rect x="34" y="13" width="19" height="9" rx="2.5" fill="${s}" fill-opacity="0.74" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
-      </pattern>
-    `;
+    if (cfg.id === 'wall_chalet_timber') {
+      const logHi = mixHex(p, '#FFFFFF', 0.22);
+      const logMid = mixHex(s, p, 0.35);
+      patternDef = `
+        <pattern id="${id}-pat" width="72" height="24" patternUnits="userSpaceOnUse">
+          <rect width="72" height="24" fill="${s}"/>
+          <rect x="0" y="0" width="72" height="11" fill="${logMid}"/>
+          <rect x="0" y="1" width="72" height="3" fill="${logHi}" fill-opacity="0.55"/>
+          <line x1="0" y1="11.5" x2="72" y2="11.5" stroke="${t}" stroke-width="1.6"/>
+          <rect x="0" y="12.5" width="72" height="10.5" fill="${s}"/>
+          <rect x="0" y="13.5" width="72" height="2.6" fill="${logHi}" fill-opacity="0.45"/>
+          <line x1="0" y1="23.2" x2="72" y2="23.2" stroke="${t}" stroke-width="1.6"/>
+          <path d="M12 6 Q26 4.5 40 6 M34 18 Q48 16.5 64 18.5" fill="none" stroke="${t}" stroke-width="0.9" stroke-opacity="0.42"/>
+        </pattern>
+      `;
+    } else {
+      patternDef = `
+        <pattern id="${id}-pat" width="44" height="24" patternUnits="userSpaceOnUse">
+          <rect width="44" height="24" fill="${p}"/>
+          <rect x="2" y="2" width="19" height="9" rx="2.5" fill="${s}" fill-opacity="0.72" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
+          <rect x="23" y="2" width="19" height="9" rx="2.5" fill="#EDD0BA" fill-opacity="0.76" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
+          <rect x="-8" y="13" width="19" height="9" rx="2.5" fill="#EDD0BA" fill-opacity="0.7" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
+          <rect x="13" y="13" width="19" height="9" rx="2.5" fill="${s}" fill-opacity="0.68" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
+          <rect x="34" y="13" width="19" height="9" rx="2.5" fill="${s}" fill-opacity="0.74" stroke="${t}" stroke-width="0.9" stroke-opacity="0.45"/>
+        </pattern>
+      `;
+    }
   } else if (patternKind === 'stripe') {
+    const divCol = mixHex(s, t, 0.35);
     patternDef = `
       <pattern id="${id}-pat" width="28" height="28" patternUnits="userSpaceOnUse">
         <rect width="28" height="28" fill="${p}"/>
         <rect x="0" y="0" width="14" height="28" fill="${s}" fill-opacity="0.72"/>
-        <line x1="14" y1="0" x2="14" y2="28" stroke="#A6C18F" stroke-width="0.9" stroke-opacity="0.6"/>
+        <line x1="14" y1="0" x2="14" y2="28" stroke="${divCol}" stroke-width="0.9" stroke-opacity="0.62"/>
         <line x1="21" y1="0" x2="21" y2="28" stroke="${s}" stroke-width="1.2" stroke-dasharray="3 4" stroke-opacity="0.6"/>
       </pattern>
     `;
@@ -969,6 +1047,7 @@ export function renderWallSurface(
       </pattern>
     `;
   } else if (patternKind === 'shoji') {
+    const dotCol = cfg.id === 'wall_kyoto_shoji' ? '#F59CB6' : mixHex(s, '#FFFFFF', 0.15);
     patternDef = `
       <pattern id="${id}-pat" width="36" height="36" patternUnits="userSpaceOnUse">
         <rect width="36" height="36" fill="${p}"/>
@@ -977,25 +1056,28 @@ export function renderWallSurface(
         <line x1="0" y1="18" x2="36" y2="18" stroke="${t}" stroke-width="1.4" stroke-opacity="0.72"/>
         <line x1="0" y1="0" x2="0" y2="36" stroke="${t}" stroke-width="2.4"/>
         <line x1="18" y1="0" x2="18" y2="36" stroke="${t}" stroke-width="1.4" stroke-opacity="0.72"/>
-        <circle cx="9" cy="9" r="2.1" fill="#F5B4C2" fill-opacity="0.68"/>
+        <circle cx="9" cy="9" r="2.1" fill="${dotCol}" fill-opacity="0.72"/>
       </pattern>
     `;
   } else if (patternKind === 'starry') {
-    // Clean pastel lavender-twilight gable wall gradient (#7464A6 -> #9685C4) with crisp pale-gold moon & star motifs
+    const topStop = cfg.id === 'wall_nordic_spruce' ? mixHex(p, '#1B2D44', 0.25) : '#7464A6';
+    const midStop = cfg.id === 'wall_nordic_spruce' ? p : '#8675B6';
+    const botStop = cfg.id === 'wall_nordic_spruce' ? mixHex(p, s, 0.22) : '#9685C4';
+    const starCol = cfg.id === 'wall_nordic_spruce' ? s : '#FFE896';
     patternDef = `
       <linearGradient id="${id}-lav" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#7464A6"/>
-        <stop offset="55%" stop-color="#8675B6"/>
-        <stop offset="100%" stop-color="#9685C4"/>
+        <stop offset="0%" stop-color="${topStop}"/>
+        <stop offset="55%" stop-color="${midStop}"/>
+        <stop offset="100%" stop-color="${botStop}"/>
       </linearGradient>
       <pattern id="${id}-pat" width="56" height="56" patternUnits="userSpaceOnUse">
-        <path d="M12 16 L30 11 L42 25" fill="none" stroke="#FFE9A3" stroke-width="0.85" stroke-dasharray="2.2 3.2" stroke-opacity="0.48"/>
-        <path d="M12 11.5 C12.6 14.3 13.7 15.4 16.5 16 C13.7 16.6 12.6 17.7 12 20.5 C11.4 17.7 10.3 16.6 7.5 16 C10.3 15.4 11.4 14.3 12 11.5 Z" fill="#FFE896"/>
+        <path d="M12 16 L30 11 L42 25" fill="none" stroke="${starCol}" stroke-width="0.85" stroke-dasharray="2.2 3.2" stroke-opacity="0.5"/>
+        <path d="M12 11.5 C12.6 14.3 13.7 15.4 16.5 16 C13.7 16.6 12.6 17.7 12 20.5 C11.4 17.7 10.3 16.6 7.5 16 C10.3 15.4 11.4 14.3 12 11.5 Z" fill="${starCol}"/>
         <circle cx="30" cy="11" r="1.5" fill="#FFF9D6"/>
-        <circle cx="42" cy="25" r="1.7" fill="#FFE896"/>
-        <path d="M26 38 A4.8 4.8 0 0 1 20.5 31.5 A5.4 5.4 0 1 0 28 38 Z" fill="#FFE896" fill-opacity="0.95"/>
+        <circle cx="42" cy="25" r="1.7" fill="${starCol}"/>
+        <path d="M26 38 A4.8 4.8 0 0 1 20.5 31.5 A5.4 5.4 0 1 0 28 38 Z" fill="${starCol}" fill-opacity="0.95"/>
         <circle cx="46" cy="44" r="1.35" fill="#FFF9D6" fill-opacity="0.9"/>
-        <circle cx="9" cy="44" r="1.25" fill="#FFE896" fill-opacity="0.82"/>
+        <circle cx="9" cy="44" r="1.25" fill="${starCol}" fill-opacity="0.82"/>
       </pattern>
     `;
     overlay = `
@@ -1003,7 +1085,14 @@ export function renderWallSurface(
       <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-pat)"/>
     `;
   } else {
-    // wainscot (wall_honey_plaster): bright clean buttercream-ivory plaster & fresh pastel mint-sage beadboard
+    // Parameterized wainscot (keeps honey buttercream defaults + respects Paris blush & Santorini cobalt!)
+    const isDefaultHoney = cfg.id === 'wall_honey_plaster';
+    const plasterTop = isDefaultHoney ? '#FFFDF5' : mixHex(p, '#FFFFFF', 0.45);
+    const plasterMid = isDefaultHoney ? '#FFF2D8' : p;
+    const plasterBot = isDefaultHoney ? '#FDE5C0' : mixHex(p, s, 0.22);
+    const beadFill = isDefaultHoney ? '#CBEAD0' : s;
+    const beadGroove = isDefaultHoney ? '#9DCBA4' : mixHex(s, t, 0.45);
+    const railFill = isDefaultHoney ? '#FFFDF8' : mixHex(p, '#FFFFFF', 0.72);
     const showBand = h <= 96;
     const railY = y + h * 0.66;
     const panelH = Math.max(8, h * 0.34);
@@ -1015,9 +1104,9 @@ export function renderWallSurface(
     }
     patternDef = `
       <linearGradient id="${id}-plaster" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#FFFDF5"/>
-        <stop offset="56%" stop-color="#FFF2D8"/>
-        <stop offset="100%" stop-color="#FDE5C0"/>
+        <stop offset="0%" stop-color="${plasterTop}"/>
+        <stop offset="56%" stop-color="${plasterMid}"/>
+        <stop offset="100%" stop-color="${plasterBot}"/>
       </linearGradient>
     `;
     overlay = `
@@ -1025,9 +1114,9 @@ export function renderWallSurface(
       ${
         showBand
           ? `
-        <rect x="${f1(x)}" y="${f1(railY)}" width="${f1(w)}" height="${f1(panelH)}" fill="#CBEAD0"/>
-        <g stroke="#9DCBA4" stroke-width="1.45">${slats.join('')}</g>
-        <rect x="${f1(x)}" y="${f1(railY - 3)}" width="${f1(w)}" height="5" fill="#FFFDF8" stroke="${INK}" stroke-width="1.5"/>`
+        <rect x="${f1(x)}" y="${f1(railY)}" width="${f1(w)}" height="${f1(panelH)}" fill="${beadFill}"/>
+        <g stroke="${beadGroove}" stroke-width="1.45">${slats.join('')}</g>
+        <rect x="${f1(x)}" y="${f1(railY - 3)}" width="${f1(w)}" height="5" fill="${railFill}" stroke="${INK}" stroke-width="1.5"/>`
           : ''
       }
     `;
@@ -1106,19 +1195,25 @@ export function renderFloorSurface(
         <rect x="${px(0.03)}" y="${py(0.54)}" width="${f1(w * 0.94)}" height="${f1(h * 0.4)}" fill="none" stroke="#85A576" stroke-width="4"/>
       `;
     } else {
-      // Crisp luminous honey-birch attic floorboards (#F4D8AE -> #E6BE84)
+      // Parameterized birch planks (keeps luminous honey-birch defaults + respects beach deck & frost cedar!)
+      const isDefaultBirch = cfg.id === 'floor_white_birch';
+      const bHi = isDefaultBirch ? '#F4D8AE' : mixHex(cfg.primary, '#FFFFFF', 0.25);
+      const bMid = isDefaultBirch ? '#EECA96' : cfg.primary;
+      const bLo = isDefaultBirch ? '#E6BE84' : cfg.secondary;
+      const bSeam = isDefaultBirch ? '#C7945A' : mixHex(cfg.secondary, INK, 0.34);
+      const bBevel = isDefaultBirch ? '#FFF5DE' : mixHex(cfg.primary, '#FFFFFF', 0.58);
       floorBody = `
-        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-birch)"/>
-        <polygon points="${px(0)},${py(0)} ${px(0.14)},${py(0)} ${px(0.02)},${py(1)} ${px(0)},${py(1)}" fill="#F4D8AE" opacity="0.72"/>
-        <polygon points="${px(0.28)},${py(0)} ${px(0.42)},${py(0)} ${px(0.36)},${py(1)} ${px(0.18)},${py(1)}" fill="#F4D8AE" opacity="0.72"/>
-        <polygon points="${px(0.56)},${py(0)} ${px(0.7)},${py(0)} ${px(0.76)},${py(1)} ${px(0.58)},${py(1)}" fill="#E6BE84" opacity="0.52"/>
-        <polygon points="${px(0.84)},${py(0)} ${px(1)},${py(0)} ${px(1)},${py(1)} ${px(0.92)},${py(1)}" fill="#F4D8AE" opacity="0.72"/>
-        <g stroke="#FFF5DE" stroke-width="1.2" opacity="0.78" stroke-linecap="round">
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${bMid}"/>
+        <polygon points="${px(0)},${py(0)} ${px(0.14)},${py(0)} ${px(0.02)},${py(1)} ${px(0)},${py(1)}" fill="${bHi}" opacity="0.82"/>
+        <polygon points="${px(0.28)},${py(0)} ${px(0.42)},${py(0)} ${px(0.36)},${py(1)} ${px(0.18)},${py(1)}" fill="${bHi}" opacity="0.82"/>
+        <polygon points="${px(0.56)},${py(0)} ${px(0.7)},${py(0)} ${px(0.76)},${py(1)} ${px(0.58)},${py(1)}" fill="${bLo}" opacity="0.72"/>
+        <polygon points="${px(0.84)},${py(0)} ${px(1)},${py(0)} ${px(1)},${py(1)} ${px(0.92)},${py(1)}" fill="${bHi}" opacity="0.82"/>
+        <g stroke="${bBevel}" stroke-width="1.2" opacity="0.78" stroke-linecap="round">
           ${[0.145, 0.285, 0.425, 0.565, 0.705, 0.845]
             .map((u) => `<line x1="${px(u)}" y1="${py(0)}" x2="${px((u - 0.5) * 1.28 + 0.5)}" y2="${py(1)}"/>`)
             .join('')}
         </g>
-        <g stroke="#C7945A" stroke-width="1.4" stroke-linecap="round" opacity="0.68">
+        <g stroke="${bSeam}" stroke-width="1.4" stroke-linecap="round" opacity="0.68">
           ${[0.14, 0.28, 0.42, 0.56, 0.7, 0.84]
             .map(
               (u) =>
@@ -1202,68 +1297,127 @@ export function renderFloorSurface(
         .join('')}
     `;
   } else if (cfg.pattern === 'slate') {
-    const rows = [0, 0.24, 0.5, 0.78, 1];
-    const lines = [];
-    for (let i = 1; i < rows.length - 1; i += 1) {
-      lines.push(`<line x1="${f1(x)}" y1="${py(rows[i])}" x2="${f1(x + w)}" y2="${py(rows[i])}"/>`);
+    const isStarlit = cfg.id === 'floor_starlit_slate';
+    const isTerrazzo = cfg.id === 'floor_rose_terrazzo';
+    const isMosaic = cfg.id === 'floor_aegean_mosaic';
+    if (isTerrazzo) {
+      floorBody = `
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${cfg.primary}"/>
+        <g fill="${cfg.secondary}" opacity="0.72">
+          <polygon points="${px(0.12)},${py(0.18)} ${px(0.19)},${py(0.14)} ${px(0.18)},${py(0.27)}"/>
+          <polygon points="${px(0.42)},${py(0.32)} ${px(0.48)},${py(0.26)} ${px(0.5)},${py(0.4)}"/>
+          <polygon points="${px(0.76)},${py(0.2)} ${px(0.84)},${py(0.24)} ${px(0.78)},${py(0.35)}"/>
+          <polygon points="${px(0.28)},${py(0.68)} ${px(0.36)},${py(0.62)} ${px(0.35)},${py(0.77)}"/>
+          <polygon points="${px(0.66)},${py(0.72)} ${px(0.73)},${py(0.64)} ${px(0.76)},${py(0.79)}"/>
+        </g>
+        <g fill="#EFC38C" opacity="0.75">
+          <circle cx="${px(0.3)}" cy="${py(0.22)}" r="3.2"/>
+          <circle cx="${px(0.62)}" cy="${py(0.36)}" r="2.8"/>
+          <circle cx="${px(0.16)}" cy="${py(0.72)}" r="3.4"/>
+          <circle cx="${px(0.86)}" cy="${py(0.58)}" r="3"/>
+          <circle cx="${px(0.5)}" cy="${py(0.84)}" r="2.8"/>
+        </g>
+        <g fill="#B9C8D8" opacity="0.62">
+          <rect x="${px(0.56)}" y="${py(0.16)}" width="6" height="5" rx="1.5" transform="rotate(18 ${px(0.56)} ${py(0.16)})"/>
+          <rect x="${px(0.36)}" y="${py(0.5)}" width="5" height="5" rx="1.5" transform="rotate(-14 ${px(0.36)} ${py(0.5)})"/>
+          <rect x="${px(0.82)}" y="${py(0.8)}" width="6" height="4.5" rx="1.5" transform="rotate(10 ${px(0.82)} ${py(0.8)})"/>
+        </g>
+      `;
+    } else if (isMosaic) {
+      floorBody = `
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${cfg.primary}"/>
+        <g fill="${cfg.secondary}" opacity="0.86">
+          ${[0, 0.25, 0.5, 0.75].map((u) => `<polygon points="${px(u + 0.125)},${py(0.08)} ${px(u + 0.21)},${py(0.25)} ${px(u + 0.125)},${py(0.42)} ${px(u + 0.04)},${py(0.25)}"/>`).join('')}
+          ${[0, 0.25, 0.5, 0.75].map((u) => `<polygon points="${px(u + 0.125)},${py(0.56)} ${px(u + 0.21)},${py(0.73)} ${px(u + 0.125)},${py(0.9)} ${px(u + 0.04)},${py(0.73)}"/>`).join('')}
+        </g>
+        <g stroke="${mixHex(cfg.secondary, '#FFFFFF', 0.48)}" stroke-width="1.4" opacity="0.72">
+          <line x1="${f1(x)}" y1="${py(0.5)}" x2="${f1(x + w)}" y2="${py(0.5)}"/>
+          <line x1="${px(0.25)}" y1="${f1(y)}" x2="${px(0.25)}" y2="${f1(y + h)}"/>
+          <line x1="${px(0.5)}" y1="${f1(y)}" x2="${px(0.5)}" y2="${f1(y + h)}"/>
+          <line x1="${px(0.75)}" y1="${f1(y)}" x2="${px(0.75)}" y2="${f1(y + h)}"/>
+        </g>
+      `;
+    } else {
+      const baseCol = isStarlit ? '#6572A6' : cfg.primary;
+      const altA = isStarlit ? '#576396' : mixHex(cfg.primary, cfg.secondary, 0.35);
+      const altB = isStarlit ? '#7684BA' : mixHex(cfg.primary, '#FFFFFF', 0.18);
+      const grout = isStarlit ? '#444E7C' : mixHex(cfg.secondary, INK, 0.35);
+      const rows = [0, 0.24, 0.5, 0.78, 1];
+      const lines = [];
+      for (let i = 1; i < rows.length - 1; i += 1) {
+        lines.push(`<line x1="${f1(x)}" y1="${py(rows[i])}" x2="${f1(x + w)}" y2="${py(rows[i])}"/>`);
+      }
+      floorBody = `
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${baseCol}"/>
+        <polygon points="${px(0)},${py(0.24)} ${px(0.34)},${py(0.24)} ${px(0.28)},${py(0.5)} ${px(0)},${py(0.5)}" fill="${altA}"/>
+        <polygon points="${px(0.54)},${py(0.5)} ${px(0.86)},${py(0.5)} ${px(0.92)},${py(0.78)} ${px(0.56)},${py(0.78)}" fill="${altB}"/>
+        <g stroke="${grout}" stroke-width="2">
+          ${lines.join('')}
+          <line x1="${px(0.28)}" y1="${py(0)}" x2="${px(0.22)}" y2="${py(0.24)}"/>
+          <line x1="${px(0.68)}" y1="${py(0)}" x2="${px(0.72)}" y2="${py(0.24)}"/>
+          <line x1="${px(0.44)}" y1="${py(0.24)}" x2="${px(0.42)}" y2="${py(0.5)}"/>
+          <line x1="${px(0.82)}" y1="${py(0.24)}" x2="${px(0.88)}" y2="${py(0.5)}"/>
+          <line x1="${px(0.24)}" y1="${py(0.5)}" x2="${px(0.16)}" y2="${py(0.78)}"/>
+          <line x1="${px(0.56)}" y1="${py(0.5)}" x2="${px(0.58)}" y2="${py(0.78)}"/>
+          <line x1="${px(0.36)}" y1="${py(0.78)}" x2="${px(0.32)}" y2="${py(1)}"/>
+          <line x1="${px(0.74)}" y1="${py(0.78)}" x2="${px(0.8)}" y2="${py(1)}"/>
+        </g>
+        <circle cx="${px(0.2)}" cy="${py(0.36)}" r="1.5" fill="#FFE79B" opacity="0.82"/>
+        <circle cx="${px(0.68)}" cy="${py(0.62)}" r="1.7" fill="#FFE79B" opacity="0.86"/>
+        <circle cx="${px(0.48)}" cy="${py(0.16)}" r="1.3" fill="#FFF7D4" opacity="0.78"/>
+        <circle cx="${px(0.84)}" cy="${py(0.88)}" r="1.5" fill="#FFE79B" opacity="0.8"/>
+      `;
     }
-    floorBody = `
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#6572A6"/>
-      <polygon points="${px(0)},${py(0.24)} ${px(0.34)},${py(0.24)} ${px(0.28)},${py(0.5)} ${px(0)},${py(0.5)}" fill="#576396"/>
-      <polygon points="${px(0.54)},${py(0.5)} ${px(0.86)},${py(0.5)} ${px(0.92)},${py(0.78)} ${px(0.56)},${py(0.78)}" fill="#7684BA"/>
-      <g stroke="#444E7C" stroke-width="2">
-        ${lines.join('')}
-        <line x1="${px(0.28)}" y1="${py(0)}" x2="${px(0.22)}" y2="${py(0.24)}"/>
-        <line x1="${px(0.68)}" y1="${py(0)}" x2="${px(0.72)}" y2="${py(0.24)}"/>
-        <line x1="${px(0.44)}" y1="${py(0.24)}" x2="${px(0.42)}" y2="${py(0.5)}"/>
-        <line x1="${px(0.82)}" y1="${py(0.24)}" x2="${px(0.88)}" y2="${py(0.5)}"/>
-        <line x1="${px(0.24)}" y1="${py(0.5)}" x2="${px(0.16)}" y2="${py(0.78)}"/>
-        <line x1="${px(0.56)}" y1="${py(0.5)}" x2="${px(0.58)}" y2="${py(0.78)}"/>
-        <line x1="${px(0.36)}" y1="${py(0.78)}" x2="${px(0.32)}" y2="${py(1)}"/>
-        <line x1="${px(0.74)}" y1="${py(0.78)}" x2="${px(0.8)}" y2="${py(1)}"/>
-      </g>
-      <circle cx="${px(0.2)}" cy="${py(0.36)}" r="1.5" fill="#FFE79B" opacity="0.82"/>
-      <circle cx="${px(0.68)}" cy="${py(0.62)}" r="1.7" fill="#FFE79B" opacity="0.86"/>
-      <circle cx="${px(0.48)}" cy="${py(0.16)}" r="1.3" fill="#FFF7D4" opacity="0.78"/>
-      <circle cx="${px(0.84)}" cy="${py(0.88)}" r="1.5" fill="#FFE79B" opacity="0.8"/>
-    `;
   } else {
-    // oak (floor_warm_oak): crisp alternating sunlit honey-apricot wood planks (#F5C88B, #EDB672, #E4A65E)
-    floorBody = `
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-oak)"/>
-      <polygon points="${px(0)},${py(0)} ${px(0.12)},${py(0)} ${px(0)},${py(0.52)}" fill="#E4A65E" opacity="0.78"/>
-      <polygon points="${px(0.24)},${py(0)} ${px(0.37)},${py(0)} ${px(0.28)},${py(1)} ${px(0.08)},${py(1)}" fill="#F5C88B" opacity="0.78"/>
-      <polygon points="${px(0.5)},${py(0)} ${px(0.63)},${py(0)} ${px(0.72)},${py(1)} ${px(0.5)},${py(1)}" fill="#E4A65E" opacity="0.72"/>
-      <polygon points="${px(0.76)},${py(0)} ${px(0.89)},${py(0)} ${px(1)},${py(0.64)} ${px(1)},${py(1)} ${px(0.93)},${py(1)}" fill="#F5C88B" opacity="0.75"/>
-      <!-- Bright thin cream-gold bevel highlights along sunlit board edges -->
-      <g stroke="#FFEBC0" stroke-width="1.35" opacity="0.76" stroke-linecap="round">
-        <line x1="${px(0.126)}" y1="${py(0)}" x2="${px(-0.052)}" y2="${py(1)}"/>
-        <line x1="${px(0.246)}" y1="${py(0)}" x2="${px(0.088)}" y2="${py(1)}"/>
-        <line x1="${px(0.376)}" y1="${py(0)}" x2="${px(0.288)}" y2="${py(1)}"/>
-        <line x1="${px(0.506)}" y1="${py(0)}" x2="${px(0.508)}" y2="${py(1)}"/>
-        <line x1="${px(0.636)}" y1="${py(0)}" x2="${px(0.728)}" y2="${py(1)}"/>
-        <line x1="${px(0.766)}" y1="${py(0)}" x2="${px(0.938)}" y2="${py(1)}"/>
-      </g>
-      <g stroke="#C88340" stroke-width="1.5" opacity="0.68" stroke-linecap="round">
-        <line x1="${px(0.12)}" y1="${py(0)}" x2="${px(-0.06)}" y2="${py(1)}"/>
-        <line x1="${px(0.24)}" y1="${py(0)}" x2="${px(0.08)}" y2="${py(1)}"/>
-        <line x1="${px(0.37)}" y1="${py(0)}" x2="${px(0.28)}" y2="${py(1)}"/>
-        <line x1="${px(0.5)}" y1="${py(0)}" x2="${px(0.5)}" y2="${py(1)}"/>
-        <line x1="${px(0.63)}" y1="${py(0)}" x2="${px(0.72)}" y2="${py(1)}"/>
-        <line x1="${px(0.76)}" y1="${py(0)}" x2="${px(0.93)}" y2="${py(1)}"/>
-        <line x1="${px(0.89)}" y1="${py(0)}" x2="${px(1.06)}" y2="${py(1)}"/>
-        <line x1="${px(0.18)}" y1="${py(0.32)}" x2="${px(0.33)}" y2="${py(0.32)}"/>
-        <line x1="${px(0.5)}" y1="${py(0.24)}" x2="${px(0.65)}" y2="${py(0.24)}"/>
-        <line x1="${px(0.32)}" y1="${py(0.62)}" x2="${px(0.5)}" y2="${py(0.62)}"/>
-        <line x1="${px(0.68)}" y1="${py(0.74)}" x2="${px(0.88)}" y2="${py(0.74)}"/>
-      </g>
-      <g fill="none" stroke="#C88340" stroke-width="1.2" stroke-linecap="round" opacity="0.4">
-        <path d="M${px(0.14)} ${py(0.66)} Q${px(0.2)} ${py(0.64)} ${px(0.25)} ${py(0.66)}"/>
-        <path d="M${px(0.56)} ${py(0.48)} Q${px(0.62)} ${py(0.46)} ${px(0.67)} ${py(0.49)}"/>
-        <ellipse cx="${px(0.21)}" cy="${py(0.82)}" rx="4.5" ry="1.8"/>
-        <ellipse cx="${px(0.84)}" cy="${py(0.42)}" rx="4.2" ry="1.7"/>
-      </g>
-    `;
+    // Parameterized oak (keeps honey-oak default + unique Paris herringbone & Alps dark pine!)
+    const isDefaultOak = cfg.id === 'floor_warm_oak';
+    const isHerringbone = cfg.id === 'floor_paris_parquet';
+    const oHi = isDefaultOak ? '#F5C88B' : mixHex(cfg.primary, '#FFFFFF', 0.2);
+    const oMid = isDefaultOak ? '#EDB672' : cfg.primary;
+    const oLo = isDefaultOak ? '#E4A65E' : cfg.secondary;
+    const oSeam = isDefaultOak ? '#C88340' : mixHex(cfg.secondary, INK, 0.42);
+    const oBevel = isDefaultOak ? '#FFEBC0' : mixHex(cfg.primary, '#FFFFFF', 0.46);
+    if (isHerringbone) {
+      floorBody = `
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${oMid}"/>
+        <g stroke="${oSeam}" stroke-width="1.4" opacity="0.65">
+          ${[0, 0.16, 0.32, 0.48, 0.64, 0.8].map((t) => `<polyline points="${px(0)},${py(t + 0.14)} ${px(0.16)},${py(t)} ${px(0.32)},${py(t + 0.14)} ${px(0.48)},${py(t)} ${px(0.64)},${py(t + 0.14)} ${px(0.8)},${py(t)} ${px(1)},${py(t + 0.14)}" fill="none"/>`).join('')}
+        </g>
+        <g fill="${oHi}" opacity="0.46">
+          <polygon points="${px(0.16)},${py(0)} ${px(0.32)},${py(0.14)} ${px(0.32)},${py(0.3)} ${px(0.16)},${py(0.16)}"/>
+          <polygon points="${px(0.48)},${py(0.32)} ${px(0.64)},${py(0.46)} ${px(0.64)},${py(0.62)} ${px(0.48)},${py(0.48)}"/>
+        </g>
+      `;
+    } else {
+      floorBody = `
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${oMid}"/>
+        <polygon points="${px(0)},${py(0)} ${px(0.12)},${py(0)} ${px(0)},${py(0.52)}" fill="${oLo}" opacity="0.82"/>
+        <polygon points="${px(0.24)},${py(0)} ${px(0.37)},${py(0)} ${px(0.28)},${py(1)} ${px(0.08)},${py(1)}" fill="${oHi}" opacity="0.82"/>
+        <polygon points="${px(0.5)},${py(0)} ${px(0.63)},${py(0)} ${px(0.72)},${py(1)} ${px(0.5)},${py(1)}" fill="${oLo}" opacity="0.76"/>
+        <polygon points="${px(0.76)},${py(0)} ${px(0.89)},${py(0)} ${px(1)},${py(0.64)} ${px(1)},${py(1)} ${px(0.93)},${py(1)}" fill="${oHi}" opacity="0.78"/>
+        <g stroke="${oBevel}" stroke-width="1.35" opacity="0.72" stroke-linecap="round">
+          <line x1="${px(0.126)}" y1="${py(0)}" x2="${px(-0.052)}" y2="${py(1)}"/>
+          <line x1="${px(0.246)}" y1="${py(0)}" x2="${px(0.088)}" y2="${py(1)}"/>
+          <line x1="${px(0.376)}" y1="${py(0)}" x2="${px(0.288)}" y2="${py(1)}"/>
+          <line x1="${px(0.506)}" y1="${py(0)}" x2="${px(0.508)}" y2="${py(1)}"/>
+          <line x1="${px(0.636)}" y1="${py(0)}" x2="${px(0.728)}" y2="${py(1)}"/>
+          <line x1="${px(0.766)}" y1="${py(0)}" x2="${px(0.938)}" y2="${py(1)}"/>
+        </g>
+        <g stroke="${oSeam}" stroke-width="1.5" opacity="0.68" stroke-linecap="round">
+          <line x1="${px(0.12)}" y1="${py(0)}" x2="${px(-0.06)}" y2="${py(1)}"/>
+          <line x1="${px(0.24)}" y1="${py(0)}" x2="${px(0.08)}" y2="${py(1)}"/>
+          <line x1="${px(0.37)}" y1="${py(0)}" x2="${px(0.28)}" y2="${py(1)}"/>
+          <line x1="${px(0.5)}" y1="${py(0)}" x2="${px(0.5)}" y2="${py(1)}"/>
+          <line x1="${px(0.63)}" y1="${py(0)}" x2="${px(0.72)}" y2="${py(1)}"/>
+          <line x1="${px(0.76)}" y1="${py(0)}" x2="${px(0.93)}" y2="${py(1)}"/>
+          <line x1="${px(0.89)}" y1="${py(0)}" x2="${px(1.06)}" y2="${py(1)}"/>
+          <line x1="${px(0.18)}" y1="${py(0.32)}" x2="${px(0.33)}" y2="${py(0.32)}"/>
+          <line x1="${px(0.5)}" y1="${py(0.24)}" x2="${px(0.65)}" y2="${py(0.24)}"/>
+          <line x1="${px(0.32)}" y1="${py(0.62)}" x2="${px(0.5)}" y2="${py(0.62)}"/>
+          <line x1="${px(0.68)}" y1="${py(0.74)}" x2="${px(0.88)}" y2="${py(0.74)}"/>
+        </g>
+      `;
+    }
   }
 
   return `
@@ -1372,11 +1526,14 @@ export function renderOverscanFloorSurface(
       `;
       floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-tatami)"/>`;
     } else {
-      // Crisp luminous honey-birch attic floorboards (#F4D8AE -> #E6BE84) with perspective seams & cream bevel highlights
+      // Parameterized birch overscan planks (beach deck, frost cedar, and default birch)
+      const isDefaultBirch = cfg.id === 'floor_white_birch';
       const plankStep = 56;
       const flare = (pyVal) => 1 + (pyVal - horizonY) / 310;
       const botFlare = flare(maxY);
-      const birchPalette = ['#F4D8AE', '#EECA96', '#E6BE84'];
+      const birchPalette = isDefaultBirch
+        ? ['#F4D8AE', '#EECA96', '#E6BE84']
+        : [mixHex(cfg.primary, '#FFFFFF', 0.24), cfg.primary, cfg.secondary];
       const strips = [];
       const bevels = [];
       const lines = [];
@@ -1406,13 +1563,16 @@ export function renderOverscanFloorSurface(
           }
         }
       }
+      const birchFill = isDefaultBirch ? '#EECA96' : cfg.primary;
+      const birchBevel = isDefaultBirch ? '#FFF6E2' : mixHex(cfg.primary, '#FFFFFF', 0.55);
+      const birchSeam = isDefaultBirch ? '#C7945A' : mixHex(cfg.secondary, '#3B2820', 0.25);
       floorBody = `
-        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#EECA96"/>
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${birchFill}"/>
         ${strips.join('')}
-        <g stroke="#FFF6E2" stroke-width="1.3" opacity="0.72" stroke-linecap="round">
+        <g stroke="${birchBevel}" stroke-width="1.3" opacity="0.72" stroke-linecap="round">
           ${bevels.join('')}
         </g>
-        <g stroke="#C7945A" stroke-width="1.35" opacity="0.62" stroke-linecap="round">
+        <g stroke="${birchSeam}" stroke-width="1.35" opacity="0.62" stroke-linecap="round">
           ${lines.join('')}
           ${joints.join('')}
         </g>
@@ -1495,32 +1655,86 @@ export function renderOverscanFloorSurface(
     `;
     floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-clover)"/>`;
   } else if (cfg.pattern === 'slate') {
+    if (cfg.id === 'floor_rose_terrazzo') {
+      extraDefs = `
+        <pattern id="${id}-terrazzo" width="128" height="96" patternUnits="userSpaceOnUse">
+          <rect width="128" height="96" fill="${cfg.primary}"/>
+          <polygon points="16,18 32,12 28,30" fill="${cfg.secondary}" opacity="0.72"/>
+          <polygon points="82,26 98,18 92,38" fill="${cfg.secondary}" opacity="0.68"/>
+          <polygon points="48,66 64,56 62,76" fill="${cfg.secondary}" opacity="0.7"/>
+          <polygon points="104,72 118,62 116,84" fill="#EFC38C" opacity="0.72"/>
+          <circle cx="52" cy="24" r="4" fill="#EFC38C" opacity="0.78"/>
+          <circle cx="24" cy="70" r="3.5" fill="#B9C8D8" opacity="0.65"/>
+          <rect x="78" y="64" width="8" height="6" rx="1.5" transform="rotate(20 78 64)" fill="#B9C8D8" opacity="0.62"/>
+        </pattern>
+      `;
+      floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-terrazzo)"/>`;
+    } else if (cfg.id === 'floor_aegean_mosaic') {
+      extraDefs = `
+        <pattern id="${id}-mosaic" width="96" height="96" patternUnits="userSpaceOnUse">
+          <rect width="96" height="96" fill="${cfg.primary}"/>
+          <g stroke="${mixHex(cfg.secondary, '#FFFFFF', 0.45)}" stroke-width="1.5">
+            <rect x="0" y="0" width="48" height="48" fill="none"/>
+            <rect x="48" y="0" width="48" height="48" fill="none"/>
+            <rect x="0" y="48" width="48" height="48" fill="none"/>
+            <rect x="48" y="48" width="48" height="48" fill="none"/>
+          </g>
+          <polygon points="24,8 40,24 24,40 8,24" fill="${cfg.secondary}" opacity="0.88"/>
+          <polygon points="72,56 88,72 72,88 56,72" fill="${cfg.secondary}" opacity="0.88"/>
+          <circle cx="72" cy="24" r="6" fill="${mixHex(cfg.secondary, '#FFFFFF', 0.42)}"/>
+          <circle cx="24" cy="72" r="6" fill="${mixHex(cfg.secondary, '#FFFFFF', 0.42)}"/>
+        </pattern>
+      `;
+      floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-mosaic)"/>`;
+    } else {
+      extraDefs = `
+        <pattern id="${id}-slate" width="240" height="120" patternUnits="userSpaceOnUse">
+          <rect width="240" height="120" fill="#6572A6"/>
+          <rect x="0" y="0" width="110" height="58" fill="#576396" opacity="0.72"/>
+          <rect x="112" y="60" width="126" height="58" fill="#7684BA" opacity="0.65"/>
+          <g stroke="#444E7C" stroke-width="2">
+            <line x1="0" y1="60" x2="240" y2="60"/>
+            <line x1="0" y1="120" x2="240" y2="120"/>
+            <line x1="110" y1="0" x2="104" y2="60"/>
+            <line x1="210" y1="0" x2="216" y2="60"/>
+            <line x1="56" y1="60" x2="50" y2="120"/>
+            <line x1="168" y1="60" x2="174" y2="120"/>
+          </g>
+          <circle cx="48" cy="28" r="1.5" fill="#FFE79B" opacity="0.82"/>
+          <circle cx="176" cy="88" r="1.7" fill="#FFE79B" opacity="0.86"/>
+          <circle cx="152" cy="24" r="1.3" fill="#FFF7D4" opacity="0.78"/>
+          <circle cx="88" cy="96" r="1.5" fill="#FFE79B" opacity="0.8"/>
+        </pattern>
+      `;
+      floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-slate)"/>`;
+    }
+  } else if (cfg.id === 'floor_paris_parquet') {
+    const pHi = mixHex(cfg.primary, '#FFFFFF', 0.22);
+    const pMid = cfg.primary;
+    const pLo = cfg.secondary;
+    const pSeam = mixHex(cfg.secondary, INK, 0.42);
     extraDefs = `
-      <pattern id="${id}-slate" width="240" height="120" patternUnits="userSpaceOnUse">
-        <rect width="240" height="120" fill="#6572A6"/>
-        <rect x="0" y="0" width="110" height="58" fill="#576396" opacity="0.72"/>
-        <rect x="112" y="60" width="126" height="58" fill="#7684BA" opacity="0.65"/>
-        <g stroke="#444E7C" stroke-width="2">
-          <line x1="0" y1="60" x2="240" y2="60"/>
-          <line x1="0" y1="120" x2="240" y2="120"/>
-          <line x1="110" y1="0" x2="104" y2="60"/>
-          <line x1="210" y1="0" x2="216" y2="60"/>
-          <line x1="56" y1="60" x2="50" y2="120"/>
-          <line x1="168" y1="60" x2="174" y2="120"/>
-        </g>
-        <circle cx="48" cy="28" r="1.5" fill="#FFE79B" opacity="0.82"/>
-        <circle cx="176" cy="88" r="1.7" fill="#FFE79B" opacity="0.86"/>
-        <circle cx="152" cy="24" r="1.3" fill="#FFF7D4" opacity="0.78"/>
-        <circle cx="88" cy="96" r="1.5" fill="#FFE79B" opacity="0.8"/>
+      <pattern id="${id}-parquet" width="96" height="48" patternUnits="userSpaceOnUse">
+        <rect width="96" height="48" fill="${pMid}"/>
+        <polygon points="0,24 48,0 48,24 0,48" fill="${pHi}" opacity="0.6"/>
+        <polygon points="48,0 96,24 96,48 48,24" fill="${pLo}" opacity="0.68"/>
+        <polyline points="0,24 48,0 96,24" fill="none" stroke="${pSeam}" stroke-width="1.5"/>
+        <polyline points="0,48 48,24 96,48" fill="none" stroke="${pSeam}" stroke-width="1.5"/>
+        <line x1="48" y1="0" x2="48" y2="48" stroke="${pSeam}" stroke-width="1.3"/>
       </pattern>
     `;
-    floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-slate)"/>`;
+    floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-parquet)"/>`;
   } else {
-    // oak (floor_warm_oak): crisp alternating sunlit honey-apricot wood planks (#F5C88B, #EDB672, #E4A65E) with bright cream-gold bevel edges
+    // Parameterized oak overscan planks (warm oak default + Alps dark pine)
+    const isDefaultOak = cfg.id === 'floor_warm_oak';
     const plankStep = 50;
     const flare = (pyVal) => 1 + (pyVal - horizonY) / 300;
     const botFlare = flare(maxY);
-    const oakPalette = ['#F5C88B', '#EDB672', '#E4A65E'];
+    const oakPalette = isDefaultOak
+      ? ['#F5C88B', '#EDB672', '#E4A65E']
+      : [mixHex(cfg.primary, '#FFFFFF', 0.16), cfg.primary, cfg.secondary];
+    const oakSeam = isDefaultOak ? '#C88340' : mixHex(cfg.secondary, INK, 0.44);
+    const oakBevel = isDefaultOak ? '#FFEBC0' : mixHex(cfg.primary, '#FFFFFF', 0.42);
     const strips = [];
     const bevels = [];
     const lines = [];
@@ -1552,16 +1766,16 @@ export function renderOverscanFloorSurface(
       }
     }
     floorBody = `
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#EDB672"/>
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${oakPalette[1]}"/>
       ${strips.join('')}
-      <g stroke="#FFEBC0" stroke-width="1.4" opacity="0.76" stroke-linecap="round">
+      <g stroke="${oakBevel}" stroke-width="1.4" opacity="0.72" stroke-linecap="round">
         ${bevels.join('')}
       </g>
-      <g stroke="#C88340" stroke-width="1.5" opacity="0.66" stroke-linecap="round">
+      <g stroke="${oakSeam}" stroke-width="1.5" opacity="0.66" stroke-linecap="round">
         ${lines.join('')}
         ${joints.join('')}
       </g>
-      <g fill="none" stroke="#C88340" stroke-width="1.2" stroke-linecap="round" opacity="0.42">
+      <g fill="none" stroke="${oakSeam}" stroke-width="1.2" stroke-linecap="round" opacity="0.42">
         <path d="M56 372 Q80 368 100 373"/>
         <path d="M224 335 Q248 331 268 336"/>
         <path d="M-120 412 Q-92 408 -72 414"/>
@@ -2210,10 +2424,7 @@ export function renderGardenDioramaBody({
   };
 
   const safeSky = SKY_VIEWS.some((s) => s.id === skyId) ? skyId : 'sky_sakura';
-  const [sk0, sk1, sk2] =
-    mode === 'day' && safeSky === 'sky_sakura'
-      ? ['#54C3FF', '#B4ECFF', '#FFF8DB']
-      : SKY_PALETTES[safeSky][mode];
+  const [sk0, sk1, sk2] = SKY_PALETTES[safeSky][mode];
   const wingInk = '#3B2820';
 
   const farHillFill = mode === 'dusk' ? '#585F9E' : mode === 'golden' ? '#E4A8C6' : '#B6CDF5';
@@ -2366,12 +2577,8 @@ export function renderGardenDioramaBody({
       ${mode !== 'dusk' ? renderCloud(342, 62, 1.06, cloudFill, cloudStroke, 'hcr-cloud-b', cloudUnder) : ''}
       ${mode !== 'dusk' ? renderCloud(510, 44, 1.38, cloudFill, cloudStroke, 'hcr-cloud-a', cloudUnder) : ''}
     </g>
-    <!-- Custom center sky accents if user selected harbor/rainy/meadow/sakura -->
-    ${
-      safeSky !== 'sky_sakura'
-        ? `<g pointer-events="none">${renderSkyViewScene(skyId, mode, { x: 0, y: 0, w: 400, h: 168 }, { transparentBg: true })}</g>`
-        : ''
-    }
+    <!-- Full-bleed sky scene (eliminates hard vertical seams at x=0 and x=400 & shows sakura blossoms!) -->
+    <g pointer-events="none">${renderSkyViewScene(safeSky, mode, { x: WORLD_BLEED.x, y: 0, w: WORLD_BLEED.w, h: 168 }, { transparentBg: true })}</g>
 
     <!-- Plane 1: Far soft pastel periwinkle-sky rolling hills (#B6CDF5) for airy atmospheric depth -->
     <path d="M${WORLD_BLEED.x} 138 Q-280 74 -120 112 Q24 62 174 108 Q298 66 446 112 Q620 68 840 124 L840 176 L${WORLD_BLEED.x} 176 Z" fill="${farHillFill}" pointer-events="none"/>
@@ -2634,14 +2841,14 @@ export function renderGardenDioramaBody({
           <circle cx="102" cy="348" r="7.5" fill="#FFE27A" stroke="${INK}" stroke-width="1.5" pointer-events="none"/>
           <path d="M102 344.5 L103 347 L105.5 348 L103 349 L102 351.5 L101 349 L98.5 348 L101 347 Z" fill="#FFFDF7" pointer-events="none"/>
         </g>
-        <g transform="translate(52, 266)" data-action="furniture-game" data-game-id="durian" data-prop-id="garden_fruit" role="button" tabindex="0" aria-label="Garden Fruit Crate: Play Durian Drop" style="cursor:pointer">
+        <g transform="translate(46, 302)" data-action="furniture-game" data-game-id="durian" data-prop-id="garden_fruit" role="button" tabindex="0" aria-label="Garden Fruit Crate: Play Durian Drop" style="cursor:pointer">
           <rect x="-18" y="-12" width="36" height="24" rx="5" fill="#DFAA74" stroke="${INK}" stroke-width="1.8"/>
           <circle cx="-6" cy="-12" r="6" fill="#E87A88" stroke="${INK}" stroke-width="1.4"/>
           <circle cx="7" cy="-13" r="6.5" fill="#BCC855" stroke="${INK}" stroke-width="1.4"/>
         </g>
       ` : ''}
-      <!-- Lower foreground garden stepping stones, watering can & flower basket -->
-      <g class="garden-lower-fg" pointer-events="none">
+      <!-- Lower foreground garden stepping stones, watering can & flower basket (clear below walkBounds maxY) -->
+      <g class="garden-lower-fg" transform="translate(0, 12)" pointer-events="none">
         <ellipse cx="144" cy="444" rx="44" ry="13" fill="#EFE9DB" stroke="${INK}" stroke-width="1.8"/>
         <ellipse cx="256" cy="448" rx="48" ry="14" fill="#EFE9DB" stroke="${INK}" stroke-width="1.8"/>
         <rect x="34" y="426" width="32" height="22" rx="6" fill="#89C4B8" stroke="${INK}" stroke-width="1.8"/>
@@ -2811,7 +3018,7 @@ export function renderLoftSpotArt(
     const clippedSky = `
       <defs><clipPath id="${clipId}">${skyClipShape}</clipPath></defs>
       <g clip-path="url(#${clipId})">
-        ${useTwilightVista ? loftTwilightVista : renderSkyViewScene(skyId, mode, skyBounds)}
+        ${renderSkyViewScene(skyId, mode, skyBounds)}
         <path d="M156 76 L186 48 M224 128 L256 96" stroke="${CREAM_HI}" stroke-width="3.2" stroke-linecap="round" opacity="0.24"/>
       </g>
     `;
@@ -3600,8 +3807,8 @@ export function renderLoftDioramaBody({
       ${showInteractiveOverlays ? `
         <rect x="156" y="330" width="176" height="62" rx="16" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_bed" role="button" tabindex="0" aria-label="Sit on Loft Bed" style="cursor:pointer"/>
       ` : ''}
-      <!-- Lower foreground cozy runner rug, glowing floor lantern & vinyl crate -->
-      <g class="loft-lower-fg" pointer-events="none">
+      <!-- Lower foreground cozy runner rug, glowing floor lantern & vinyl crate (clear below walkBounds maxY) -->
+      <g class="loft-lower-fg" transform="translate(0, 12)" pointer-events="none">
         <ellipse cx="200" cy="448" rx="116" ry="15" fill="#E8D8F2" stroke="${INK}" stroke-width="2" stroke-dasharray="6 4"/>
         <circle cx="52" cy="438" r="15" fill="#FFE8A3" stroke="${INK}" stroke-width="1.8"/>
         <circle cx="52" cy="438" r="24" fill="#FFE88A" fill-opacity="0.22"/>

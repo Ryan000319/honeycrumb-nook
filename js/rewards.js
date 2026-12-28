@@ -1696,9 +1696,9 @@ function pickMysterySurprise(state) {
     }
   }
 
-  // 2. Unowned pet accessories
+  // 2. Unowned pet accessories (strictly exclude travel-exclusive souvenirs)
   const petAccPool = PET_ACCESSORIES
-    .filter((a) => a.id !== 'pacc_none' && !state.ownedPetAccessories.includes(a.id))
+    .filter((a) => a.id !== 'pacc_none' && !a.destinationId && !state.ownedPetAccessories.includes(a.id))
     .map((a) => ({
       rewardType: 'petAccessory',
       category: 'petAccessory',

@@ -502,8 +502,8 @@ export function buildNativeSnapshot(state, meta = {}) {
   const roomCfg = getRoomConfig(roomId);
   const jar = meta.jar || {};
   const activePetId = state?.pets?.activeId || state?.activePetId || 'pet_cat';
-  const petCfg = PETS_CATALOG.find((p) => p.id === activePetId) || PETS_CATALOG[0] || { id: 'pet_cat', name: 'Miso' };
-  const petCustomName = state?.pets?.names?.[activePetId] || state?.petNames?.[activePetId] || petCfg.name;
+  const petCfg = PETS_CATALOG.find((p) => p.id === activePetId) || PETS_CATALOG[0] || { id: 'pet_cat', defaultName: 'Miso' };
+  const petCustomName = state?.pets?.names?.[activePetId] || state?.petNames?.[activePetId] || petCfg.defaultName;
   const anniv = resolveNextAnniversary(state);
   const partnerOnline = Boolean(state?.ui?.netStatus?.partnerOnline);
   const partnerName = String(state?.partnerName || 'Maya').slice(0, 20);

@@ -17,8 +17,10 @@ import {
   getSpotConfig,
   getSpotTierConfig,
   TRAVEL_DESTINATIONS,
+  TRAVEL_BUCKET_LIST,
   getDestinationConfig,
   isDestinationId,
+  getDestinationExclusives,
 } from './catalog.js';
 
 export const STORAGE_KEY = 'second_home_v3';
@@ -176,6 +178,10 @@ export function createDefaultState() {
       startedBy: 'you',
       stamps: [],
       tripCount: 0,
+      visits: {},
+      claimedBucket: [],
+      photoCount: 0,
+      updatedAt: 0,
     },
     roomStyles,
     ownedWalls: [...new Set(ALL_FREE_WALL_IDS)],
@@ -786,10 +792,16 @@ function sanitizeLoadedState(raw) {
 
   // Sanitize couple travel state & auto-clear expired trips
   const validDestIds = new Set(TRAVEL_DESTINATIONS.map((d) => d.id));
+  const validBucketIds = new Set((TRAVEL_BUCKET_LIST || []).map((b) => b.id));
   const rawTravel = raw.travel && typeof raw.travel === 'object' ? raw.travel : {};
   const expiresAt = Number.isFinite(rawTravel.expiresAt) ? Math.max(0, Math.floor(rawTravel.expiresAt)) : 0;
   const isExpired = expiresAt > 0 && expiresAt <= Date.now();
   const activeDestId = !isExpired && validDestIds.has(rawTravel.activeDestId) ? rawTravel.activeDestId : null;
+  const rawVisits = rawTravel.visits && typeof rawTravel.visits === 'object' ? rawTravel.visits : {};
+  const visits = {};
+  for (const [k, v] of Object.entries(rawVisits)) {
+    if (validDestIds.has(k) && Number.isFinite(v) && v > 0) visits[k] = Math.floor(v);
+  }
   merged.travel = {
     activeDestId,
     expiresAt: activeDestId ? expiresAt : 0,
@@ -799,6 +811,12 @@ function sanitizeLoadedState(raw) {
       ? [...new Set(rawTravel.stamps.filter((id) => validDestIds.has(id)))]
       : [],
     tripCount: Number.isFinite(rawTravel.tripCount) && rawTravel.tripCount >= 0 ? Math.floor(rawTravel.tripCount) : 0,
+    visits,
+    claimedBucket: Array.isArray(rawTravel.claimedBucket)
+      ? [...new Set(rawTravel.claimedBucket.filter((id) => validBucketIds.has(id)))]
+      : [],
+    photoCount: Number.isFinite(rawTravel.photoCount) && rawTravel.photoCount >= 0 ? Math.floor(rawTravel.photoCount) : 0,
+    updatedAt: Number.isFinite(rawTravel.updatedAt) && rawTravel.updatedAt >= 0 ? Math.floor(rawTravel.updatedAt) : 0,
   };
 
   return merged;
@@ -944,6 +962,10 @@ export function extractSyncSnapshot(state) {
       startedBy: 'you',
       stamps: [],
       tripCount: 0,
+      visits: {},
+      claimedBucket: [],
+      photoCount: 0,
+      updatedAt: 0,
     },
     roomStyles: JSON.parse(JSON.stringify(state.roomStyles)),
     ownedWalls: [...state.ownedWalls],
@@ -1054,15 +1076,35 @@ export function applySyncSnapshot(state, incoming) {
     ...state,
     ...incoming,
     travel: incoming.travel && typeof incoming.travel === 'object'
-      ? {
-          ...state.travel,
-          ...incoming.travel,
-          stamps: [...new Set([
-            ...(Array.isArray(state.travel?.stamps) ? state.travel.stamps : []),
-            ...(Array.isArray(incoming.travel?.stamps) ? incoming.travel.stamps : []),
-          ])],
-          tripCount: Math.max(Number(state.travel?.tripCount || 0), Number(incoming.travel?.tripCount || 0)),
-        }
+      ? (() => {
+          const prevT = state.travel || {};
+          const nextT = incoming.travel;
+          const prevUpd = Number(prevT.updatedAt || 0);
+          const nextUpd = Number(nextT.updatedAt || 0);
+          const useIncomingTrip = nextUpd > prevUpd || (nextUpd === prevUpd && Number(nextT.expiresAt || 0) >= Number(prevT.expiresAt || 0));
+          const mergedVisits = { ...(prevT.visits && typeof prevT.visits === 'object' ? prevT.visits : {}) };
+          if (nextT.visits && typeof nextT.visits === 'object') {
+            for (const [k, v] of Object.entries(nextT.visits)) {
+              if (Number.isFinite(v)) mergedVisits[k] = Math.max(Number(mergedVisits[k] || 0), Math.floor(v));
+            }
+          }
+          return {
+            ...(useIncomingTrip ? prevT : nextT),
+            ...(useIncomingTrip ? nextT : prevT),
+            stamps: [...new Set([
+              ...(Array.isArray(prevT.stamps) ? prevT.stamps : []),
+              ...(Array.isArray(nextT.stamps) ? nextT.stamps : []),
+            ])],
+            claimedBucket: [...new Set([
+              ...(Array.isArray(prevT.claimedBucket) ? prevT.claimedBucket : []),
+              ...(Array.isArray(nextT.claimedBucket) ? nextT.claimedBucket : []),
+            ])],
+            visits: mergedVisits,
+            tripCount: Math.max(Number(prevT.tripCount || 0), Number(nextT.tripCount || 0)),
+            photoCount: Math.max(Number(prevT.photoCount || 0), Number(nextT.photoCount || 0)),
+            updatedAt: Math.max(prevUpd, nextUpd),
+          };
+        })()
       : state.travel,
     version: 3,
     activePov: keepPov,
@@ -1609,6 +1651,8 @@ export function startTravelTrip(state, destId, who = 'you') {
   const now = Date.now();
   const prevStamps = Array.isArray(state.travel?.stamps) ? state.travel.stamps : [];
   const nextStamps = [...new Set([...prevStamps, dest.id])];
+  const prevVisits = state.travel?.visits && typeof state.travel.visits === 'object' ? { ...state.travel.visits } : {};
+  prevVisits[dest.id] = Number(prevVisits[dest.id] || 0) + 1;
   state.travel = {
     activeDestId: dest.id,
     startedAt: now,
@@ -1616,12 +1660,16 @@ export function startTravelTrip(state, destId, who = 'you') {
     startedBy: who === 'her' ? 'her' : 'you',
     stamps: nextStamps,
     tripCount: Number(state.travel?.tripCount || 0) + 1,
+    visits: prevVisits,
+    claimedBucket: Array.isArray(state.travel?.claimedBucket) ? [...state.travel.claimedBucket] : [],
+    photoCount: Number(state.travel?.photoCount || 0),
+    updatedAt: now,
   };
   const photoNum = (state.scrapbook?.length || 0) + 1;
   const polaroid = {
     id: `pol_travel_${dest.id}_${now}`,
     roomId: dest.id,
-    spotId: 'spot_window',
+    spotId: dest.id,
     tier: 0,
     title: dest.name,
     caption: `Getaway stamp: ${dest.stampLabel}!`,
@@ -1641,18 +1689,60 @@ export function extendTravelTrip(state, destId) {
   const cost = Number(dest.extendCoins || 45);
   if ((state.coins || 0) < cost) return { ok: false, reason: 'coins', missing: cost - (state.coins || 0) };
   state.coins = Math.max(0, (state.coins || 0) - cost);
-  const base = Math.max(Date.now(), Number(state.travel.expiresAt || Date.now()));
-  state.travel.expiresAt = base + 15 * 60 * 1000;
+  const now = Date.now();
+  const base = Math.max(now, Number(state.travel.expiresAt || now));
+  state.travel.expiresAt = base + Number(dest.extendDurationMs || 15 * 60 * 1000);
+  state.travel.updatedAt = now;
   return { ok: true, destination: dest, expiresAt: state.travel.expiresAt };
 }
 
 export function returnHomeFromTravel(state) {
   const prev = getActiveDestination(state);
-  if (!state.travel) state.travel = { activeDestId: null, expiresAt: 0, startedAt: 0, startedBy: 'you', stamps: [], tripCount: 0 };
+  if (!state.travel) {
+    state.travel = { activeDestId: null, expiresAt: 0, startedAt: 0, startedBy: 'you', stamps: [], tripCount: 0, visits: {}, claimedBucket: [], photoCount: 0, updatedAt: Date.now() };
+  }
   state.travel.activeDestId = null;
   state.travel.expiresAt = 0;
   state.travel.startedAt = 0;
+  state.travel.updatedAt = Date.now();
   return prev;
+}
+
+export function countOwnedDestinationSouvenirs(state) {
+  let count = 0;
+  for (const d of TRAVEL_DESTINATIONS) {
+    for (const it of getDestinationExclusives(d.id)) {
+      if (it.kind === 'closet' && state?.ownedCloset?.includes(it.id)) count += 1;
+      else if (it.kind === 'petAcc' && state?.ownedPetAccessories?.includes(it.id)) count += 1;
+      else if (it.kind === 'wall' && state?.ownedWalls?.includes(it.id)) count += 1;
+      else if (it.kind === 'floor' && state?.ownedFloors?.includes(it.id)) count += 1;
+      else if (it.kind === 'sky' && state?.ownedSkies?.includes(it.id)) count += 1;
+    }
+  }
+  return count;
+}
+
+export function getTravelBucketProgress(state, bucket) {
+  if (!bucket) return 0;
+  if (bucket.kind === 'stamps') return Array.isArray(state?.travel?.stamps) ? state.travel.stamps.length : 0;
+  if (bucket.kind === 'photos') return Number(state?.travel?.photoCount || 0);
+  if (bucket.kind === 'souvenirs') return countOwnedDestinationSouvenirs(state);
+  return 0;
+}
+
+export function claimTravelBucketReward(state, bucketId) {
+  const bucket = (TRAVEL_BUCKET_LIST || []).find((b) => b.id === bucketId);
+  if (!bucket) return { ok: false, reason: 'invalid' };
+  if (!state.travel) return { ok: false, reason: 'invalid' };
+  const claimed = Array.isArray(state.travel.claimedBucket) ? state.travel.claimedBucket : [];
+  if (claimed.includes(bucket.id)) return { ok: false, reason: 'claimed' };
+  const progress = getTravelBucketProgress(state, bucket);
+  if (progress < bucket.target) return { ok: false, reason: 'incomplete', progress, target: bucket.target };
+  state.travel.claimedBucket = [...claimed, bucket.id];
+  state.travel.updatedAt = Date.now();
+  const rewardCoins = Number(bucket.coins || 25);
+  state.coins = Math.max(0, Number(state.coins || 0) + rewardCoins);
+  return { ok: true, bucket, coins: rewardCoins };
 }
 
 export function canBuyItemHere(state, item) {

@@ -68,7 +68,8 @@ export function renderGlassDreamJarSvg(jar) {
 
 /* ---------- Hanging Swallowtail Wooden Room Pennants ---------- */
 export function renderRoomPennantsHtml(state, isRoomUnlocked) {
-  const activeDestId = state?.travel?.activeDestId || null;
+  const t = state?.travel;
+  const activeDestId = t?.activeDestId && !(Number(t?.expiresAt) > 0 && Number(t.expiresAt) <= Date.now()) ? t.activeDestId : null;
   return `<div class="room-pennants" role="tablist" aria-label="Connected Rooms">${ROOMS_CATALOG.map((room) => {
     const unlocked = isRoomUnlocked(state, room.id);
     const active = !activeDestId && state.activeRoomId === room.id;

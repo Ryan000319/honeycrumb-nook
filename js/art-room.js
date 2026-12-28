@@ -1223,15 +1223,23 @@ function renderSpotCounterArt(tier, options = {}) {
 // ============================================================================
 
 const WAINSCOT_PALETTES = {
-  wall_honey_plaster:    { fill: '#CBEAD0', groove: '#9DCBA4', rail: '#FFFDF8', beam: '#E6AE6E', base: '#DDA264' },
-  wall_cream_plaster:    { fill: '#CBEAD0', groove: '#9DCBA4', rail: '#FFFDF8', beam: '#E6AE6E', base: '#DDA264' },
-  wall_butter_gingham:   { fill: '#FFF0C2', groove: '#E6CF88', rail: '#FFFDF8', beam: '#E8B674', base: '#DFA666' },
-  wall_sage_botanical:   { fill: '#CBEAD0', groove: '#9DCBA4', rail: '#FFFDF8', beam: '#C99866', base: '#BF8D5B' },
-  wall_strawberry_cream: { fill: '#FFDCE6', groove: '#F0B2C5', rail: '#FFFDF8', beam: '#E6A486', base: '#DA9578' },
-  wall_cottage_brick:    { fill: '#F7DEC8', groove: '#DFBA9C', rail: '#FFFDF8', beam: '#C48458', base: '#B7784D' },
-  wall_matcha_stripe:    { fill: '#D4EFBE', groove: '#A5D188', rail: '#FFFDF8', beam: '#C99864', base: '#BC8C58' },
-  wall_peach_shoji:      { fill: '#FFE4CE', groove: '#E8BC9A', rail: '#FFFDF8', beam: '#DC9262', base: '#CF8658' },
-  wall_starry_midnight:  { fill: '#5F5596', groove: '#483F7A', rail: '#FFF4DC', beam: '#C88D56', base: '#B57B48' },
+  wall_honey_plaster:     { fill: '#CBEAD0', groove: '#9DCBA4', rail: '#FFFDF8', beam: '#E6AE6E', base: '#DDA264' },
+  wall_cream_plaster:     { fill: '#CBEAD0', groove: '#9DCBA4', rail: '#FFFDF8', beam: '#E6AE6E', base: '#DDA264' },
+  wall_butter_gingham:    { fill: '#FFF0C2', groove: '#E6CF88', rail: '#FFFDF8', beam: '#E8B674', base: '#DFA666' },
+  wall_sage_botanical:    { fill: '#CBEAD0', groove: '#9DCBA4', rail: '#FFFDF8', beam: '#C99866', base: '#BF8D5B' },
+  wall_strawberry_cream:  { fill: '#FFDCE6', groove: '#F0B2C5', rail: '#FFFDF8', beam: '#E6A486', base: '#DA9578' },
+  wall_cottage_brick:     { fill: '#F7DEC8', groove: '#DFBA9C', rail: '#FFFDF8', beam: '#C48458', base: '#B7784D' },
+  wall_matcha_stripe:     { fill: '#D4EFBE', groove: '#A5D188', rail: '#FFFDF8', beam: '#C99864', base: '#BC8C58' },
+  wall_peach_shoji:       { fill: '#FFE4CE', groove: '#E8BC9A', rail: '#FFFDF8', beam: '#DC9262', base: '#CF8658' },
+  wall_starry_midnight:   { fill: '#5F5596', groove: '#483F7A', rail: '#FFF4DC', beam: '#C88D56', base: '#B57B48' },
+  wall_lavender_toile:    { fill: '#E7DAF8', groove: '#C5AEDF', rail: '#FFFDF8', beam: '#B79ACA', base: '#9B82BA' },
+  wall_sunflower_tile:    { fill: '#FCEAA8', groove: '#E2C46B', rail: '#FFFDF8', beam: '#D9A15C', base: '#C8924C' },
+  wall_paris_bistro:      { fill: '#F7D0DA', groove: '#DC9EAE', rail: '#FFF9FA', beam: '#D89AA8', base: '#C78A93' },
+  wall_coastal_beadboard: { fill: '#D4F0F4', groove: '#9ACDD6', rail: '#FFFDF9', beam: '#D2B48E', base: '#C2A076' },
+  wall_kyoto_shoji:       { fill: '#FDE0E9', groove: '#E2AEC0', rail: '#FFF8FA', beam: '#C88A74', base: '#BA7860' },
+  wall_chalet_timber:     { fill: '#E2B892', groove: '#B8845C', rail: '#FFF6E8', beam: '#A66F48', base: '#8F5B3A' },
+  wall_santorini_lime:    { fill: '#C8E0F8', groove: '#84B0E2', rail: '#FFFFFF', beam: '#558ED4', base: '#3B78C8' },
+  wall_nordic_spruce:     { fill: '#496385', groove: '#334866', rail: '#D8F2E8', beam: '#3B506B', base: '#293550' },
 };
 
 function renderRoomShell(uid, roomStyle) {
@@ -1714,24 +1722,27 @@ function renderBakeryDecorProps() {
     </g>
 
     <!-- Vintage brass pendulum wall clock (interactive chime) -->
-    <g class="room-prop bakery-wall-clock" data-action="room-prop" data-prop-id="bakery_clock" transform="translate(128, 60)" role="button" tabindex="0" aria-label="Chime Wall Clock" style="cursor:pointer">
-      <rect x="-18" y="-18" width="36" height="58" fill="transparent"/>
+    <g class="room-prop bakery-wall-clock" data-action="room-prop" data-prop-id="bakery_clock" transform="translate(132, 52)" role="button" tabindex="0" aria-label="Chime Wall Clock" style="cursor:pointer">
+      <rect x="-18" y="-18" width="36" height="48" fill="transparent"/>
       <!-- Swinging brass pendulum -->
       <g class="hcr-pendulum" style="transform-origin:0px 10px; transform-box:view-box;">
-        <line x1="0" y1="10" x2="0" y2="30" stroke="#C9964B" stroke-width="2"/>
-        <circle cx="0" cy="31" r="4.8" fill="#F2C864" stroke="${INK}" stroke-width="1.4"/>
+        <line x1="0" y1="10" x2="0" y2="23" stroke="#C9964B" stroke-width="2"/>
+        <circle cx="0" cy="24" r="4.2" fill="#F2C864" stroke="${INK}" stroke-width="1.4"/>
       </g>
       <!-- Clock case -->
-      <circle cx="0" cy="0" r="14" fill="#C98F59" stroke="${INK}" stroke-width="2"/>
-      <circle cx="0" cy="0" r="10.5" fill="#FFF9EE" stroke="${INK}" stroke-width="1.4"/>
-      <line x1="0" y1="0" x2="0" y2="-6.5" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
-      <line x1="0" y1="0" x2="4.5" y2="2" stroke="#E87A88" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="0" cy="0" r="13.5" fill="#C98F59" stroke="${INK}" stroke-width="2"/>
+      <circle cx="0" cy="0" r="10" fill="#FFF9EE" stroke="${INK}" stroke-width="1.4"/>
+      <line x1="0" y1="0" x2="0" y2="-6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="0" y1="0" x2="4.2" y2="2" stroke="#E87A88" stroke-width="1.5" stroke-linecap="round"/>
       <circle cx="0" cy="0" r="1.5" fill="${INK}"/>
-      <circle cx="0" cy="-16.5" r="2.2" fill="#E5B25D" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="0" cy="-16" r="2.2" fill="#E5B25D" stroke="${INK}" stroke-width="1.2"/>
     </g>
+  `;
+}
 
-    <!-- Brass counter service bell on left corner of counter (clear of note & treat) -->
-    <g class="room-prop bakery-service-bell" data-action="room-prop" data-prop-id="bakery_bell" transform="translate(46, 238)" role="button" tabindex="0" aria-label="Ring Counter Bell" style="cursor:pointer">
+function renderBakeryServiceBell() {
+  return `
+    <g class="room-prop bakery-service-bell" data-action="room-prop" data-prop-id="bakery_bell" transform="translate(24, 232)" role="button" tabindex="0" aria-label="Ring Counter Bell" style="cursor:pointer">
       <rect x="-13" y="-14" width="26" height="20" fill="transparent"/>
       <ellipse cx="0" cy="2" rx="9" ry="3" fill="#4A352A" stroke="${INK}" stroke-width="1.2"/>
       <path d="M-7.5 1.5 C-7.5 -7 7.5 -7 7.5 1.5 Z" fill="#F4C75C" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
@@ -1743,7 +1754,7 @@ function renderBakeryDecorProps() {
 
 function renderBakeryFloorFig() {
   return `
-    <g class="room-prop bakery-floor-fig" data-action="room-prop" data-prop-id="bakery_fig" data-depth-y="278" transform="translate(382, 278)" role="button" tabindex="0" aria-label="Rustle Potted Plant" style="cursor:pointer">
+    <g class="room-prop bakery-floor-fig" data-action="room-prop" data-prop-id="bakery_fig" transform="translate(388, 286)" role="button" tabindex="0" aria-label="Rustle Potted Plant" style="cursor:pointer">
       <ellipse cx="0" cy="2" rx="16" ry="5" fill="${SHADOW}"/>
       <!-- Warm peach-terracotta planter -->
       <path d="M-12 -22 L-10 0 C-10 3 10 3 10 0 L12 -22 Z" fill="#F08A62" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
@@ -2353,15 +2364,9 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         <rect x="156" y="46" width="116" height="122" rx="12" fill="transparent" data-action="room-prop" data-prop-id="bakery_window" role="button" tabindex="0" aria-label="Breeze Window Curtains" style="cursor:pointer"/>
         <rect x="148" y="176" width="132" height="58" rx="14" fill="transparent" data-action="sit-seat" data-seat-id="seat_bakery_window" role="button" tabindex="0" aria-label="Sit on Window Bench" style="cursor:pointer"/>
         <rect x="292" y="150" width="90" height="114" rx="14" fill="transparent" data-action="furniture-game" data-game-id="kayaToast" data-prop-id="bakery_stove" role="button" tabindex="0" aria-label="Cook on Stove: Kaya Toast Flip" style="cursor:pointer"/>
-        <rect x="28" y="214" width="58" height="54" rx="12" fill="transparent" data-action="furniture-game" data-game-id="matchaPour" data-prop-id="bakery_kettle" role="button" tabindex="0" aria-label="Brew Tea Kettle: Matcha Pour" style="cursor:pointer"/>
-        <rect x="118" y="246" width="46" height="44" rx="10" fill="transparent" data-action="furniture-game" data-game-id="pancake" data-prop-id="bakery_pancake" role="button" tabindex="0" aria-label="Pastry Counter: Pancake Stack" style="cursor:pointer"/>
         <g transform="translate(368, 162)" pointer-events="none">
           <circle cx="0" cy="0" r="8" fill="#FFE27A" stroke="${INK}" stroke-width="1.5"/>
           <path d="M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1 Z" fill="#FFFDF7"/>
-        </g>
-        <g transform="translate(34, 218)" pointer-events="none">
-          <circle cx="0" cy="0" r="7.5" fill="#C9E3B6" stroke="${INK}" stroke-width="1.5"/>
-          <path d="M0 -3.5 L1 -1 L3.5 0 L1 1 L0 3.5 L-1 1 L-3.5 0 L-1 -1 Z" fill="#FFFDF7"/>
         </g>
       </g>
     ` : ''}
@@ -2372,13 +2377,24 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${renderBakeryFloorFig()}
       ${spotGroup('spot_counter', counterAndGift)}
+      ${showInteractiveOverlays ? `
+        <g class="bakery-counter-hotspots">
+          ${renderBakeryServiceBell()}
+          <rect x="34" y="214" width="54" height="52" rx="12" fill="transparent" data-action="furniture-game" data-game-id="matchaPour" data-prop-id="bakery_kettle" role="button" tabindex="0" aria-label="Brew Tea Kettle: Matcha Pour" style="cursor:pointer"/>
+          <rect x="118" y="262" width="44" height="40" rx="10" fill="transparent" data-action="furniture-game" data-game-id="pancake" data-prop-id="bakery_pancake" role="button" tabindex="0" aria-label="Pastry Counter: Pancake Stack" style="cursor:pointer"/>
+          <g transform="translate(40, 218)" pointer-events="none">
+            <circle cx="0" cy="0" r="7.5" fill="#C9E3B6" stroke="${INK}" stroke-width="1.5"/>
+            <path d="M0 -3.5 L1 -1 L3.5 0 L1 1 L0 3.5 L-1 1 L-3.5 0 L-1 -1 Z" fill="#FFFDF7"/>
+          </g>
+        </g>
+      ` : ''}
       ${spotGroup('spot_lounge', renderSpotLoungeArt(tiers.spot_lounge, lighting))}
       ${renderBakeryJukeboxProp(activeTrackId, uid)}
       ${showInteractiveOverlays ? `
         <ellipse cx="258" cy="358" rx="88" ry="38" fill="transparent" data-action="sit-seat" data-seat-id="seat_bakery_lounge" role="button" tabindex="0" aria-label="Sit Together in Lounge" style="cursor:pointer"/>
       ` : ''}
-      <!-- Cozy lower foreground grounding props (eliminates empty lower floor band on tall iPhones) -->
-      <g class="bakery-lower-fg">
+      <!-- Cozy lower foreground grounding props (grounded clear below walkBounds maxY) -->
+      <g class="bakery-lower-fg" transform="translate(0, 12)">
         <!-- Woven pastel welcome mat -->
         <g pointer-events="none">
           <ellipse cx="200" cy="450" rx="76" ry="18" fill="#F8E2C8" stroke="${INK}" stroke-width="2.1"/>
@@ -2386,7 +2402,7 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
           <path d="M196 452 C191 448 187 444 187 439.5 C187 437 189 435.5 191.5 435.5 C193.2 435.5 194.8 436.6 196 438.2 C197.2 436.6 198.8 435.5 200.5 435.5 C203 435.5 205 437 205 439.5 C205 444 201 448 196 452 Z" fill="#F295A4" stroke="${INK}" stroke-width="1.3" transform="translate(4, 2) scale(0.92)"/>
         </g>
         <!-- Ceramic pet bowls lower-left -->
-        <g transform="translate(62, 444)" data-action="room-prop" data-prop-id="bakery_bell" role="button" tabindex="0" aria-label="Pet Snack and Water Bowls" style="cursor:pointer">
+        <g transform="translate(62, 444)" data-action="room-prop" data-prop-id="bakery_bowls" role="button" tabindex="0" aria-label="Pet Snack and Water Bowls" style="cursor:pointer">
           <ellipse cx="0" cy="8" rx="34" ry="8" fill="${SHADOW}"/>
           <path d="M-28 4 L-24 -6 L-6 -6 L-2 4 Z" fill="#F7C2CC" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
           <ellipse cx="-15" cy="-6" rx="9" ry="3.2" fill="#D49A62" stroke="${INK}" stroke-width="1.4"/>

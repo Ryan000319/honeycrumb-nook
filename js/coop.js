@@ -31,6 +31,17 @@ const DEFAULT_WALK_BOUNDS = {
   maxY: 426,
 };
 
+const DUET_POSE_IDS = new Set([
+  'hug',
+  'boop',
+  'highfive',
+  'dance',
+  'tea',
+  'kiss',
+  'sway',
+  'celebrate',
+]);
+
 // Wall-safe rectangular and tier-aware elliptical obstacles per room
 const ROOM_OBSTACLES = {
   bakery: [
@@ -42,6 +53,8 @@ const ROOM_OBSTACLES = {
     { type: 'rect', x1: 24, y1: 326, x2: 92, y2: 402 },
     // Center lounge furniture (when spot_lounge tier >= 1)
     { type: 'rect', x1: 174, y1: 318, x2: 356, y2: 374, spotId: 'spot_lounge', minTier: 1 },
+    // Center lounge floor pouf & tray (when spot_lounge tier === 0)
+    { cx: 256, cy: 356, rx: 34, ry: 18, spotId: 'spot_lounge', maxTier: 0 },
   ],
   garden: [
     // Back-left porch swing
@@ -70,6 +83,7 @@ const ROOM_OBSTACLES = {
   dest_beach: [
     { type: 'rect', x1: 24, y1: 242, x2: 146, y2: 326 },
     { type: 'rect', x1: 204, y1: 300, x2: 352, y2: 358 },
+    { cx: 200, cy: 274, rx: 32, ry: 18 },
   ],
   dest_kyoto: [
     { type: 'rect', x1: 24, y1: 242, x2: 146, y2: 326 },
@@ -78,6 +92,17 @@ const ROOM_OBSTACLES = {
   dest_alps: [
     { type: 'rect', x1: 248, y1: 242, x2: 368, y2: 326 },
     { type: 'rect', x1: 54, y1: 300, x2: 196, y2: 358 },
+    { cx: 200, cy: 272, rx: 24, ry: 16 },
+  ],
+  dest_santorini: [
+    { type: 'rect', x1: 24, y1: 242, x2: 146, y2: 326 },
+    { type: 'rect', x1: 204, y1: 300, x2: 352, y2: 358 },
+    { cx: 200, cy: 268, rx: 28, ry: 16 },
+  ],
+  dest_aurora: [
+    { type: 'rect', x1: 248, y1: 242, x2: 368, y2: 326 },
+    { type: 'rect', x1: 54, y1: 300, x2: 196, y2: 358 },
+    { cx: 200, cy: 272, rx: 24, ry: 16 },
   ],
 };
 
@@ -119,6 +144,24 @@ export function getRoomSeats(roomId, state) {
       },
     };
   }
+  if (roomId === 'dest_santorini') {
+    return {
+      seat_santorini_terrace: {
+        id: 'seat_santorini_terrace', label: 'Santorini Sunset Bench', roomId: 'dest_santorini', depthY: 364, scale: 0.6,
+        approach: { x: 236, y: 394 },
+        slots: [{ x: 250, y: 332, facing: 1 }, { x: 306, y: 332, facing: -1 }],
+      },
+    };
+  }
+  if (roomId === 'dest_aurora') {
+    return {
+      seat_aurora_igloo: {
+        id: 'seat_aurora_igloo', label: 'Aurora Stargazer Lounger', roomId: 'dest_aurora', depthY: 364, scale: 0.6,
+        approach: { x: 164, y: 394 },
+        slots: [{ x: 96, y: 332, facing: 1 }, { x: 152, y: 332, facing: -1 }],
+      },
+    };
+  }
   if (roomId === 'garden') {
     const picTier = tier('patio_picnic');
     return {
@@ -142,7 +185,7 @@ export function getRoomSeats(roomId, state) {
         scale: 0.59,
         approach: { x: 158, y: 332 },
         slots: picTier === 0
-          ? [{ x: 128, y: 374, facing: 1 }, { x: 194, y: 374, facing: -1 }]
+          ? [{ x: 146, y: 374, facing: 1 }, { x: 204, y: 374, facing: -1 }]
           : [{ x: 92, y: 376, facing: 1 }, { x: 224, y: 376, facing: -1 }],
       },
     };
@@ -170,8 +213,8 @@ export function getRoomSeats(roomId, state) {
         scale: 0.54,
         approach: { x: 204, y: 266 },
         slots: [
-          { x: 174, y: 168, facing: 1 },
-          { x: 234, y: 168, facing: -1 },
+          { x: 172, y: 168, facing: 1 },
+          { x: 236, y: 168, facing: -1 },
         ],
       },
     };
@@ -200,7 +243,7 @@ export function getRoomSeats(roomId, state) {
       approach: { x: 234, y: 392 },
       slots: lngTier === 0
         ? [{ x: 211, y: 344, facing: 1 }, { x: 299, y: 346, facing: -1 }]
-        : [{ x: 214, y: 344, facing: 1 }, { x: 278, y: 344, facing: -1 }],
+        : [{ x: 208, y: 344, facing: 1 }, { x: 286, y: 344, facing: -1 }],
     },
   };
 }
@@ -232,6 +275,14 @@ const ROOM_SPAWNS = {
     her: { x: 204, y: 386, facing: -1 },
   },
   dest_alps: {
+    you: { x: 214, y: 382, facing: -1 },
+    her: { x: 270, y: 386, facing: -1 },
+  },
+  dest_santorini: {
+    you: { x: 148, y: 382, facing: 1 },
+    her: { x: 204, y: 386, facing: -1 },
+  },
+  dest_aurora: {
     you: { x: 214, y: 382, facing: -1 },
     her: { x: 270, y: 386, facing: -1 },
   },
@@ -270,6 +321,8 @@ const BOT_WAYPOINTS = {
   dest_beach: [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
   dest_kyoto: [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
   dest_alps:  [{ x: 218, y: 368 }, { x: 266, y: 392 }, { x: 196, y: 404 }, { x: 152, y: 396 }],
+  dest_santorini: [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
+  dest_aurora:    [{ x: 218, y: 368 }, { x: 266, y: 392 }, { x: 196, y: 404 }, { x: 152, y: 396 }],
 };
 
 const EMOTE_META = {
@@ -379,9 +432,12 @@ const FUNNY_FACE_BOT_REPLIES = {
   face_dramatic_shock: 'face_smug_gremlin',
   face_shy_swirl: 'face_cool_shades',
   face_cheeky_cat: 'face_derpy_blep',
-  face_uwu_sparkle: 'face_shy_swirl',
+  face_tiny_uwu: 'face_shy_swirl',
   face_sleepy_drool: 'face_dramatic_shock',
-  face_angry_puff: 'face_derpy_blep',
+  face_grumpy_pout: 'face_derpy_blep',
+  face_kissy_blush: 'face_heart_eyes',
+  face_heart_eyes: 'face_kissy_blush',
+  face_sun_grin: 'face_cool_shades',
 };
 
 const NON_WALK_FLOOR_ACTIONS = new Set([
@@ -403,6 +459,7 @@ const NON_WALK_FLOOR_ACTIONS = new Set([
   'open-question-jar',
   'open-calendar',
   'furniture-game',
+  'snap-travel-polaroid',
 ]);
 
 const MOVE_KEY_MAP = {
@@ -777,6 +834,12 @@ function ensureCoopStyles() {
       0%, 100% { transform: translateY(0px) rotate(0deg); }
       50% { transform: translateY(-2.2px) rotate(3.4deg); }
     }
+    @keyframes hc-coop-pose-celebrate {
+      0%, 100% { transform: translateY(0px) scale(1, 1) rotate(0deg); }
+      25% { transform: translateY(-10px) scale(0.95, 1.06) rotate(-5deg); }
+      50% { transform: translateY(0px) scale(1.04, 0.96) rotate(0deg); }
+      75% { transform: translateY(-10px) scale(0.95, 1.06) rotate(5deg); }
+    }
 
     [data-avatar-actor].is-other-room {
       opacity: 0;
@@ -822,6 +885,9 @@ function ensureCoopStyles() {
     }
     .coop-actor.is-pose-tea .coop-actor-motion {
       animation: hc-coop-pose-tea 1.5s ease-in-out infinite;
+    }
+    .coop-actor.is-pose-celebrate .coop-actor-motion {
+      animation: hc-coop-pose-celebrate 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) 2;
     }
 
     :where(#coop-overlay-layer) {
@@ -1348,8 +1414,11 @@ export function createCoopController(config = {}) {
 
   function getActiveRoomId() {
     const st = safeGetState();
-    const destId = st?.travel?.activeDestId;
-    if (destId && isDestinationId(destId)) return destId;
+    const t = st?.travel;
+    const destId = t?.activeDestId;
+    if (destId && isDestinationId(destId) && !(Number(t?.expiresAt) > 0 && Number(t.expiresAt) <= Date.now())) {
+      return destId;
+    }
     const id = st.activeRoomId || 'bakery';
     return ROOMS_CATALOG.some((r) => r.id === id) ? id : 'bakery';
   }
@@ -2441,6 +2510,24 @@ export function createCoopController(config = {}) {
           sound.chime?.(6);
           scheduleTimeout(() => sound.chime?.(7), 90);
           break;
+        case 'cheek_kiss':
+          sound.pop?.();
+          scheduleTimeout(() => sound.chime?.(6), 75);
+          break;
+        case 'forehead_boop':
+          if (typeof sound.boop === 'function') sound.boop();
+          else sound.pop?.();
+          scheduleTimeout(() => sound.chime?.(4), 90);
+          break;
+        case 'slow_dance':
+          sound.chime?.(1);
+          scheduleTimeout(() => sound.chime?.(3), 180);
+          scheduleTimeout(() => sound.chime?.(5), 360);
+          break;
+        case 'couple_selfie':
+          sound.bell?.();
+          scheduleTimeout(() => sound.shutter?.(), 80);
+          break;
         case 'chat':
           if (typeof sound.chatPip === 'function') {
             sound.chatPip(who);
@@ -2818,13 +2905,17 @@ export function createCoopController(config = {}) {
     const roomId = getActiveRoomId();
     const now = performance.now();
 
-    // Cancel active walking so both avatars settle cleanly into the duet
+    // Cancel active walking & seating so both avatars settle cleanly into the duet
     walkTarget = null;
     walkQueue = [];
     localStallMs = 0;
     pendingDuet = null;
     bot.walkTarget = null;
     botStallMs = 0;
+    actors.you.seatId = null;
+    actors.you.seatSlot = null;
+    actors.her.seatId = null;
+    actors.her.seatSlot = null;
 
     const st = safeGetState();
     const bounds = getClampedRoomBounds(roomId);
@@ -3076,7 +3167,7 @@ export function createCoopController(config = {}) {
     pendingDuet = null;
     localStallMs = 0;
 
-    if (['hug', 'boop', 'highfive', 'dance', 'tea'].includes(myActor.pose)) {
+    if (DUET_POSE_IDS.has(myActor.pose)) {
       myActor.pose = 'idle';
       myActor.expression = 'idle';
       actorTimers[myWho].poseUntil = 0;
@@ -3307,7 +3398,7 @@ export function createCoopController(config = {}) {
 
     // Don't wander off mid-duet
     if (duetAlign && now < duetAlign.until) return;
-    if (actorTimers[partnerWho].poseUntil > now && ['hug', 'boop', 'highfive', 'dance', 'tea'].includes(partner.pose)) {
+    if (actorTimers[partnerWho].poseUntil > now && DUET_POSE_IDS.has(partner.pose)) {
       partner.moving = false;
       return;
     }
@@ -3550,12 +3641,14 @@ export function createCoopController(config = {}) {
         handLinkEl = el;
       }
     }
-    const showHandLink = holdingHands && !modalOpen && !actors.you.seatId && !actors.her.seatId;
+    const showHandLink = holdingHands && isSameRoom() && !modalOpen && !actors.you.seatId && !actors.her.seatId;
     if (showHandLink) {
       const midPt = projectRoomPointCached(svg, layer, (actors.you.x + actors.her.x) * 0.5, (actors.you.y + actors.her.y) * 0.5 - 26);
       if (midPt) {
         handLinkEl.hidden = false;
-        handLinkEl.style.transform = `translate3d(${midPt.x.toFixed(1)}px, ${midPt.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        handLinkEl.style.left = `${midPt.x.toFixed(1)}px`;
+        handLinkEl.style.top = `${midPt.y.toFixed(1)}px`;
+        handLinkEl.style.transform = '';
       } else {
         handLinkEl.hidden = true;
       }
@@ -3577,10 +3670,12 @@ export function createCoopController(config = {}) {
       const showVoice = Boolean(voiceSpeaking[who]) && !modalOpen;
       if (showVoice) {
         const anchor = getActorBubbleAnchor(who);
-        const pt = projectRoomPointCached(svg, layer, anchor.x + (who === 'you' ? -22 : 22), anchor.y - 6);
+        const yLift = actors[who]?.bubbleText ? 34 : actors[who]?.typing ? 26 : 6;
+        const pt = projectRoomPointCached(svg, layer, anchor.x + (who === 'you' ? -22 : 22), anchor.y - yLift);
         if (pt) {
+          const clamped = clampToVisibleViewport(pt.x, pt.y, 24, pt);
           badge.hidden = false;
-          badge.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          badge.style.transform = `translate3d(${clamped.x.toFixed(1)}px, ${clamped.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
         } else {
           badge.hidden = true;
         }
@@ -3799,7 +3894,7 @@ export function createCoopController(config = {}) {
       }
 
       // 3. Remote Partner Exponential Interpolation, Hold Hands Follow, OR Solo Companion Bot
-      if (holdingHands && !actors.you.seatId && !actors.her.seatId) {
+      if (holdingHands && isSameRoom() && !actors.you.seatId && !actors.her.seatId) {
         const leaderWho = handLeader === 'you' || handLeader === 'her' ? handLeader : myWho;
         const followerWho = leaderWho === 'you' ? 'her' : 'you';
         const leaderActor = actors[leaderWho];
@@ -3917,23 +4012,29 @@ export function createCoopController(config = {}) {
     duetAlign = null;
     bot.walkTarget = null;
 
+    const myWho = getMyWho();
+    const partnerWho = getPartnerWho();
     const spawn = ROOM_SPAWNS[valid] || ROOM_SPAWNS.bakery;
-    const youPos = clampToWalkMesh(valid, spawn.you.x, spawn.you.y, st);
-    const herPos = clampToWalkMesh(valid, spawn.her.x, spawn.her.y, st);
+    const myPos = clampToWalkMesh(valid, spawn[myWho].x, spawn[myWho].y, st);
+    const partnerPos = clampToWalkMesh(valid, spawn[partnerWho].x, spawn[partnerWho].y, st);
 
-    actors.you.x = youPos.x;
-    actors.you.y = youPos.y;
-    actors.you.facing = spawn.you.facing;
-    actors.you.moving = false;
-    actors.you.roomId = valid;
+    actors[myWho].x = myPos.x;
+    actors[myWho].y = myPos.y;
+    actors[myWho].facing = spawn[myWho].facing;
+    actors[myWho].moving = false;
+    actors[myWho].seatId = null;
+    actors[myWho].seatSlot = null;
+    actors[myWho].roomId = valid;
 
     if (!isLiveHumanPeerConnected()) {
-      actors.her.x = herPos.x;
-      actors.her.y = herPos.y;
-      actors.her.facing = spawn.her.facing;
-      actors.her.moving = false;
-      actors.her.roomId = valid;
-      resolveAvatarSeparation('her');
+      actors[partnerWho].x = partnerPos.x;
+      actors[partnerWho].y = partnerPos.y;
+      actors[partnerWho].facing = spawn[partnerWho].facing;
+      actors[partnerWho].moving = false;
+      actors[partnerWho].seatId = null;
+      actors[partnerWho].seatSlot = null;
+      actors[partnerWho].roomId = valid;
+      resolveAvatarSeparation(partnerWho);
     }
 
     syncStateActorsMirror();
@@ -3951,7 +4052,7 @@ export function createCoopController(config = {}) {
       pendingDuet = null;
       walkQueue = [];
       localStallMs = 0;
-      if (['hug', 'boop', 'highfive', 'dance', 'tea'].includes(actors[who].pose)) {
+      if (DUET_POSE_IDS.has(actors[who].pose)) {
         actors[who].pose = 'idle';
         actors[who].expression = 'idle';
         actorTimers[who].poseUntil = 0;
@@ -4868,21 +4969,21 @@ export function createCoopController(config = {}) {
   }
 
   const PROP_REACTIONS = {
-    bakery_plant:   { x: 28,  y: 52,  burst: 'sparkles', sound: 'curious', line: 'Soft leaves rustled gently in the breeze.', sel: '.bakery-hanging-plant' },
-    bakery_clock:   { x: 128, y: 60,  burst: 'music',    sound: 'wave',    line: () => `Tick-tock! Cozy hour is ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`, sel: '.bakery-wall-clock' },
-    bakery_bell:    { x: 46,  y: 236, burst: 'sparkles', sound: 'high_five', line: 'Ding! Fresh warmth served for two.', sel: '.bakery-service-bell' },
-    bakery_fig:     { x: 382, y: 240, burst: 'sparkles', sound: 'curious', line: 'The fiddle-leaf fig gave a happy wiggle!', sel: '.bakery-floor-fig' },
-    bakery_wall:    { x: 82,  y: 102, burst: 'hearts',   sound: 'heart',   line: 'Our favorite Polaroid memories swayed softly.', sel: '.spot-spot_wall' },
-    bakery_window:  { x: 214, y: 102, burst: 'sparkles', sound: 'share_tea', line: 'A gentle morning breeze drifted through the window!', sel: '.spot-spot_window' },
-    bakery_hearth:  { x: 336, y: 186, burst: 'tea',      sound: 'boop',    line: 'The kettle whistled warmly and buttered pancakes sizzled!', sel: '.spot-spot_hearth' },
-    garden_pergola: { x: 204, y: 66,  burst: 'hearts',   sound: 'yay',     line: 'Blossom petals floated lazily down from the pergola!', sel: '.spot-patio_pergola' },
-    garden_pond:    { x: 318, y: 282, burst: 'sparkles', sound: 'share_tea', line: 'Plop! Ripples danced past the sleepy ducklings.', sel: '.spot-patio_pond' },
-    loft_skylight:  { x: 204, y: 76,  burst: 'sparkles', sound: 'yay',     line: 'A shooting star blinked overhead! Make a quiet wish.', sel: '.spot-loft_skylight' },
-    loft_shelf:     { x: 70,  y: 176, burst: 'hearts',   sound: 'giggle',  line: 'Squeak! The plushie squad says hello.', sel: '.spot-loft_shelf' },
-    paris_eiffel:   { x: 200, y: 120, burst: 'sparkles', sound: 'yay',     line: 'The Eiffel lights twinkled just for us!', sel: '.paris-eiffel-prop' },
-    beach_sandcastle:{ x: 200, y: 266, burst: 'sparkles', sound: 'share_tea', line: 'A tiny wave splashed our sandcastle moat!', sel: '.beach-sandcastle-prop' },
-    kyoto_shrine:   { x: 200, y: 162, burst: 'hearts',   sound: 'high_five', line: 'Ding! Our wish echoed gently over the cherry trees.', sel: '.kyoto-shrine-prop' },
-    alps_snowman:   { x: 200, y: 256, burst: 'sparkles', sound: 'giggle',  line: 'Poof! A soft snowball shimmer drifted past.', sel: '.alps-snowman-prop' },
+    bakery_plant:    { x: 28,  y: 52,  burst: 'sparkles', sound: 'curious', line: 'Soft leaves rustled gently in the breeze.', sel: '.bakery-hanging-plant' },
+    bakery_clock:    { x: 132, y: 52,  burst: 'music',    sound: 'wave',    line: () => `Tick-tock! Cozy hour is ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`, sel: '.bakery-wall-clock' },
+    bakery_bell:     { x: 24,  y: 232, burst: 'sparkles', sound: 'high_five', line: 'Ding! Fresh warmth served for two.', sel: '.bakery-service-bell' },
+    bakery_fig:      { x: 388, y: 286, burst: 'sparkles', sound: 'curious', line: 'The fiddle-leaf fig gave a happy wiggle!', sel: '.bakery-floor-fig' },
+    bakery_wall:     { x: 82,  y: 102, burst: 'hearts',   sound: 'heart',   line: 'Our favorite Polaroid memories swayed softly.', sel: '.spot-spot_wall' },
+    bakery_window:   { x: 214, y: 102, burst: 'sparkles', sound: 'share_tea', line: 'A gentle morning breeze drifted through the window!', sel: '.spot-spot_window' },
+    bakery_bowls:    { x: 62,  y: 444, burst: 'hearts',   sound: 'pop',     line: 'Refilled fresh water and crunchy treats for the pets!', sel: '[data-prop-id="bakery_bowls"]' },
+    garden_pergola:  { x: 204, y: 66,  burst: 'hearts',   sound: 'yay',     line: 'Blossom petals floated lazily down from the pergola!', sel: '.spot-patio_pergola' },
+    loft_skylight:   { x: 204, y: 76,  burst: 'sparkles', sound: 'yay',     line: 'A shooting star blinked overhead! Make a quiet wish.', sel: '.spot-loft_skylight' },
+    paris_eiffel:    { x: 200, y: 158, burst: 'sparkles', sound: 'yay',     line: 'The Eiffel lights twinkled just for us!', sel: '.paris-eiffel-prop' },
+    beach_sandcastle:{ x: 200, y: 274, burst: 'sparkles', sound: 'share_tea', line: 'A tiny wave splashed our sandcastle moat!', sel: '.beach-sandcastle-prop' },
+    kyoto_shrine:    { x: 200, y: 186, burst: 'hearts',   sound: 'high_five', line: 'Ding! Our wish echoed gently over the cherry trees.', sel: '.kyoto-shrine-prop' },
+    alps_snowman:    { x: 200, y: 272, burst: 'sparkles', sound: 'giggle',  line: 'Poof! A soft snowball shimmer drifted past.', sel: '.alps-snowman-prop' },
+    santorini_bell:  { x: 200, y: 268, burst: 'sparkles', sound: 'high_five', line: 'Bong! Our cliffside wish echoed across the Aegean sea.', sel: '.santorini-bell-prop' },
+    aurora_scope:    { x: 200, y: 272, burst: 'sparkles', sound: 'yay',     line: 'Emerald light ribbons shimmered right through the lens!', sel: '.aurora-scope-prop' },
   };
 
   function triggerRoomProp(propId, opts = {}) {
