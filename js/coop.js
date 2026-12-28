@@ -1216,8 +1216,8 @@ export function createCoopController(config = {}) {
   let overlayEl = null;
   let cachedSvg = null;
   const actorDom = {
-    you: { el: null, flipEl: null, poseRigEl: null, faceEl: null, walkRigEl: null, baseScaleSuffix: '', lastTransform: '', lastFacing: null, lastMoving: null, lastPose: '', lastPoseSeq: -1, lastExpr: '', lastOtherRoom: null, lastPerspScale: '' },
-    her: { el: null, flipEl: null, poseRigEl: null, faceEl: null, walkRigEl: null, baseScaleSuffix: '', lastTransform: '', lastFacing: null, lastMoving: null, lastPose: '', lastPoseSeq: -1, lastExpr: '', lastOtherRoom: null, lastPerspScale: '' },
+    you: { el: null, flipEl: null, poseRigEl: null, faceEl: null, walkRigEl: null, baseScaleSuffix: '', lastTransform: '', lastFacing: null, lastMoving: null, lastPose: '', lastPoseSeq: -1, lastExpr: '', lastOtherRoom: null, lastPerspScale: '', lastDepthY: null },
+    her: { el: null, flipEl: null, poseRigEl: null, faceEl: null, walkRigEl: null, baseScaleSuffix: '', lastTransform: '', lastFacing: null, lastMoving: null, lastPose: '', lastPoseSeq: -1, lastExpr: '', lastOtherRoom: null, lastPerspScale: '', lastDepthY: null },
   };
   const overlayDom = {
     bubbles: { you: null, her: null },
@@ -1307,27 +1307,33 @@ export function createCoopController(config = {}) {
 
   function isModalOrGameOpen() {
     const st = safeGetState();
+    if (!st.onboarding?.completed) return true;
     if (st.ui?.activeGameId) return true;
     if (st.ui?.activeDrawer === 'play' && st.ui?.playPhase === 'playing') return true;
     if (st.ui?.polaroidModal) return true;
     if (st.ui?.roomUnlockModal) return true;
+    if (st.ui?.guidebookOpen) return true;
+    if (st.ui?.settingsOpen) return true;
 
     if (typeof document === 'undefined') return false;
-    const playOverlay = document.getElementById('play-overlay');
-    if (playOverlay && !playOverlay.hidden) return true;
+    const welcomeOverlay = document.getElementById('welcome-overlay');
+    if (welcomeOverlay && !welcomeOverlay.hidden) return true;
+    const guidebookOverlay = document.getElementById('guidebook-overlay');
+    if (guidebookOverlay && !guidebookOverlay.hidden) return true;
+    const qolOverlay = document.getElementById('qol-modal-overlay');
+    if (qolOverlay && !qolOverlay.hidden) return true;
     const celebOverlay = document.getElementById('celebration-overlay');
     if (celebOverlay && !celebOverlay.hidden) return true;
     const unlockPop = document.getElementById('room-unlock-popover');
     if (unlockPop && !unlockPop.hidden) return true;
     if (isSingleColumnView()) {
+      const playOverlay = document.getElementById('play-overlay');
+      if (playOverlay && !playOverlay.hidden) return true;
       const drawerSheet = document.getElementById('drawer-sheet');
-      if (isElOpenAndVisible(drawerSheet)) return true;
+      if (drawerSheet && !drawerSheet.hidden) return true;
       const jarPop = document.getElementById('jar-popover');
-      if (isElOpenAndVisible(jarPop)) return true;
-      const studioHeader = document.getElementById('studio-header');
-      if (studioHeader && studioHeader.classList.contains('is-open')) return true;
+      if (jarPop && !jarPop.hidden) return true;
     }
-    if (document.querySelector('[role="dialog"]:not([hidden]), dialog[open]')) return true;
     return false;
   }
 
@@ -1504,6 +1510,7 @@ export function createCoopController(config = {}) {
       cache.lastExpr = '';
       cache.lastOtherRoom = null;
       cache.lastPerspScale = '';
+      cache.lastDepthY = null;
     } else {
       cache.el = null;
       cache.flipEl = null;
@@ -1544,6 +1551,7 @@ export function createCoopController(config = {}) {
     const peerLive = isLiveHumanPeerConnected();
     const partnerWho = getPartnerWho();
     const st = safeGetState();
+    let depthChanged = false;
 
     for (const who of ['you', 'her']) {
       const cache = resolveActorSvgNode(who);
@@ -1559,7 +1567,12 @@ export function createCoopController(config = {}) {
         cache.lastTransform = tx;
       }
 
-      el.setAttribute('data-depth-y', String(Math.round(actor.y)));
+      const depthY = Math.round(actor.y);
+      if (force || cache.lastDepthY !== depthY) {
+        el.setAttribute('data-depth-y', String(depthY));
+        cache.lastDepthY = depthY;
+        depthChanged = true;
+      }
 
       const dir = normalizeFacing(actor.facing, who === 'you' ? 1 : -1);
       if (force || cache.lastFacing !== dir) {
@@ -1628,7 +1641,9 @@ export function createCoopController(config = {}) {
       }
     }
 
-    sortDepthStage(svg);
+    if (force || depthChanged) {
+      sortDepthStage(svg);
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -2867,7 +2882,7 @@ export function createCoopController(config = {}) {
      Overlay Layout Update (Speech Bubbles, Typing Dots & Proximity Pill)
      ------------------------------------------------------------------------ */
 
-  function updateOverlayPositions(now) {
+  function updateOverlayPositions(now, modalOpenArg = null) {
     const layer = ensureOverlayLayer();
     if (!layer) return;
 
@@ -2875,7 +2890,54 @@ export function createCoopController(config = {}) {
     const activeRoom = getActiveRoomId();
     const peerLive = isLiveHumanPeerConnected();
     const partnerWho = getPartnerWho();
-    const modalOpen = isModalOrGameOpen();
+    const modalOpen = modalOpenArg === null ? isModalOrGameOpen() : Boolean(modalOpenArg);
+
+    let frameOverlayRect = null;
+    let frameCtm = null;
+    let frameMetricsReady = false;
+
+    const projectHead = (rx, ry) => {
+      if (!frameMetricsReady) {
+        frameMetricsReady = true;
+        frameOverlayRect = layer.getBoundingClientRect?.() || null;
+        if (svg && typeof svg.getScreenCTM === 'function') {
+          try {
+            frameCtm = svg.getScreenCTM();
+          } catch {
+            frameCtm = null;
+          }
+        }
+      }
+      if (!frameOverlayRect || frameOverlayRect.width <= 0 || frameOverlayRect.height <= 0) return null;
+      const width = layer.offsetWidth || frameOverlayRect.width;
+      const height = layer.offsetHeight || frameOverlayRect.height;
+      const cssScaleX = width > 0 ? frameOverlayRect.width / width : 1;
+      const cssScaleY = height > 0 ? frameOverlayRect.height / height : 1;
+      if (frameCtm) {
+        try {
+          let pt = null;
+          if (typeof DOMPoint === 'function') {
+            pt = new DOMPoint(rx, ry).matrixTransform(frameCtm);
+          } else if (typeof svg.createSVGPoint === 'function') {
+            const raw = svg.createSVGPoint();
+            raw.x = rx;
+            raw.y = ry;
+            pt = raw.matrixTransform(frameCtm);
+          }
+          if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+            return {
+              x: (pt.x - frameOverlayRect.left) / (cssScaleX || 1),
+              y: (pt.y - frameOverlayRect.top) / (cssScaleY || 1),
+              width,
+              height,
+            };
+          }
+        } catch {
+          // Fall through to roomToOverlayPx
+        }
+      }
+      return roomToOverlayPx(svg, layer, rx, ry);
+    };
 
     for (const who of ['you', 'her']) {
       const actor = actors[who];
@@ -2912,10 +2974,19 @@ export function createCoopController(config = {}) {
       const bubbleEl = overlayDom.bubbles[who];
       const typingEl = overlayDom.typing[who];
 
-      const headPos = roomToOverlayPx(svg, layer, actor.x, actor.y - 86);
+      const needsBubble = Boolean(actor.bubbleText) && !hiddenByRoom && !modalOpen;
+      const needsTyping = Boolean(actor.typing) && !actor.bubbleText && !hiddenByRoom && !modalOpen;
+
+      if (!needsBubble && !needsTyping) {
+        if (bubbleEl && !bubbleEl.hidden) bubbleEl.hidden = true;
+        if (typingEl && !typingEl.hidden) typingEl.hidden = true;
+        continue;
+      }
+
+      const headPos = projectHead(actor.x, actor.y - 86);
 
       if (bubbleEl) {
-        const showBubble = Boolean(actor.bubbleText) && !hiddenByRoom && !modalOpen && Boolean(headPos);
+        const showBubble = needsBubble && Boolean(headPos);
         if (showBubble) {
           if (overlayDom.bubbleTextCache[who] !== actor.bubbleText) {
             bubbleEl.textContent = actor.bubbleText;
@@ -2938,7 +3009,7 @@ export function createCoopController(config = {}) {
       }
 
       if (typingEl) {
-        const showTyping = Boolean(actor.typing) && !actor.bubbleText && !hiddenByRoom && !modalOpen && Boolean(headPos);
+        const showTyping = needsTyping && Boolean(headPos);
         if (showTyping) {
           if (typingEl.hidden) typingEl.hidden = false;
           const clampedX = Math.max(30, Math.min(headPos.width - 30, headPos.x));
@@ -2950,31 +3021,10 @@ export function createCoopController(config = {}) {
       }
     }
 
-    // Proximity Couple Action Pill (shown when within 78px in the same room; docked neatly along bottom foreground margin so room art and speech bubbles stay completely clear)
-    const pillEl = overlayDom.pill;
-    if (pillEl) {
-      const anyBubbleOpen = Boolean(
-        actors.you.bubbleText ||
-        actors.her.bubbleText ||
-        actors.you.typing ||
-        actors.her.typing
-      );
-      const showPill = isInProximity() && !modalOpen && !anyBubbleOpen;
-      if (showPill) {
-        if (!overlayDom.pillVisible) {
-          pillEl.hidden = false;
-          overlayDom.pillVisible = true;
-        }
-        const bonusReady = now - lastCoopCoinAwardAt >= COOP_COIN_COOLDOWN_MS;
-        if (overlayDom.pillBonusEl && overlayDom.pillBonusReady !== bonusReady) {
-          overlayDom.pillBonusEl.hidden = !bonusReady;
-          overlayDom.pillBonusReady = bonusReady;
-        }
-        pillEl.style.transform = 'translate3d(-50%, 0, 0)';
-      } else if (overlayDom.pillVisible) {
-        pillEl.hidden = true;
-        overlayDom.pillVisible = false;
-      }
+    // Legacy mid-room proximity pill stays hidden in v3 (replaced by lower-left duet cloud)
+    if (overlayDom.pill && overlayDom.pillVisible) {
+      overlayDom.pill.hidden = true;
+      overlayDom.pillVisible = false;
     }
   }
 
@@ -2988,6 +3038,16 @@ export function createCoopController(config = {}) {
 
     const dt = lastFrameMs ? Math.min(0.05, Math.max(0.001, (now - lastFrameMs) / 1000)) : 0.016;
     lastFrameMs = now;
+
+    if (typeof document !== 'undefined' && document.hidden) {
+      return;
+    }
+
+    const st = safeGetState();
+    const modalOpenNow = isModalOrGameOpen();
+    if (!st.onboarding?.completed || (st.ui?.activeDrawer === 'play' && st.ui?.playPhase === 'playing')) {
+      return;
+    }
 
     // Detect room switch or POV switch from state
     const activeRoom = getActiveRoomId();
@@ -3006,14 +3066,13 @@ export function createCoopController(config = {}) {
       botStallMs = 0;
     }
 
-    const st = safeGetState();
     const partnerWho = getPartnerWho();
     const myActor = actors[myWho];
     const partnerActor = actors[partnerWho];
     myActor.roomId = activeRoom;
 
     // Clear keys immediately if user opens a modal/game or focuses an input
-    if (pressedKeys.size > 0 && isKeyboardBlocked()) {
+    if (pressedKeys.size > 0 && (modalOpenNow || isTextInputFocused())) {
       clearPressedKeys();
     }
 
@@ -3180,7 +3239,7 @@ export function createCoopController(config = {}) {
     }
 
     // 4b. Spawn subtle warm-cream footstep dust puffs while either actor moves
-    if (!isModalOrGameOpen()) {
+    if (!modalOpenNow) {
       for (const who of ['you', 'her']) {
         if (actors[who].moving && now - lastDustMs[who] >= 210) {
           lastDustMs[who] = now;
@@ -3200,7 +3259,7 @@ export function createCoopController(config = {}) {
     updateProjectiles(dt, now);
     syncStateActorsMirror();
     syncSvgActors(false);
-    updateOverlayPositions(now);
+    updateOverlayPositions(now, modalOpenNow);
   }
 
   /* ------------------------------------------------------------------------

@@ -2118,7 +2118,7 @@ export function renderGardenDioramaBody({
     ${renderOverscanFloorSurface(floorId)}
 
     <!-- 4b. Subtle painterly paper grain wash -->
-    <image href="./assets/rooms/garden-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.16" style="mix-blend-mode:multiply;pointer-events:none"/>
+    <image href="./assets/rooms/garden-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.09" style="pointer-events:none"/>
 
     <!-- 5. Back & mid-plane garden spots (flat T0 picnic blanket stays on floor layer) -->
     ${wrapSpot('patio_pergola', renderGardenSpotArt('patio_pergola', tiers.patio_pergola, mode, uid))}
@@ -2761,7 +2761,7 @@ export function renderLoftDioramaBody({
     ${renderOverscanFloorSurface(floorId)}
 
     <!-- 4b. Subtle painterly paper wash overlay -->
-    <image href="./assets/rooms/loft-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.20" style="mix-blend-mode:multiply;pointer-events:none"/>
+    <image href="./assets/rooms/loft-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.09" style="pointer-events:none"/>
 
     <!-- 5. Back & mid-plane loft spots + skylight-sill gift parcel + compact Question Jar -->
     ${wrapSpot('loft_skylight', renderLoftSpotArt('loft_skylight', tiers.loft_skylight, mode, uid, loftState))}

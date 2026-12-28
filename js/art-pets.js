@@ -1912,14 +1912,20 @@ export function createPetController({
     return document.getElementById('room-pet-actor');
   }
 
+  let lastDepthY = null;
+
   function applyActorTransformOnly() {
     const actor = getActorEl();
     if (!actor) return;
     actor.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-    actor.setAttribute('data-depth-y', String(Math.round(y)));
-    const svg = typeof actor.closest === 'function' ? actor.closest('svg') : null;
-    if (svg && typeof sortDepthStage === 'function') {
-      sortDepthStage(svg);
+    const roundedY = Math.round(y);
+    if (roundedY !== lastDepthY) {
+      lastDepthY = roundedY;
+      actor.setAttribute('data-depth-y', String(roundedY));
+      const svg = typeof actor.closest === 'function' ? actor.closest('svg') : null;
+      if (svg && typeof sortDepthStage === 'function') {
+        sortDepthStage(svg);
+      }
     }
   }
 
@@ -2087,6 +2093,16 @@ export function createPetController({
     const waitMs = durationMs ?? randRange(3400, 6800);
     stateTimerId = setTimeout(() => {
       if (destroyed || aiState !== 'idle') return;
+      const curState = safeGetState();
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        !curState?.onboarding?.completed ||
+        Boolean(curState?.ui?.activeGameId) ||
+        (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
+      ) {
+        enterIdle(2800);
+        return;
+      }
       if (doubleBliss) {
         enterIdle(2200);
         return;
@@ -2164,10 +2180,21 @@ export function createPetController({
         rafId = null;
         return;
       }
+      const curState = safeGetState();
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        !curState?.onboarding?.completed ||
+        Boolean(curState?.ui?.activeGameId) ||
+        (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
+      ) {
+        walkTarget = null;
+        rafId = null;
+        enterIdle(2800);
+        return;
+      }
       const dt = Math.min(0.08, Math.max(0.004, (nowMs - lastFrameMs) / 1000));
       lastFrameMs = nowMs;
 
-      const curState = safeGetState();
       const curInfo = readActivePetInfo(curState);
       const dx = walkTarget.x - x;
       const dy = walkTarget.y - y;

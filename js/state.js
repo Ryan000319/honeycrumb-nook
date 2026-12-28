@@ -99,7 +99,7 @@ export function createInitialUI() {
     tourStep: 0,
     expressionFanOpen: false,
     expressionFanTab: 'emotes',
-    sketchbookCollapsed: false,
+    sketchbookCollapsed: true,
     hairStyleFilter: 'all',
     questionJarOpen: false,
     calendarOpen: false,

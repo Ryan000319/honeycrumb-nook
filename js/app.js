@@ -570,12 +570,12 @@ function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
 
   root.dataset.format = pref;
   root.dataset.view = view;
-  root.dataset.drawerOpen = String(Boolean(state.ui.activeDrawer));
+  root.dataset.drawerOpen = String(Boolean(state.ui.activeDrawer && !state.ui.sketchbookCollapsed));
 
-  // On split-stage layouts, keep the right binder always showing a useful tab
-  if (isSplitStageView(view) && !state.ui.activeDrawer) {
-    state.ui.activeDrawer = 'decor';
-    root.dataset.drawerOpen = 'true';
+  // Start with the sketchbook collapsed on Desktop and iPad Landscape so the sunlit room is unobstructed.
+  if (isSplitStageView(view) && !state.ui.activeDrawer && !state.ui.sketchbookCollapsed) {
+    state.ui.sketchbookCollapsed = true;
+    root.dataset.drawerOpen = 'false';
   }
 
   if (fromUserSwitch || prevView !== view) {
@@ -723,7 +723,7 @@ function buildRenderState() {
 
 function updateScreenAttributes() {
   dom.gameScreen.dataset.lighting = state.lighting;
-  document.documentElement.dataset.drawerOpen = String(Boolean(state.ui.activeDrawer));
+  document.documentElement.dataset.drawerOpen = String(Boolean(state.ui.activeDrawer && !state.ui.sketchbookCollapsed));
 
   let camera = 'room';
   if (state.ui.activeDrawer === 'decor') {
@@ -971,6 +971,19 @@ function renderTopAwning() {
           >
             ${renderIcon('guidebook', 17)}
           </button>
+
+          <button
+            id="mobile-settings-btn"
+            type="button"
+            class="pebble-tool-btn"
+            data-action="toggle-settings"
+            aria-expanded="${Boolean(state.ui.settingsOpen)}"
+            aria-controls="settings-popover"
+            aria-label="Open Settings, Lighting, Sound and Room Code"
+            title="Settings"
+          >
+            ${renderIcon('settings', 17)}
+          </button>
         </div>
       </div>
     `;
@@ -1020,6 +1033,7 @@ function renderMobileRoomMenu() {
   const isPhone = document.documentElement.dataset.view === 'iphone';
   if (!isPhone || !mobileRoomMenuOpen) {
     dom.mobileRoomMenu.hidden = true;
+    dom.mobileRoomMenu.innerHTML = '';
     return;
   }
   dom.mobileRoomMenu.hidden = false;
@@ -1168,8 +1182,9 @@ function renderRoomSwitcher() {
 }
 
 function renderMutePlaque() {
+  if (!dom.mutePlaque && !dom.settingsBtn && !dom.guidebookBtn) return;
+  const muted = sound.isMuted();
   if (dom.mutePlaque) {
-    const muted = sound.isMuted();
     dom.mutePlaque.setAttribute('aria-pressed', String(muted));
     dom.mutePlaque.setAttribute('aria-label', muted ? 'Unmute cozy sound' : 'Mute cozy sound');
     dom.mutePlaque.innerHTML = renderIcon(muted ? 'soundOff' : 'soundOn', 16);
@@ -1181,16 +1196,21 @@ function renderMutePlaque() {
     dom.settingsBtn.setAttribute('aria-expanded', String(Boolean(state.ui.settingsOpen)));
     dom.settingsBtn.innerHTML = renderIcon('settings', 16);
   }
+  const mobSettingsBtn = document.getElementById('mobile-settings-btn');
+  if (mobSettingsBtn) {
+    mobSettingsBtn.setAttribute('aria-expanded', String(Boolean(state.ui.settingsOpen)));
+  }
 }
 
 function renderSettingsPopover() {
   if (!dom.settingsPopover) return;
   if (!state.ui.settingsOpen) {
     dom.settingsPopover.hidden = true;
+    dom.settingsPopover.innerHTML = '';
     return;
   }
   dom.settingsPopover.hidden = false;
-  dom.settingsPopover.innerHTML = renderSettingsPopoverHtml(state);
+  dom.settingsPopover.innerHTML = renderSettingsPopoverHtml(state, { isMuted: sound.isMuted() });
 }
 
 function renderExpressionDock() {
@@ -1212,6 +1232,8 @@ function renderExpressionDock() {
         getEffectiveLook(state, state.activePov),
         state.ui.expressionFanTab || 'emotes'
       );
+    } else {
+      dom.expressionFan.innerHTML = '';
     }
   }
 
@@ -1219,6 +1241,8 @@ function renderExpressionDock() {
     dom.proximityDuetCloud.hidden = !near || fanOpen;
     if (near && !fanOpen) {
       dom.proximityDuetCloud.innerHTML = renderProximityDuetCloudHtml(duetArcOpen);
+    } else {
+      dom.proximityDuetCloud.innerHTML = '';
     }
   }
 
@@ -1232,15 +1256,16 @@ function renderWelcomeOverlay() {
   if (!dom.welcomeOverlay) return;
   if (state.onboarding?.completed && !welcomeDraft.editing) {
     dom.welcomeOverlay.hidden = true;
+    dom.welcomeOverlay.innerHTML = '';
     return;
   }
   if (!welcomeDraft.look) {
     welcomeDraft.look = { ...state.avatars[state.activePov || 'you'] };
   }
-  if (!welcomeDraft.invitedRoom && typeof window !== 'undefined') {
+  if (typeof window !== 'undefined') {
     const urlParams = new URLSearchParams(window.location.search);
     const urlRoom = urlParams.get('room');
-    if (urlRoom) welcomeDraft.invitedRoom = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    welcomeDraft.invitedRoom = urlRoom ? urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) : '';
   }
   dom.welcomeOverlay.hidden = false;
   dom.welcomeOverlay.innerHTML = renderWelcomeOverlayHtml(state, welcomeDraft);
@@ -1249,8 +1274,22 @@ function renderWelcomeOverlay() {
 function renderTourOverlay() {
   if (!dom.tourOverlay) return;
   const step = Number(state.ui.tourStep || 0);
-  if (!step || !state.onboarding?.completed) {
+  const view = document.documentElement.dataset.view;
+  const isBlocked =
+    !step ||
+    !state.onboarding?.completed ||
+    Boolean(welcomeDraft.editing) ||
+    Boolean(state.ui.guidebookOpen) ||
+    Boolean(state.ui.settingsOpen) ||
+    Boolean(state.ui.jarPopoverOpen) ||
+    Boolean(state.ui.roomUnlockModal) ||
+    Boolean(activeQolModal) ||
+    Boolean(state.ui.polaroidModal) ||
+    isPlayingMinigameNow() ||
+    (!isSplitStageView(view) && Boolean(state.ui.activeDrawer));
+  if (isBlocked) {
     dom.tourOverlay.hidden = true;
+    dom.tourOverlay.innerHTML = '';
     return;
   }
   dom.tourOverlay.hidden = false;
@@ -1261,6 +1300,7 @@ function renderGuidebookOverlay() {
   if (!dom.guidebookOverlay) return;
   if (!state.ui.guidebookOpen) {
     dom.guidebookOverlay.hidden = true;
+    dom.guidebookOverlay.innerHTML = '';
     return;
   }
   dom.guidebookOverlay.hidden = false;
@@ -1275,6 +1315,7 @@ function renderQolModal() {
   if (!dom.qolModalOverlay) return;
   if (!activeQolModal) {
     dom.qolModalOverlay.hidden = true;
+    dom.qolModalOverlay.innerHTML = '';
     return;
   }
   dom.qolModalOverlay.hidden = false;
@@ -1481,6 +1522,7 @@ function renderStageSocialBar() {
 function renderJarPopover() {
   if (!state.ui.jarPopoverOpen) {
     dom.jarPopover.hidden = true;
+    dom.jarPopover.innerHTML = '';
     return;
   }
   dom.jarPopover.hidden = false;
@@ -1613,6 +1655,7 @@ function renderRoomUnlockPopover() {
   const roomId = state.ui.roomUnlockModal;
   if (!roomId || isRoomUnlocked(state, roomId)) {
     dom.roomUnlockPopover.hidden = true;
+    dom.roomUnlockPopover.innerHTML = '';
     return;
   }
 
@@ -2089,30 +2132,32 @@ function renderClosetDrawer() {
     ${tryOnBarHtml}
 
     <div class="drawer-scroll">
-      <div class="closet-style-row" role="group" aria-label="Character silhouette style">
-        <span class="swatch-label">Style</span>
-        ${styleDefs.map((s) => `
-          <button type="button" class="style-chip ${(baseLook.style || (who === 'her' ? 'feminine' : 'masculine')) === s.id ? 'is-active' : ''}" data-action="set-avatar-style" data-style-id="${s.id}">
-            ${renderIcon(s.icon, 13)}
-            <span>${s.label}</span>
-          </button>
-        `).join('')}
-      </div>
-      ${hairFilterHtml}
-      <div class="swatch-strip">
-        <div class="swatch-group" role="group" aria-label="Skin tone">
-          <span class="swatch-label">Skin</span>
-          ${SKIN_TONES.map((tone) => `
-            <button type="button" class="swatch-dot ${baseLook.skin === tone.id ? 'is-active' : ''}" style="background:${tone.fill};" data-action="set-avatar-skin" data-skin="${tone.id}" aria-label="${escapeHtml(tone.label)}" title="${escapeHtml(tone.label)}"></button>
+      ${(category === 'hairs' || category === 'faces') ? `
+        <div class="closet-style-row" role="group" aria-label="Character silhouette style">
+          <span class="swatch-label">Style</span>
+          ${styleDefs.map((s) => `
+            <button type="button" class="style-chip ${(baseLook.style || (who === 'her' ? 'feminine' : 'masculine')) === s.id ? 'is-active' : ''}" data-action="set-avatar-style" data-style-id="${s.id}">
+              ${renderIcon(s.icon, 13)}
+              <span>${s.label}</span>
+            </button>
           `).join('')}
         </div>
-        <div class="swatch-group" role="group" aria-label="Hair color">
-          <span class="swatch-label">Hair</span>
-          ${HAIR_COLORS.map((hc) => `
-            <button type="button" class="swatch-dot ${baseLook.hairColor === hc.id ? 'is-active' : ''}" style="background:${hc.fill};" data-action="set-avatar-haircolor" data-hair-color="${hc.id}" aria-label="${escapeHtml(hc.label)}" title="${escapeHtml(hc.label)}"></button>
-          `).join('')}
+        ${hairFilterHtml}
+        <div class="swatch-strip">
+          <div class="swatch-group" role="group" aria-label="Skin tone">
+            <span class="swatch-label">Skin</span>
+            ${SKIN_TONES.map((tone) => `
+              <button type="button" class="swatch-dot ${baseLook.skin === tone.id ? 'is-active' : ''}" style="background:${tone.fill};" data-action="set-avatar-skin" data-skin="${tone.id}" aria-label="${escapeHtml(tone.label)}" title="${escapeHtml(tone.label)}"></button>
+            `).join('')}
+          </div>
+          <div class="swatch-group" role="group" aria-label="Hair color">
+            <span class="swatch-label">Hair</span>
+            ${HAIR_COLORS.map((hc) => `
+              <button type="button" class="swatch-dot ${baseLook.hairColor === hc.id ? 'is-active' : ''}" style="background:${hc.fill};" data-action="set-avatar-haircolor" data-hair-color="${hc.id}" aria-label="${escapeHtml(hc.label)}" title="${escapeHtml(hc.label)}"></button>
+            `).join('')}
+          </div>
         </div>
-      </div>
+      ` : ''}
       <div class="closet-grid sticker-cutout">${cardsHtml}</div>
     </div>
   `;
@@ -2490,9 +2535,9 @@ function renderCoopDrawer() {
             ${renderIcon('spinnerWheel', 14)}
             <span>Spinner</span>
           </button>
-          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--rose" data-action="open-drawer" data-drawer="rewards">
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--rose" data-action="open-drawer" data-drawer="rewards" title="Love Coupons, Gifts, Jukebox and Scrapbook">
             ${renderIcon('gift', 14)}
-            <span>Gifts</span>
+            <span>Rewards</span>
           </button>
         </div>
 
@@ -2512,8 +2557,9 @@ function renderCoopDrawer() {
 
 function renderDrawerSheet() {
   const drawer = state.ui.activeDrawer;
-  if (!drawer || drawer === 'play') {
+  if (!drawer || drawer === 'play' || state.ui.sketchbookCollapsed) {
     dom.drawerSheet.hidden = true;
+    dom.drawerSheet.innerHTML = '';
     return;
   }
 
@@ -2538,8 +2584,11 @@ function renderDrawerSheet() {
    ========================================================================== */
 
 function renderPlayOverlay() {
-  if (state.ui.activeDrawer !== 'play') {
+  if (state.ui.activeDrawer !== 'play' || state.ui.sketchbookCollapsed) {
     dom.playOverlay.hidden = true;
+    if (!isPlayingMinigameNow()) {
+      dom.playOverlay.innerHTML = '';
+    }
     return;
   }
   dom.playOverlay.hidden = false;
@@ -2646,7 +2695,7 @@ function renderPlayOverlay() {
             </div>
             <div class="minigame-canvas-wrap">
               <canvas id="minigame-canvas" class="minigame-canvas"></canvas>
-              ${howToHtml ? `<div class="minigame-howto-overlay">${howToHtml}</div>` : ''}
+              ${howToHtml}
             </div>
             <div class="minigame-footer">
               <span id="minigame-hint" class="minigame-hud__status">
@@ -2789,6 +2838,7 @@ function renderCelebrationOverlay() {
   const modal = state.ui.polaroidModal;
   if (!modal || !modal.polaroid) {
     dom.celebrationOverlay.hidden = true;
+    dom.celebrationOverlay.innerHTML = '';
     return;
   }
   dom.celebrationOverlay.hidden = false;
@@ -3868,9 +3918,13 @@ async function handleAction(action, target) {
       if (avatarReactionTimers.you) { clearTimeout(avatarReactionTimers.you); avatarReactionTimers.you = null; }
       if (avatarReactionTimers.her) { clearTimeout(avatarReactionTimers.her); avatarReactionTimers.her = null; }
       clearSavedState();
-      const keepCode = state.roomCode || generateRoomCode();
+      const urlRoomParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('room') : null;
+      const keepCode = urlRoomParam
+        ? urlRoomParam.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
+        : (state.roomCode || generateRoomCode());
       state = createDefaultState();
       state.roomCode = keepCode;
+      welcomeDraft.invitedRoom = urlRoomParam ? keepCode : '';
       mobileRoomMenuOpen = false;
       mobileSocialTrayOpen = false;
       ensureRewardsState(state);
@@ -3964,6 +4018,7 @@ async function handleAction(action, target) {
       const muted = sound.toggleMute();
       if (!muted) sound.woodClick();
       renderMutePlaque();
+      if (state.ui.settingsOpen) renderSettingsPopover();
       break;
     }
 
@@ -3974,6 +4029,7 @@ async function handleAction(action, target) {
       renderTopAwning();
       renderJarPopover();
       renderRoomUnlockPopover();
+      renderTourOverlay();
       break;
     }
 
@@ -3982,6 +4038,7 @@ async function handleAction(action, target) {
       state.ui.jarPopoverOpen = false;
       renderTopAwning();
       renderJarPopover();
+      renderTourOverlay();
       break;
     }
 
@@ -4011,7 +4068,7 @@ async function handleAction(action, target) {
       if (state.ui.activeDrawer === drawer && !state.ui.sketchbookCollapsed) {
         if (split) {
           state.ui.sketchbookCollapsed = true;
-          renderBottomDock();
+          renderAll();
         } else {
           closeDrawer();
         }
@@ -4860,6 +4917,7 @@ async function handleAction(action, target) {
       renderMutePlaque();
       renderSettingsPopover();
       renderJarPopover();
+      renderTourOverlay();
       break;
     }
 
@@ -4868,6 +4926,7 @@ async function handleAction(action, target) {
       state.ui.settingsOpen = false;
       renderMutePlaque();
       renderSettingsPopover();
+      renderTourOverlay();
       break;
     }
 
@@ -4877,6 +4936,7 @@ async function handleAction(action, target) {
       state.ui.settingsOpen = false;
       renderSettingsPopover();
       renderGuidebookOverlay();
+      renderTourOverlay();
       break;
     }
 
@@ -4884,6 +4944,7 @@ async function handleAction(action, target) {
       sound.woodClick();
       state.ui.guidebookOpen = false;
       renderGuidebookOverlay();
+      renderTourOverlay();
       break;
     }
 
@@ -4966,7 +5027,14 @@ async function handleAction(action, target) {
     case 'reset-local-save': {
       if (!window.confirm('Reset your local Second Home save back to Day 1?')) break;
       clearSavedState();
+      const urlRoomParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('room') : null;
       state = createDefaultState();
+      if (urlRoomParam) {
+        state.roomCode = urlRoomParam.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+        welcomeDraft.invitedRoom = state.roomCode;
+      } else {
+        welcomeDraft.invitedRoom = '';
+      }
       ensureRewardsState(state);
       ensureCoupleQolState(state);
       welcomeDraft.step = 1;
@@ -4975,6 +5043,14 @@ async function handleAction(action, target) {
       sound.bell();
       renderAll();
       showToast('Fresh start ready!', { icon: 'keybowl', tone: 'butter' });
+      break;
+    }
+
+    case 'welcome-cancel-edit': {
+      sound.woodClick();
+      welcomeDraft.editing = false;
+      renderWelcomeOverlay();
+      renderTourOverlay();
       break;
     }
 
@@ -5256,13 +5332,13 @@ async function handleAction(action, target) {
       gameHowToOpen = !gameHowToOpen;
       const overlayWrap = document.querySelector('.minigame-canvas-wrap');
       if (overlayWrap) {
-        const existing = overlayWrap.querySelector('.minigame-howto-overlay');
+        const existing = overlayWrap.querySelector('.mg-howto-backdrop, .minigame-howto-overlay');
         if (existing) existing.remove();
         if (gameHowToOpen && MINIGAME_HOWTO_CARDS?.[state.ui.activeGameId]) {
-          const div = document.createElement('div');
-          div.className = 'minigame-howto-overlay';
-          div.innerHTML = renderHowToOverlayHtml(state.ui.activeGameId, MINIGAME_HOWTO_CARDS[state.ui.activeGameId]);
-          overlayWrap.appendChild(div);
+          overlayWrap.insertAdjacentHTML(
+            'beforeend',
+            renderHowToOverlayHtml(state.ui.activeGameId, MINIGAME_HOWTO_CARDS[state.ui.activeGameId])
+          );
         }
       }
       break;
@@ -5273,6 +5349,7 @@ async function handleAction(action, target) {
       sound.paper();
       activeQolModal = 'questionJar';
       renderQolModal();
+      renderTourOverlay();
       break;
     }
 
@@ -5280,6 +5357,7 @@ async function handleAction(action, target) {
       sound.paper();
       activeQolModal = 'calendar';
       renderQolModal();
+      renderTourOverlay();
       break;
     }
 
@@ -5287,6 +5365,7 @@ async function handleAction(action, target) {
       sound.paper();
       activeQolModal = 'spinner';
       renderQolModal();
+      renderTourOverlay();
       break;
     }
 
@@ -5294,6 +5373,7 @@ async function handleAction(action, target) {
       sound.woodClick();
       activeQolModal = null;
       renderQolModal();
+      renderTourOverlay();
       break;
     }
 
@@ -5472,10 +5552,11 @@ document.addEventListener('click', (e) => {
     renderStudioHeader();
   }
 
-  if (state.ui.settingsOpen && !e.target.closest('#settings-popover') && !e.target.closest('#settings-btn')) {
+  if (state.ui.settingsOpen && !e.target.closest('#settings-popover') && !e.target.closest('#settings-btn') && !e.target.closest('#mobile-settings-btn') && !e.target.closest('[data-action="toggle-settings"]')) {
     state.ui.settingsOpen = false;
     renderMutePlaque();
     renderSettingsPopover();
+    renderTourOverlay();
   }
 
   if (state.ui.expressionFanOpen && !e.target.closest('#expression-dock')) {
@@ -5487,6 +5568,7 @@ document.addEventListener('click', (e) => {
     state.ui.jarPopoverOpen = false;
     renderTopAwning();
     renderJarPopover();
+    renderTourOverlay();
   }
 
   if (state.ui.roomUnlockModal && !e.target.closest('#room-unlock-popover') && !e.target.closest('.room-pennants') && !e.target.closest('#mobile-room-menu')) {
@@ -5497,11 +5579,13 @@ document.addEventListener('click', (e) => {
   if (activeQolModal && e.target === dom.qolModalOverlay) {
     activeQolModal = null;
     renderQolModal();
+    renderTourOverlay();
   }
 
   if (state.ui.guidebookOpen && e.target === dom.guidebookOverlay) {
     state.ui.guidebookOpen = false;
     renderGuidebookOverlay();
+    renderTourOverlay();
   }
 
   if (state.ui.polaroidModal && e.target === dom.celebrationOverlay) {
@@ -5764,7 +5848,7 @@ window.addEventListener('keydown', (e) => {
   } else if (state.ui.mobileStudioOpen) {
     state.ui.mobileStudioOpen = false;
     renderStudioHeader();
-  } else if (state.ui.activeDrawer && !isSplitStageView(document.documentElement.dataset.view)) {
+  } else if (state.ui.activeDrawer && !state.ui.sketchbookCollapsed) {
     closeDrawer();
   }
 });

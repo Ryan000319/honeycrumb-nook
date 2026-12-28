@@ -569,7 +569,7 @@ export function renderHowToOverlayHtml(gameId, cardData = {}) {
         color:#2E6534;
         box-shadow:0 2px 0 rgba(74,53,42,0.14);
       ">
-        <span style="width:8px;height:8px;border-radius:50%;background:#63AC66;border:1.5px solid ${INK};display:inline-block;"></span>
+        <span style="width:8px;height:8px;border-radius:50%;background:#63AC66;border:1.5px solid ${INK};display:inline-block;flex-shrink:0;"></span>
         <span>Co-Op: ${escapeHtml(coopTwist)}</span>
       </div>`
     : '';
@@ -582,35 +582,37 @@ export function renderHowToOverlayHtml(gameId, cardData = {}) {
       align-items:center;
       justify-content:center;
       padding:12px;
-      background:rgba(74,53,42,0.34);
-      backdrop-filter:blur(2px);
-      z-index:30;
+      background:rgba(74,53,42,0.28);
+      z-index:35;
+      pointer-events:auto;
     ">
       <div class="mg-howto-card" role="dialog" aria-label="${title}" style="
         position:relative;
         width:100%;
         max-width:316px;
+        max-height:100%;
+        overflow-y:auto;
         background:radial-gradient(circle at 20% 0%, #FFFDF5 0%, #FFF3DA 75%, #F6E3BC 100%);
         border:2.6px solid ${INK};
         border-radius:26px 20px 28px 22px;
-        padding:16px 14px 14px;
+        padding:22px 14px 14px;
         box-shadow:0 10px 26px rgba(74,53,42,0.28), 0 4px 0 ${INK};
         font-family:${FONT_STACK};
         text-align:center;
       ">
         <div style="
           position:absolute;
-          top:-10px;
+          top:6px;
           left:50%;
           transform:translateX(-50%);
           display:flex;
           gap:6px;
         " aria-hidden="true">
-          <span style="width:14px;height:14px;border-radius:50%;background:#FFF7E4;border:2.2px solid ${INK};display:block;"></span>
-          <span style="width:14px;height:14px;border-radius:50%;background:#FFE596;border:2.2px solid ${INK};display:block;"></span>
-          <span style="width:14px;height:14px;border-radius:50%;background:#FFF7E4;border:2.2px solid ${INK};display:block;"></span>
-          <span style="width:14px;height:14px;border-radius:50%;background:#FFE596;border:2.2px solid ${INK};display:block;"></span>
-          <span style="width:14px;height:14px;border-radius:50%;background:#FFF7E4;border:2.2px solid ${INK};display:block;"></span>
+          <span style="width:10px;height:10px;border-radius:50%;background:#FFF7E4;border:1.8px solid ${INK};display:block;"></span>
+          <span style="width:10px;height:10px;border-radius:50%;background:#FFE596;border:1.8px solid ${INK};display:block;"></span>
+          <span style="width:10px;height:10px;border-radius:50%;background:#FFF7E4;border:1.8px solid ${INK};display:block;"></span>
+          <span style="width:10px;height:10px;border-radius:50%;background:#FFE596;border:1.8px solid ${INK};display:block;"></span>
+          <span style="width:10px;height:10px;border-radius:50%;background:#FFF7E4;border:1.8px solid ${INK};display:block;"></span>
         </div>
 
         <h3 style="margin:4px 0 2px;font-size:18px;font-weight:800;color:${INK};letter-spacing:0.2px;">${title}</h3>

@@ -210,9 +210,14 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
     <span class="welcome-paw-dot ${n === step ? 'is-active' : n < step ? 'is-done' : ''}" aria-hidden="true"></span>
   `).join('');
 
+  const cancelBtn = draft.editing
+    ? `<button type="button" class="pebble-tool-btn welcome-cancel-btn" data-action="welcome-cancel-edit" aria-label="Close profile editor" title="Close">${renderIcon('close', 16)}</button>`
+    : '';
+
   if (step === 1) {
     return `
       <div class="welcome-postcard">
+        ${cancelBtn}
         <div class="welcome-progress">${dotsHtml}</div>
         <div style="display:flex; justify-content:center;">
           <img src="./assets/icons/apple-touch-icon-180.png" alt="Second Home emblem" width="66" height="66" style="border-radius:20px; box-shadow:0 8px 18px rgba(74,53,42,0.16);">
@@ -311,6 +316,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
 
     return `
       <div class="welcome-postcard">
+        ${cancelBtn}
         <div class="welcome-progress">${dotsHtml}</div>
         <h2 class="welcome-title">Make Yourself Cozy</h2>
         <div class="welcome-preview-arch">
@@ -381,6 +387,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
 
   return `
     <div class="welcome-postcard">
+      ${cancelBtn}
       <div class="welcome-progress">${dotsHtml}</div>
       <h2 class="welcome-title">Pick Your Move-In Fit!</h2>
       <div class="welcome-preview-arch">
@@ -399,17 +406,27 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
           </button>
         `).join('')}
       </div>
-      <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px;">
-        ${starterHats.map((h) => `
-          <button type="button" class="style-chip ${myLook.hat === h.id ? 'is-active' : ''}" data-action="welcome-pick-hat" data-item-id="${h.id}">
-            ${esc(h.name)}
-          </button>
-        `).join('')}
-        ${starterProps.map((p) => `
-          <button type="button" class="style-chip ${myLook.prop === p.id ? 'is-active' : ''}" data-action="welcome-pick-prop" data-item-id="${p.id}">
-            ${esc(p.name)}
-          </button>
-        `).join('')}
+      <div class="welcome-chip-group">
+        <div class="welcome-chip-row">
+          <span class="welcome-chip-label">Hat</span>
+          <div class="welcome-chip-list">
+            ${starterHats.map((h) => `
+              <button type="button" class="style-chip ${myLook.hat === h.id ? 'is-active' : ''}" data-action="welcome-pick-hat" data-item-id="${h.id}">
+                ${esc(h.name)}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="welcome-chip-row">
+          <span class="welcome-chip-label">In Hand</span>
+          <div class="welcome-chip-list">
+            ${starterProps.map((p) => `
+              <button type="button" class="style-chip ${myLook.prop === p.id ? 'is-active' : ''}" data-action="welcome-pick-prop" data-item-id="${p.id}">
+                ${esc(p.name)}
+              </button>
+            `).join('')}
+          </div>
+        </div>
       </div>
       <div class="welcome-footer">
         <button type="button" class="cozy-btn cozy-btn--oat" data-action="welcome-prev-step">
@@ -429,19 +446,19 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
 const TOUR_STEPS = [
   {
     title: 'Tap the Floor to Walk & Hug',
-    body: 'Tap any floorboard (or press WASD) to stroll around. Walk close to your partner for Hugs, Nose Boops, and Tea!',
+    body: 'Tap the open wood floor (or press WASD) to stroll around. Walk beside your partner for Hugs, Boops, and Tea!',
   },
   {
     title: 'Play 12 Cozy Mini-Games',
-    body: 'Open Play for zero-stress puzzles, Durian Drop, Boba Pop, Bento Pack, and more. Every round fills your basket!',
+    body: 'Open Play for chill puzzles like Durian Drop, Boba Pop, and Bento Pack. Every round earns Honey Coins!',
   },
   {
     title: 'Fill Your Shared Dream Jar',
-    body: 'Tap the glowing glass honey jar at top to build upgrades, unlock new rooms, and snap Polaroid memories.',
+    body: 'Tap the glass Honey Jar at the top to fund room upgrades together, unlock new rooms, and snap Polaroids.',
   },
   {
-    title: 'Funny Faces, Daily Qs & Guidebook',
-    body: 'Tap the pink Heart Stamp on the left for Emotes and Funny Faces, try the Daily Question Jar on the wall, and tap (?) anytime!',
+    title: 'Funny Faces, Daily Qs & Guide',
+    body: 'Tap the pink Smile Stamp on the bottom-left for Emotes and Funny Faces, or tap the Book icon at top-right anytime for help!',
   },
 ];
 

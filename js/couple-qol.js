@@ -1304,7 +1304,7 @@ export function renderQuestionJarSection(state, getPartnerDisplayName) {
           type="text"
           name="answer"
           maxlength="220"
-          placeholder="${myAnswer ? 'Update your answer...' : 'Write your little answer...'}"
+          placeholder="${myAnswer ? 'Update your answer...' : 'Write your answer...'}"
           value="${escapeHtml(myAnswer)}"
           aria-label="Your answer to today's question"
           style="font-size:16px;"
@@ -1366,7 +1366,7 @@ export function renderMoodAndNudgeSection(state, getPartnerDisplayName) {
           type="text"
           name="moodNote"
           maxlength="40"
-          placeholder="Short status note (max 40 chars)..."
+          placeholder="Short status note..."
           value="${escapeHtml(myMood.note || '')}"
           aria-label="Short mood status note"
           style="font-size:16px;"
@@ -1660,13 +1660,18 @@ export function renderArcadeMetaStrip(state) {
   `;
 }
 
-export function renderSettingsPopoverHtml(state) {
+export function renderSettingsPopoverHtml(state, opts = {}) {
   ensureCoupleQolState(state);
   ensureCoupleQolStyles();
 
   const sfxPct = Math.round(Math.max(0, Math.min(1, Number(state.settings.sfxVolume ?? 0.85))) * 100);
   const musicPct = Math.round(Math.max(0, Math.min(1, Number(state.settings.musicVolume ?? 0.7))) * 100);
   const reduced = Boolean(state.settings.reducedMotion);
+  const isMuted = Boolean(opts?.isMuted);
+  const lighting = state.lighting || 'day';
+  const lightingIcon = lighting === 'day' ? 'sun' : lighting === 'golden' ? 'sunset' : 'moon';
+  const lightingText = lighting === 'day' ? 'Day' : lighting === 'golden' ? 'Golden' : 'Dusk';
+  const roomCode = cleanText(state.roomCode || 'COZY', 10);
 
   return `
     <div class="qol-paper qol-settings-stack" aria-label="Cottage Settings">
@@ -1678,6 +1683,25 @@ export function renderSettingsPopoverHtml(state) {
         <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" style="min-height:30px; padding:4px 8px;" data-action="close-settings-popover" aria-label="Close settings">
           ${safeIcon('close', 14)}
         </button>
+      </div>
+      <div class="qol-quick-controls" aria-label="Quick Cottage Controls">
+        <div class="qol-quick-row">
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--butter" style="flex:1; min-height:36px; padding:6px 10px;" data-action="cycle-lighting">
+            ${safeIcon(lightingIcon, 15)}
+            <span>${escapeHtml(lightingText)}</span>
+          </button>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" style="flex:1; min-height:36px; padding:6px 10px;" data-action="toggle-mute" aria-pressed="${isMuted}">
+            ${safeIcon(isMuted ? 'soundOff' : 'soundOn', 15)}
+            <span>${isMuted ? 'Muted' : 'Sound On'}</span>
+          </button>
+        </div>
+        <div class="qol-quick-row qol-room-quick">
+          <span class="qol-ticket qol-ticket--sky tabular" style="flex:1; justify-content:center;">Room: ${escapeHtml(roomCode)}</span>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--rose" style="min-height:34px; padding:5px 12px;" data-action="invite-partner">
+            ${safeIcon('link', 14)}
+            <span>Invite</span>
+          </button>
+        </div>
       </div>
       <label class="qol-slider-row">
         <span class="qol-row-between qol-sub">
@@ -1733,7 +1757,7 @@ export function renderGuidebookOverlayHtml(state, activeTab = 'walk') {
     walk: [
       { icon: 'play', title: 'Tap or Use WASD', text: 'Tap anywhere on the cottage floor to stroll there, or hold WASD / arrow keys.' },
       { icon: 'roomBakery', title: 'Three Cozy Rooms', text: 'Unlock the Garden Patio and Starlight Loft using your shared Honey Coins.' },
-      { icon: 'keybowl', title: 'Room Switcher', text: 'Tap glowing room props to snap warm Polaroid scenes with both avatars.' },
+      { icon: 'calendar', title: 'Wall Calendar & Jar', text: 'Tap the Day Counter or Question Jar on the cottage wall anytime to check milestones and answer today\'s prompt.' },
     ],
     coins: [
       { icon: 'flame', title: 'Daily 2x Spotlight', text: 'One rotating mini-game pays double coins each day. Check the yellow pennant.' },

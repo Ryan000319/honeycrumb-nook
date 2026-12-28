@@ -1010,8 +1010,8 @@ function renderPartnerTreatMarkup(treatId) {
 function renderStickyNoteMarkup(isUnread) {
   return `
     <g class="counter-note${isUnread ? ' is-unread' : ''}" data-action="open-note" style="cursor:pointer">
-      <!-- Generous >= 44x44 accessible tap hitbox (keeps partner face above y=222 clear) -->
-      <rect x="116" y="222" width="48" height="44" fill="transparent"/>
+      <!-- Generous tap area (tightened so floor clicks nearby stay walkable) -->
+      <rect x="122" y="226" width="36" height="34" fill="transparent"/>
       <g transform="translate(138, 241)">
         <g class="hcr-note-pad" transform="rotate(-8)">
           <!-- Paper pad shadow & underside sheets -->
@@ -1299,7 +1299,7 @@ function renderRoomShell(uid, roomStyle) {
     <!-- Full-bleed floor surface (1:1 tile density) -->
     ${renderOverscanFloorSurface(floorId)}
     <!-- Subtle painterly paper grain ambient texture -->
-    <image href="./assets/rooms/bakery-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.22" style="mix-blend-mode:multiply;pointer-events:none"/>
+    <image href="./assets/rooms/bakery-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.09" style="pointer-events:none"/>
   `;
 }
 

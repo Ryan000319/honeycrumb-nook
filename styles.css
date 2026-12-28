@@ -507,7 +507,6 @@ html[data-view="iphone"] .game-screen {
   pointer-events: none;
   z-index: 65;
   opacity: 0.045;
-  mix-blend-mode: multiply;
 }
 
 /* ==========================================================================
@@ -4070,7 +4069,7 @@ html[data-view="iphone"] .mobile-studio-quick-bar {
   --shadow-ambient: 0 12px 28px -8px rgba(74, 53, 42, 0.2), 0 4px 10px rgba(74, 53, 42, 0.08);
   --shadow-soft: 0 8px 20px -6px rgba(74, 53, 42, 0.14), 0 2px 6px rgba(74, 53, 42, 0.06);
   --glaze-hi: inset 0 2px 1px rgba(255, 253, 248, 0.88);
-  --sketchbook-w: min(416px, 36vw);
+  --sketchbook-w: min(368px, 34vw);
   --dock-clearance: calc(74px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -4155,8 +4154,7 @@ html:not([data-format="auto"])[data-view="iphone"] .game-screen {
   background-image: url('./assets/textures/paper-grain.webp');
   background-repeat: repeat;
   background-size: 256px 256px;
-  opacity: 0.11;
-  mix-blend-mode: multiply;
+  opacity: 0.055;
 }
 
 /* Full-Bleed Overscanned Diorama World */
@@ -4260,12 +4258,7 @@ html[data-view="iphone"] .game-screen[data-camera="room"] .diorama-camera {
 
 .sticker-cutout svg,
 .sticker-cutout img {
-  filter:
-    drop-shadow(2px 0 0 #FFFDF9)
-    drop-shadow(-2px 0 0 #FFFDF9)
-    drop-shadow(0 2px 0 #FFFDF9)
-    drop-shadow(0 -2px 0 #FFFDF9)
-    drop-shadow(0 6px 12px rgba(74, 53, 42, 0.16));
+  filter: none;
 }
 
 .perforated-ticket {
@@ -4288,9 +4281,7 @@ html[data-view="iphone"] .game-screen[data-camera="room"] .diorama-camera {
   max-width: calc(100vw - 24px);
   border: none !important;
   border-radius: 999px !important;
-  background: rgba(255, 250, 241, 0.84) !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 250, 241, 0.96) !important;
   box-shadow: var(--shadow-soft), var(--glaze-hi) !important;
   padding: 5px 10px !important;
   gap: 6px !important;
@@ -4351,8 +4342,7 @@ html[data-view="iphone"] .game-screen[data-camera="room"] .diorama-camera {
   top: calc(56px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(255, 250, 241, 0.96);
-  backdrop-filter: blur(14px);
+  background: rgba(255, 250, 241, 0.98);
   border-radius: var(--cloud-card);
   padding: 10px 12px;
   box-shadow: var(--shadow-ambient), var(--glaze-hi);
@@ -4379,12 +4369,14 @@ html[data-view="iphone"] .game-screen[data-camera="room"] .diorama-camera {
   padding: 4px 8px;
   font-size: 11px;
   font-weight: 700;
+  color: var(--ink-soft) !important;
   background: transparent;
 }
 
 .studio-header .segmented-switch__opt.is-active {
-  background: #FFFDF9;
-  box-shadow: 0 2px 6px rgba(74, 53, 42, 0.14);
+  background: #FFFDF9 !important;
+  color: var(--ink) !important;
+  box-shadow: 0 2px 6px rgba(74, 53, 42, 0.16);
 }
 
 /* ---------- Floating Top HUD (No Full-Width Awning Rectangle!) ---------- */
@@ -4749,9 +4741,7 @@ html[data-view="ipad-portrait"] .expression-dock {
 /* Curved Pop-Out Watercolor Sticker Fan */
 .expression-fan {
   width: min(326px, calc(100vw - 28px));
-  background: rgba(255, 250, 241, 0.94);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(255, 250, 241, 0.98);
   border-radius: 30px 36px 28px 18px / 28px 26px 34px 16px;
   padding: 12px 12px 14px;
   box-shadow: var(--shadow-ambient), var(--glaze-hi);
@@ -4857,24 +4847,13 @@ html[data-view="ipad-portrait"] .expression-dock {
   height: 44px;
   padding: 0 6px 0 15px;
   border-radius: 22px 26px 24px 20px;
-  background: rgba(255, 252, 246, 0.9);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(255, 252, 246, 0.96);
   box-shadow: var(--shadow-soft), var(--glaze-hi);
   transition: width 0.28s var(--spring), background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .floating-chat-capsule::before {
-  content: '';
-  position: absolute;
-  top: -6px;
-  left: 16px;
-  width: 12px;
-  height: 12px;
-  background: inherit;
-  border-radius: 3px;
-  transform: rotate(45deg);
-  z-index: -1;
+  display: none;
 }
 
 .floating-chat-capsule:focus-within {
@@ -4967,7 +4946,7 @@ html[data-view="ipad-landscape"] .workspace-grid {
 html[data-view="desktop"] .notebook-column,
 html[data-view="ipad-landscape"] .notebook-column {
   position: absolute;
-  top: 14px;
+  top: 56px;
   right: 14px;
   bottom: 14px;
   width: var(--sketchbook-w);
@@ -4982,20 +4961,24 @@ html[data-view="ipad-landscape"] .notebook-column {
   transition: transform 0.36s var(--spring-soft);
 }
 
+html[data-view="ipad-landscape"] {
+  --sketchbook-w: min(336px, 35vw);
+}
+
 html[data-view="desktop"] .notebook-column.is-collapsed,
 html[data-view="ipad-landscape"] .notebook-column.is-collapsed {
-  transform: translateX(calc(100% + 18px));
+  transform: translateX(calc(100% + 14px));
 }
 
 /* Stitched spine & 6 Protruding Bookmark Tabs on Left Edge of Sketchbook */
 html[data-view="desktop"] .bottom-dock,
 html[data-view="ipad-landscape"] .bottom-dock {
   position: absolute !important;
-  top: 52px;
-  left: -46px;
+  top: 12px;
+  left: -56px;
   bottom: auto;
   right: auto;
-  width: 48px;
+  width: 56px;
   height: auto;
   padding: 0 !important;
   border: none !important;
@@ -5009,7 +4992,7 @@ html[data-view="ipad-landscape"] .bottom-dock {
 
 html[data-view="desktop"] .dock-key,
 html[data-view="ipad-landscape"] .dock-key {
-  width: 48px !important;
+  width: 54px !important;
   min-height: 52px;
   padding: 7px 4px !important;
   border: none !important;
@@ -5024,19 +5007,19 @@ html[data-view="ipad-landscape"] .dock-key {
   font-size: 9.5px !important;
   font-weight: 800;
   color: var(--ink);
-  transform: translateX(4px);
+  transform: translateX(0);
   transition: transform 0.2s var(--spring), background 0.18s ease;
 }
 
 html[data-view="desktop"] .dock-key:hover,
 html[data-view="ipad-landscape"] .dock-key:hover {
-  transform: translateX(0px);
+  transform: translateX(-3px);
 }
 
 html[data-view="desktop"] .dock-key.is-active,
 html[data-view="ipad-landscape"] .dock-key.is-active {
-  transform: translateX(-2px);
-  width: 52px !important;
+  transform: translateX(-4px);
+  width: 58px !important;
   margin-left: -4px;
 }
 
@@ -5084,9 +5067,7 @@ html[data-view="ipad-portrait"] .bottom-dock {
   padding: 6px 10px !important;
   border: none !important;
   border-radius: 999px !important;
-  background: rgba(255, 250, 242, 0.92) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(255, 250, 242, 0.96) !important;
   box-shadow: var(--shadow-ambient), var(--glaze-hi) !important;
   display: flex !important;
   align-items: center;
@@ -5288,8 +5269,7 @@ html[data-view="ipad-portrait"] .play-overlay {
   width: min(320px, calc(100vw - 28px));
   max-height: 76dvh;
   overflow-y: auto;
-  background: rgba(255, 250, 242, 0.97) !important;
-  backdrop-filter: blur(14px);
+  background: rgba(255, 250, 242, 0.98) !important;
   border-radius: var(--cloud-card) !important;
   padding: 16px;
   box-shadow: var(--shadow-ambient), var(--glaze-hi) !important;
@@ -5424,13 +5404,17 @@ html[data-view="ipad-landscape"] .settings-popover {
 
 .special-card__badge {
   position: absolute;
-  top: 6px;
+  top: -8px;
   right: 8px;
-  border-radius: 999px;
-  padding: 2px 7px;
+  width: auto !important;
+  height: auto !important;
+  border: none !important;
+  border-radius: 999px !important;
+  padding: 3px 8px !important;
   font-family: var(--font-display);
-  font-size: 9.5px;
+  font-size: 9.5px !important;
   font-weight: 700;
+  line-height: 1.1;
   background: var(--butter);
   color: var(--ink);
   box-shadow: 0 2px 6px rgba(74, 53, 42, 0.14);
@@ -5449,8 +5433,7 @@ html[data-view="ipad-landscape"] .settings-popover {
   align-items: center;
   justify-content: center;
   padding: 10px;
-  background: rgba(247, 239, 226, 0.84);
-  backdrop-filter: blur(8px);
+  background: rgba(247, 239, 226, 0.92);
   border-radius: 22px;
   animation: fan-bloom 0.24s var(--spring) both;
 }
@@ -5520,9 +5503,7 @@ html[data-view="ipad-landscape"] .settings-popover {
   align-items: center;
   justify-content: center;
   padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px));
-  background: rgba(244, 233, 216, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(244, 233, 216, 0.84);
 }
 
 .welcome-postcard,
@@ -5642,8 +5623,9 @@ html[data-view="ipad-landscape"] .settings-popover {
 
 .welcome-shuffle-btn {
   position: absolute;
-  top: 10px;
-  right: 12px;
+  bottom: 10px;
+  right: 10px;
+  z-index: 3;
   width: 34px;
   height: 34px;
   border: none;
@@ -6024,4 +6006,282 @@ html[data-view="ipad-landscape"] .settings-popover {
   display: flex;
   gap: 4px;
   flex-wrap: nowrap;
+}
+
+/* ==========================================================================
+   SECOND HOME v3.1: Layout Polish, Tour Fixes, Settings Quick Controls & Perf
+   ========================================================================== */
+
+/* Always show X close/collapse button on Desktop & iPad Landscape sketchbook */
+html[data-view="desktop"] .drawer-close-btn,
+html[data-view="ipad-landscape"] .drawer-close-btn {
+  display: inline-flex !important;
+}
+
+/* Fix toast placement on Desktop & iPad Landscape so it never covers Guidebook */
+html[data-view="desktop"] .toast-ribbon,
+html[data-view="ipad-landscape"] .toast-ribbon {
+  top: 56px !important;
+}
+
+/* Crisp right-offset sync for top HUD and popovers */
+html[data-view="desktop"] .top-awning,
+html[data-view="ipad-landscape"] .top-awning,
+html[data-view="desktop"] .stage-controls-row,
+html[data-view="ipad-landscape"] .stage-controls-row {
+  right: calc(var(--sketchbook-w) + 78px);
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .top-awning,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .top-awning,
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .stage-controls-row,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .stage-controls-row {
+  right: 76px;
+}
+
+html[data-view="desktop"] .jar-popover,
+html[data-view="desktop"] .settings-popover,
+html[data-view="ipad-landscape"] .jar-popover,
+html[data-view="ipad-landscape"] .settings-popover {
+  right: calc(var(--sketchbook-w) + 78px);
+  top: 112px;
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .jar-popover,
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .settings-popover,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .jar-popover,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .settings-popover {
+  right: 76px;
+}
+
+/* iPad Portrait (768x1024): keep HUD clear of #studio-header and keep drawers crisp */
+html[data-view="ipad-portrait"] .top-awning {
+  top: 54px !important;
+}
+
+html[data-view="ipad-portrait"] .stage-controls-row {
+  top: 108px !important;
+}
+
+html[data-view="ipad-portrait"] .play-overlay {
+  top: 56px !important;
+  bottom: 0 !important;
+  background-color: var(--cream) !important;
+  background-image: radial-gradient(rgba(122, 92, 75, 0.12) 1.1px, transparent 1.1px);
+  background-size: 16px 16px;
+}
+
+html[data-view="ipad-portrait"] .drawer-sheet {
+  max-height: 62dvh !important;
+}
+
+/* iPhone (393x852 & 375x667): clean drawers, opaque Play sheet, calm camera & Settings popover */
+html[data-view="iphone"] .drawer-sheet {
+  height: min(58dvh, 460px) !important;
+  bottom: 0 !important;
+  max-height: 74dvh !important;
+}
+
+html[data-view="iphone"] .play-overlay {
+  top: calc(56px + env(safe-area-inset-top, 0px)) !important;
+  bottom: 0 !important;
+  background-color: var(--cream) !important;
+  background-image: radial-gradient(rgba(122, 92, 75, 0.12) 1.1px, transparent 1.1px);
+  background-size: 16px 16px;
+}
+
+html[data-view="iphone"] .game-screen[data-camera="closet"] .diorama-camera,
+html[data-view="iphone"] .game-screen[data-camera="closet-lower"] .diorama-camera {
+  transform: translateY(-6%) scale(1.04);
+}
+
+html[data-view="iphone"] .settings-popover,
+html[data-view="iphone"] .jar-popover {
+  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+  left: 12px !important;
+  right: 12px !important;
+  width: auto !important;
+  max-width: 360px;
+  margin: 0 auto;
+  max-height: calc(100dvh - 150px);
+}
+
+/* Fix Miso's 4-Step Tour card centering and animation (zero horizontal clip on 393px/375px) */
+@keyframes tour-card-in {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.tour-card {
+  left: 14px !important;
+  right: 14px !important;
+  margin: 0 auto !important;
+  width: auto !important;
+  max-width: 356px !important;
+  top: calc(68px + env(safe-area-inset-top, 0px)) !important;
+  bottom: auto !important;
+  transform: none !important;
+  animation: tour-card-in 0.24s var(--spring) both !important;
+}
+
+html[data-view="desktop"] .tour-card,
+html[data-view="ipad-landscape"] .tour-card {
+  top: 112px !important;
+  left: 14px !important;
+  right: calc(var(--sketchbook-w) + 78px) !important;
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .tour-card,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .tour-card {
+  right: 76px !important;
+}
+
+/* Eliminate double-nested card frames inside modals & popovers */
+.guidebook-card > .qol-paper,
+.qol-modal-card > .qol-paper,
+.settings-popover > .qol-paper {
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.qol-quick-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border-radius: 18px;
+  background: rgba(244, 232, 212, 0.52);
+}
+
+.qol-quick-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Welcome creator edit-cancel button, Step 3 labeled chip rows & short-screen compaction */
+.welcome-cancel-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  z-index: 4;
+}
+
+.welcome-chip-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.welcome-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.welcome-chip-label {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  min-width: 48px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.welcome-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Cleaner Skin & Hair swatch label separation */
+.swatch-group {
+  gap: 9px !important;
+  padding: 3px 2px;
+}
+
+.swatch-label {
+  margin-right: 6px !important;
+  min-width: 34px;
+  text-align: right;
+}
+
+@media (max-height: 700px) {
+  .welcome-postcard {
+    padding: 14px 14px 12px !important;
+    gap: 9px !important;
+  }
+  .welcome-preview-arch {
+    height: 114px !important;
+  }
+  .welcome-preview-arch svg {
+    height: 104px !important;
+  }
+  .welcome-item-grid {
+    max-height: 148px !important;
+  }
+}
+
+/* Crisp mini-game canvas background (prevents grey flash before start) */
+.minigame-canvas {
+  background: #FDF3E3 !important;
+}
+
+/* Keep wax notification dot neatly inside dock tabs on every format */
+.wax-pip {
+  top: 4px !important;
+  right: 6px !important;
+  width: 10px !important;
+  height: 10px !important;
+  border-width: 1.5px !important;
+}
+
+html[data-view="desktop"] .wax-pip,
+html[data-view="ipad-landscape"] .wax-pip {
+  top: 4px !important;
+  right: 4px !important;
+}
+
+/* Paint containment for smoother mobile sheet transitions */
+.drawer-sheet,
+.play-overlay,
+.welcome-postcard,
+.guidebook-card,
+.qol-modal-card {
+  contain: layout style paint;
+}
+
+/* Pause decorative ambient infinite loops on mobile/touch while keeping interactive animations snappy */
+html[data-view="iphone"] .hcr-mote-a,
+html[data-view="iphone"] .hcr-mote-b,
+html[data-view="iphone"] .hcr-mote-c,
+html[data-view="iphone"] .hcr-cloud-a,
+html[data-view="iphone"] .hcr-cloud-b,
+html[data-view="iphone"] .hcr-steam,
+html[data-view="iphone"] .hcr-steam-b,
+html[data-view="iphone"] .wax-pip,
+html[data-view="iphone"] .dream-jar-medallion.is-ready,
+html[data-view="iphone"] .expression-stamp-btn.is-near {
+  animation: none !important;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .hcr-mote-a,
+  .hcr-mote-b,
+  .hcr-mote-c,
+  .hcr-cloud-a,
+  .hcr-cloud-b,
+  .hcr-steam,
+  .hcr-steam-b,
+  .wax-pip,
+  .dream-jar-medallion.is-ready,
+  .expression-stamp-btn.is-near {
+    animation: none !important;
+  }
 }
