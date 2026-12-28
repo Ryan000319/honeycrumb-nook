@@ -1,5 +1,7 @@
-// Honeycrumb Nook: Hand-Inked Storybook Gouache Icon Set (24x24)
-// Zero raw Unicode emojis. Zero em-dashes. All contours use warm espresso #4A352A.
+// Second Home: Hand-Inked Storybook Gouache Icon Set (24x24)
+// Phosphor-Duotone (MIT) & Lucide (ISC) inspired clean geometric UI icons
+// blended with hand-inked #4A352A espresso contours and soft pastel duotone fills.
+// Zero raw Unicode emojis. Zero em-dashes or en-dashes.
 
 const INK = '#4A352A';
 const GRAIN = '#6E5041';
@@ -570,6 +572,342 @@ export const ICONS = {
     <path d="M3.6 11.2 L19.8 4.4 L15.2 19.4 L11.4 14.2 L3.6 11.2 Z" fill="#FFF6E5" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M19.8 4.4 L11.4 14.2 L10.4 18 L8.8 13.2 Z" fill="#F2A4AE" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
     <path d="M19.4 4.8 L11.4 14.2" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+  `,
+
+  questionJar: `
+    <ellipse cx="12" cy="21" rx="6" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M8.2 7.6 L15.8 7.6 C17.8 8.2 18.8 10 18.8 12.4 L18.8 16.8 C18.8 18.9 17.2 20 15 20 L9 20 C6.8 20 5.2 18.9 5.2 16.8 L5.2 12.4 C5.2 10 6.2 8.2 8.2 7.6 Z" fill="#F1F7F4" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M6.8 15.2 C9.2 14.5 14.8 14.5 17.2 15.2 L17.2 17 C17.2 18.2 16.2 18.8 14.8 18.8 L9.2 18.8 C7.8 18.8 6.8 18.2 6.8 17 Z" fill="#FBE3B8"/>
+    <rect x="7.4" y="4.2" width="9.2" height="3.4" rx="1.4" fill="#E5A952" stroke="${INK}" stroke-width="2"/>
+    <path d="M9.9 11.4 C9.9 10.1 10.9 9.4 12.1 9.4 C13.4 9.4 14.2 10.2 14.2 11.2 C14.2 12.3 12.8 12.7 12.2 13.4 C12 13.7 12 14.1 12 14.4" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
+    <circle cx="12" cy="17.1" r="1.05" fill="#E87A88"/>
+    <path d="M7.5 10.6 L7.5 13.4" stroke="#FFFDF7" stroke-width="1.6" stroke-linecap="round" opacity="0.78"/>
+  `,
+
+  calendar: `
+    <ellipse cx="12" cy="21" rx="7.6" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="3.8" y="5.8" width="16.4" height="14" rx="2.8" fill="#FFF7E8" stroke="${INK}" stroke-width="2"/>
+    <path d="M3.8 8.6 C3.8 7 5 5.8 6.6 5.8 L17.4 5.8 C19 5.8 20.2 7 20.2 8.6 L20.2 10.4 L3.8 10.4 Z" fill="#F295A1" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M8.2 3.8 L8.2 7.2 M15.8 3.8 L15.8 7.2" stroke="${INK}" stroke-width="2.1" stroke-linecap="round"/>
+    <circle cx="8.2" cy="13.8" r="1.15" fill="#D59A64"/>
+    <circle cx="12" cy="13.8" r="1.15" fill="#D59A64"/>
+    <circle cx="15.8" cy="13.8" r="1.15" fill="#98C379"/>
+    <circle cx="8.2" cy="16.9" r="1.15" fill="#D59A64"/>
+    <circle cx="12" cy="16.9" r="1.15" fill="#E87A88"/>
+    <path d="M6.2 7.4 L10.2 7.4" stroke="#FFFDF7" stroke-width="1.3" stroke-linecap="round" opacity="0.6"/>
+  `,
+
+  spinnerWheel: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <circle cx="12" cy="12.6" r="7.8" fill="#FFF6E5" stroke="${INK}" stroke-width="2"/>
+    <path d="M12 12.6 L12 4.8 A7.8 7.8 0 0 1 19.8 12.6 Z" fill="#F5C451" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M12 12.6 L19.8 12.6 A7.8 7.8 0 0 1 12 20.4 Z" fill="#F295A1" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M12 12.6 L12 20.4 A7.8 7.8 0 0 1 4.2 12.6 Z" fill="#A6CB8A" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M12 12.6 L4.2 12.6 A7.8 7.8 0 0 1 12 4.8 Z" fill="#B8E0F7" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+    <circle cx="12" cy="12.6" r="7.8" fill="none" stroke="${INK}" stroke-width="2"/>
+    <circle cx="12" cy="12.6" r="2.2" fill="#FFFDF7" stroke="${INK}" stroke-width="1.8"/>
+    <path d="M10.2 3.2 L13.8 3.2 L12 6.4 Z" fill="#E87A88" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+  `,
+
+  guidebook: `
+    <ellipse cx="12" cy="21" rx="7.2" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M5.4 6.2 C5.4 4.8 6.4 4 7.8 4 L18.4 4 L18.4 17.8 L7.4 17.8 C6.2 17.8 5.4 18.4 5.4 19.2 Z" fill="#A6CB8A" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M5.4 17.8 C5.4 16.8 6.3 16 7.5 16 L18.4 16 L18.4 20 L7.5 20 C6.3 20 5.4 19.1 5.4 17.8 Z" fill="#FFF6E5" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M8.6 4.2 L8.6 16" stroke="${GRAIN}" stroke-width="1.4"/>
+    <path d="M14.2 4 L16.2 4 L16.2 9.4 L15.2 8.4 L14.2 9.4 Z" fill="#E87A88" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M11 10.6 L13.8 10.6 M11 13 L15 13" stroke="#FFFDF7" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M7.6 18 L16.6 18" stroke="${GRAIN}" stroke-width="1.2" stroke-linecap="round" opacity="0.65"/>
+  `,
+
+  settings: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.4" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M10.4 3.4 L13.6 3.4 L14.2 5.6 C14.9 5.9 15.6 6.3 16.2 6.8 L18.3 6.1 L19.9 8.9 L18.2 10.5 C18.3 11.3 18.3 12.1 18.2 12.9 L19.9 14.5 L18.3 17.3 L16.2 16.6 C15.6 17.1 14.9 17.5 14.2 17.8 L13.6 20 L10.4 20 L9.8 17.8 C9.1 17.5 8.4 17.1 7.8 16.6 L5.7 17.3 L4.1 14.5 L5.8 12.9 C5.7 12.1 5.7 11.3 5.8 10.5 L4.1 8.9 L5.7 6.1 L7.8 6.8 C8.4 6.3 9.1 5.9 9.8 5.6 Z" fill="#F2DFC2" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <circle cx="12" cy="11.7" r="3.4" fill="#FFF8EC" stroke="${INK}" stroke-width="1.9"/>
+    <circle cx="12" cy="11.7" r="1.2" fill="#F5C451"/>
+  `,
+
+  moodCozy: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <circle cx="12" cy="11.8" r="8" fill="#FDE2C4" stroke="${INK}" stroke-width="2"/>
+    <path d="M7.8 11.2 Q 9.2 9.4 10.6 11.2 M13.4 11.2 Q 14.8 9.4 16.2 11.2" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
+    <ellipse cx="7.4" cy="13.4" rx="1.6" ry="0.95" fill="#F295A1" opacity="0.8"/>
+    <ellipse cx="16.6" cy="13.4" rx="1.6" ry="0.95" fill="#F295A1" opacity="0.8"/>
+    <path d="M9.6 14.4 Q 12 16 14.4 14.4" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M18.6 3.6 C18.9 4.8 19.5 5.4 20.6 5.7 C19.5 6 18.9 6.6 18.6 7.8 C18.3 6.6 17.7 6 16.6 5.7 C17.7 5.4 18.3 4.8 18.6 3.6 Z" fill="#FFE27A" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>
+  `,
+
+  moodMiss: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <circle cx="11.6" cy="12" r="7.8" fill="#FAD7DC" stroke="${INK}" stroke-width="2"/>
+    <path d="M7.6 9.6 L9.8 8.8 M15.6 9.6 L13.4 8.8" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="8.9" cy="11.8" r="1.15" fill="${INK}"/>
+    <circle cx="14.3" cy="11.8" r="1.15" fill="${INK}"/>
+    <path d="M9.6 15.2 Q 11.6 14 13.6 15.2" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M19.2 7.8 C18.2 6.8 17.2 6.1 17.7 5 C18.1 4.2 18.9 4.5 19.2 5.2 C19.5 4.5 20.3 4.2 20.7 5 C21.2 6.1 20.2 6.8 19.2 7.8 Z" fill="#E87A88" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+  `,
+
+  moodHungry: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <circle cx="12" cy="11.8" r="8" fill="#FFE9B5" stroke="${INK}" stroke-width="2"/>
+    <circle cx="8.8" cy="10.8" r="1.25" fill="${INK}"/>
+    <circle cx="15.2" cy="10.8" r="1.25" fill="${INK}"/>
+    <ellipse cx="7.3" cy="13.2" rx="1.5" ry="0.9" fill="#F295A1" opacity="0.75"/>
+    <ellipse cx="16.7" cy="13.2" rx="1.5" ry="0.9" fill="#F295A1" opacity="0.75"/>
+    <path d="M8.8 13.8 Q 12 16 15.2 13.8" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M12.6 14.9 C13.2 16.8 14.8 16.8 14.8 14.6" fill="#F295A1" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  `,
+
+  moodBusy: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <circle cx="12" cy="11.8" r="8" fill="#D4E8C9" stroke="${INK}" stroke-width="2"/>
+    <path d="M7.6 9.4 L10.4 10.2 M16.4 9.4 L13.6 10.2" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+    <circle cx="9.2" cy="12" r="1.15" fill="${INK}"/>
+    <circle cx="14.8" cy="12" r="1.15" fill="${INK}"/>
+    <path d="M10 15.2 L14 15.2" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M19.2 6.8 C19.9 8.2 20.6 9.2 20.6 10.1 C20.6 11 19.9 11.6 19.2 11.6 C18.5 11.6 17.8 11 17.8 10.1 C17.8 9.2 18.5 8.2 19.2 6.8 Z" fill="#B8E0F7" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+  `,
+
+  moodSleepy: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <circle cx="11.4" cy="12" r="7.8" fill="#DDD7F0" stroke="${INK}" stroke-width="2"/>
+    <path d="M7.6 11.4 Q 8.9 12.8 10.2 11.4 M12.6 11.4 Q 13.9 12.8 15.2 11.4" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+    <ellipse cx="11.4" cy="15.2" rx="1.4" ry="1.1" fill="#E899A2" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M17.4 5.2 L20.4 5.2 L17.6 8.4 L20.6 8.4" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M15.4 3.4 L17.1 3.4 L15.5 5.2 L17.2 5.2" fill="none" stroke="${GRAIN}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  `,
+
+  moodHappy: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <circle cx="12" cy="11.8" r="8" fill="#FFE69A" stroke="${INK}" stroke-width="2"/>
+    <path d="M7.6 10.6 Q 9 8.8 10.4 10.6 M13.6 10.6 Q 15 8.8 16.4 10.6" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
+    <ellipse cx="7.1" cy="12.8" rx="1.5" ry="0.95" fill="#F295A1" opacity="0.85"/>
+    <ellipse cx="16.9" cy="12.8" rx="1.5" ry="0.95" fill="#F295A1" opacity="0.85"/>
+    <path d="M8.6 13.6 L15.4 13.6 C15 16.4 13.6 17.4 12 17.4 C10.4 17.4 9 16.4 8.6 13.6 Z" fill="#F295A1" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M7.6 6.8 A6.2 6.2 0 0 1 11.2 5.2" fill="none" stroke="#FFFDF7" stroke-width="1.5" stroke-linecap="round" opacity="0.72"/>
+  `,
+
+  nudge: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M6.4 16 C6.4 12.2 7.6 6.8 12 6.8 C16.4 6.8 17.6 12.2 17.6 16 L19 17.6 L5 17.6 Z" fill="#F8C86D" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="12" cy="5.4" r="1.4" fill="#F295A1" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M9.8 17.6 A2.2 2.2 0 0 0 14.2 17.6" fill="#E5A952" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M4.2 8.2 Q 2.8 10.6 3.8 13 M19.8 8.2 Q 21.2 10.6 20.2 13" fill="none" stroke="#E87A88" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M9.4 10.8 C9.8 9.2 10.8 8.6 11.8 8.6" fill="none" stroke="#FFFDF7" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
+  `,
+
+  undo: `
+    <circle cx="12" cy="12" r="8.4" fill="#FFF3DC" fill-opacity="0.85"/>
+    <path d="M8.4 5.6 L4.6 9.4 L8.4 13.2" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4.8 9.4 L14.2 9.4 C17.3 9.4 19.6 11.7 19.6 14.6 C19.6 17.4 17.3 19.4 14.2 19.4 L10.2 19.4" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  `,
+
+  volume: `
+    <circle cx="12" cy="12" r="8.6" fill="#FFF3DC" fill-opacity="0.75"/>
+    <path d="M4.2 9.6 L7.8 9.6 L12.4 5.8 L12.4 18.2 L7.8 14.4 L4.2 14.4 C3.5 14.4 3.1 13.8 3.1 13.1 L3.1 10.9 C3.1 10.2 3.5 9.6 4.2 9.6 Z" fill="#F2B880" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M15.2 9.6 C16.3 10.9 16.3 13.1 15.2 14.4" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M17.8 7.6 C19.6 9.9 19.6 14.1 17.8 16.4" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M20.2 5.8 C22.4 9.1 22.4 14.9 20.2 18.2" fill="none" stroke="${GRAIN}" stroke-width="1.6" stroke-linecap="round"/>
+  `,
+
+  exportSave: `
+    <ellipse cx="12" cy="21" rx="7.2" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M4.2 13.8 L4.2 17.8 C4.2 19.1 5.2 20 6.5 20 L17.5 20 C18.8 20 19.8 19.1 19.8 17.8 L19.8 13.8" fill="#A6CB8A" fill-opacity="0.55" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 14.6 L12 4.6" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M8.2 8.4 L12 4.4 L15.8 8.4" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="17.1" r="1.1" fill="#FFFDF7"/>
+  `,
+
+  importSave: `
+    <ellipse cx="12" cy="21" rx="7.2" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M4.2 13.8 L4.2 17.8 C4.2 19.1 5.2 20 6.5 20 L17.5 20 C18.8 20 19.8 19.1 19.8 17.8 L19.8 13.8" fill="#B8E0F7" fill-opacity="0.65" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 4.2 L12 14.2" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M8.2 10.6 L12 14.6 L15.8 10.6" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="17.3" r="1.1" fill="#FFFDF7"/>
+  `,
+
+  dice: `
+    <ellipse cx="12" cy="21" rx="7" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <g transform="rotate(-8 12 11.6)">
+      <rect x="4.6" y="4.2" width="14.8" height="14.8" rx="3.4" fill="#FFF7E8" stroke="${INK}" stroke-width="2"/>
+      <path d="M6.6 6.2 L13.4 6.2" stroke="#FFFDF7" stroke-width="1.5" stroke-linecap="round" opacity="0.8"/>
+      <circle cx="8.6" cy="8.2" r="1.3" fill="${INK}"/>
+      <circle cx="15.4" cy="8.2" r="1.3" fill="${INK}"/>
+      <circle cx="12" cy="11.6" r="1.45" fill="#E87A88"/>
+      <circle cx="8.6" cy="15" r="1.3" fill="${INK}"/>
+      <circle cx="15.4" cy="15" r="1.3" fill="${INK}"/>
+    </g>
+  `,
+
+  styleBoy: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M6 20 C6 16.8 8.6 15.2 12 15.2 C15.4 15.2 18 16.8 18 20 Z" fill="#98C379" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="12" cy="10.4" r="5" fill="#FFE4C9" stroke="${INK}" stroke-width="2"/>
+    <path d="M6.8 9.8 C7 6.2 9.4 4.2 12.6 4.4 C15.2 4.6 17.2 6.6 17.2 9.8 C15.8 8.6 14 8.2 12 8.4 C10 8.6 8.2 8.8 6.8 9.8 Z" fill="#6E5041" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="10.2" cy="10.8" r="0.8" fill="${INK}"/>
+    <circle cx="13.8" cy="10.8" r="0.8" fill="${INK}"/>
+    <path d="M10.6 12.8 Q 12 13.8 13.4 12.8" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
+  `,
+
+  styleGirl: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M6.2 20 C6.2 16.8 8.6 15.4 12 15.4 C15.4 15.4 17.8 16.8 17.8 20 Z" fill="#F295A1" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M6.4 13.8 L6.4 9.6 C6.4 6 8.8 4 12 4 C15.2 4 17.6 6 17.6 9.6 L17.6 13.8 C16.6 14.4 15.6 14.2 15 13.4 L9 13.4 C8.4 14.2 7.4 14.4 6.4 13.8 Z" fill="#6E5041" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="12" cy="10.6" r="4.6" fill="#FFE4C9" stroke="${INK}" stroke-width="1.9"/>
+    <path d="M7.6 9.2 C9.6 7.4 14.4 7.4 16.4 9.2 C15.8 6.4 14.2 5.4 12 5.4 C9.8 5.4 8.2 6.4 7.6 9.2 Z" fill="#6E5041"/>
+    <path d="M15.8 5.8 C14.6 5.2 14.4 3.8 15.6 4.2 C16.4 4.5 16.8 5.2 17.4 4.2 C18.2 3.8 18.4 5.2 17.2 5.8 Z" fill="#F295A1" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+    <circle cx="10.3" cy="11" r="0.8" fill="${INK}"/>
+    <circle cx="13.7" cy="11" r="0.8" fill="${INK}"/>
+    <path d="M10.8 12.9 Q 12 13.9 13.2 12.9" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
+  `,
+
+  styleCozy: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M6.2 20 C6.2 16.8 8.6 15.2 12 15.2 C15.4 15.2 17.8 16.8 17.8 20 Z" fill="#F5C451" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="7.8" y="14.6" width="8.4" height="2.8" rx="1.4" fill="#E87A88" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="12" cy="10.8" r="4.8" fill="#FFE4C9" stroke="${INK}" stroke-width="2"/>
+    <path d="M6.8 9.2 C6.8 6.4 9.1 4.8 12 4.8 C14.9 4.8 17.2 6.4 17.2 9.2 Z" fill="#A6CB8A" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <rect x="6.2" y="8" width="11.6" height="2.4" rx="1.2" fill="#FFF3DC" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="12" cy="4" r="1.4" fill="#FFF3DC" stroke="${INK}" stroke-width="1.5"/>
+    <circle cx="10.2" cy="11.6" r="0.8" fill="${INK}"/>
+    <circle cx="13.8" cy="11.6" r="0.8" fill="${INK}"/>
+    <path d="M10.7 13.4 Q 12 14.3 13.3 13.4" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
+  `,
+
+  faceSticker: `
+    <ellipse cx="12" cy="21" rx="7" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M5 4.4 L19 4.4 L19 14.6 L14.6 19 L5 19 Z" fill="#FFF8EC" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M14.6 19 L14.6 14.6 L19 14.6 Z" fill="#F2DFC2" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+    <circle cx="11.8" cy="11.2" r="4.8" fill="#FFE5B8" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="10.1" cy="10.6" r="0.8" fill="${INK}"/>
+    <circle cx="13.5" cy="10.6" r="0.8" fill="${INK}"/>
+    <ellipse cx="9.1" cy="12" rx="0.95" ry="0.6" fill="#F295A1" opacity="0.8"/>
+    <ellipse cx="14.5" cy="12" rx="0.95" ry="0.6" fill="#F295A1" opacity="0.8"/>
+    <path d="M10.5 12.6 Q 11.8 13.8 13.1 12.6" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
+  `,
+
+  blockBake: `
+    <ellipse cx="12" cy="21" rx="7.6" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="3.8" y="4.2" width="16.4" height="15.4" rx="2.8" fill="#E3B178" stroke="${INK}" stroke-width="2"/>
+    <rect x="5.8" y="6.2" width="5.4" height="5.4" rx="1.3" fill="#F5C451" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="12.8" y="6.2" width="5.4" height="5.4" rx="1.3" fill="#F295A1" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="5.8" y="12.8" width="5.4" height="5.2" rx="1.3" fill="#A6CB8A" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="12.8" y="12.8" width="5.4" height="5.2" rx="1.3" fill="#FFF3DC" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M7 7.6 L9.4 7.6 M14 7.6 L16.4 7.6" stroke="#FFFDF7" stroke-width="1.2" stroke-linecap="round" opacity="0.7"/>
+  `,
+
+  bobaPop: `
+    <ellipse cx="12" cy="21" rx="5.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M13.6 3 L12.2 10.6" stroke="#E87A88" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M13.6 3 L12.2 10.6" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M6.8 9.2 L17.2 9.2 L15.8 19.6 L8.2 19.6 Z" fill="#F5DFC2" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M7.6 13.8 L16.4 13.8 L15.8 19.2 L8.2 19.2 Z" fill="#DFB081" opacity="0.75"/>
+    <path d="M6.4 9.2 C6.4 6.6 8.9 5.2 12 5.2 C15.1 5.2 17.6 6.6 17.6 9.2 Z" fill="#FFF8EC" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="9.8" cy="17.8" r="1.15" fill="${INK}"/>
+    <circle cx="12.4" cy="18.1" r="1.15" fill="${INK}"/>
+    <circle cx="14.5" cy="17.2" r="1.05" fill="${INK}"/>
+    <circle cx="11.2" cy="15.8" r="1" fill="${GRAIN}"/>
+  `,
+
+  bentoPack: `
+    <ellipse cx="12" cy="21" rx="8.2" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="3.2" y="5.4" width="17.6" height="13.6" rx="3" fill="#D59A64" stroke="${INK}" stroke-width="2"/>
+    <rect x="4.8" y="7" width="14.4" height="10.4" rx="1.8" fill="#FFF6E8" stroke="${INK}" stroke-width="1.5"/>
+    <path d="M12.2 7.2 L12.2 17.2" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M8.5 8.8 L11 13.6 C11.3 14.3 10.8 15 10.1 15 L6.9 15 C6.2 15 5.7 14.3 6 13.6 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M7.3 13 L9.7 13 L9.7 15 L7.3 15 Z" fill="${INK}"/>
+    <ellipse cx="15.8" cy="10.4" rx="2.1" ry="1.7" fill="#F5C451" stroke="${INK}" stroke-width="1.4"/>
+    <circle cx="14.6" cy="14.5" r="1.45" fill="#E87A88" stroke="${INK}" stroke-width="1.3"/>
+    <circle cx="17.1" cy="14.5" r="1.4" fill="#98C379" stroke="${INK}" stroke-width="1.3"/>
+  `,
+
+  kayaToast: `
+    <ellipse cx="12" cy="21" rx="7.6" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M4.8 9.2 L15.4 6.2 L19.2 14.8 L8.4 18.2 Z" fill="#D99B5E" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M6.4 10.6 L15 8.2 L17.6 14 L9 16.6 Z" fill="#FFF0CF"/>
+    <path d="M5.6 12.6 L17.8 9.2 L19.2 12.2 L7 15.8 Z" fill="#A6CB8A" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+    <rect x="9.6" y="10.6" width="4.4" height="2.8" rx="0.7" transform="rotate(-15 11.8 12)" fill="#FFE57F" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M6.2 9.4 L11.4 7.8" stroke="#FFFDF7" stroke-width="1.3" stroke-linecap="round" opacity="0.65"/>
+  `,
+
+  matchaPour: `
+    <ellipse cx="12" cy="21" rx="7.4" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <g transform="rotate(-22 8.4 7.4)">
+      <path d="M4.2 5.4 L12.2 5.4 L11.6 10.2 C11.4 11.6 10.2 12.2 8.2 12.2 C6.2 12.2 5 11.6 4.8 10.2 Z" fill="#FFF4DF" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <ellipse cx="8.2" cy="5.6" rx="4" ry="1.3" fill="#98C379" stroke="${INK}" stroke-width="1.4"/>
+    </g>
+    <path d="M12.2 9 C13.2 10.6 13.4 12.8 13.2 15.2" fill="none" stroke="#98C379" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M9.6 14.8 L18.6 14.8 L18 18.6 C17.8 19.6 16.6 20.2 14.1 20.2 C11.6 20.2 10.4 19.6 10.2 18.6 Z" fill="#F2DFC2" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <ellipse cx="14.1" cy="14.8" rx="4.5" ry="1.4" fill="#A6CB8A" stroke="${INK}" stroke-width="1.6"/>
+  `,
+
+  lanternFish: `
+    <path d="M11.6 3.2 L11.6 6.2" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+    <ellipse cx="10.4" cy="12.8" rx="6.2" ry="4.8" fill="#F8A86C" stroke="${INK}" stroke-width="2"/>
+    <path d="M16.2 12.6 L20.6 9 L19.6 12.8 L20.8 16.4 Z" fill="#F28594" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <ellipse cx="10.4" cy="12.8" rx="3.8" ry="2.8" fill="#FFE09A" opacity="0.6"/>
+    <path d="M11.6 7.8 C12.4 9.8 12.4 15.6 11.6 17.6" fill="none" stroke="${GRAIN}" stroke-width="1.4"/>
+    <circle cx="7.4" cy="11.8" r="1.15" fill="${INK}"/>
+    <circle cx="7.1" cy="11.4" r="0.4" fill="#FFFDF7"/>
+    <path d="M10.4 17.6 L10.4 20.4" stroke="#E87A88" stroke-width="2" stroke-linecap="round"/>
+    <path d="M7.6 9.8 A4.2 4.2 0 0 1 11.2 8.8" fill="none" stroke="#FFFDF7" stroke-width="1.4" stroke-linecap="round" opacity="0.72"/>
+  `,
+
+  trophy: `
+    <ellipse cx="12" cy="21" rx="6.4" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M6.8 6.4 L4.4 6.4 C4.2 9.4 5.4 11.2 7.6 11.4 M17.2 6.4 L19.6 6.4 C19.8 9.4 18.6 11.2 16.4 11.4" fill="none" stroke="#E5A952" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6.8 6.4 L4.4 6.4 C4.2 9.4 5.4 11.2 7.6 11.4 M17.2 6.4 L19.6 6.4 C19.8 9.4 18.6 11.2 16.4 11.4" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6.8 4.4 L17.2 4.4 L16.6 10.6 C16.3 13.4 14.5 14.8 12 14.8 C9.5 14.8 7.7 13.4 7.4 10.6 Z" fill="#F5C451" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12 14.8 L12 17.6" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+    <rect x="8.2" y="17.2" width="7.6" height="2.8" rx="1.2" fill="#D59A64" stroke="${INK}" stroke-width="1.8"/>
+    <path d="M9.2 6.8 L9.6 10.4" stroke="#FFFDF7" stroke-width="1.5" stroke-linecap="round" opacity="0.72"/>
+  `,
+
+  star: `
+    <ellipse cx="12" cy="21" rx="6.2" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M12 3.8 L14.5 8.9 L20.1 9.7 L16 13.6 L17 19.2 L12 16.5 L7 19.2 L8 13.6 L3.9 9.7 L9.5 8.9 Z" fill="#F5C451" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12 5.4 L13.8 9.2 L10.2 10.4 Z" fill="#FFF7D6" opacity="0.72"/>
+  `,
+
+  starEmpty: `
+    <path d="M12 3.8 L14.5 8.9 L20.1 9.7 L16 13.6 L17 19.2 L12 16.5 L7 19.2 L8 13.6 L3.9 9.7 L9.5 8.9 Z" fill="#FFF6E8" fill-opacity="0.72" stroke="${GRAIN}" stroke-width="1.8" stroke-dasharray="2.6 2.1" stroke-linejoin="round"/>
+  `,
+
+  quest: `
+    <ellipse cx="12" cy="21" rx="6.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M6.4 5.2 L17.6 5.2 L17.6 18.8 L6.4 18.8 Z" fill="#FFF5DF" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="4.8" y="3.8" width="14.4" height="3" rx="1.5" fill="#E3B178" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="4.8" y="17.2" width="14.4" height="3" rx="1.5" fill="#E3B178" stroke="${INK}" stroke-width="1.8"/>
+    <path d="M9 10.2 L14.8 10.2 M9 13.4 L13.4 13.4" stroke="${GRAIN}" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="15.8" cy="14.6" r="2.2" fill="#E87A88" stroke="${INK}" stroke-width="1.4"/>
+  `,
+
+  flame: `
+    <ellipse cx="12" cy="21" rx="5.4" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M12 3.4 C15.2 6.8 18.2 9.8 18.2 14 C18.2 17.6 15.5 20 12 20 C8.5 20 5.8 17.6 5.8 14 C5.8 11.4 7.1 9.4 8.6 7.8 C8.8 9.2 9.8 9.8 10.6 9.2 C10.4 6.8 11 4.8 12 3.4 Z" fill="#F29463" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12 10.2 C13.8 12.2 15 13.6 15 15.4 C15 17.2 13.6 18.4 12 18.4 C10.4 18.4 9 17.2 9 15.4 C9 13.6 10.2 12.2 12 10.2 Z" fill="#FFE074" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="12" cy="15.8" r="1" fill="#FFFDF7"/>
+  `,
+
+  keybowl: `
+    <ellipse cx="12" cy="21" rx="7.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <g transform="rotate(-24 14.5 9.2)">
+      <circle cx="16.4" cy="8.4" r="2.8" fill="#F5C451" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="16.4" cy="8.4" r="0.9" fill="#FFFDF7"/>
+      <path d="M13.6 8.4 L8.6 8.4 M10 8.4 L10 10.4 M11.8 8.4 L11.8 9.8" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
+    </g>
+    <path d="M3.6 13.4 L20.4 13.4 C20 17.8 16.8 20 12 20 C7.2 20 4 17.8 3.6 13.4 Z" fill="#E8D8C3" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <ellipse cx="12" cy="13.4" rx="8.4" ry="2.1" fill="#FFF6E8" stroke="${INK}" stroke-width="1.8"/>
+    <path d="M6.8 16.2 Q 12 17.8 17.2 16.2" fill="none" stroke="#98C379" stroke-width="1.7" stroke-linecap="round"/>
+  `,
+
+  chevronLeft: `
+    <circle cx="12" cy="12" r="8.2" fill="#FFF3DC" fill-opacity="0.82"/>
+    <path d="M14.4 6.2 L8.6 12 L14.4 17.8" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  `,
+
+  chevronRight: `
+    <circle cx="12" cy="12" r="8.2" fill="#FFF3DC" fill-opacity="0.82"/>
+    <path d="M9.6 6.2 L15.4 12 L9.6 17.8" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
   `,
 };
 

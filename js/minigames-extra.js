@@ -3,6 +3,20 @@
 // Strict Rules: ZERO em-dashes, ZERO en-dashes, ZERO raw Unicode emojis anywhere.
 
 import { CLAW_PLUSHIES } from './catalog.js';
+import {
+  createJuiceState,
+  triggerHitstop,
+  consumeHitstop,
+  playCozyHaptic,
+  createFeverState,
+  addFeverCharge,
+  updateFeverState,
+  getFeverMultiplier,
+  drawFeverRim,
+  createParticlePool,
+  spawnPopup,
+  drawFloatingPopups,
+} from './minigames-juice.js';
 
 const LOGICAL_W = 340;
 const LOGICAL_H = 400;
@@ -936,9 +950,15 @@ export function startTeaMergeGame(canvas, options = {}) {
     { x: 174, y: 8, w: 156, h: 62 },
   ];
 
-  // Bottom dock controls (y: 324..392)
-  const WHISK_BTN = { x: 10, y: 329, w: 102, h: 56 };
-  const STEAM_BTN = { x: 228, y: 329, w: 102, h: 56 };
+  // Bottom dock controls (y: 324..392) - roomier Whisk & Steam hit targets!
+  const WHISK_BTN = { x: 8, y: 326, w: 108, h: 62 };
+  const STEAM_BTN = { x: 224, y: 326, w: 108, h: 62 };
+  const UNDO_BTN = { x: 296, y: 266, w: 38, h: 38 };
+
+  const teaJuice = createJuiceState();
+  const teaFever = createFeverState();
+  const teaParticles = createParticlePool();
+  const teaPopups = [];
   const DPAD_CX = 170;
   const DPAD_CY = 357;
   const DPAD_BTNS = {
@@ -963,6 +983,10 @@ export function startTeaMergeGame(canvas, options = {}) {
   let moves = 0;
   let highestTier = 1;
   let cravingsServed = 0;
+  let cravingStreak = 0;
+  let lastCravingTime = -99;
+  let undoCharges = 2;
+  let undoSnapshot = null;
   let steamCharges = 2;
   let steamMode = false;
   let harmonyCount = 0;
@@ -1178,9 +1202,22 @@ export function startTeaMergeGame(canvas, options = {}) {
     const tierDef = getTierDef(servedTier);
 
     grid[r][c] = null;
+    undoSnapshot = null;
     cravingsServed += 1;
-    const bonusPts = tierDef.score * 2 + 25;
+    cravingStreak = elapsed - lastCravingTime <= 12.0 ? Math.min(3, cravingStreak + 1) : 1;
+    lastCravingTime = elapsed;
+    triggerHitstop(teaJuice, 30);
+    const feverHit = addFeverCharge(teaFever, cravingStreak >= 2 ? 42 : 30);
+    playCozyHaptic(feverHit ? 'fever' : 'merge');
+    const rawBonusPts = tierDef.score * 2 + 25 + (cravingStreak >= 2 ? cravingStreak * 15 : 0);
+    const bonusPts = Math.round(rawBonusPts * getFeverMultiplier(teaFever));
     score += bonusPts;
+    teaParticles.spawnBurst(fromPos.x, fromPos.y, cravingStreak >= 2 ? 16 : 11, ['#FFE37A', '#F49EA8', '#8BC074', '#FFF6DC']);
+    if (feverHit) {
+      spawnPopup(teaPopups, LOGICAL_W / 2, 118, 'OVEN GLOW x1.5!', '#8C4D10', { bg: '#FFE58A', fontSize: 12.5, life: 1.25 });
+    } else if (cravingStreak >= 2) {
+      spawnPopup(teaPopups, fromPos.x, fromPos.y - 26, `Craving x${cravingStreak}!`, '#8C2F48', { bg: '#FFEAF0', fontSize: 11, life: 1.0 });
+    }
 
     // Earn a fresh Steam +1 charge every 2 cravings served
     if (cravingsServed % 2 === 0 && steamCharges < 3) {
@@ -1476,6 +1513,13 @@ export function startTeaMergeGame(canvas, options = {}) {
     const dc = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
     if (dr === 0 && dc === 0) return false;
 
+    const preSlideSnap = {
+      board: serializeGrid(),
+      score,
+      highestTier,
+      moves,
+    };
+
     const rows = dr === 1 ? [3, 2, 1, 0] : [0, 1, 2, 3];
     const cols = dc === 1 ? [3, 2, 1, 0] : [0, 1, 2, 3];
 
@@ -1547,6 +1591,9 @@ export function startTeaMergeGame(canvas, options = {}) {
       return false;
     }
 
+    if (!coop.enabled && !fromRemote) {
+      undoSnapshot = preSlideSnap;
+    }
     moves += 1;
     if (mergeCount > 0) {
       audio.play('chime', Math.min(7, bestMergedTier - 1));
@@ -1620,6 +1667,7 @@ export function startTeaMergeGame(canvas, options = {}) {
         highestTreat: bestDef.name,
         cravingsServed,
         harmonyBonus,
+        hadFever: teaFever.triggeredCount > 0,
       });
     } catch {
       // Ignore host callback error
@@ -1727,7 +1775,27 @@ export function startTeaMergeGame(canvas, options = {}) {
 
     // 1. Whisk Smalls button
     if (pointInRect(pt.x, pt.y, WHISK_BTN)) {
+      undoSnapshot = null;
       triggerWhiskSmalls(false, false);
+      return;
+    }
+
+    // 1b. 1-step Slide Undo (right rail in solo mode)
+    if (!coop.enabled && pointInRect(pt.x, pt.y, UNDO_BTN)) {
+      if (undoCharges > 0 && undoSnapshot) {
+        undoCharges -= 1;
+        applySerializedGrid(undoSnapshot.board);
+        score = undoSnapshot.score;
+        highestTier = undoSnapshot.highestTier;
+        moves = undoSnapshot.moves;
+        undoSnapshot = null;
+        audio.play('paper');
+        playCozyHaptic('soft');
+        spawnPopup(teaPopups, LOGICAL_W / 2, 260, 'Slide Undone!', '#6E4B39', { bg: '#FFF8E3', fontSize: 11, life: 0.8 });
+        emitProgress();
+      } else {
+        audio.play('woodClick');
+      }
       return;
     }
 
@@ -1960,6 +2028,11 @@ export function startTeaMergeGame(canvas, options = {}) {
 
   function update(dt) {
     elapsed += dt;
+    updateFeverState(teaFever, dt);
+    teaParticles.update(dt);
+    if (consumeHitstop(teaJuice, dt)) {
+      return;
+    }
 
     if (pendingAutoCheckTimer > 0) {
       pendingAutoCheckTimer -= dt;
@@ -2319,10 +2392,22 @@ export function startTeaMergeGame(canvas, options = {}) {
       ctx.font = `700 9px ${FONT_STACK}`;
       ctx.fillText(`+${harmonyCount * 3}c`, 315, 293);
     } else {
-      ctx.font = `700 8px ${FONT_STACK}`;
-      ctx.fillStyle = '#9C7250';
-      ctx.fillText('COZY', 315, 282);
-      ctx.fillText('4x4', 315, 293);
+      const canUndo = undoCharges > 0 && Boolean(undoSnapshot);
+      ctx.save();
+      ctx.globalAlpha = canUndo ? 1 : 0.45;
+      traceRoundedRect(ctx, UNDO_BTN.x, UNDO_BTN.y, UNDO_BTN.w, UNDO_BTN.h, 10);
+      ctx.fillStyle = canUndo ? '#FFE9B5' : '#F4E8D4';
+      ctx.fill();
+      ctx.lineWidth = 1.9;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.font = `800 8.5px ${FONT_STACK}`;
+      ctx.fillStyle = INK;
+      ctx.fillText('UNDO', UNDO_BTN.x + UNDO_BTN.w / 2, UNDO_BTN.y + 13);
+      ctx.font = `700 9.5px ${FONT_STACK}`;
+      ctx.fillStyle = '#8F5014';
+      ctx.fillText(`x${undoCharges}`, UNDO_BTN.x + UNDO_BTN.w / 2, UNDO_BTN.y + 27);
+      ctx.restore();
     }
 
     ctx.restore();
@@ -2366,14 +2451,39 @@ export function startTeaMergeGame(canvas, options = {}) {
               : INK;
         ctx.stroke();
 
-        // Pulsing halo if matchable during drag or craving
+        // Pulsing golden ring + tiny dotted upward arrow when matching a craving bubble!
         if (matchesDrag || matchesCraving) {
-          traceRoundedRect(ctx, -CELL_SIZE / 2 - 2, -CELL_SIZE / 2 - 2, CELL_SIZE + 4, CELL_SIZE + 4, 13);
-          ctx.lineWidth = 2;
+          const p = 0.5 + 0.5 * Math.sin(elapsed * 8.5);
+          traceRoundedRect(ctx, -CELL_SIZE / 2 - 2.5, -CELL_SIZE / 2 - 2.5, CELL_SIZE + 5, CELL_SIZE + 5, 13);
+          ctx.lineWidth = matchesCraving ? 2.4 + p * 0.8 : 2;
           ctx.strokeStyle = matchesDrag
-            ? 'rgba(104, 198, 124, 0.72)'
-            : 'rgba(242, 180, 65, 0.65)';
+            ? 'rgba(104, 198, 124, 0.78)'
+            : `rgba(242, 180, 48, ${0.58 + p * 0.42})`;
           ctx.stroke();
+
+          if (matchesCraving && !matchesDrag) {
+            const ay = -CELL_SIZE / 2 - 6 - p * 3.5;
+            ctx.save();
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(0, -CELL_SIZE / 2 - 1);
+            ctx.lineTo(0, ay - 4);
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = '#D98E1E';
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.moveTo(-4.5, ay - 1);
+            ctx.lineTo(0, ay - 6.5);
+            ctx.lineTo(4.5, ay - 1);
+            ctx.closePath();
+            ctx.fillStyle = '#FFE072';
+            ctx.fill();
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = INK;
+            ctx.stroke();
+            ctx.restore();
+          }
         }
 
         // Treat sprite
@@ -2677,6 +2787,9 @@ export function startTeaMergeGame(canvas, options = {}) {
     drawPartnerHintArrow();
     drawBottomControls();
     drawFlightsAndFx();
+    teaParticles.draw(ctx);
+    drawFloatingPopups(ctx, teaPopups, 1 / 60);
+    drawFeverRim(ctx, teaFever, LOGICAL_W, LOGICAL_H);
   }
 
   function loop(ts) {
@@ -2728,6 +2841,11 @@ export function startPlushieClawGame(canvas, options = {}) {
   const rng = createSeededRng(options.coop?.seed);
 
   const ownedSet = new Set(Array.isArray(options.ownedPlushies) ? options.ownedPlushies : []);
+  const clawJuice = createJuiceState();
+  const clawFever = createFeverState();
+  const clawParticles = createParticlePool();
+  const clawPopups = [];
+  let glideTargetX = null;
 
   // Arcade cabinet geometry (340x400 logical)
   const GLASS = { x: 18, y: 48, w: 304, h: 264 }; // bottom y = 312
@@ -3088,6 +3206,9 @@ export function startPlushieClawGame(canvas, options = {}) {
     if (magnetOn) {
       best.grabbed = true;
       missStreak = 0;
+      addFeverCharge(clawFever, 40);
+      playCozyHaptic('fever');
+      clawParticles.spawnBurst(best.x, best.y, 12, ['#FFE37A', '#78B56A', '#FFF6DC']);
       grabState = { body: best, quality: 'magnet', wobbleTime: 0, slipAt: 99, rescued: true };
       audio.play('syrup');
       audio.play('chime', 7);
@@ -3102,6 +3223,10 @@ export function startPlushieClawGame(canvas, options = {}) {
       missStreak = 0;
       sweetSpotHits += 1;
       score += 60;
+      addFeverCharge(clawFever, 34);
+      triggerHitstop(clawJuice, 30);
+      playCozyHaptic('merge');
+      clawParticles.spawnBurst(best.x, best.y, 10, ['#FFE37A', '#78B56A', '#F7A8B2']);
       grabState = { body: best, quality: 'solid', wobbleTime: 0, slipAt: 99, rescued: false };
       audio.play('chime', 5);
       spawnParticles(best.x, best.y, 12, ['sparkle', 'heart']);
@@ -3180,6 +3305,7 @@ export function startPlushieClawGame(canvas, options = {}) {
         plushieWonId: primaryId,
         plushiesWon: [...plushiesWon],
         newPlushieIds: uniqueNew,
+        hadFever: clawFever.triggeredCount > 0,
       });
     } catch {
       // Ignore host callback error
@@ -3283,8 +3409,27 @@ export function startPlushieClawGame(canvas, options = {}) {
       return;
     }
 
-    // Drag inside glass window to glide claw smoothly right under your finger!
+    // Tap directly on any plushie inside glass case to smoothly glide crane overhead!
     if (pointInRect(pt.x, pt.y, GLASS) && phase === 'aim') {
+      let hitPlushie = null;
+      let bestDist = Infinity;
+      for (const b of bodies) {
+        if (b.grabbed) continue;
+        const d = Math.hypot(pt.x - b.x, pt.y - b.y);
+        if (d <= b.r + 8 && d < bestDist) {
+          bestDist = d;
+          hitPlushie = b;
+        }
+      }
+      if (hitPlushie) {
+        glideTargetX = clamp(hitPlushie.x, PIT_LEFT + 8, TROLLEY_MAX_X);
+        draggingAim = false;
+        audio.play('woodClick');
+        playCozyHaptic('soft');
+        spawnPopup(clawPopups, hitPlushie.x, Math.max(GLASS.y + 38, hitPlushie.y - hitPlushie.r - 16), 'Gliding!', '#2C5C34', { bg: '#E6F5E0', fontSize: 10, life: 0.7 });
+        return;
+      }
+      glideTargetX = null;
       draggingAim = true;
       dragPointerId = ev.pointerId;
       const targetX = clamp(pt.x, PIT_LEFT + 8, TROLLEY_MAX_X);
@@ -3464,6 +3609,21 @@ export function startPlushieClawGame(canvas, options = {}) {
       prongOpen = lerp(prongOpen, 1, Math.min(1, dt * 10));
       cableLen = lerp(cableLen, CLAW_REST_LEN, Math.min(1, dt * 8));
 
+      if (moveDir !== 0 || draggingAim) {
+        glideTargetX = null;
+      } else if (glideTargetX !== null) {
+        const diff = glideTargetX - trolleyX;
+        if (Math.abs(diff) <= 1.2) {
+          trolleyX = glideTargetX;
+          glideTargetX = null;
+        } else {
+          trolleyX = lerp(trolleyX, glideTargetX, Math.min(1, dt * 8.5));
+        }
+        if (coop.enabled && nowMs() - lastAimSyncAt > 65) {
+          lastAimSyncAt = nowMs();
+          coop.send('claw_aim', { x: trolleyX });
+        }
+      }
       if (moveDir !== 0 && !draggingAim) {
         const speed = 136;
         trolleyX = clamp(trolleyX + moveDir * speed * dt, PIT_LEFT + 8, TROLLEY_MAX_X);
@@ -3640,6 +3800,11 @@ export function startPlushieClawGame(canvas, options = {}) {
 
   function update(dt) {
     elapsed += dt;
+    updateFeverState(clawFever, dt);
+    clawParticles.update(dt);
+    if (consumeHitstop(clawJuice, dt)) {
+      return;
+    }
     if (machineShake > 0) machineShake = Math.max(0, machineShake - dt);
     if (chuteCelebrateTimer > 0) chuteCelebrateTimer = Math.max(0, chuteCelebrateTimer - dt);
     if (magnetPulseFxTimer > 0) magnetPulseFxTimer = Math.max(0, magnetPulseFxTimer - dt);
@@ -3713,21 +3878,42 @@ export function startPlushieClawGame(canvas, options = {}) {
     }
     ctx.restore();
 
-    // Unowned "NEW" tag floating gently above unowned plushies in the pit
+    // Crisp "NEW" ribbon pill floating gently above unowned plushies
     if (b.isNew && !b.grabbed) {
-      const ny = b.y - b.r - 7 + Math.sin(elapsed * 4.5 + b.id) * 1.8;
+      const ny = b.y - b.r - 8 + Math.sin(elapsed * 4.5 + b.id) * 1.6;
       ctx.save();
-      traceRoundedRect(ctx, b.x - 16, ny - 7, 32, 14, 7);
+      ctx.translate(b.x, ny);
+      // Tiny ribbon notch tails
+      ctx.beginPath();
+      ctx.moveTo(-20, -4);
+      ctx.lineTo(-14, 0);
+      ctx.lineTo(-20, 4);
+      ctx.lineTo(-12, 5);
+      ctx.lineTo(-12, -5);
+      ctx.closePath();
+      ctx.moveTo(20, -4);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(20, 4);
+      ctx.lineTo(12, 5);
+      ctx.lineTo(12, -5);
+      ctx.closePath();
+      ctx.fillStyle = '#F298A6';
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+
+      traceRoundedRect(ctx, -16, -7, 32, 14, 7);
       ctx.fillStyle = '#FFE57F';
       ctx.fill();
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = INK;
       ctx.stroke();
-      ctx.font = `700 8.5px ${FONT_STACK}`;
+      ctx.font = `800 8.5px ${FONT_STACK}`;
       ctx.fillStyle = '#8C2F48';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('NEW', b.x, ny + 0.5);
+      ctx.fillText('NEW', 0, 0.5);
       ctx.restore();
     }
   }
@@ -3863,11 +4049,17 @@ export function startPlushieClawGame(canvas, options = {}) {
       const magnetOn = isGoldenMagnetActive();
       const isSweet = Boolean(aimTarget && aimTarget.isSweetSpot);
 
-      const beamColor = magnetOn
-        ? 'rgba(255, 214, 72, 0.34)'
-        : isSweet
-          ? 'rgba(136, 224, 146, 0.34)'
-          : 'rgba(255, 246, 210, 0.28)';
+      const isWobbleZone = Boolean(aimTarget && !isSweet && !magnetOn && aimTarget.dx <= aimTarget.body.r * 0.85);
+      const reticleColor = isSweet || magnetOn
+        ? '#78B56A'   // Sage Green = clean sweet-spot lock
+        : isWobbleZone
+          ? '#F2BA4E' // Warm Honey = wobble suspense
+          : '#FFF7E4'; // Soft Cream = graze/nudge
+      const beamColor = isSweet || magnetOn
+        ? 'rgba(120, 181, 106, 0.32)'
+        : isWobbleZone
+          ? 'rgba(242, 186, 78, 0.30)'
+          : 'rgba(255, 247, 228, 0.26)';
 
       const { tipX, tipY } = getClawTipPos();
       ctx.beginPath();
@@ -3879,18 +4071,14 @@ export function startPlushieClawGame(canvas, options = {}) {
       ctx.fillStyle = beamColor;
       ctx.fill();
 
-      // Vertical center guide line
+      // Live confidence-colored vertical drop reticle
       ctx.save();
       ctx.setLineDash([4, 5]);
       ctx.beginPath();
       ctx.moveTo(trolleyX, tipY + 10);
       ctx.lineTo(trolleyX, aimTarget ? aimTarget.body.y : FLOOR_Y);
-      ctx.lineWidth = isSweet || magnetOn ? 2.4 : 1.7;
-      ctx.strokeStyle = magnetOn
-        ? '#D99616'
-        : isSweet
-          ? '#3CA452'
-          : 'rgba(110, 80, 65, 0.38)';
+      ctx.lineWidth = isSweet || magnetOn ? 2.8 : isWobbleZone ? 2.4 : 1.9;
+      ctx.strokeStyle = reticleColor;
       ctx.stroke();
       ctx.restore();
 
@@ -4245,8 +4433,11 @@ export function startPlushieClawGame(canvas, options = {}) {
     dpr = setupHighDpiCanvas(canvas);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const shakeX = machineShake > 0 ? Math.sin(elapsed * 55) * machineShake * 8 : 0;
-    const shakeY = machineShake > 0 ? Math.cos(elapsed * 48) * machineShake * 4 : 0;
+    const wobbleTension = phase === 'lift' && grabState && grabState.quality === 'wobble' && !grabState.rescued;
+    const microX = wobbleTension ? Math.sin(elapsed * 64) * 1.9 : 0;
+    const microY = wobbleTension ? Math.cos(elapsed * 52) * 1.1 : 0;
+    const shakeX = (machineShake > 0 ? Math.sin(elapsed * 55) * machineShake * 8 : 0) + microX;
+    const shakeY = (machineShake > 0 ? Math.cos(elapsed * 48) * machineShake * 4 : 0) + microY;
 
     ctx.save();
     ctx.translate(shakeX, shakeY);
@@ -4256,6 +4447,9 @@ export function startPlushieClawGame(canvas, options = {}) {
     ctx.restore();
 
     drawOverlayFx();
+    clawParticles.draw(ctx);
+    drawFloatingPopups(ctx, clawPopups, 1 / 60);
+    drawFeverRim(ctx, clawFever, LOGICAL_W, LOGICAL_H);
   }
 
   function loop(ts) {

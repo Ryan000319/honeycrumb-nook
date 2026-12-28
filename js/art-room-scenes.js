@@ -12,6 +12,115 @@ const GRAIN = '#6E5041';
 const CREAM_HI = '#FFFDF7';
 const SHADOW = 'rgba(74,53,42,0.15)';
 
+export const WORLD_BLEED = {
+  x: -440,
+  w: 1280,
+  topY: -300,
+  horizonY: 238,
+  botY: 840,
+};
+
+const BLEED_H = WORLD_BLEED.botY - WORLD_BLEED.topY;
+
+export function getTogetherDayNumber(state) {
+  const startRaw =
+    state?.calendar?.startDate ||
+    state?.calendar?.anniversaryDate ||
+    state?.startedAt ||
+    state?.anniversaryDate ||
+    state?.streak?.startedAt;
+  if (startRaw) {
+    const t = typeof startRaw === 'number' ? startRaw : Date.parse(startRaw);
+    if (Number.isFinite(t) && t > 0) {
+      return Math.max(1, Math.floor((Date.now() - t) / 86400000) + 1);
+    }
+  }
+  const streak = Number(state?.cozyDays ?? state?.arcadeMeta?.cozyDays ?? state?.streak?.count ?? state?.streakDays ?? state?.dayCount ?? 1);
+  return Number.isFinite(streak) && streak > 0 ? Math.floor(streak) : 1;
+}
+
+export function renderQuestionJarProp(state, x, y, opts = {}) {
+  const scale = Number.isFinite(Number(opts.scale)) ? Number(opts.scale) : 1;
+  const pov = state?.activePov || 'you';
+  const unanswered = !state?.questionJar?.answers?.[pov];
+  const showShelf = opts.shelf !== false;
+
+  return `
+    <g class="couple-prop question-jar-prop${unanswered ? ' is-unread' : ''}"
+       data-action="open-question-jar"
+       role="button"
+       tabindex="0"
+       aria-label="Open Daily Question Jar"
+       style="cursor:pointer"
+       transform="translate(${f1(x)}, ${f1(y)}) scale(${scale})">
+      <rect x="-22" y="-26" width="44" height="46" fill="transparent"/>
+      ${
+        showShelf
+          ? `<rect x="-15" y="9" width="30" height="5.5" rx="2.5" fill="#D9A16C" stroke="${INK}" stroke-width="1.9"/>
+             <path d="M-11 14.5 L-11 19 L-6 14.5 Z M11 14.5 L11 19 L6 14.5 Z" fill="#BC824E" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>`
+          : `<ellipse cx="0" cy="10" rx="11" ry="3" fill="${SHADOW}"/>`
+      }
+      <!-- Cork lid & twine ribbon -->
+      <rect x="-6.5" y="-14" width="13" height="5.5" rx="2" fill="#D59A62" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="-8" y="-9.5" width="16" height="3.2" rx="1.4" fill="#F29AA6" stroke="${INK}" stroke-width="1.5"/>
+      <!-- Glass apothecary jar body -->
+      <path d="M-8 -6 L8 -6 C10.5 -3 11 2 10 8 C9.5 9.8 7.5 10.5 0 10.5 C-7.5 10.5 -9.5 9.8 -10 8 C-11 2 -10.5 -3 -8 -6 Z"
+            fill="#FFF7E2" fill-opacity="0.88" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <!-- Folded pastel question slips inside jar -->
+      <rect x="-6.5" y="1" width="6.5" height="6" rx="1.2" transform="rotate(-14 -3 4)" fill="#F9C5CC" stroke="${INK}" stroke-width="1.1"/>
+      <rect x="0.5" y="1.5" width="6.5" height="5.8" rx="1.2" transform="rotate(11 4 4)" fill="#C6E0B1" stroke="${INK}" stroke-width="1.1"/>
+      <rect x="-3" y="-2.5" width="6.5" height="5.5" rx="1.2" transform="rotate(4 0 0)" fill="#FFE79E" stroke="${INK}" stroke-width="1.1"/>
+      <!-- Tiny glass glint -->
+      <path d="M-6 -2 L-6 5" stroke="${CREAM_HI}" stroke-width="1.9" stroke-linecap="round" opacity="0.82"/>
+      ${
+        unanswered
+          ? `<g class="hcr-unread-badge" pointer-events="none" transform="translate(9, -12)">
+               <circle cx="0" cy="0" r="7.5" fill="#FFE494" fill-opacity="0.45"/>
+               <circle cx="0" cy="0" r="4.2" fill="#FFE072" stroke="${INK}" stroke-width="1.5"/>
+               <circle cx="-1.1" cy="-1.2" r="1.1" fill="${CREAM_HI}"/>
+             </g>`
+          : ''
+      }
+    </g>
+  `;
+}
+
+export function renderWallCalendarProp(state, x, y, opts = {}) {
+  const scale = Number.isFinite(Number(opts.scale)) ? Number(opts.scale) : 1;
+  const dayNum = getTogetherDayNumber(state);
+
+  return `
+    <g class="couple-prop wall-calendar-prop"
+       data-action="open-calendar"
+       role="button"
+       tabindex="0"
+       aria-label="Open Couple Calendar, Day ${dayNum}"
+       style="cursor:pointer"
+       transform="translate(${f1(x)}, ${f1(y)}) scale(${scale})">
+      <rect x="-22" y="-24" width="44" height="48" fill="transparent"/>
+      <!-- Hanging string & brass nail -->
+      <path d="M-11 -13 L0 -21 L11 -13" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="0" cy="-21" r="2.2" fill="#E5B25D" stroke="${INK}" stroke-width="1.2"/>
+      <!-- Contact shadow -->
+      <rect x="-15" y="-12" width="32" height="33" rx="4" fill="${SHADOW}" transform="translate(1.5, 2)"/>
+      <!-- Cream tear-off calendar card -->
+      <rect x="-16" y="-14" width="32" height="34" rx="4" fill="#FFF9EE" stroke="${INK}" stroke-width="2"/>
+      <!-- Berry-rose top header band -->
+      <path d="M-16 -10 C-16 -12.5 -14.2 -14 -12 -14 L12 -14 C14.2 -14 16 -12.5 16 -10 L16 -4 L-16 -4 Z"
+            fill="#E87A88" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <!-- Binding rings -->
+      <circle cx="-8" cy="-14" r="2.1" fill="#FFF4E2" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="8" cy="-14" r="2.1" fill="#FFF4E2" stroke="${INK}" stroke-width="1.3"/>
+      <!-- Tiny heart pin on header -->
+      <path d="M0 -6.4 C-1.8 -7.8 -3.4 -9 -3.4 -10.3 C-3.4 -11.4 -2.5 -12 -1.6 -11.8 C-0.8 -11.6 -0.3 -11.1 0 -10.5 C0.3 -11.1 0.8 -11.6 1.6 -11.8 C2.5 -12 3.4 -11.4 3.4 -10.3 C3.4 -9 1.8 -7.8 0 -6.4 Z" fill="#FFF8EC"/>
+      <!-- Day X label -->
+      <text x="0" y="10.5" text-anchor="middle" font-family="'Fredoka', 'Quicksand', ui-rounded, system-ui, sans-serif" font-size="9.5" font-weight="700" fill="${INK}">Day ${dayNum}</text>
+      <!-- Tiny baseline accent -->
+      <line x1="-8" y1="14.5" x2="8" y2="14.5" stroke="#E5C8AC" stroke-width="1.4" stroke-linecap="round"/>
+    </g>
+  `;
+}
+
 let uidCounter = 0;
 function nextUid(prefix = 'hcs') {
   uidCounter = (uidCounter + 1) % 999999;
@@ -415,9 +524,11 @@ function renderCloud(cx, cy, scale, fill, stroke, cls) {
 export function renderSkyViewScene(
   skyId = 'sky_meadow',
   lighting = 'day',
-  bounds = { x: 148, y: 32, w: 136, h: 148 }
+  bounds = { x: 148, y: 32, w: 136, h: 148 },
+  opts = {}
 ) {
   const safeSky = SKY_VIEWS.some((s) => s.id === skyId) ? skyId : 'sky_meadow';
+  const skyFile = safeSky.replace('_', '-');
   const mode = normLighting(lighting);
   const { x, y, w, h } = normBounds(bounds, { x: 148, y: 32, w: 136, h: 148 });
   const id = nextUid('sky');
@@ -425,6 +536,8 @@ export function renderSkyViewScene(
   const px = (t) => f1(x + w * t);
   const py = (t) => f1(y + h * t);
   const sc = Math.max(0.55, Math.min(1.25, Math.min(w / 145, h / 115)));
+  const transparentBg = Boolean(opts?.transparentBg);
+  const imageOpacity = Number.isFinite(Number(opts?.imageOpacity)) ? Number(opts.imageOpacity) : 0.88;
 
   let sceneBody = '';
 
@@ -652,7 +765,8 @@ export function renderSkyViewScene(
       </clipPath>
     </defs>
     <g class="sky-view-scene sky-${safeSky}" clip-path="url(#${id}-clip)">
-      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-grad)"/>
+      ${transparentBg ? '' : `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-grad)"/>`}
+      ${imageOpacity > 0 ? `<image href="./assets/skies/${skyFile}.webp" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice" opacity="${imageOpacity}" style="pointer-events:none"/>` : ''}
       ${sceneBody}
     </g>
   `;
@@ -1065,6 +1179,266 @@ export function renderFloorSurface(
     <g class="floor-surface floor-${cfg.id}" clip-path="url(#${id}-clip)">
       ${floorBody}
       <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(Math.min(10, h * 0.08))}" fill="${INK}" fill-opacity="0.08"/>
+    </g>
+  `;
+}
+
+// ============================================================================
+// 2b. FULL-BLEED OVERSCAN FLOOR SURFACE (1:1 tile density across x:-440..840, y:238..840)
+// Keeps renderFloorSurface untouched for 120x75 catalog swatches.
+// ============================================================================
+
+export function renderOverscanFloorSurface(
+  floorId = 'floor_warm_oak',
+  bounds = {
+    x: WORLD_BLEED.x,
+    y: WORLD_BLEED.horizonY,
+    w: WORLD_BLEED.w,
+    h: WORLD_BLEED.botY - WORLD_BLEED.horizonY,
+  }
+) {
+  const { cfg, requestedId } = resolveFloor(floorId);
+  const { x, y, w, h } = normBounds(bounds, {
+    x: WORLD_BLEED.x,
+    y: WORLD_BLEED.horizonY,
+    w: WORLD_BLEED.w,
+    h: WORLD_BLEED.botY - WORLD_BLEED.horizonY,
+  });
+  const id = nextUid('oflr');
+  const p = cfg.primary;
+  const s = cfg.secondary;
+  const maxX = x + w;
+  const maxY = y + h;
+  const horizonY = y;
+  const cx = 200;
+
+  let floorBody = '';
+  let extraDefs = '';
+
+  if (cfg.pattern === 'terracotta') {
+    const isBerry = requestedId === 'floor_berry_checker';
+    const tileA = isBerry ? '#E58E9B' : p;
+    const tileB = isBerry ? '#FFF6EC' : s;
+    const baseRowH = 40.4;
+    const baseTileW = 400 / 6;
+    const rowYs = [horizonY];
+    let r = 0;
+    while (rowYs[rowYs.length - 1] < maxY + 4 && r < 24) {
+      r += 1;
+      const t = r / 5;
+      rowYs.push(horizonY + 202 * Math.pow(t, 1.12));
+    }
+    const quads = [];
+    for (let ri = 0; ri < rowYs.length - 1; ri += 1) {
+      const y0 = rowYs[ri];
+      const y1 = rowYs[ri + 1];
+      const s0 = 1 + ((y0 - horizonY) / 202) * 0.34;
+      const s1 = 1 + ((y1 - horizonY) / 202) * 0.34;
+      const minC = Math.floor((x - cx) / (baseTileW * s0)) - 2;
+      const maxC = Math.ceil((maxX - cx) / (baseTileW * s0)) + 2;
+      for (let c = minC; c <= maxC; c += 1) {
+        const x0l = cx + c * baseTileW * s0;
+        const x0r = cx + (c + 1) * baseTileW * s0;
+        const x1l = cx + c * baseTileW * s1;
+        const x1r = cx + (c + 1) * baseTileW * s1;
+        const fill = ((ri + c) % 2 + 2) % 2 === 0 ? tileA : tileB;
+        quads.push(
+          `<polygon points="${f1(x0l)},${f1(y0)} ${f1(x0r)},${f1(y0)} ${f1(x1r)},${f1(y1)} ${f1(x1l)},${f1(y1)}" fill="${fill}" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.3"/>`
+        );
+      }
+    }
+    floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${tileB}"/>${quads.join('')}`;
+  } else if (cfg.pattern === 'birch') {
+    const isTatami = requestedId === 'floor_cream_tatami';
+    if (isTatami) {
+      extraDefs = `
+        <pattern id="${id}-tatami" width="192" height="96" patternUnits="userSpaceOnUse">
+          <rect width="192" height="96" fill="#EFE3C2"/>
+          <g stroke="#D9C89B" stroke-width="1.2" opacity="0.65">
+            <line x1="0" y1="16" x2="192" y2="16"/>
+            <line x1="0" y1="32" x2="192" y2="32"/>
+            <line x1="0" y1="48" x2="192" y2="48"/>
+            <line x1="0" y1="64" x2="192" y2="64"/>
+            <line x1="0" y1="80" x2="192" y2="80"/>
+          </g>
+          <rect x="4" y="4" width="184" height="88" fill="none" stroke="#85A576" stroke-width="4"/>
+        </pattern>
+      `;
+      floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-tatami)"/>`;
+    } else {
+      const seams = [];
+      const topStep = 64;
+      for (let k = -11; k <= 11; k += 1) {
+        const tx = cx + k * topStep;
+        const bx = cx + (tx - cx) * (1 + (maxY - horizonY) / 360);
+        if (k % 2 === 0) {
+          const tx2 = tx + topStep;
+          const bx2 = cx + (tx2 - cx) * (1 + (maxY - horizonY) / 360);
+          seams.push(
+            `<polygon points="${f1(tx)},${f1(horizonY)} ${f1(tx2)},${f1(horizonY)} ${f1(bx2)},${f1(maxY)} ${f1(bx)},${f1(maxY)}" fill="${s}" opacity="0.34"/>`
+          );
+        }
+        seams.push(
+          `<line x1="${f1(tx)}" y1="${f1(horizonY)}" x2="${f1(bx)}" y2="${f1(maxY)}" stroke="#CBB99E" stroke-width="1.35" opacity="0.7"/>`
+        );
+      }
+      extraDefs = `
+        <pattern id="${id}-chev" width="128" height="44" patternUnits="userSpaceOnUse">
+          <path d="M0 14 L32 0 L64 14 L96 0 L128 14" fill="none" stroke="#CBB99E" stroke-width="1.3" opacity="0.62"/>
+          <path d="M0 36 L32 22 L64 36 L96 22 L128 36" fill="none" stroke="#CBB99E" stroke-width="1.2" opacity="0.5"/>
+        </pattern>
+      `;
+      floorBody = `
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${p}"/>
+        ${seams.join('')}
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-chev)"/>
+      `;
+    }
+  } else if (cfg.pattern === 'cobble') {
+    extraDefs = `
+      <pattern id="${id}-cobble" width="200" height="100" patternUnits="userSpaceOnUse">
+        <rect width="200" height="100" fill="${s}"/>
+        <rect x="6" y="6" width="54" height="36" rx="14" fill="#EAE3D5" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
+        <path d="M18 16 L46 16" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+        <rect x="68" y="4" width="60" height="38" rx="15" fill="#DFD8CA" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
+        <path d="M82 14 L112 14" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.52"/>
+        <rect x="136" y="7" width="58" height="35" rx="14" fill="#E7E0D1" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
+        <rect x="-24" y="50" width="56" height="40" rx="15" fill="#D8D1C2" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
+        <rect x="38" y="50" width="62" height="42" rx="16" fill="#EBE4D6" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
+        <path d="M52 62 L84 62" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+        <rect x="108" y="49" width="60" height="42" rx="15" fill="#DCD5C7" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
+        <rect x="176" y="50" width="56" height="40" rx="15" fill="#D8D1C2" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.55"/>
+        <circle cx="64" cy="45" r="3.4" fill="#77A35E"/>
+        <circle cx="132" cy="46" r="3.1" fill="#6F9A56"/>
+        <circle cx="104" cy="94" r="3.5" fill="#77A35E"/>
+        <circle cx="32" cy="92" r="2.8" fill="#6F9A56"/>
+      </pattern>
+    `;
+    floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-cobble)"/>`;
+  } else if (cfg.pattern === 'clover') {
+    extraDefs = `
+      <pattern id="${id}-clover" width="200" height="100" patternUnits="userSpaceOnUse">
+        <rect width="200" height="100" fill="${p}"/>
+        <ellipse cx="52" cy="36" rx="44" ry="22" fill="#AED38E" opacity="0.42"/>
+        <ellipse cx="154" cy="74" rx="48" ry="24" fill="${s}" opacity="0.28"/>
+        <g transform="translate(28, 26)">
+          <circle cx="-3" cy="-2" r="2.7" fill="${s}"/>
+          <circle cx="3" cy="-2" r="2.7" fill="${s}"/>
+          <circle cx="0" cy="-5.2" r="2.7" fill="#89B86B"/>
+          <circle cx="8" cy="2" r="2.5" fill="${CREAM_HI}" stroke="${INK}" stroke-width="0.9"/>
+          <circle cx="8" cy="2" r="1" fill="#F5CA5C"/>
+        </g>
+        <g transform="translate(96, 18)">
+          <circle cx="-3" cy="-2" r="2.5" fill="${s}"/>
+          <circle cx="3" cy="-2" r="2.5" fill="${s}"/>
+          <circle cx="0" cy="-5" r="2.5" fill="#89B86B"/>
+        </g>
+        <g transform="translate(158, 30)">
+          <circle cx="-3" cy="-2" r="2.7" fill="${s}"/>
+          <circle cx="3" cy="-2" r="2.7" fill="${s}"/>
+          <circle cx="0" cy="-5.2" r="2.7" fill="#89B86B"/>
+        </g>
+        <g transform="translate(56, 72)">
+          <circle cx="-3" cy="-2" r="2.7" fill="${s}"/>
+          <circle cx="3" cy="-2" r="2.7" fill="${s}"/>
+          <circle cx="0" cy="-5.2" r="2.7" fill="#89B86B"/>
+        </g>
+        <g transform="translate(132, 78)">
+          <circle cx="-3" cy="-2" r="2.6" fill="${s}"/>
+          <circle cx="3" cy="-2" r="2.6" fill="${s}"/>
+          <circle cx="0" cy="-5.1" r="2.6" fill="#89B86B"/>
+          <circle cx="7" cy="2" r="2.4" fill="${CREAM_HI}" stroke="${INK}" stroke-width="0.9"/>
+          <circle cx="7" cy="2" r="0.95" fill="#F5CA5C"/>
+        </g>
+      </pattern>
+    `;
+    floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-clover)"/>`;
+  } else if (cfg.pattern === 'slate') {
+    extraDefs = `
+      <pattern id="${id}-slate" width="240" height="120" patternUnits="userSpaceOnUse">
+        <rect width="240" height="120" fill="${p}"/>
+        <rect x="0" y="0" width="110" height="58" fill="#485170" opacity="0.65"/>
+        <rect x="112" y="60" width="126" height="58" fill="#5E6889" opacity="0.58"/>
+        <g stroke="${s}" stroke-width="2">
+          <line x1="0" y1="60" x2="240" y2="60"/>
+          <line x1="0" y1="120" x2="240" y2="120"/>
+          <line x1="110" y1="0" x2="104" y2="60"/>
+          <line x1="210" y1="0" x2="216" y2="60"/>
+          <line x1="56" y1="60" x2="50" y2="120"/>
+          <line x1="168" y1="60" x2="174" y2="120"/>
+        </g>
+        <circle cx="48" cy="28" r="1.4" fill="#FFE79B" opacity="0.72"/>
+        <circle cx="176" cy="88" r="1.6" fill="#FFE79B" opacity="0.78"/>
+        <circle cx="152" cy="24" r="1.2" fill="#FFF7D4" opacity="0.65"/>
+        <circle cx="88" cy="96" r="1.4" fill="#FFE79B" opacity="0.7"/>
+      </pattern>
+    `;
+    floorBody = `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-slate)"/>`;
+  } else {
+    // oak (floor_warm_oak): true 1:1 perspective honey-oak floorboards across -440..840, 238..840
+    const plankStep = 50;
+    const flare = (pyVal) => 1 + (pyVal - horizonY) / 300;
+    const botFlare = flare(maxY);
+    const strips = [];
+    const lines = [];
+    const joints = [];
+    for (let k = -14; k <= 14; k += 1) {
+      const topL = cx + k * plankStep;
+      const topR = topL + plankStep;
+      const botL = cx + (topL - cx) * botFlare;
+      const botR = cx + (topR - cx) * botFlare;
+      if (Math.abs(k) % 2 === 1) {
+        strips.push(
+          `<polygon points="${f1(topL)},${f1(horizonY)} ${f1(topR)},${f1(horizonY)} ${f1(botR)},${f1(maxY)} ${f1(botL)},${f1(maxY)}" fill="${k % 4 === 0 ? s : '#E5B480'}" opacity="0.32"/>`
+        );
+      }
+      lines.push(
+        `<line x1="${f1(topL)}" y1="${f1(horizonY)}" x2="${f1(botL)}" y2="${f1(maxY)}"/>`
+      );
+      // Staggered horizontal plank butt-joints at 1:1 spacing
+      for (let j = 0; j < 4; j += 1) {
+        const jy = horizonY + 52 + ((Math.abs(k * 73 + j * 137) % 110) + j * 145);
+        if (jy < maxY - 12) {
+          const jf = flare(jy);
+          const jl = cx + (topL - cx) * jf;
+          const jr = cx + (topR - cx) * jf;
+          joints.push(`<line x1="${f1(jl)}" y1="${f1(jy)}" x2="${f1(jr)}" y2="${f1(jy)}"/>`);
+        }
+      }
+    }
+    floorBody = `
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-oak)"/>
+      ${strips.join('')}
+      <g stroke="${GRAIN}" stroke-width="1.45" opacity="0.46" stroke-linecap="round">
+        ${lines.join('')}
+        ${joints.join('')}
+      </g>
+      <g fill="none" stroke="${GRAIN}" stroke-width="1.25" stroke-linecap="round" opacity="0.4">
+        <path d="M56 372 Q80 368 100 373"/>
+        <path d="M224 335 Q248 331 268 336"/>
+        <path d="M-120 412 Q-92 408 -72 414"/>
+        <path d="M476 392 Q504 388 524 394"/>
+        <ellipse cx="84" cy="404" rx="4.5" ry="1.8"/>
+        <ellipse cx="336" cy="323" rx="4.2" ry="1.7"/>
+      </g>
+    `;
+  }
+
+  return `
+    <defs>
+      <clipPath id="${id}-clip">
+        <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"/>
+      </clipPath>
+      <linearGradient id="${id}-oak" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${s}"/>
+        <stop offset="30%" stop-color="${p}"/>
+        <stop offset="100%" stop-color="#E3B17E"/>
+      </linearGradient>
+      ${extraDefs}
+    </defs>
+    <g class="floor-surface floor-${cfg.id}" clip-path="url(#${id}-clip)">
+      ${floorBody}
+      <rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="10" fill="${INK}" fill-opacity="0.08"/>
     </g>
   `;
 }
@@ -1682,8 +2056,21 @@ export function renderGardenDioramaBody({
     patio_picnic: getActiveTier(state, 'patio_picnic'),
   };
 
+  const safeSky = SKY_VIEWS.some((s) => s.id === skyId) ? skyId : 'sky_sakura';
+  const skyFile = safeSky.replace('_', '-');
+  const [sk0, sk1, sk2] = SKY_PALETTES[safeSky][mode];
   const hedgeCol = mode === 'dusk' ? '#3B5647' : mode === 'golden' ? '#79995A' : '#7CB064';
   const hedgeHi = mode === 'dusk' ? '#4C6B59' : mode === 'golden' ? '#95B56E' : '#96C77A';
+
+  const hedgeSegments = [];
+  for (let hx = WORLD_BLEED.x; hx < WORLD_BLEED.x + WORLD_BLEED.w; hx += 160) {
+    hedgeSegments.push(`
+      <path d="M${hx} 166 C${hx + 14} 140 ${hx + 48} 136 ${hx + 66} 152 C${hx + 82} 132 ${hx + 124} 134 ${hx + 140} 152 C${hx + 150} 140 ${hx + 156} 146 ${hx + 160} 166 L${hx + 160} 174 L${hx} 174 Z" fill="${hedgeCol}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M${hx + 24} 154 C${hx + 38} 143 ${hx + 56} 144 ${hx + 66} 154 M${hx + 94} 152 C${hx + 112} 142 ${hx + 132} 143 ${hx + 142} 154" fill="none" stroke="${hedgeHi}" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="${hx + 52}" cy="150" r="2.6" fill="#FFF7E2"/>
+      <circle cx="${hx + 122}" cy="149" r="2.6" fill="#F8BEC6"/>
+    `);
+  }
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const depthItems = [...actors];
@@ -1701,31 +2088,43 @@ export function renderGardenDioramaBody({
     });
   }
 
-  return `
-    <!-- 1. Open-air garden sky backdrop -->
-    ${renderSkyViewScene(skyId, mode, { x: 0, y: 0, w: 400, h: 185 })}
+  const gSkyGradId = `${uid}-ovsky`;
 
-    <!-- 2. Lush cottage garden hedge peeking over the low terrace wall -->
+  return `
+    <defs>
+      <linearGradient id="${gSkyGradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${sk0}"/>
+        <stop offset="56%" stop-color="${sk1}"/>
+        <stop offset="100%" stop-color="${sk2}"/>
+      </linearGradient>
+    </defs>
+
+    <!-- 1. Full-bleed open-air garden sky backdrop + focal animated sky view -->
+    <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="500" fill="url(#${gSkyGradId})"/>
+    <image href="./assets/skies/${skyFile}.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="500" preserveAspectRatio="xMidYMid slice" opacity="0.75" style="pointer-events:none"/>
+    ${renderSkyViewScene(skyId, mode, { x: 0, y: 0, w: 400, h: 185 }, { transparentBg: true, imageOpacity: 0 })}
+
+    <!-- 2. Repeating lush cottage garden hedge peeking over the low terrace wall -->
     <g class="garden-hedge">
-      <path d="M0 166 C14 140 48 136 66 152 C82 132 124 134 140 152 C164 136 208 138 228 154 C252 134 294 134 314 152 C336 134 378 136 400 156 L400 174 L0 174 Z" fill="${hedgeCol}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M24 154 C38 143 56 144 66 154 M162 152 C180 142 206 143 218 154 M326 152 C344 142 368 143 382 154" fill="none" stroke="${hedgeHi}" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="52" cy="150" r="2.6" fill="#FFF7E2"/>
-      <circle cx="192" cy="149" r="2.6" fill="#F8BEC6"/>
-      <circle cx="348" cy="148" r="2.6" fill="#FFF7E2"/>
+      ${hedgeSegments.join('')}
     </g>
 
-    <!-- 3. Low cottage garden terrace wall styled by active wallpaper + coping stone -->
-    ${renderWallSurface(wallId, { x: 0, y: 164, w: 400, h: 74 })}
-    <rect x="0" y="158" width="400" height="9" fill="#EFE4D2" stroke="${INK}" stroke-width="2.2"/>
-    <line x1="0" y1="238" x2="400" y2="238" stroke="${INK}" stroke-width="2.5"/>
+    <!-- 3. Full-bleed low cottage garden terrace wall styled by active wallpaper + coping stone -->
+    ${renderWallSurface(wallId, { x: WORLD_BLEED.x, y: 164, w: WORLD_BLEED.w, h: 74 })}
+    <rect x="${WORLD_BLEED.x}" y="158" width="${WORLD_BLEED.w}" height="9" fill="#EFE4D2" stroke="${INK}" stroke-width="2.2"/>
+    <line x1="${WORLD_BLEED.x}" y1="238" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="238" stroke="${INK}" stroke-width="2.5"/>
 
-    <!-- 4. Patio terrace ground styled by active flooring -->
-    ${renderFloorSurface(floorId, { x: 0, y: 238, w: 400, h: 202 })}
+    <!-- 4. Full-bleed patio terrace ground styled by active flooring (1:1 tile density) -->
+    ${renderOverscanFloorSurface(floorId)}
+
+    <!-- 4b. Subtle painterly paper grain wash -->
+    <image href="./assets/rooms/garden-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.16" style="mix-blend-mode:multiply;pointer-events:none"/>
 
     <!-- 5. Back & mid-plane garden spots (flat T0 picnic blanket stays on floor layer) -->
     ${wrapSpot('patio_pergola', renderGardenSpotArt('patio_pergola', tiers.patio_pergola, mode, uid))}
     ${wrapSpot('patio_swing', renderGardenSpotArt('patio_swing', tiers.patio_swing, mode, uid))}
     ${wrapSpot('patio_pond', renderGardenSpotArt('patio_pond', tiers.patio_pond, mode, uid))}
+    ${renderQuestionJarProp(state, 222, 152, { shelf: false, scale: 0.88 })}
     ${tiers.patio_picnic === 0 ? wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', 0, mode, uid)) : ''}
 
     <!-- 5b. Chalk anchors below #room-depth-stage so avatars always win clicks -->
@@ -2301,7 +2700,9 @@ export function renderLoftDioramaBody({
     loft_bed: getActiveTier(state, 'loft_bed'),
   };
 
-  const loftState = state ? { ...state, _previewSkyId: style.skyId } : { _previewSkyId: style.skyId };
+  const skyId = style.skyId || 'sky_rainy';
+  const skyFile = (SKY_VIEWS.some((s) => s.id === skyId) ? skyId : 'sky_rainy').replace('_', '-');
+  const loftState = state ? { ...state, _previewSkyId: skyId } : { _previewSkyId: skyId };
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const bedDepthY = tiers.loft_bed === 0 ? 350 : 394;
@@ -2317,43 +2718,56 @@ export function renderLoftDioramaBody({
     ...actors,
   ];
 
+  // Extended sloped attic plank seam lines across outer eaves (slope ~0.90)
+  const plankSeams = [];
+  for (let i = 0; i < 16; i += 1) {
+    const oy = -260 + i * 32;
+    plankSeams.push(`<line x1="${WORLD_BLEED.x}" y1="${f1(oy + 396)}" x2="200" y2="${f1(oy - 180)}"/>`);
+    plankSeams.push(`<line x1="${WORLD_BLEED.x + WORLD_BLEED.w}" y1="${f1(oy + 396)}" x2="200" y2="${f1(oy - 180)}"/>`);
+  }
+
   return `
-    <!-- 1. Attic roof planking in outer A-frame eaves -->
+    <!-- 1. Full-bleed twilight sky wash & attic timber roof eaves planking -->
     <defs>
       <clipPath id="${gableClipId}">
-        <polygon points="0,126 140,0 260,0 400,126 400,240 0,240"/>
+        <polygon points="-136,240 200,-58 536,240"/>
       </clipPath>
     </defs>
-    <rect x="0" y="0" width="400" height="240" fill="#7C553D"/>
-    <!-- Sloped attic roof plank seams -->
-    <g stroke="#5F3F2C" stroke-width="2" opacity="0.65">
-      <line x1="0" y1="30" x2="112" y2="0"/>
-      <line x1="0" y1="62" x2="128" y2="0"/>
-      <line x1="0" y1="94" x2="136" y2="0"/>
-      <line x1="400" y1="30" x2="288" y2="0"/>
-      <line x1="400" y1="62" x2="272" y2="0"/>
-      <line x1="400" y1="94" x2="264" y2="0"/>
+    <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="540" fill="#7C553D"/>
+    <image href="./assets/skies/${skyFile}.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="320" preserveAspectRatio="xMidYMid slice" opacity="0.24" style="pointer-events:none"/>
+    <!-- Sloped attic roof plank seams extending seamlessly across wide screens -->
+    <g stroke="#5F3F2C" stroke-width="2" opacity="0.62">
+      ${plankSeams.join('')}
     </g>
 
-    <!-- 2. Pitched gable upper wall styled by active wallpaper -->
+    <!-- 2. Pitched gable upper wall styled by active wallpaper (extends cleanly to rafters) -->
     <g clip-path="url(#${gableClipId})">
-      ${renderWallSurface(wallId, { x: 0, y: 0, w: 400, h: 240 })}
+      ${renderWallSurface(wallId, { x: WORLD_BLEED.x, y: WORLD_BLEED.topY, w: WORLD_BLEED.w, h: 540 })}
     </g>
 
-    <!-- 3. Exposed A-frame honey-timber rafters & ridge collar beam -->
-    <polygon points="0,118 134,0 152,0 0,136" fill="#C98F59" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-    <polygon points="400,118 266,0 248,0 400,136" fill="#C98F59" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- 3. Exposed A-frame honey-timber rafters extended along exact slopes (-0.881 / +0.881) -->
+    <polygon points="-136,238 200,-58 200,-40 -114,238" fill="#C98F59" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="536,238 200,-58 200,-40 514,238" fill="#C98F59" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
     <rect x="112" y="0" width="176" height="16" fill="#B87E4B" stroke="${INK}" stroke-width="2.4"/>
-    <!-- Baseboard trim -->
-    <rect x="0" y="229" width="400" height="10" fill="#CE9764" stroke="${INK}" stroke-width="2.2"/>
+    <!-- Subtle ridge fairy string for tall viewports -->
+    <path d="M126 16 Q200 32 274 16" fill="none" stroke="${INK}" stroke-width="1.3" opacity="0.55" style="pointer-events:none"/>
+    <circle cx="160" cy="22" r="2.6" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
+    <circle cx="200" cy="26" r="2.8" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
+    <circle cx="240" cy="22" r="2.6" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
+    <!-- Full-bleed baseboard trim -->
+    <rect x="${WORLD_BLEED.x}" y="229" width="${WORLD_BLEED.w}" height="10" fill="#CE9764" stroke="${INK}" stroke-width="2.2"/>
 
-    <!-- 4. Attic floorboards styled by active flooring -->
-    ${renderFloorSurface(floorId, { x: 0, y: 238, w: 400, h: 202 })}
+    <!-- 4. Full-bleed attic floorboards styled by active flooring (1:1 tile density) -->
+    ${renderOverscanFloorSurface(floorId)}
 
-    <!-- 5. Back & mid-plane loft spots + skylight-sill gift parcel -->
+    <!-- 4b. Subtle painterly paper wash overlay -->
+    <image href="./assets/rooms/loft-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.20" style="mix-blend-mode:multiply;pointer-events:none"/>
+
+    <!-- 5. Back & mid-plane loft spots + skylight-sill gift parcel + compact Question Jar -->
     ${wrapSpot('loft_skylight', renderLoftSpotArt('loft_skylight', tiers.loft_skylight, mode, uid, loftState))}
     ${wrapSpot('loft_shelf', renderLoftSpotArt('loft_shelf', tiers.loft_shelf, mode, uid, loftState))}
     ${wrapSpot('loft_vinyl', renderLoftSpotArt('loft_vinyl', tiers.loft_vinyl, mode, uid, loftState))}
+    ${renderQuestionJarProp(state, 102, 100, { shelf: true, scale: 0.84 })}
     ${embedCounterGiftParcel(state?.counterGift, 174, 114, 0.38)}
 
     <!-- 5b. Chalk anchors below #room-depth-stage so avatars always win clicks -->

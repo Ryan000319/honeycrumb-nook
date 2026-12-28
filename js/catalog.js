@@ -1,4 +1,4 @@
-// Honeycrumb Nook: Master Content, Co-Op Economy & Human Copy Catalog
+// Second Home: Master Content, Co-Op Economy & Human Copy Catalog
 // Strict Rules: ZERO raw system Unicode emojis, ZERO em-dashes, ZERO en-dashes, ZERO AI buzzwords.
 
 export const ECONOMY_CONFIG = {
@@ -31,15 +31,47 @@ export const HAIR_COLORS = [
 ];
 
 export const CLOSET_CATALOG = {
+  faces: [
+    { id: 'face_cozy_smile',     name: 'Classic Cozy Smile',  coins: 0,  funny: false },
+    { id: 'face_sparkle_eyes',   name: 'Soft Sparkle Eyes',   coins: 0,  funny: false },
+    { id: 'face_cool_smirk',     name: 'Cool Calm Smirk',     coins: 0,  funny: false },
+    { id: 'face_cheeky_cat',     name: 'Cheeky Cat',          coins: 0,  funny: true },
+    { id: 'face_derpy_blep',     name: 'Derpy Blep',          coins: 0,  funny: true },
+    { id: 'face_grumpy_pout',    name: 'Grumpy Pout',         coins: 0,  funny: true },
+    { id: 'face_sleepy_drool',   name: 'Sleepy Drool',        coins: 0,  funny: true },
+    { id: 'face_smug_gremlin',   name: 'Smug Gremlin Grin',   coins: 0,  funny: true },
+    { id: 'face_starstruck',     name: 'Starstruck Fan',      coins: 15, funny: false },
+    { id: 'face_dramatic_shock', name: 'Dramatic Shock',      coins: 15, funny: true },
+    { id: 'face_shy_swirl',      name: 'Shy Blushing Swirl',  coins: 20, funny: true },
+    { id: 'face_cool_shades',    name: 'Cool Shades Wink',    coins: 25, funny: true },
+  ],
   hairs: [
-    { id: 'hair_fluffy_crop',  name: 'Fluffy Crop',     coins: 0 },
-    { id: 'hair_wavy_bob',     name: 'Wavy Bob',        coins: 0 },
-    { id: 'hair_cinnamon_bun', name: 'Cinnamon Bun',    coins: 0 },
-    { id: 'hair_twin_puffs',   name: 'Cozy Twin Puffs', coins: 0 },
+    // Masculine (6)
+    { id: 'hair_curtain_flow',   name: 'Messy Curtain Flow',  coins: 0,  styleTag: 'masculine' },
+    { id: 'hair_textured_quiff', name: 'Textured Quiff',      coins: 0,  styleTag: 'masculine' },
+    { id: 'hair_clean_fade',     name: 'Clean Fade Crop',     coins: 0,  styleTag: 'masculine' },
+    { id: 'hair_side_part_soft', name: 'Side-Part Soft Boy',  coins: 0,  styleTag: 'masculine' },
+    { id: 'hair_spiky_tuft',     name: 'Spiky Cozy Tuft',     coins: 20, styleTag: 'masculine' },
+    { id: 'hair_wolf_cut',       name: 'Tousled Wolf Cut',    coins: 30, styleTag: 'masculine' },
+    // Feminine (6)
+    { id: 'hair_wavy_bob',       name: 'Wavy Bob',            coins: 0,  styleTag: 'feminine' },
+    { id: 'hair_cinnamon_bun',   name: 'Cinnamon Top Bun',    coins: 0,  styleTag: 'feminine' },
+    { id: 'hair_long_waves',     name: 'Long Soft Waves',     coins: 0,  styleTag: 'feminine' },
+    { id: 'hair_twin_puffs',     name: 'Cozy Twin Puffs',     coins: 0,  styleTag: 'feminine' },
+    { id: 'hair_side_braid',     name: 'Honey Side Braid',    coins: 25, styleTag: 'feminine' },
+    { id: 'hair_high_ponytail',  name: 'Bouncy High Ponytail',coins: 30, styleTag: 'feminine' },
+    // Cozy / Unisex (4)
+    { id: 'hair_fluffy_crop',    name: 'Fluffy Sprout Crop',  coins: 0,  styleTag: 'cozy' },
+    { id: 'hair_curly_cloud',    name: 'Curly Cloud Halo',    coins: 0,  styleTag: 'cozy' },
+    { id: 'hair_half_up_knot',   name: 'Barista Top Knot',    coins: 20, styleTag: 'cozy' },
+    { id: 'hair_cozy_shag',      name: 'Indie Shag Cut',      coins: 25, styleTag: 'cozy' },
   ],
   outfits: [
     { id: 'out_cream_knit',       name: 'Cream Knit Sweater', coins: 0,  color: '#FFF3DF', accent: '#D9A16C' },
+    { id: 'out_cottage_denim',    name: 'Denim Work Jacket',  coins: 0,  color: '#6F8FAF', accent: '#E8C48B' },
+    { id: 'out_forest_flannel',   name: 'Pine Plaid Flannel', coins: 0,  color: '#6E8F6B', accent: '#F6E7D1' },
     { id: 'out_baker_apron',      name: 'Sage Baker Apron',   coins: 25, color: '#98C379', accent: '#FFF8EE' },
+    { id: 'out_barista_vest',     name: 'Espresso Cafe Vest', coins: 30, color: '#6F4E3E', accent: '#FFF3DF' },
     { id: 'out_gingham_overalls', name: 'Berry Overalls',     coins: 35, color: '#E899A2', accent: '#FFF6E8' },
     { id: 'out_matcha_cardigan',  name: 'Caramel Cardigan',   coins: 40, color: '#E08E6D', accent: '#8C582E' },
     { id: 'out_cloud_pajamas',    name: 'Moon Loungewear',    coins: 45, color: '#B9CCF0', accent: '#FFE680' },
@@ -50,6 +82,7 @@ export const CLOSET_CATALOG = {
   hats: [
     { id: 'hat_none',            name: 'No Hat',                coins: 0 },
     { id: 'hat_strawberry_clip', name: 'Berry Hairclip',        coins: 0 },
+    { id: 'hat_corduroy_cap',    name: 'Cafe Corduroy Cap',     coins: 0 },
     { id: 'hat_cozy_beanie',     name: 'Pom-Pom Beanie',        coins: 20 },
     { id: 'hat_baker_toque',     name: 'Puff Baker Hat',        coins: 25 },
     { id: 'hat_durian_crown',    name: 'King Durian Crown',     coins: 30 },
@@ -394,12 +427,216 @@ export const COOP_ACTIONS = [
 ];
 
 export const MINIGAMES_CATALOG = [
-  { id: 'durian',      name: 'Tropical Durian Drop', icon: 'durian',   tag: 'Her Favorite!', cta: 'Drop Fruits',   tone: 'terracotta', desc: 'Drop and merge 10 tropical fruits up to King Durian!' },
-  { id: 'tiles',       name: 'Bakery 3-Tile Tray',   icon: 'tiles',    tag: 'Co-Op 2x',      cta: 'Match Tiles',   tone: 'rose',       desc: 'Tap 3 matching wooden cafe tiles at your own pace.' },
-  { id: 'pantry',      name: 'Pantry Shelf Sort',    icon: 'shelf',    tag: 'Co-Op 2x',      cta: 'Tidy Shelves',  tone: 'matcha',     desc: 'Line up 3 matching jars to ribbon-wrap gift boxes.' },
-  { id: 'teaMerge',    name: 'Tea-Table 4x4 Merge',  icon: 'teaMerge', tag: 'New!',          cta: 'Brew & Merge',  tone: 'blueberry',  desc: 'Merge cafe treats on a 4x4 cloth to serve cravings.' },
-  { id: 'plushieClaw', name: 'Honest Plushie Claw',  icon: 'claw',     tag: 'Win Plushies!', cta: 'Scoop Plushie', tone: 'butter',     desc: 'Fair brass claw that unlocks plushies for your shelf!' },
-  { id: 'pancake',     name: 'Sunlit Pancake Stack', icon: 'pancake',  tag: 'Quick 20s',     cta: 'Stack Warm',    tone: 'oat',        desc: 'One-tap fluffy pancakes with partner spatula saves.' },
+  { id: 'durian',      name: 'Tropical Durian Drop',    icon: 'durian',      tag: 'Her Favorite!', cta: 'Drop Fruits',   tone: 'terracotta', desc: 'Drop and merge 10 tropical fruits up to King Durian!',            starThresholds: [180, 480, 900] },
+  { id: 'tiles',       name: 'Bakery 3-Tile Tray',      icon: 'tiles',       tag: 'Co-Op 2x',      cta: 'Match Tiles',   tone: 'rose',       desc: 'Tap 3 matching wooden cafe tiles at your own pace.',               starThresholds: [12, 24, 36] },
+  { id: 'pantry',      name: 'Pantry Shelf Sort',       icon: 'shelf',       tag: 'Co-Op 2x',      cta: 'Tidy Shelves',  tone: 'matcha',     desc: 'Line up 3 matching jars to ribbon-wrap gift boxes.',               starThresholds: [2, 4, 6] },
+  { id: 'teaMerge',    name: 'Tea-Table 4x4 Merge',     icon: 'teaMerge',    tag: 'Cozy Classic',  cta: 'Brew & Merge',  tone: 'blueberry',  desc: 'Merge cafe treats on a 4x4 cloth to serve cravings.',              starThresholds: [220, 520, 950] },
+  { id: 'plushieClaw', name: 'Honest Plushie Claw',     icon: 'claw',        tag: 'Win Plushies!', cta: 'Scoop Plushie', tone: 'butter',     desc: 'Fair brass claw that unlocks plushies for your shelf!',            starThresholds: [1, 2, 4] },
+  { id: 'pancake',     name: 'Sunlit Pancake Stack',    icon: 'pancake',     tag: 'Quick 20s',     cta: 'Stack Warm',    tone: 'oat',        desc: 'One-tap fluffy pancakes with partner spatula saves.',              starThresholds: [4, 7, 11] },
+  { id: 'blockBake',   name: 'Honeycomb Block Bake',    icon: 'blockBake',   tag: 'Addicting!',    cta: 'Bake Tray',     tone: 'butter',     desc: 'Drag warm biscuit shapes onto a 7x7 tray to bake rows.',           starThresholds: [120, 320, 620] },
+  { id: 'bobaPop',     name: 'Boba Pearl Pop',          icon: 'bobaPop',     tag: 'Co-Op 2x',      cta: 'Pop Pearls',    tone: 'lavender',   desc: 'Bank-shot chewy pearls up the milk-tea cup to pop clusters.',      starThresholds: [150, 360, 680] },
+  { id: 'bentoPack',   name: 'Ribbon-Tie Bento Pack',   icon: 'bentoPack',   tag: 'Cozy Fit',      cta: 'Pack Bento',    tone: 'matcha',     desc: 'Tuck onigiri, tamago, and mochi snugly into a wooden box.',        starThresholds: [1, 2, 3] },
+  { id: 'kayaToast',   name: 'Kaya Toast Flip & Butter',icon: 'kayaToast',   tag: 'Hot Griddle!',  cta: 'Flip Toast',    tone: 'terracotta', desc: 'Flip golden toast at peak blush, then swipe butter and kaya.',     starThresholds: [120, 280, 520] },
+  { id: 'matchaPour',  name: 'Matcha Pour & Swirl',     icon: 'matchaPour',  tag: 'Latte Art',     cta: 'Pour Cup',      tone: 'matcha',     desc: 'Hold to pour silky matcha, then trace cute foam latte art.',      starThresholds: [180, 340, 460] },
+  { id: 'lanternFish', name: 'Lantern Pond Fishing',    icon: 'lanternFish', tag: 'Zen Catch',     cta: 'Cast Line',     tone: 'blueberry',  desc: 'Float a glowing lotus bobber and tap golden ripples to reel.',     starThresholds: [1, 3, 5] },
+];
+
+export const MINIGAME_HOWTO_CARDS = {
+  durian: {
+    title: 'Tropical Durian Drop',
+    panels: [
+      { verb: 'drag', label: 'Aim your fruit over the jar' },
+      { verb: 'tap', label: 'Drop to bounce and settle' },
+      { verb: 'merge', label: 'Match twins up to King Durian' },
+    ],
+    coopTip: 'Take turns or drop side by side to fill the jar faster.',
+  },
+  tiles: {
+    title: 'Bakery 3-Tile Tray',
+    panels: [
+      { verb: 'tap', label: 'Pick unlocked cafe tiles' },
+      { verb: 'match', label: 'Group 3 matching tiles in tray' },
+      { verb: 'goal', label: 'Clear every layer before it fills' },
+    ],
+    coopTip: 'Clear triples together for double yarn rewards.',
+  },
+  pantry: {
+    title: 'Pantry Shelf Sort',
+    panels: [
+      { verb: 'drag', label: 'Move jars between shelf slots' },
+      { verb: 'match', label: 'Line up 3 of the same jar' },
+      { verb: 'goal', label: 'Ribbon-wrap gift boxes for oak' },
+    ],
+    coopTip: 'Call out shelves to wrap twin boxes back to back.',
+  },
+  teaMerge: {
+    title: 'Tea-Table 4x4 Merge',
+    panels: [
+      { verb: 'swipe', label: 'Slide all treats in one direction' },
+      { verb: 'merge', label: 'Combine twins into higher pastries' },
+      { verb: 'goal', label: 'Serve top treats for big points' },
+    ],
+    coopTip: 'Swap turns picking directions to chase high scores.',
+  },
+  plushieClaw: {
+    title: 'Honest Plushie Claw',
+    panels: [
+      { verb: 'drag', label: 'Line up the brass claw gently' },
+      { verb: 'tap', label: 'Drop to scoop a cozy plushie' },
+      { verb: 'goal', label: 'Fill your loft shelf collection' },
+    ],
+    coopTip: 'Cheer right before the drop for extra cozy luck.',
+  },
+  pancake: {
+    title: 'Sunlit Pancake Stack',
+    panels: [
+      { verb: 'tap', label: 'Drop fluffy batter right on center' },
+      { verb: 'match', label: 'Chain centered hits for combos' },
+      { verb: 'goal', label: 'Build a tall buttered tower' },
+    ],
+    coopTip: 'Partner spatula saves catch your wobble once a round.',
+  },
+  blockBake: {
+    title: 'Honeycomb Block Bake',
+    panels: [
+      { verb: 'drag', label: 'Place biscuit shapes on 7x7 tray' },
+      { verb: 'match', label: 'Complete full rows or columns' },
+      { verb: 'goal', label: 'Chain bakes to stay golden' },
+    ],
+    coopTip: 'Save corner spots for awkward honeycomb pieces.',
+  },
+  bobaPop: {
+    title: 'Boba Pearl Pop',
+    panels: [
+      { verb: 'drag', label: 'Aim your pearl shot off walls' },
+      { verb: 'tap', label: 'Fire into matching pearl colors' },
+      { verb: 'goal', label: 'Pop clusters of 3 or more' },
+    ],
+    coopTip: 'Bank shots knock down dangling rows for double bonus.',
+  },
+  bentoPack: {
+    title: 'Ribbon-Tie Bento Pack',
+    panels: [
+      { verb: 'drag', label: 'Pick onigiri, tamago, or mochi' },
+      { verb: 'rotate', label: 'Turn pieces to fit snugly' },
+      { verb: 'goal', label: 'Pack the wooden box cleanly' },
+    ],
+    coopTip: 'Start with large rice triangles in the corners first.',
+  },
+  kayaToast: {
+    title: 'Kaya Toast Flip & Butter',
+    panels: [
+      { verb: 'hold', label: 'Watch slices warm on griddle' },
+      { verb: 'flip', label: 'Flip right at golden blush' },
+      { verb: 'swipe', label: 'Spread butter and kaya smoothly' },
+    ],
+    coopTip: 'Listen for the soft sizzle cue before flipping.',
+  },
+  matchaPour: {
+    title: 'Matcha Pour & Swirl',
+    panels: [
+      { verb: 'hold', label: 'Pour silky matcha to the line' },
+      { verb: 'swipe', label: 'Trace cute foam latte art' },
+      { verb: 'goal', label: 'Collect all 5 latte stamps' },
+    ],
+    coopTip: 'Steady slow swirls score higher than rushed scribbles.',
+  },
+  lanternFish: {
+    title: 'Lantern Pond Fishing',
+    panels: [
+      { verb: 'tap', label: 'Cast your glowing lotus bobber' },
+      { verb: 'ripple', label: 'Wait for golden water ripples' },
+      { verb: 'tap', label: 'Reel in cozy pond catches' },
+    ],
+    coopTip: 'Golden twilight ripples hide the rarest koi and charms.',
+  },
+};
+
+export const STAR_MILESTONES = [
+  { stars: 6,  label: 'Warm Starter',        reward: { coins: 60 } },
+  { stars: 12, label: 'Cafe Regulars',       reward: { coins: 90, trackId: 'track_rain' } },
+  { stars: 18, label: 'Cozy Builders',       reward: { coins: 120, materials: { berries: 2, yarn: 2, oak: 2 } } },
+  { stars: 24, label: 'Golden Bakers',       reward: { coins: 160, trackId: 'track_cafe' } },
+  { stars: 30, label: 'Tea Masters',         reward: { coins: 220, materials: { berries: 3, yarn: 3, oak: 3 } } },
+  { stars: 36, label: 'Second Home Legends', reward: { coins: 350, materials: { berries: 5, yarn: 5, oak: 5 } } },
+];
+
+export const DAILY_QUESTIONS = [
+  { id: 'dq_01', text: 'What tiny moment made you smile today?', botReplies: ['Finding a warm sun patch on the rug.', 'Seeing a really fluffy dog walk by.', 'Hearing our kettle whistle right on time.'] },
+  { id: 'dq_02', text: 'If we teleported anywhere for dinner tonight, where are we going?', botReplies: ['Tiny lantern ramen counter in the rain.', 'A bakery table by the harbor.', 'Anywhere with warm garlic bread and booths.'] },
+  { id: 'dq_03', text: 'What snack should officially be banned from running out?', botReplies: ['Sea salt potato chips, no debate.', 'Cold strawberries and butter crackers.', 'Brown sugar boba pearls in the freezer.'] },
+  { id: 'dq_04', text: 'Which blanket on the couch is secretly the best one?', botReplies: ['The heavy knit one that smells like laundry.', 'The oversized fleece with the fuzzy corners.', 'Whichever one you already tucked under your feet.'] },
+  { id: 'dq_05', text: 'What song feels like a Sunday morning drive with windows down?', botReplies: ['Anything with warm guitar chords and claps.', 'Old soul classics turned up half a notch.', 'The playlist we made for beach trips.'] },
+  { id: 'dq_06', text: 'Be honest: how dramatic are you when you are slightly hungry?', botReplies: ['Quietly staring at the fridge like it betrayed me.', 'Full sighing on the sofa every four minutes.', 'Totally calm until someone mentions noodles.'] },
+  { id: 'dq_07', text: 'What is our dream rainy afternoon plan?', botReplies: ['Hot soup, big socks, and a movie marathon.', 'Baking something sweet and making a flour mess.', 'Listening to rain with zero alarms set.'] },
+  { id: 'dq_08', text: 'What weird habit of yours actually makes you feel cozy?', botReplies: ['Making three drinks at once: water, tea, iced coffee.', 'Checking the weather app even when I am staying in.', 'Folding corners of blankets into exact triangles.'] },
+  { id: 'dq_09', text: 'If we owned a tiny cafe, what would our signature drink be?', botReplies: ['Toasted oat matcha with honey foam.', 'Cinnamon cold brew in a chubby glass mug.', 'Iced strawberry milk with whipped cream on top.'] },
+  { id: 'dq_10', text: 'What movie can you rewatch ten times and never skip?', botReplies: ['Any cozy animated film with food scenes.', 'A cheesy comfort rom-com with good sweaters.', 'That adventure movie we quote all the time.'] },
+  { id: 'dq_11', text: 'What compliment always catches you off guard in the best way?', botReplies: ['Being told I have calm energy.', 'When someone notices a small detail I tried hard on.', 'Hearing that I make places feel warm.'] },
+  { id: 'dq_12', text: 'Hot take: pancakes, waffles, or french toast?', botReplies: ['Thick crispy-edge waffles win every time.', 'Fluffy pancakes drowned in warm butter.', 'Cinnamon brioche french toast with berries.'] },
+  { id: 'dq_13', text: 'What smell instantly reminds you of home?', botReplies: ['Fresh toast and morning coffee drifting in.', 'Clean cotton sheets dried in the sun.', 'Garlic hitting a warm pan at dinner time.'] },
+  { id: 'dq_14', text: 'If our pet could send one text right now, what would it say?', botReplies: ['It has been four minutes since my last snack.', 'Move over, that sunbeam belongs to me.', 'Please cancel your plans and scratch my ears.'] },
+  { id: 'dq_15', text: 'What tiny chore do you secretly not mind doing?', botReplies: ['Watering plants with a tiny kettle.', 'Putting on a podcast and wiping the counters.', 'Matching warm socks straight from the dryer.'] },
+  { id: 'dq_16', text: 'Early bird croissant run or midnight ramen walk?', botReplies: ['Midnight ramen walk under streetlamps.', 'Early bird bakery run while the sidewalks are quiet.', 'Can we nap in the middle and do both?'] },
+  { id: 'dq_17', text: 'What is one photo of us you still think about?', botReplies: ['The blurry laughing one we almost deleted.', 'That golden hour shot where the wind ruined my hair.', 'The sleepy coffee table candid.'] },
+  { id: 'dq_18', text: 'What superpower would strictly be used for laziness?', botReplies: ['Summoning a warm blanket from the other room.', 'Teleporting snacks without leaving the couch.', 'Pausing time for one extra hour of sleep.'] },
+  { id: 'dq_19', text: 'Which corner of our Second Home feels most like us?', botReplies: ['The sunlit bay window bench for sure.', 'The tea counter where snacks appear.', 'The attic loft under the skylight stars.'] },
+  { id: 'dq_20', text: 'What is your go-to comfort order when energy is at 5 percent?', botReplies: ['Warm noodle soup and crispy dumplings.', 'Butter toast, soft eggs, and hot tea.', 'Big bowl of fried rice eaten straight on the sofa.'] },
+  { id: 'dq_21', text: 'If we got two days off with zero obligations, what happens first?', botReplies: ['Turning off every alarm in the house.', 'A slow brunch where nobody checks the clock.', 'Packing snacks and wandering a bookshop.'] },
+  { id: 'dq_22', text: 'What little thing does the other person do that is unexpectedly cute?', botReplies: ['Doing the happy wiggle when good food arrives.', 'Squinting thoughtfully at menu photos.', 'Wrapping up in a blanket like a sleepy burrito.'] },
+  { id: 'dq_23', text: 'Ideal dessert to split with two spoons?', botReplies: ['Warm berry crumble with melting vanilla ice cream.', 'Fluffy jiggly cheesecake from a corner shop.', 'Crispy churros dipped in thick chocolate.'] },
+  { id: 'dq_24', text: 'What hobby should we try together just to be bad at it?', botReplies: ['Making lumpy mugs at a pottery class.', 'Painting landscapes with way too much yellow.', 'Baking fancy croissants from scratch once.'] },
+  { id: 'dq_25', text: 'Window seat daydreamer or aisle seat stretch-out?', botReplies: ['Window seat with headphones and cloud watching.', 'Aisle seat so I can grab snacks whenever.', 'Whichever seat puts us right next to each other.'] },
+  { id: 'dq_26', text: 'What season makes you want to stay inside with a warm mug?', botReplies: ['Crisp autumn evenings with orange leaves.', 'Rainy spring days that smell like wet sidewalks.', 'Chilly winter nights with glowing lamps.'] },
+  { id: 'dq_27', text: 'Quick: what color would describe your mood today?', botReplies: ['Soft butter yellow with warm edges.', 'Calm sage green, like tea leaves.', 'Cozy twilight blue with twinkling stars.'] },
+  { id: 'dq_28', text: 'What grocery aisle do we always spend way too long in?', botReplies: ['The snack and biscuit aisle, easily.', 'Fancy sauces and jars we definitely need.', 'Frozen dumplings and ice cream pints.'] },
+  { id: 'dq_29', text: 'What is a tiny win you are proud of from this week?', botReplies: ['Actually getting to bed at a decent hour.', 'Drinking water before opening my phone.', 'Finishing that one task I kept putting off.'] },
+  { id: 'dq_30', text: 'Where should we put a tiny golden star on our calendar next?', botReplies: ['A sunset picnic with takeout boxes.', 'A no-phones bakery crawl this weekend.', 'Movie fort night right in the living room.'] },
+];
+
+export const COUPLE_MOODS = [
+  { id: 'cozy',     label: 'Cozy',     icon: 'matcha',    color: '#A7C496' },
+  { id: 'miss_you', label: 'Miss You', icon: 'heart',     color: '#EC9AA8' },
+  { id: 'hungry',   label: 'Hungry',   icon: 'croissant', color: '#F0B67F' },
+  { id: 'busy',     label: 'Busy',     icon: 'chat',      color: '#9CB8DA' },
+  { id: 'sleepy',   label: 'Sleepy',   icon: 'moon',      color: '#B8AEDD' },
+  { id: 'happy',    label: 'Happy',    icon: 'sparkle',   color: '#F5D46B' },
+];
+
+export const SPINNER_PRESETS = [
+  { id: 'eat',     label: 'What to Eat',   slices: ['Ramen', 'Sushi', 'Korean BBQ', 'Hotpot', 'Cafe Pasta', 'Street Tacos'] },
+  { id: 'date',    label: 'Date Night',    slices: ['Sunset Walk', 'Bakery Crawl', 'Arcade Night', 'Board Games', 'Picnic Blanket', 'Bookshop Trip'] },
+  { id: 'movie',   label: 'Movie Night',   slices: ['Cozy Anime', 'Rom-Com', 'Mystery', 'Sci-Fi Classic', 'Throwback', 'Documentary'] },
+  { id: 'weekend', label: 'Weekend Plan',  slices: ['Sleep In Late', 'Cook Brunch', 'Farmer Market', 'Thrift Hunt', 'Craft Together', 'Park Nap'] },
+];
+
+export const DAILY_QUEST_DEFS = [
+  { id: 'played',       label: 'Play 1 cozy game',         target: 1, rewardCoins: 25 },
+  { id: 'feverOrCombo', label: 'Hit 1 combo or golden streak', target: 1, rewardCoins: 30 },
+  { id: 'coopOrHeart',  label: 'Share 1 heart or co-op move',  target: 1, rewardCoins: 25 },
+];
+
+export const POND_CATCHES = [
+  { id: 'fish_minnow',     name: 'Dewdrop Minnow',    rarity: 'common',   color: '#A8D2EA', coins: 8 },
+  { id: 'fish_goldie',     name: 'Butter Goldfish',   rarity: 'common',   color: '#F7C46C', coins: 10 },
+  { id: 'fish_frog',       name: 'Lilypad Tadpole',   rarity: 'common',   color: '#9DC982', coins: 10 },
+  { id: 'fish_shrimp',     name: 'Peach River Shrimp',rarity: 'common',   color: '#F3A89A', coins: 12 },
+  { id: 'fish_calico',     name: 'Calico Koi',        rarity: 'uncommon', color: '#F5EFE6', coins: 18 },
+  { id: 'fish_matcha',     name: 'Matcha Carp',       rarity: 'uncommon', color: '#83B374', coins: 18 },
+  { id: 'fish_lantern',    name: 'Amber Lanternfish', rarity: 'uncommon', color: '#F6AA5C', coins: 20 },
+  { id: 'fish_boot',       name: 'Tiny Mossy Boot',   rarity: 'uncommon', color: '#A38B72', coins: 15 },
+  { id: 'fish_sakura_koi', name: 'Sakura Blossom Koi',rarity: 'rare',     color: '#F6B4C6', coins: 30 },
+  { id: 'fish_moon_jelly', name: 'Moonbeam Jelly',    rarity: 'rare',     color: '#C7BCEF', coins: 32 },
+  { id: 'fish_star_bottle',name: 'Star Message Jar',  rarity: 'rare',     color: '#F8DF83', coins: 35 },
+  { id: 'fish_golden_koi', name: 'Crown Golden Koi',  rarity: 'legend',   color: '#FFD95E', coins: 50 },
+];
+
+export const LATTE_STAMPS = [
+  { id: 'heart', name: 'Cozy Heart',   accent: '#E891A1' },
+  { id: 'tulip', name: 'Cream Tulip',  accent: '#F1B27A' },
+  { id: 'leaf',  name: 'Matcha Leaf',  accent: '#88BA72' },
+  { id: 'star',  name: 'Honey Star',   accent: '#F2CE5B' },
+  { id: 'cat',   name: 'Sleepy Cat',   accent: '#B79C88' },
 ];
 
 export const COUNTER_TREATS = [

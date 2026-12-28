@@ -26,6 +26,8 @@ const LOWPASS_CUTOFF = 1800;
 const SMOOTH_ATTACK = 0.008; // 8ms gentle attack, zero clicks or buzzers
 const JUKEBOX_CROSSFADE = 0.35; // 350ms gentle ambient crossfade
 const MUTE_STORAGE_KEY = 'honeycrumb_nook_muted';
+const SFX_VOL_STORAGE_KEY = 'honeycrumb_nook_sfx_vol';
+const MUSIC_VOL_STORAGE_KEY = 'honeycrumb_nook_music_vol';
 
 // Cozy ambient track gains strictly within 0.045..0.065
 const JUKEBOX_TRACK_GAINS = {
@@ -43,15 +45,27 @@ let jukeboxMasterGain = null;
 let noiseBuffer = null;
 let loopNoiseBuffer = null;
 let muted = false;
+let sfxVolume = 1;
+let musicVolume = 1;
 let gestureHooked = false;
 
 let activeJukeboxTrack = 'track_none';
 let currentTrackInstance = null;
 let jukeboxGeneration = 0;
 
+function clampVolume(v, fallback = 1) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(1, n));
+}
+
 try {
   if (typeof window !== 'undefined' && window.localStorage) {
     muted = window.localStorage.getItem(MUTE_STORAGE_KEY) === '1';
+    const savedSfx = window.localStorage.getItem(SFX_VOL_STORAGE_KEY);
+    if (savedSfx !== null) sfxVolume = clampVolume(savedSfx, 1);
+    const savedMusic = window.localStorage.getItem(MUSIC_VOL_STORAGE_KEY);
+    if (savedMusic !== null) musicVolume = clampVolume(savedMusic, 1);
   }
 } catch {
   muted = false;
@@ -91,10 +105,10 @@ function ensureContext() {
       masterFilter.Q.setValueAtTime(0.65, ctx.currentTime);
 
       masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(muted ? 0 : MASTER_VOLUME, ctx.currentTime);
+      masterGain.gain.setValueAtTime(muted ? 0 : MASTER_VOLUME * sfxVolume, ctx.currentTime);
 
       jukeboxMasterGain = ctx.createGain();
-      jukeboxMasterGain.gain.setValueAtTime(muted ? 0 : 1, ctx.currentTime);
+      jukeboxMasterGain.gain.setValueAtTime(muted ? 0 : musicVolume, ctx.currentTime);
 
       masterGain.connect(masterFilter);
       jukeboxMasterGain.connect(masterFilter);
@@ -1238,12 +1252,12 @@ function syncMasterMute() {
     if (masterGain && ctx) {
       const now = ctx.currentTime;
       masterGain.gain.cancelScheduledValues(now);
-      masterGain.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, now, 0.015);
+      masterGain.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME * sfxVolume, now, 0.015);
     }
     if (jukeboxMasterGain && ctx) {
       const now = ctx.currentTime;
       jukeboxMasterGain.gain.cancelScheduledValues(now);
-      jukeboxMasterGain.gain.setTargetAtTime(muted ? 0 : 1, now, 0.03);
+      jukeboxMasterGain.gain.setTargetAtTime(muted ? 0 : musicVolume, now, 0.03);
     }
   } catch {
     // Ignore audio errors
@@ -1295,6 +1309,48 @@ export const sound = {
       // Ignore errors
     }
     return muted;
+  },
+
+  setSfxVolume(v) {
+    try {
+      sfxVolume = clampVolume(v, sfxVolume);
+      if (masterGain && ctx) {
+        const now = ctx.currentTime;
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME * sfxVolume, now, 0.02);
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(SFX_VOL_STORAGE_KEY, String(sfxVolume));
+      }
+    } catch {
+      // Safe no-op
+    }
+    return sfxVolume;
+  },
+
+  getSfxVolume() {
+    return sfxVolume;
+  },
+
+  setMusicVolume(v) {
+    try {
+      musicVolume = clampVolume(v, musicVolume);
+      if (jukeboxMasterGain && ctx) {
+        const now = ctx.currentTime;
+        jukeboxMasterGain.gain.cancelScheduledValues(now);
+        jukeboxMasterGain.gain.setTargetAtTime(muted ? 0 : musicVolume, now, 0.03);
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(MUSIC_VOL_STORAGE_KEY, String(musicVolume));
+      }
+    } catch {
+      // Safe no-op
+    }
+    return musicVolume;
+  },
+
+  getMusicVolume() {
+    return musicVolume;
   },
 
   // Procedural Cozy Music-Box Jukebox controls
@@ -1917,6 +1973,195 @@ export const sound = {
         decay: 0.15,
         peakGain: 0.17,
         localCutoff: 1780,
+      });
+    } catch {
+      // Safe no-op
+    }
+  },
+
+  // Playful springy boing for plushie drops, hops & silly pops
+  boing() {
+    try {
+      playArcVoice({
+        startFreq: 210,
+        midFreq: 495,
+        endFreq: 295,
+        riseTime: 0.055,
+        fallTime: 0.16,
+        type: 'sine',
+        harmonicType: 'triangle',
+        harmonicRatio: 2,
+        harmonicGain: 0.12,
+        attack: 0.009,
+        decay: 0.25,
+        peakGain: 0.2,
+        localCutoff: 1480,
+      });
+      playArcVoice({
+        startFreq: 295,
+        midFreq: 420,
+        endFreq: 330,
+        riseTime: 0.05,
+        fallTime: 0.11,
+        type: 'sine',
+        harmonicGain: 0,
+        startDelay: 0.13,
+        attack: 0.01,
+        decay: 0.16,
+        peakGain: 0.09,
+        localCutoff: 1200,
+      });
+    } catch {
+      // Safe no-op
+    }
+  },
+
+  // Soft delighted surprise gasp / inhale shimmer
+  gasp() {
+    try {
+      playFilteredNoise({
+        startDelay: 0,
+        duration: 0.14,
+        attack: 0.03,
+        peakGain: 0.075,
+        bandFreq: 1320,
+        bandQ: 1.8,
+      });
+      playSoftVoice({
+        freq: 523.25,
+        endFreq: 880,
+        glideTime: 0.12,
+        type: 'sine',
+        harmonicGain: 0.06,
+        startDelay: 0.02,
+        attack: 0.022,
+        decay: 0.16,
+        peakGain: 0.11,
+        localCutoff: 1700,
+      });
+    } catch {
+      // Safe no-op
+    }
+  },
+
+  // Crisp wooden peg tick for the Date & Food Spinner Wheel
+  wheelTick() {
+    try {
+      const jitter = 0.96 + Math.random() * 0.08;
+      playSoftVoice({
+        freq: 620 * jitter,
+        endFreq: 310 * jitter,
+        glideTime: 0.02,
+        type: 'triangle',
+        harmonicGain: 0.1,
+        attack: SMOOTH_ATTACK,
+        decay: 0.035,
+        peakGain: 0.14,
+        localCutoff: 1550,
+      });
+      playFilteredNoise({
+        duration: 0.018,
+        attack: SMOOTH_ATTACK,
+        peakGain: 0.035,
+        bandFreq: 1250,
+        bandQ: 2.0,
+      });
+    } catch {
+      // Safe no-op
+    }
+  },
+
+  // Gentle lantern-pond water splash
+  splash() {
+    try {
+      playFilteredNoise({
+        startDelay: 0,
+        duration: 0.19,
+        attack: 0.014,
+        peakGain: 0.11,
+        bandFreq: 780,
+        bandQ: 1.0,
+      });
+      playArcVoice({
+        startFreq: 260,
+        midFreq: 560,
+        endFreq: 340,
+        riseTime: 0.035,
+        fallTime: 0.09,
+        type: 'sine',
+        harmonicGain: 0.05,
+        startDelay: 0.03,
+        attack: SMOOTH_ATTACK,
+        decay: 0.14,
+        peakGain: 0.12,
+        localCutoff: 1400,
+      });
+    } catch {
+      // Safe no-op
+    }
+  },
+
+  // Warm skillet sizzle for kaya toast / pancake cooking
+  sizzle() {
+    try {
+      playFilteredNoise({
+        startDelay: 0,
+        duration: 0.24,
+        attack: 0.022,
+        peakGain: 0.085,
+        bandFreq: 1580,
+        bandQ: 0.9,
+      });
+      playFilteredNoise({
+        startDelay: 0.09,
+        duration: 0.2,
+        attack: 0.02,
+        peakGain: 0.06,
+        bandFreq: 1720,
+        bandQ: 1.1,
+      });
+    } catch {
+      // Safe no-op
+    }
+  },
+
+  // Soft liquid blip tick while pouring matcha or boba
+  pourTick() {
+    try {
+      const jitter = 0.92 + Math.random() * 0.18;
+      playSoftVoice({
+        freq: 380 * jitter,
+        endFreq: 560 * jitter,
+        glideTime: 0.045,
+        type: 'sine',
+        harmonicGain: 0.06,
+        attack: SMOOTH_ATTACK,
+        decay: 0.06,
+        peakGain: 0.11,
+        localCutoff: 1500,
+      });
+    } catch {
+      // Safe no-op
+    }
+  },
+
+  // Warm glowing three-note Thinking of You nudge chime
+  nudgeChime() {
+    try {
+      const notes = [659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        playSoftVoice({
+          freq,
+          type: 'sine',
+          harmonicType: 'triangle',
+          harmonicRatio: 2,
+          harmonicGain: 0.13,
+          startDelay: i * 0.09,
+          attack: SMOOTH_ATTACK,
+          decay: 0.62,
+          peakGain: 0.17,
+          localCutoff: 1800,
+        });
       });
     } catch {
       // Safe no-op

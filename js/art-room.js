@@ -5,16 +5,22 @@
 import { ROOM_SPOTS, WALLPAPERS, FLOORINGS, SKY_VIEWS } from './catalog.js';
 import { renderCounterGiftParcelSVG } from './rewards.js';
 import {
+  WORLD_BLEED,
   renderSkyViewScene,
   renderWallSurface,
   renderFloorSurface,
+  renderOverscanFloorSurface,
   renderBackgroundSwatchSVG,
   renderGardenDioramaBody,
   renderLoftDioramaBody,
   renderExtraSpotThumbnail,
+  renderQuestionJarProp,
+  renderWallCalendarProp,
   buildSortedDepthStage,
   extractDepthActors,
 } from './art-room-scenes.js';
+
+const BLEED_H = WORLD_BLEED.botY - WORLD_BLEED.topY;
 
 export { renderBackgroundSwatchSVG };
 
@@ -1239,44 +1245,61 @@ function renderRoomShell(uid, roomStyle) {
     base: wallCfg?.trim || '#CE9764',
   };
 
+  const beadLines = [];
+  for (let gx = WORLD_BLEED.x; gx <= WORLD_BLEED.x + WORLD_BLEED.w; gx += 22) {
+    if (gx >= 158 && gx <= 276) continue;
+    beadLines.push(`<line x1="${gx}" y1="176" x2="${gx}" y2="234"/>`);
+  }
+
   return `
-    <!-- Dynamic upper wall surface -->
-    <rect x="0" y="18" width="400" height="158" fill="url(#${uid}-wall)"/>
-    ${renderWallSurface(wallId, { x: 0, y: 18, w: 400, h: 158 })}
-    <!-- Cozy timber ceiling eave beam -->
-    <rect x="0" y="0" width="400" height="18" fill="${pal.beam}"/>
-    <line x1="0" y1="18" x2="400" y2="18" stroke="${INK}" stroke-width="2.5"/>
-    <path d="M24 9 L96 9 M174 11 L248 11 M316 8 L378 8" stroke="${GRAIN}" stroke-width="1.4" stroke-linecap="round" opacity="0.58"/>
-    <!-- Tongue-and-groove wood wainscoting -->
-    <rect x="0" y="176" width="400" height="58" fill="${pal.fill}"/>
-    <g stroke="${pal.groove}" stroke-width="1.6">
-      <line x1="22" y1="176" x2="22" y2="234"/>
-      <line x1="44" y1="176" x2="44" y2="234"/>
-      <line x1="66" y1="176" x2="66" y2="234"/>
-      <line x1="88" y1="176" x2="88" y2="234"/>
-      <line x1="110" y1="176" x2="110" y2="234"/>
-      <line x1="132" y1="176" x2="132" y2="234"/>
-      <line x1="154" y1="176" x2="154" y2="234"/>
-      <line x1="280" y1="176" x2="280" y2="234"/>
-      <line x1="302" y1="176" x2="302" y2="234"/>
-      <line x1="324" y1="176" x2="324" y2="234"/>
-      <line x1="346" y1="176" x2="346" y2="234"/>
-      <line x1="368" y1="176" x2="368" y2="234"/>
-      <line x1="390" y1="176" x2="390" y2="234"/>
+    <!-- Full-bleed upper wall surface -->
+    <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="476" fill="url(#${uid}-wall)"/>
+    ${renderWallSurface(wallId, { x: WORLD_BLEED.x, y: WORLD_BLEED.topY, w: WORLD_BLEED.w, h: 476 })}
+    <!-- Upper overscan cozy ceiling pendants, fairy-string arcs & eucalyptus for tall viewports -->
+    <g class="bakery-upper-overscan" pointer-events="none" opacity="0.92">
+      <!-- Draped warm fairy-light arcs above eave beam -->
+      <path d="M-240 -52 Q-20 -18 200 -56 Q420 -18 640 -52" fill="none" stroke="${INK}" stroke-width="1.35" opacity="0.5"/>
+      <circle cx="-120" cy="-35" r="3" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="0" cy="-37" r="3" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="104" cy="-42" r="3.2" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="296" cy="-42" r="3.2" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="400" cy="-37" r="3" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="520" cy="-35" r="3" fill="#FFF3B2" stroke="${INK}" stroke-width="1.1"/>
+      <!-- Soft linen pendant lamp cords descending lightly in upper overscan -->
+      <line x1="78" y1="-220" x2="78" y2="-48" stroke="${INK}" stroke-width="1.6" opacity="0.65"/>
+      <path d="M62 -36 C62 -49 94 -49 94 -36 Z" fill="#FFF6E6" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <circle cx="78" cy="-34" r="4.5" fill="#FFE79A"/>
+      <line x1="330" y1="-220" x2="330" y2="-56" stroke="${INK}" stroke-width="1.6" opacity="0.65"/>
+      <path d="M316 -44 C316 -57 344 -57 344 -44 Z" fill="#E8B98D" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <circle cx="330" cy="-42" r="4.2" fill="#FFE79A"/>
+      <!-- Hanging eucalyptus sprigs softly framing top edges -->
+      <path d="M214 -140 Q208 -90 216 -44" fill="none" stroke="#6D9464" stroke-width="1.8" opacity="0.72"/>
+      <ellipse cx="206" cy="-102" rx="7" ry="4" transform="rotate(-24 206 -102)" fill="#9EC194" stroke="#5A7D52" stroke-width="1.1"/>
+      <ellipse cx="221" cy="-84" rx="7" ry="4" transform="rotate(24 221 -84)" fill="#8CB282" stroke="#5A7D52" stroke-width="1.1"/>
+      <ellipse cx="209" cy="-64" rx="6.5" ry="3.8" transform="rotate(-20 209 -64)" fill="#A8CBA0" stroke="#5A7D52" stroke-width="1.1"/>
     </g>
-    <!-- Cream-oak chair rail molding -->
-    <rect x="0" y="171" width="400" height="8" fill="${pal.rail}"/>
-    <line x1="0" y1="171" x2="400" y2="171" stroke="${INK}" stroke-width="2.2"/>
-    <line x1="0" y1="179" x2="400" y2="179" stroke="${INK}" stroke-width="2"/>
-    <!-- Baseboard trim -->
-    <rect x="0" y="227" width="400" height="11" fill="${pal.base}"/>
-    <line x1="0" y1="227" x2="400" y2="227" stroke="${INK}" stroke-width="2.2"/>
-    <line x1="0" y1="238" x2="400" y2="238" stroke="${INK}" stroke-width="2.5"/>
-    <!-- Dynamic floor surface -->
-    <rect x="0" y="238" width="400" height="202" fill="url(#${uid}-floor)"/>
-    ${renderFloorSurface(floorId, { x: 0, y: 238, w: 400, h: 202 })}
-    <!-- Soft baseboard contact shadow -->
-    <rect x="0" y="238" width="400" height="10" fill="${INK}" fill-opacity="0.08"/>
+    <!-- Full-bleed cozy timber ceiling collar beam / picture rail -->
+    <rect x="${WORLD_BLEED.x}" y="-6" width="${WORLD_BLEED.w}" height="16" fill="${pal.beam}"/>
+    <line x1="${WORLD_BLEED.x}" y1="-6" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="-6" stroke="${INK}" stroke-width="2" opacity="0.65"/>
+    <line x1="${WORLD_BLEED.x}" y1="10" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="10" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M-260 2 L-160 2 M24 2 L96 2 M174 3 L248 3 M316 1 L378 1 M520 3 L620 3" stroke="${GRAIN}" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/>
+    <!-- Full-bleed tongue-and-groove wood wainscoting -->
+    <rect x="${WORLD_BLEED.x}" y="176" width="${WORLD_BLEED.w}" height="58" fill="${pal.fill}"/>
+    <g stroke="${pal.groove}" stroke-width="1.6">
+      ${beadLines.join('')}
+    </g>
+    <!-- Full-bleed cream-oak chair rail molding -->
+    <rect x="${WORLD_BLEED.x}" y="171" width="${WORLD_BLEED.w}" height="8" fill="${pal.rail}"/>
+    <line x1="${WORLD_BLEED.x}" y1="171" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="171" stroke="${INK}" stroke-width="2.2"/>
+    <line x1="${WORLD_BLEED.x}" y1="179" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="179" stroke="${INK}" stroke-width="2"/>
+    <!-- Full-bleed baseboard trim -->
+    <rect x="${WORLD_BLEED.x}" y="227" width="${WORLD_BLEED.w}" height="11" fill="${pal.base}"/>
+    <line x1="${WORLD_BLEED.x}" y1="227" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="227" stroke="${INK}" stroke-width="2.2"/>
+    <line x1="${WORLD_BLEED.x}" y1="238" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="238" stroke="${INK}" stroke-width="2.5"/>
+    <!-- Full-bleed floor surface (1:1 tile density) -->
+    ${renderOverscanFloorSurface(floorId)}
+    <!-- Subtle painterly paper grain ambient texture -->
+    <image href="./assets/rooms/bakery-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.22" style="mix-blend-mode:multiply;pointer-events:none"/>
   `;
 }
 
@@ -1342,8 +1365,8 @@ function renderLightingAtmosphere(lighting, tiers, uid) {
 
     return `
       <g class="room-lighting-overlay" pointer-events="none">
-        <!-- Cozy twilight indigo wash -->
-        <rect x="0" y="0" width="400" height="440" fill="#2A2146" fill-opacity="0.22"/>
+        <!-- Cozy twilight indigo wash (full-bleed overscan) -->
+        <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#2A2146" fill-opacity="0.22"/>
         <!-- Warm radial #FFE494 lamp halos -->
         <circle cx="338" cy="212" r="76" fill="url(#${uid}-lamp-halo)" opacity="0.88"/>
         <circle cx="96" cy="236" r="64" fill="url(#${uid}-lamp-halo)" opacity="0.65"/>
@@ -1376,7 +1399,7 @@ function renderLightingAtmosphere(lighting, tiers, uid) {
 
   return `
     <g class="room-lighting-overlay" pointer-events="none">
-      ${isGolden ? '<rect x="0" y="0" width="400" height="440" fill="#F29B56" fill-opacity="0.11"/>' : ''}
+      ${isGolden ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#F29B56" fill-opacity="0.11"/>` : ''}
       <!-- Diagonal window sunbeams -->
       <polygon points="164,58 268,58 192,436 42,436" fill="url(#${beamId})"/>
       <polygon points="198,64 264,64 282,420 176,420" fill="url(#${beamId})" opacity="0.58"/>
@@ -1422,7 +1445,7 @@ function renderExtraRoomLighting(lighting, roomId, uid) {
 
     return `
       <g class="room-lighting-overlay" pointer-events="none">
-        <rect x="0" y="0" width="400" height="440" fill="#2A2146" fill-opacity="0.22"/>
+        <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#2A2146" fill-opacity="0.22"/>
         ${halos}
       </g>
     `;
@@ -1434,7 +1457,7 @@ function renderExtraRoomLighting(lighting, roomId, uid) {
 
   return `
     <g class="room-lighting-overlay" pointer-events="none">
-      ${isGolden ? '<rect x="0" y="0" width="400" height="440" fill="#F29B56" fill-opacity="0.12"/>' : ''}
+      ${isGolden ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#F29B56" fill-opacity="0.12"/>` : ''}
       <polygon points="144,44 268,44 214,436 52,436" fill="url(#${beamId})" opacity="0.72"/>
       <circle cx="176" cy="138" r="2" fill="${moteFill}" opacity="0.74" class="hcr-mote-a"/>
       <circle cx="232" cy="184" r="1.7" fill="${moteFill}" opacity="0.62" class="hcr-mote-b"/>
@@ -1657,7 +1680,7 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
 
   if (activeRoomId === 'garden') {
     const gardenChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'garden') : '';
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" data-lighting="${lighting}" data-room="garden">
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="garden">
       ${DIORAMA_STYLE}
       <defs>${sharedDefs}</defs>
       ${renderGardenDioramaBody({
@@ -1677,7 +1700,7 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
 
   if (activeRoomId === 'loft') {
     const loftChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'loft') : '';
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" data-lighting="${lighting}" data-room="loft">
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="loft">
       ${DIORAMA_STYLE}
       <defs>${sharedDefs}</defs>
       ${renderLoftDioramaBody({
@@ -1735,7 +1758,7 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     });
   }
 
-  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" data-lighting="${lighting}" data-room="bakery">
+  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="bakery">
     ${DIORAMA_STYLE}
     <defs>
       ${sharedDefs}
@@ -1751,6 +1774,8 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     ${spotGroup('spot_wall', renderSpotWallArt(tiers.spot_wall, lighting))}
     ${spotGroup('spot_window', renderSpotWindowArt(tiers.spot_window, lighting, uid, roomStyle.skyId))}
     ${spotGroup('spot_hearth', renderSpotHearthArt(tiers.spot_hearth, lighting))}
+    ${renderWallCalendarProp(state, 318, 52, { scale: 0.96 })}
+    ${renderQuestionJarProp(state, 366, 56, { shelf: true, scale: 0.94 })}
     ${renderBakeryJukeboxProp(activeTrackId)}
     ${tiers.spot_lounge === 0 ? spotGroup('spot_lounge', renderSpotLoungeArt(0, lighting)) : ''}
 

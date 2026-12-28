@@ -2,6 +2,8 @@ worker.js
 wrangler.jsonc
 package.json
 README.md
+standalone.html
+assets/raw
 .github
 .git
 .wrangler

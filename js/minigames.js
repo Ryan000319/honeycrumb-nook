@@ -2,6 +2,21 @@
 // Strict Rule: ZERO raw system Unicode emojis anywhere in labels, canvas text, or sprites.
 // All visuals use hand-inked 2px-2.5px #4A352A espresso SVG sprites & crisp vector shapes.
 
+import {
+  createJuiceState,
+  triggerHitstop,
+  consumeHitstop,
+  playCozyHaptic,
+  createFeverState,
+  addFeverCharge,
+  updateFeverState,
+  getFeverMultiplier,
+  drawFeverRim,
+  createParticlePool,
+  spawnPopup,
+  drawFloatingPopups,
+} from './minigames-juice.js';
+
 const LOGICAL_W = 340;
 const LOGICAL_H = 400;
 const INK = '#4A352A';
@@ -1983,6 +1998,12 @@ export function startDurianGame(canvas, options = {}) {
       };
 
   const HARMONY_RECT = { x: 196, y: 39, w: 136, h: 19 };
+  const NEXT_BUBBLE_RECT = { x: 259, y: 4, w: 73, h: 32 };
+
+  const durianJuice = createJuiceState();
+  const durianFever = createFeverState();
+  const durianParticles = createParticlePool();
+  const durianPopups = [];
 
   let destroyed = false;
   let completed = false;
@@ -2063,6 +2084,7 @@ export function startDurianGame(canvas, options = {}) {
       nextTier: pickSpawnTier(1),
       holdingRainbow: false,
       savedTierBeforeRainbow: 1,
+      swapUsed: false,
       cooldown: 0,
       popAnim: 1,
     };
@@ -2596,6 +2618,8 @@ export function startDurianGame(canvas, options = {}) {
         tryScoopAuthoritative(pkt.bodyId, pkt.x, pkt.y, 'guest');
       } else if (pkt.booster === 'rainbow') {
         activateRainbowForSlot(guestSlot, 'guest');
+      } else if (pkt.booster === 'swap') {
+        swapHeldAndNext(guestSlot);
       }
       return;
     }
@@ -2653,6 +2677,7 @@ export function startDurianGame(canvas, options = {}) {
         highestTier,
         highestFruit: bestName,
         unlockedDurianCrown: highestTier >= 10,
+        hadFever: durianFever.triggeredCount > 0,
         summary: harmony && harmony.active
           ? `Biggest Fruit: ${bestName}, Score ${score}, ${harmony.label}`
           : `Biggest Fruit: ${bestName}, Score ${score}`,
@@ -2890,6 +2915,23 @@ export function startDurianGame(canvas, options = {}) {
     activateRainbowForSlot(hostSlot, 'host');
   }
 
+  function swapHeldAndNext(slot) {
+    if (!slot || phase !== 'play' || slot.holdingRainbow || slot.swapUsed || slot.cooldown > 0.14) return false;
+    const prevHeld = slot.heldTier;
+    slot.heldTier = slot.nextTier;
+    slot.nextTier = prevHeld;
+    slot.swapUsed = true;
+    slot.popAnim = 0;
+    slot.aimX = clampAimXForSlot(slot, slot.aimX);
+    sound?.woodClick?.();
+    playCozyHaptic('soft');
+    spawnPopup(durianPopups, 294, 48, 'Swapped!', '#7D5C48', { bg: '#FFF7E0', fontSize: 10.5, life: 0.72 });
+    if (coopEnabled && !coopIsGuest) {
+      broadcastDurianSnap();
+    }
+    return true;
+  }
+
   function dropFruitForSlot(slot, actorRole = 'host') {
     if (destroyed || phase !== 'play' || slot.cooldown > 0) return;
 
@@ -2962,6 +3004,7 @@ export function startDurianGame(canvas, options = {}) {
       else hostDrops += 1;
     }
     slot.cooldown = PERSONAL_COOLDOWN;
+    slot.swapUsed = false;
     if (chainTimer <= 0) chainCombo = 0;
     sound?.woodClick?.();
 
@@ -3329,8 +3372,18 @@ export function startDurianGame(canvas, options = {}) {
             const isNewBest = newTier > highestTier;
             recordTier(newTier);
             const comboBonus = chainCombo > 1 ? (chainCombo - 1) * 10 : 0;
-            const pts = newDef.score + comboBonus;
+            const rawPts = newDef.score + comboBonus;
+            const pts = Math.round(rawPts * getFeverMultiplier(durianFever));
             score += pts;
+            const triggeredFever = addFeverCharge(durianFever, newTier >= 6 ? 28 : 15);
+            if (newTier >= 6) {
+              triggerHitstop(durianJuice, 40);
+            }
+            playCozyHaptic(triggeredFever ? 'fever' : 'merge');
+            durianParticles.spawnBurst(mx, my, newTier >= 6 ? 16 : 10, ['#FFE37A', newDef.fill, '#FFF6DC', '#F7A8B2']);
+            if (triggeredFever) {
+              spawnPopup(durianPopups, LOGICAL_W / 2, 118, 'OVEN GLOW x1.5!', '#8C4D10', { bg: '#FFE58A', fontSize: 12.5, life: 1.3 });
+            }
 
             const merged = {
               id: nextBodyId++,
@@ -3398,26 +3451,44 @@ export function startDurianGame(canvas, options = {}) {
               label,
             });
           } else {
-            // Twin King Durian Jackpot! +800 score / clears space cleanly!
+            // Twin King Durian Golden Jackpot Burst! +350 bonus + clears nearby tiny fruits for endless fun!
             jackpotCount += 1;
-            score += 800;
+            const jackpotBonus = Math.round(350 * getFeverMultiplier(durianFever));
+            const clearedIds = new Set();
+            let clearedTiny = 0;
+            for (const other of bodies) {
+              if (!other.isRainbow && other.tier <= 3 && Math.hypot(other.x - mx, other.y - my) < 135) {
+                clearedIds.add(other.id);
+                clearedTiny += 1;
+                durianParticles.spawnBurst(other.x, other.y, 6, ['#FFE37A', '#FFF6C8', '#A6CA56']);
+              }
+            }
+            if (clearedIds.size > 0) {
+              bodies = bodies.filter((b) => !clearedIds.has(b.id));
+            }
+            const totalJackpotPts = 800 + jackpotBonus + clearedTiny * 15;
+            score += totalJackpotPts;
+            triggerHitstop(durianJuice, 45);
+            addFeverCharge(durianFever, 100);
+            playCozyHaptic('win');
             sound?.celebrate?.();
-            spawnCloudBurst(mx, my, 64, '#FFF8D4');
-            spawnSparkles(mx, my, 18, ['#FFD854', '#FFF6C8', '#A6CA56']);
-            spawnGoldConfetti(mx, my, 42);
-            applyRadialMergeImpulse(mx, my, 76, 10, -1);
+            spawnCloudBurst(mx, my, 68, '#FFF8D4');
+            spawnSparkles(mx, my, 20, ['#FFD854', '#FFF6C8', '#A6CA56']);
+            spawnGoldConfetti(mx, my, 44);
+            durianParticles.spawnBurst(mx, my, 24, ['#FFD854', '#FFF4A8', '#F7A8B2', '#A6CA56'], { speed: 110 });
+            applyRadialMergeImpulse(mx, my, 82, 10, -1);
             badges.push({
-              text: 'TWIN DURIAN JACKPOT! +800',
+              text: clearedTiny > 0 ? `GOLDEN JACKPOT! +350 (+${clearedTiny} cleared)` : 'GOLDEN JACKPOT! +350 Bonus!',
               x: LOGICAL_W / 2,
               y: clamp(my - 20, 120, 260),
               bg: '#FFF1B8',
               color: '#854508',
               age: 0,
-              life: 1.8,
-              fontSize: 13,
+              life: 1.9,
+              fontSize: 12.2,
             });
             partnerBanner = {
-              text: `${partnerName}: Twin Durian Jackpot!`,
+              text: `${partnerName}: Golden Durian Jackpot!`,
               age: 0,
               life: 2.8,
               bg: '#FFF4C4',
@@ -3429,7 +3500,7 @@ export function startDurianGame(canvas, options = {}) {
               y: Math.round(my),
               r: 71,
               tier: 10,
-              pts: 800,
+              pts: totalJackpotPts,
               chainCombo,
               isJackpot: true,
             });
@@ -3445,6 +3516,11 @@ export function startDurianGame(canvas, options = {}) {
 
   function update(dt) {
     elapsed += dt;
+    updateFeverState(durianFever, dt);
+    durianParticles.update(dt);
+    if (consumeHitstop(durianJuice, dt)) {
+      return;
+    }
 
     if (hostSlot.cooldown > 0) hostSlot.cooldown = Math.max(0, hostSlot.cooldown - dt);
     if (guestSlot.cooldown > 0) guestSlot.cooldown = Math.max(0, guestSlot.cooldown - dt);
@@ -3640,6 +3716,20 @@ export function startDurianGame(canvas, options = {}) {
     }
     if (phase !== 'play') return;
 
+    // Next fruit bubble tap swaps held <-> next (1 swap per drop)
+    if (pointInRect(pt.x, pt.y, NEXT_BUBBLE_RECT)) {
+      isAiming = false;
+      if (coopEnabled && coopIsGuest) {
+        if (!mySlot.swapUsed && !mySlot.holdingRainbow) {
+          coop.send({ type: 'durian_booster', booster: 'swap' });
+          mySlot.swapUsed = true;
+        }
+      } else {
+        swapHeldAndNext(mySlot);
+      }
+      return;
+    }
+
     // Booster pills take priority and NEVER drop a fruit
     const bHit = hitBooster(pt);
     if (bHit) {
@@ -3705,8 +3795,6 @@ export function startDurianGame(canvas, options = {}) {
       return;
     }
     if (!isAiming) return;
-    mySlot.aimX = clampAimXForSlot(mySlot, pt.x);
-    sendLocalAim(true);
     isAiming = false;
     try {
       if (typeof canvas.hasPointerCapture === 'function' && canvas.hasPointerCapture(e.pointerId)) {
@@ -3715,6 +3803,15 @@ export function startDurianGame(canvas, options = {}) {
     } catch {
       // Ignore
     }
+    // Drag-up cancel zone: releasing above rim cancels without wasting a fruit
+    if (pt.y < BASKET_RIM_Y - 18) {
+      sound?.woodClick?.();
+      playCozyHaptic('soft');
+      spawnPopup(durianPopups, clamp(pt.x, 76, LOGICAL_W - 76), BASKET_RIM_Y + 14, 'Drop cancelled', '#7D5C48', { bg: '#FFF7E4', fontSize: 10.5, life: 0.72 });
+      return;
+    }
+    mySlot.aimX = clampAimXForSlot(mySlot, pt.x);
+    sendLocalAim(true);
     dropHeldFruit();
   }
 
@@ -3994,8 +4091,9 @@ export function startDurianGame(canvas, options = {}) {
     const slotColor = coop && coop.enabled ? (isLocal ? coop.myColor : coop.partnerColor) : null;
     const slotInitial = coop && coop.enabled ? (isLocal ? coop.myInitial : coop.partnerInitial) : null;
 
-    // Predict vertical contact point for soft aim line
+    // Predict vertical contact point & matching fruit merge preview
     let targetY = BASKET_BOTTOM - hr;
+    let landingFruit = null;
     for (const b of bodies) {
       const dx = Math.abs(b.x - hx);
       const sumR = b.r + hr;
@@ -4003,18 +4101,24 @@ export function startDurianGame(canvas, options = {}) {
         const contactY = b.y - Math.sqrt(sumR * sumR - dx * dx);
         if (contactY < targetY && contactY > hy + hr * 0.5) {
           targetY = contactY;
+          landingFruit = b;
         }
       }
     }
+    const willMergeOnDrop = Boolean(
+      landingFruit && (slot.holdingRainbow || (!landingFruit.isRainbow && landingFruit.tier === slot.heldTier))
+    );
 
     ctx.save();
     ctx.setLineDash([4, 6]);
     ctx.beginPath();
     ctx.moveTo(hx, hy + hr + 3);
-    ctx.lineTo(hx, targetY);
+    ctx.lineTo(hx, Math.max(hy + hr + 3, targetY - hr));
     ctx.lineWidth = isLocal ? 2 : 1.7;
     if (slot.holdingRainbow) {
       ctx.strokeStyle = 'rgba(218, 118, 178, 0.58)';
+    } else if (willMergeOnDrop) {
+      ctx.strokeStyle = 'rgba(236, 168, 38, 0.78)';
     } else if (coopEnabled && slotColor) {
       ctx.globalAlpha = isLocal ? 0.52 : 0.36;
       ctx.strokeStyle = slotColor;
@@ -4024,14 +4128,40 @@ export function startDurianGame(canvas, options = {}) {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.beginPath();
-    ctx.arc(hx, targetY, isLocal ? 4 : 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = slot.holdingRainbow
-      ? 'rgba(244, 152, 200, 0.72)'
-      : coopEnabled && slotColor
-        ? slotColor
-        : 'rgba(232, 148, 146, 0.55)';
-    ctx.fill();
+    if (isLocal) {
+      ctx.beginPath();
+      ctx.arc(hx, targetY, hr, 0, Math.PI * 2);
+      ctx.fillStyle = willMergeOnDrop
+        ? 'rgba(255, 224, 104, 0.28)'
+        : slot.holdingRainbow
+          ? 'rgba(244, 168, 212, 0.22)'
+          : 'rgba(255, 246, 220, 0.26)';
+      ctx.fill();
+      ctx.lineWidth = willMergeOnDrop ? 2.2 : 1.7;
+      ctx.setLineDash(willMergeOnDrop ? [] : [5, 4]);
+      ctx.strokeStyle = willMergeOnDrop
+        ? 'rgba(228, 152, 24, 0.88)'
+        : 'rgba(138, 102, 74, 0.48)';
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const matchPulse = 0.5 + 0.5 * Math.sin(elapsed * 7.5);
+      for (const b of bodies) {
+        if (slot.holdingRainbow ? !b.isRainbow : (!b.isRainbow && b.tier === slot.heldTier)) {
+          const isDirect = landingFruit && landingFruit.id === b.id;
+          ctx.beginPath();
+          ctx.arc(b.x + shakeOffsetX, b.y, b.r + 3.5 + matchPulse * (isDirect ? 3.5 : 2), 0, Math.PI * 2);
+          ctx.lineWidth = isDirect ? 2.8 : 1.9;
+          ctx.strokeStyle = `rgba(246, 184, 48, ${isDirect ? 0.72 + matchPulse * 0.26 : 0.34 + matchPulse * 0.26})`;
+          ctx.stroke();
+        }
+      }
+    } else {
+      ctx.beginPath();
+      ctx.arc(hx, targetY, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = slotColor || 'rgba(232, 148, 146, 0.55)';
+      ctx.fill();
+    }
     ctx.restore();
 
     const showFruit = coopEnabled ? true : slot.cooldown <= 0.14;
@@ -4169,19 +4299,19 @@ export function startDurianGame(canvas, options = {}) {
       }
     }
 
-    // 2. Top-Right "Next" Bubble (x: 259..332, y: 4..36)
+    // 2. Top-Right "Next" Bubble (tap to swap held <-> next once per drop!)
     traceRoundedRect(ctx, 259, 4, 73, 32, 16);
-    ctx.fillStyle = 'rgba(255, 252, 244, 0.95)';
+    ctx.fillStyle = mySlot.swapUsed ? 'rgba(244, 236, 222, 0.92)' : 'rgba(255, 252, 244, 0.96)';
     ctx.fill();
-    ctx.lineWidth = 2.1;
-    ctx.strokeStyle = INK;
+    ctx.lineWidth = mySlot.swapUsed ? 1.8 : 2.2;
+    ctx.strokeStyle = mySlot.swapUsed ? '#9E826E' : INK;
     ctx.stroke();
 
-    ctx.font = `700 10.5px ${FONT_STACK}`;
+    ctx.font = `700 9.5px ${FONT_STACK}`;
     ctx.fillStyle = '#7D5C48';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Next', 268, 20.5);
+    ctx.fillText(mySlot.swapUsed ? 'Next' : 'Swap', 267, 20.5);
 
     const nextDef = getTierDef(mySlot.nextTier);
     const nextSp = getSprite(nextDef.id);
@@ -4222,12 +4352,22 @@ export function startDurianGame(canvas, options = {}) {
   }
 
   function drawBoosterBar() {
-    // 1. Shake Booster
+    // 1. Shake Booster (gently pulses when overflow threatens!)
+    const shakeThreat = overflowTimer > 0.05 && shakeCharges > 0;
+    if (shakeThreat) {
+      const p = 0.5 + 0.5 * Math.sin(elapsed * 10);
+      ctx.save();
+      traceRoundedRect(ctx, BOOSTER_RECTS.shake.x - 2, BOOSTER_RECTS.shake.y - 2, BOOSTER_RECTS.shake.w + 4, BOOSTER_RECTS.shake.h + 4, 15);
+      ctx.strokeStyle = `rgba(232, 92, 74, ${0.45 + p * 0.45})`;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+      ctx.restore();
+    }
     drawVectorButton(ctx, BOOSTER_RECTS.shake, {
       label: 'Shake',
       countText: shakeCharges,
-      bg: '#FFF8E6',
-      active: shakeTimer > 0,
+      bg: shakeThreat ? '#FFEAD8' : '#FFF8E6',
+      active: shakeTimer > 0 || shakeThreat,
       disabled: shakeCharges <= 0,
       iconDrawer(c, ix, iy) {
         c.save();
@@ -4366,10 +4506,25 @@ export function startDurianGame(canvas, options = {}) {
     drawBasketBack();
     drawAimGuideAndHeld();
 
-    // Fruits inside basket
+    // Fruits inside basket (vertical fall stretch + radial overflow countdown arc)
+    const overflowRatio = clamp(overflowTimer / OVERFLOW_LIMIT, 0, 1);
     for (const b of bodies) {
-      const s = getMergePopScale(b);
-      drawFruitBody(b.x + shakeOffsetX, b.y, b.tier, b.angle, s, s, b.isRainbow);
+      const popS = getMergePopScale(b);
+      const isFallingFast = b.age < 0.72 && (b.vy || 0) > 130 && !b.popDuration;
+      const sx = popS * (isFallingFast ? 0.92 : 1);
+      const sy = popS * (isFallingFast ? 1.08 : 1);
+      drawFruitBody(b.x + shakeOffsetX, b.y, b.tier, b.angle, sx, sy, b.isRainbow);
+
+      if (phase === 'play' && overflowRatio > 0.04 && b.age >= DROP_IMMUNITY && b.y - b.r < DANGER_Y) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(b.x + shakeOffsetX, b.y, b.r + 4.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * overflowRatio);
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = overflowRatio > 0.65 ? '#DF4B4B' : '#EB9A3B';
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Soft merge cloud puffs
@@ -4426,12 +4581,15 @@ export function startDurianGame(canvas, options = {}) {
       ctx.restore();
     }
 
+    durianParticles.draw(ctx);
     for (const b of badges) {
       drawFloatingBadge(ctx, b);
     }
+    drawFloatingPopups(ctx, durianPopups, 1 / 60);
 
     drawTopEvolutionHud();
     drawBoosterBar();
+    drawFeverRim(ctx, durianFever, LOGICAL_W, LOGICAL_H);
     if (coop && coop.enabled) {
       coop.renderOverlay(ctx);
     }
@@ -4530,10 +4688,16 @@ export function startTileMatchGame(canvas, options = {}) {
   const NAPKIN_SLOTS_X = [126, 170, 214];
 
   const HELPER_RECTS = {
-    napkin:  { x: 14,  y: 278, w: 184, h: 30 },
-    shuffle: { x: 206, y: 278, w: 120, h: 30 },
+    napkin:  { x: 10,  y: 278, w: 128, h: 30 },
+    undo:    { x: 143, y: 278, w: 94,  h: 30 },
+    shuffle: { x: 242, y: 278, w: 88,  h: 30 },
   };
   const HARMONY_RECT = { x: 20, y: 39, w: 300, h: 16 };
+
+  const tileJuice = createJuiceState();
+  const tileFever = createFeverState();
+  const tileParticles = createParticlePool();
+  const tilePopups = [];
 
   let destroyed = false;
   let completed = false;
@@ -4546,6 +4710,11 @@ export function startTileMatchGame(canvas, options = {}) {
 
   let triosCleared = 0;
   let comboStreak = 0;
+  let warmStreak = 0;
+  let lastTrioClearTime = -99;
+  let idleHintTimer = 0;
+  let undoCharges = 2;
+  let lastPickUndo = null;
   let napkinCharges = 2;
   let autoNapkinUsed = false;
   let shuffleCharges = 2;
@@ -4735,6 +4904,7 @@ export function startTileMatchGame(canvas, options = {}) {
         oak: 0,
         score: triosCleared * 3,
         tilesCleared: triosCleared * 3,
+        hadFever: tileFever.triggeredCount > 0,
         summary: harmony && harmony.active
           ? `${triosCleared}/${TOTAL_TRIOS} Trios Matched, ${harmony.label}`
           : `${triosCleared}/${TOTAL_TRIOS} Trios Matched`,
@@ -4960,6 +5130,12 @@ export function startTileMatchGame(canvas, options = {}) {
     }
 
     // Auto-insert right beside matching icons in tray!
+    lastPickUndo = {
+      tile: { ...tile, popAnim: 1, wiggleTimer: 0 },
+      fromNapkin: Boolean(fromNapkin),
+      trayId: tile.id,
+    };
+    idleHintTimer = 0;
     let insertIdx = trayTiles.length;
     for (let i = trayTiles.length - 1; i >= 0; i--) {
       if (!trayTiles[i].matching && trayTiles[i].typeIndex === tile.typeIndex) {
@@ -5232,6 +5408,12 @@ export function startTileMatchGame(canvas, options = {}) {
 
   function update(dt) {
     elapsed += dt;
+    if (phase === 'play') idleHintTimer += dt;
+    updateFeverState(tileFever, dt);
+    tileParticles.update(dt);
+    if (consumeHitstop(tileJuice, dt)) {
+      return;
+    }
 
     if (partnerBanner) {
       partnerBanner.age += dt;
@@ -5289,23 +5471,34 @@ export function startTileMatchGame(canvas, options = {}) {
       }
     }
     if (toRemoveIds.size > 0) {
+      lastPickUndo = null;
       const groupsPopped = Math.max(1, Math.round(toRemoveIds.size / 3));
       trayTiles = trayTiles.filter((t) => !toRemoveIds.has(t.id));
       layoutTrayTargets();
       triosCleared = Math.min(TOTAL_TRIOS, triosCleared + groupsPopped);
       comboStreak += 1;
+      warmStreak = elapsed - lastTrioClearTime <= 4.0 ? Math.min(3, warmStreak + 1) : 1;
+      lastTrioClearTime = elapsed;
+      triggerHitstop(tileJuice, 30);
+      const feverHit = addFeverCharge(tileFever, warmStreak >= 2 ? 32 : 22);
+      playCozyHaptic(feverHit ? 'fever' : 'merge');
       sound?.chime?.(Math.min(7, comboStreak - 1));
       if (poppedCenter) {
+        tileParticles.spawnBurst(poppedCenter.x, poppedCenter.y - 4, warmStreak >= 2 ? 16 : 11, ['#FFE37A', '#F7A8B2', '#9ED372', '#FFF6DC']);
         spawnSparkles(poppedCenter.x, poppedCenter.y - 4, 12);
+        const coinsEarned = Math.round(4 * warmStreak * getFeverMultiplier(tileFever));
         badges.push({
-          text: '+4 Coins!',
-          x: clamp(poppedCenter.x, 60, LOGICAL_W - 60),
+          text: warmStreak >= 2 ? `x${warmStreak} Warm Streak! +${coinsEarned}` : `+${coinsEarned} Coins!`,
+          x: clamp(poppedCenter.x, 70, LOGICAL_W - 70),
           y: poppedCenter.y - 24,
-          bg: '#FFF6D4',
+          bg: warmStreak >= 2 ? '#FFE9A3' : '#FFF6D4',
           color: '#8F5014',
           age: 0,
-          life: 0.95,
+          life: 1.05,
         });
+        if (feverHit) {
+          spawnPopup(tilePopups, LOGICAL_W / 2, 118, 'OVEN GLOW x1.5!', '#8C4D10', { bg: '#FFE58A', fontSize: 12.5, life: 1.25 });
+        }
       }
       emitProgress();
       checkWinCondition();
@@ -5367,11 +5560,40 @@ export function startTileMatchGame(canvas, options = {}) {
     if (phase !== 'play') return;
 
     // 1. Check helper pills (y: 278..308)
+    idleHintTimer = 0;
     if (pointInRect(pt.x, pt.y, HELPER_RECTS.napkin)) {
+      lastPickUndo = null;
       dispatchLocalTileAction({ action: 'helper', helper: 'napkin' });
       return;
     }
+    if (pointInRect(pt.x, pt.y, HELPER_RECTS.undo)) {
+      if (undoCharges > 0 && lastPickUndo && !coopEnabled) {
+        const u = lastPickUndo;
+        const inTrayIdx = trayTiles.findIndex((t) => t.id === u.trayId && !t.matching);
+        if (inTrayIdx >= 0) {
+          undoCharges -= 1;
+          trayTiles.splice(inTrayIdx, 1);
+          flyingTiles = flyingTiles.filter((ft) => ft.id !== u.trayId);
+          layoutTrayTargets();
+          if (u.fromNapkin) {
+            napkinTiles.push({ ...u.tile, inFlight: false });
+            layoutNapkinTargets();
+          } else {
+            boardTiles.push({ ...u.tile, popAnim: 0 });
+          }
+          lastPickUndo = null;
+          sound?.paper?.();
+          playCozyHaptic('soft');
+          spawnPopup(tilePopups, LOGICAL_W / 2, 260, 'Tile Undone!', '#6E4B39', { bg: '#FFF8E3', fontSize: 11, life: 0.8 });
+          emitProgress();
+        }
+      } else {
+        sound?.woodClick?.();
+      }
+      return;
+    }
     if (pointInRect(pt.x, pt.y, HELPER_RECTS.shuffle)) {
+      lastPickUndo = null;
       dispatchLocalTileAction({ action: 'helper', helper: 'shuffle' });
       return;
     }
@@ -5600,7 +5822,7 @@ export function startTileMatchGame(canvas, options = {}) {
 
   function drawHelperButtons() {
     drawVectorButton(ctx, HELPER_RECTS.napkin, {
-      label: `${partnerName}'s Napkin`,
+      label: coopEnabled ? 'Napkin' : `${partnerName}'s Napkin`,
       countText: napkinCharges,
       bg: '#FFF3F6',
       active: false,
@@ -5626,6 +5848,32 @@ export function startTileMatchGame(canvas, options = {}) {
         c.strokeStyle = '#EE8D9E';
         c.lineWidth = 2;
         c.stroke();
+        c.restore();
+      },
+    });
+
+    drawVectorButton(ctx, HELPER_RECTS.undo, {
+      label: 'Undo',
+      countText: undoCharges,
+      bg: '#FFF7E8',
+      active: false,
+      disabled: coopEnabled || undoCharges <= 0 || !lastPickUndo,
+      iconDrawer(c, ix, iy) {
+        c.save();
+        c.translate(ix, iy);
+        c.beginPath();
+        c.arc(1, 0, 6, -Math.PI * 0.85, Math.PI * 0.4);
+        c.lineWidth = 2;
+        c.lineCap = 'round';
+        c.strokeStyle = INK;
+        c.stroke();
+        c.beginPath();
+        c.moveTo(-5, -5.5);
+        c.lineTo(-6.5, -1);
+        c.lineTo(-2, -1.5);
+        c.closePath();
+        c.fillStyle = INK;
+        c.fill();
         c.restore();
       },
     });
@@ -5715,13 +5963,52 @@ export function startTileMatchGame(canvas, options = {}) {
 
     drawCafeBackdrop();
 
+    // Count tray tiles by type for 2-of-3 Match Halo!
+    const trayTypeCounts = new Map();
+    for (const tr of trayTiles) {
+      if (tr.matching) continue;
+      trayTypeCounts.set(tr.typeIndex, (trayTypeCounts.get(tr.typeIndex) || 0) + 1);
+    }
+
     // Draw board tiles sorted bottom-to-top by layer then Y
     const ordered = boardTiles.slice().sort((a, b) => a.layer - b.layer || a.y - b.y);
+    let hintTileId = null;
+    if (idleHintTimer >= 6.0 && phase === 'play') {
+      const preferred = ordered.find((t) => !isSlotCoveredBy(t, boardTiles) && trayTypeCounts.get(t.typeIndex) === 2)
+        || ordered.find((t) => !isSlotCoveredBy(t, boardTiles));
+      if (preferred) hintTileId = preferred.id;
+    }
+
     for (const tile of ordered) {
       const blocked = isSlotCoveredBy(tile, boardTiles);
       const wiggle = tile.wiggleTimer > 0 ? Math.sin(tile.wiggleTimer * 62) * 3.2 : 0;
       const scale = tile.popAnim < 1 ? lerp(0.55, 1, easeOutBack(tile.popAnim)) : 1;
       drawTileCard(tile.x, tile.y, tile.typeIndex, { blocked, scale, wiggle });
+
+      // 2-of-3 Match Halo on uncovered matching board tiles!
+      if (!blocked && trayTypeCounts.get(tile.typeIndex) === 2) {
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 8.5);
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        traceRoundedRect(ctx, tile.x - TILE_W / 2 - 3, tile.y - TILE_H / 2 - 3, TILE_W + 6, TILE_H + 6, 11);
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = `rgba(242, 178, 42, ${0.65 + pulse * 0.35})`;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Gentle 6s idle shimmer on a valid playable tile
+      if (tile.id === hintTileId) {
+        const sh = 0.5 + 0.5 * Math.sin(elapsed * 5.2);
+        ctx.save();
+        traceRoundedRect(ctx, tile.x - TILE_W / 2 - 1, tile.y - TILE_H / 2 - 1, TILE_W + 2, TILE_H + 2, 9);
+        ctx.fillStyle = `rgba(255, 236, 148, ${0.14 + sh * 0.24})`;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = `rgba(232, 168, 44, ${0.45 + sh * 0.45})`;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     drawNapkinPocket();
@@ -5750,9 +6037,12 @@ export function startTileMatchGame(canvas, options = {}) {
       else drawSparkle(ctx, pt.x, pt.y, pt.size, pt.color);
       ctx.restore();
     }
+    tileParticles.draw(ctx);
     for (const b of badges) drawFloatingBadge(ctx, b);
+    drawFloatingPopups(ctx, tilePopups, 1 / 60);
 
     drawTopAndBottomHud();
+    drawFeverRim(ctx, tileFever, LOGICAL_W, LOGICAL_H);
     if (coop && coop.enabled) {
       coop.renderOverlay(ctx);
     }
@@ -5849,9 +6139,17 @@ export function startPantrySortGame(canvas, options = {}) {
   const ITEM_DRAW_H = 50;
 
   const TIDY_BTN_RECT = coopEnabled
-    ? { x: 12, y: 340, w: 142, h: 28 }
-    : { x: 76, y: 348, w: 188, h: 36 };
-  const HARMONY_RECT = { x: 160, y: 340, w: 168, h: 28 };
+    ? { x: 10, y: 340, w: 102, h: 28 }
+    : { x: 18, y: 348, w: 170, h: 36 };
+  const UNDO_BTN_RECT = coopEnabled
+    ? { x: 117, y: 340, w: 72, h: 28 }
+    : { x: 198, y: 348, w: 124, h: 36 };
+  const HARMONY_RECT = { x: 194, y: 340, w: 136, h: 28 };
+
+  const pantryJuice = createJuiceState();
+  const pantryFever = createFeverState();
+  const pantryParticles = createParticlePool();
+  const pantryPopups = [];
 
   let destroyed = false;
   let completed = false;
@@ -5864,6 +6162,9 @@ export function startPantrySortGame(canvas, options = {}) {
 
   let boxesWrapped = 0;
   let tidyCharges = 2;
+  let undoCharges = 2;
+  let lastMoveUndo = null;
+  let lastTapInfo = { itemId: null, time: -99 };
   let nextItemId = 1;
 
   // Co-Op deterministic seed, sequence & harmony tracking
@@ -6053,6 +6354,7 @@ export function startPantrySortGame(canvas, options = {}) {
         oak: 2 + (isAll ? 1 : 0),
         score: boxesWrapped,
         boxesWrapped,
+        hadFever: pantryFever.triggeredCount > 0,
         summary: harmony && harmony.active
           ? `${boxesWrapped}/${TOTAL_BOXES} Gift Boxes Wrapped, ${harmony.label}`
           : `${boxesWrapped}/${TOTAL_BOXES} Gift Boxes Wrapped`,
@@ -6151,6 +6453,9 @@ export function startPantrySortGame(canvas, options = {}) {
 
     if (selected && (selected.item.id === item.id || (selected.cubbyIdx === fromCubbyIdx && selected.slotIdx === fromSlotIdx))) {
       selected = null;
+    }
+    if (!coopEnabled) {
+      lastMoveUndo = { fromCubby: fromCubbyIdx, fromSlot: fromSlotIdx, toCubby: toCubbyIdx, toSlot: toSlotIdx };
     }
     if (coopEnabled && actorWho) {
       recordContributor(actorWho);
@@ -6463,6 +6768,11 @@ export function startPantrySortGame(canvas, options = {}) {
 
   function update(dt) {
     elapsed += dt;
+    updateFeverState(pantryFever, dt);
+    pantryParticles.update(dt);
+    if (consumeHitstop(pantryJuice, dt)) {
+      return;
+    }
 
     if (partnerBanner) {
       partnerBanner.age += dt;
@@ -6504,10 +6814,16 @@ export function startPantrySortGame(canvas, options = {}) {
           const cy = c.y + c.h / 2;
           c.slots = [null, null, null];
           c.wrapping = null;
+          lastMoveUndo = null;
           boxesWrapped = Math.min(TOTAL_BOXES, boxesWrapped + 1);
+          triggerHitstop(pantryJuice, 30);
+          const feverHit = addFeverCharge(pantryFever, 34);
+          playCozyHaptic(feverHit ? 'fever' : 'merge');
+          pantryParticles.spawnBurst(cx, cy, 14, ['#FFE37A', '#F7CA63', '#F293A3', '#A7D884']);
           spawnSparkles(cx, cy, 14);
+          const wrapCoins = Math.round(5 * getFeverMultiplier(pantryFever));
           badges.push({
-            text: '+5 Coins!',
+            text: `+${wrapCoins} Coins!`,
             x: clamp(cx, 62, LOGICAL_W - 62),
             y: cy - 16,
             bg: '#FFF6D4',
@@ -6515,6 +6831,9 @@ export function startPantrySortGame(canvas, options = {}) {
             age: 0,
             life: 1.0,
           });
+          if (feverHit) {
+            spawnPopup(pantryPopups, LOGICAL_W / 2, 118, 'OVEN GLOW x1.5!', '#8C4D10', { bg: '#FFE58A', fontSize: 12.5, life: 1.25 });
+          }
           revealBackRowIfEmpty(c);
           emitProgress();
 
@@ -6616,7 +6935,37 @@ export function startPantrySortGame(canvas, options = {}) {
 
     // 1. Check Maya's Tidy helper pill
     if (pointInRect(pt.x, pt.y, TIDY_BTN_RECT)) {
+      lastMoveUndo = null;
       dispatchLocalPantryAction({ action: 'helper', helper: 'tidy' });
+      return;
+    }
+
+    // 1b. Check 1-step Undo button
+    if (pointInRect(pt.x, pt.y, UNDO_BTN_RECT)) {
+      if (!coopEnabled && undoCharges > 0 && lastMoveUndo) {
+        const u = lastMoveUndo;
+        const src = cubbies[u.toCubby];
+        const dst = cubbies[u.fromCubby];
+        if (src && dst && !src.wrapping && !dst.wrapping && src.slots[u.toSlot] && dst.slots[u.fromSlot] === null) {
+          undoCharges -= 1;
+          lastMoveUndo = null;
+          const item = src.slots[u.toSlot];
+          src.slots[u.toSlot] = null;
+          dst.slots[u.fromSlot] = item;
+          const dest = getSlotCenter(u.fromCubby, u.fromSlot);
+          item.sx = item.x;
+          item.sy = item.y;
+          item.tx = dest.x;
+          item.ty = dest.y;
+          item.moveT = 0;
+          item.moveDur = 0.18;
+          sound?.paper?.();
+          playCozyHaptic('soft');
+          spawnPopup(pantryPopups, LOGICAL_W / 2, 326, 'Move Undone!', '#6E4B39', { bg: '#FFF8E3', fontSize: 11, life: 0.8 });
+        }
+      } else {
+        sound?.woodClick?.();
+      }
       return;
     }
 
@@ -6735,6 +7084,42 @@ export function startPantrySortGame(canvas, options = {}) {
     }
 
     // It was a clean Tap on ds.item!
+    const isDoubleTap = lastTapInfo.itemId === ds.item.id && (elapsed - lastTapInfo.time) <= 0.38;
+    lastTapInfo = { itemId: ds.item.id, time: elapsed };
+
+    if (isDoubleTap) {
+      let bestCubby = -1;
+      let bestScore = -1;
+      for (const c of cubbies) {
+        if (c.idx === ds.cubbyIdx || c.wrapping) continue;
+        const openSlot = findBestEmptySlotInCubby(c.idx, null);
+        if (openSlot < 0) continue;
+        const matchCount = c.slots.filter((s) => s && s.typeIndex === ds.item.typeIndex).length;
+        const emptyCount = c.slots.filter((s) => s === null).length;
+        const candScore = matchCount === 2 ? 100 : matchCount === 1 ? 50 : emptyCount === 3 ? 20 : 1;
+        if (candScore > bestScore) {
+          bestScore = candScore;
+          bestCubby = c.idx;
+        }
+      }
+      if (bestCubby >= 0) {
+        const freeSlot = findBestEmptySlotInCubby(bestCubby, null);
+        if (freeSlot >= 0) {
+          lastTapInfo = { itemId: null, time: -99 };
+          dispatchLocalPantryAction({
+            action: 'move',
+            fromCubby: ds.cubbyIdx,
+            fromSlot: ds.slotIdx,
+            toCubby: bestCubby,
+            toSlot: freeSlot,
+          });
+          selected = null;
+          playCozyHaptic('pop');
+          return;
+        }
+      }
+    }
+
     if (selected && selected.item.id === ds.item.id) {
       // Tap same item -> set back down
       selected = null;
@@ -6983,8 +7368,33 @@ export function startPantrySortGame(canvas, options = {}) {
       }
     }
 
-    // Draw actively dragged item on top with lively tilt
+    // Draw actively dragged item on top with lively tilt + live ghost jar silhouette
     if (draggedItemRef && dragState) {
+      const hoverIdx = findCubbyAt(dragState.curX, dragState.curY);
+      if (hoverIdx >= 0 && hoverIdx !== dragState.cubbyIdx) {
+        const hoverCubby = cubbies[hoverIdx];
+        const ghostSlot = findBestEmptySlotInCubby(hoverIdx, dragState.curX);
+        if (hoverCubby && !hoverCubby.wrapping && ghostSlot >= 0) {
+          const gPos = getSlotCenter(hoverIdx, ghostSlot);
+          const matchingInCubby = hoverCubby.slots.filter((s) => s && s.typeIndex === draggedItemRef.typeIndex).length;
+          const willWrap = matchingInCubby === 2 && hoverCubby.slots.filter((s) => s === null).length === 1;
+          if (willWrap) {
+            ctx.save();
+            traceRoundedRect(ctx, hoverCubby.x - 2, hoverCubby.y - 2, hoverCubby.w + 4, hoverCubby.h + 4, 10);
+            ctx.fillStyle = 'rgba(255, 224, 96, 0.24)';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#F2B830';
+            ctx.stroke();
+            ctx.restore();
+          }
+          drawPantryItem(gPos.x, gPos.y, draggedItemRef.typeIndex, {
+            scale: 0.96,
+            alpha: willWrap ? 0.65 : 0.4,
+            glow: willWrap,
+          });
+        }
+      }
       const dx = clamp((dragState.curX - dragState.startX) * 0.004, -0.18, 0.18);
       drawPantryItem(dragState.curX, dragState.curY - 8, draggedItemRef.typeIndex, {
         scale: 1.14,
@@ -7071,6 +7481,32 @@ export function startPantrySortGame(canvas, options = {}) {
       },
     });
 
+    drawVectorButton(ctx, UNDO_BTN_RECT, {
+      label: 'Undo',
+      countText: undoCharges,
+      bg: '#FFF8E8',
+      active: false,
+      disabled: coopEnabled || undoCharges <= 0 || !lastMoveUndo,
+      iconDrawer(c, ix, iy) {
+        c.save();
+        c.translate(ix, iy);
+        c.beginPath();
+        c.arc(1, 0, 5.5, -Math.PI * 0.85, Math.PI * 0.4);
+        c.lineWidth = 2;
+        c.lineCap = 'round';
+        c.strokeStyle = INK;
+        c.stroke();
+        c.beginPath();
+        c.moveTo(-4.5, -5);
+        c.lineTo(-6, -0.8);
+        c.lineTo(-1.8, -1.2);
+        c.closePath();
+        c.fillStyle = INK;
+        c.fill();
+        c.restore();
+      },
+    });
+
     if (coop && coop.enabled) {
       const harmony = computeHarmony(hostMoves, guestMoves);
       drawHarmonyMeter(ctx, HARMONY_RECT, harmony, coop.harmonyFill, elapsed, true);
@@ -7102,9 +7538,12 @@ export function startPantrySortGame(canvas, options = {}) {
       else drawSparkle(ctx, pt.x, pt.y, pt.size, pt.color);
       ctx.restore();
     }
+    pantryParticles.draw(ctx);
     for (const b of badges) drawFloatingBadge(ctx, b);
+    drawFloatingPopups(ctx, pantryPopups, 1 / 60);
 
     drawPantryHudAndHelper();
+    drawFeverRim(ctx, pantryFever, LOGICAL_W, LOGICAL_H);
     if (coop && coop.enabled) {
       coop.renderOverlay(ctx);
     }
@@ -7188,6 +7627,12 @@ export function startPancakeGame(canvas, options = {}) {
     'Maya';
   const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
   const onComplete = typeof options.onComplete === 'function' ? options.onComplete : null;
+  const onEndlessReady = typeof options.onEndlessReady === 'function' ? options.onEndlessReady : null;
+
+  const pancakeJuice = createJuiceState();
+  const pancakeFever = createFeverState();
+  const pancakeParticles = createParticlePool();
+  const pancakePopups = [];
 
   const ctx = canvas.getContext('2d');
   let dpr = setupHighDpiCanvas(canvas);
@@ -7212,10 +7657,14 @@ export function startPancakeGame(canvas, options = {}) {
   let lastTime = 0;
   let elapsed = 0;
 
-  let phase = 'aim'; // 'aim' | 'drop' | 'rescue' | 'finale_wait' | 'finale_pour' | 'done'
+  let phase = 'aim'; // 'aim' | 'drop' | 'rescue' | 'finale_wait' | 'finale_pour' | 'endless_choice' | 'done'
   let stack = [];
   let fluffyCount = 0;
+  let perfectStreak = 0;
   let rescueCount = 0;
+  let endlessMode = false;
+  const ENDLESS_BTN_RECT = { x: 86, y: 204, w: 168, h: 40 };
+  const FINISH_BTN_RECT = { x: 112, y: 254, w: 116, h: 32 };
 
   // Co-Op turn, sync & harmony tracking
   let hostDrops = 0;
@@ -7337,6 +7786,7 @@ export function startPancakeGame(canvas, options = {}) {
         oak: 1,
         score: summaryLayers,
         stack: summaryLayers,
+        hadFever: pancakeFever.triggeredCount > 0,
         summary: harmony && harmony.active
           ? `${summaryLayers} Fluffy Layers, ${fluffyCount} Perfect Drops, ${harmony.label}`
           : `${summaryLayers} Fluffy Layers, ${fluffyCount} Perfect Drops`,
@@ -7384,14 +7834,25 @@ export function startPancakeGame(canvas, options = {}) {
     }
   }
 
+  function continueEndless() {
+    if (destroyed || completed) return;
+    endlessMode = true;
+    phase = 'aim';
+    gliderY = 72;
+    sound?.chime?.(4);
+    playCozyHaptic('pop');
+    spawnPopup(pancakePopups, LOGICAL_W / 2, 130, 'Endless Stack!', '#8C4D10', { bg: '#FFE68C', fontSize: 12.5, life: 1.1 });
+    emitProgress('aim');
+  }
+
   function advanceAfterLand() {
-    if (stack.length >= TARGET_LAYERS) {
+    if (!endlessMode && stack.length >= TARGET_LAYERS) {
       phase = 'finale_wait';
       finaleWaitTimer = 0;
       emitProgress('finale_wait');
     } else {
       phase = 'aim';
-      gliderY = clamp(88 - stack.length * 1.8, 72, 88);
+      gliderY = clamp(88 - Math.min(stack.length, TARGET_LAYERS) * 1.8, 72, 88);
     }
   }
 
@@ -7578,6 +8039,14 @@ export function startPancakeGame(canvas, options = {}) {
         return;
       }
     }
+    if (phase === 'endless_choice') {
+      if (pointInRect(pt.x, pt.y, ENDLESS_BTN_RECT)) {
+        continueEndless();
+      } else if (pointInRect(pt.x, pt.y, FINISH_BTN_RECT)) {
+        finishAndReport(false);
+      }
+      return;
+    }
     triggerDrop();
   }
 
@@ -7624,6 +8093,11 @@ export function startPancakeGame(canvas, options = {}) {
 
   function update(dt) {
     elapsed += dt;
+    updateFeverState(pancakeFever, dt);
+    pancakeParticles.update(dt);
+    if (consumeHitstop(pancakeJuice, dt)) {
+      return;
+    }
 
     for (const m of sunMotes) {
       m.y -= m.speed * dt;
@@ -7716,6 +8190,7 @@ export function startPancakeGame(canvas, options = {}) {
 
         if (absDx <= 18) {
           fluffyCount += 1;
+          perfectStreak += 1;
           const landX = clamp(refX + dx * 0.3, PLATE_X - 18, PLATE_X + 18);
           stack.push({
             x: landX,
@@ -7731,25 +8206,33 @@ export function startPancakeGame(canvas, options = {}) {
             pendingSquash: 0,
           });
           triggerJellyWave(1.08);
-          sound?.chime?.(stack.length - 1);
+          triggerHitstop(pancakeJuice, 35);
+          const feverHit = addFeverCharge(pancakeFever, perfectStreak >= 2 ? 32 : 24);
+          playCozyHaptic(feverHit ? 'fever' : 'merge');
+          pancakeParticles.spawnBurst(landX, targetY + 6, 14, ['#FFE37A', '#F4C54C', '#FFF7D4', '#E69634']);
+          sound?.chime?.(Math.min(7, stack.length - 1));
           spawnParticles(landX, targetY + 6, 'sparkle', 9);
           spawnParticles(landX, targetY + 12, 'puff', 5);
           spawnParticles(landX, targetY - 2, 'heart', 2);
           badges.push({
-            text: 'Fluffy! +2',
+            text: perfectStreak >= 2 ? `Fluffy x${perfectStreak}!` : 'Fluffy! +2',
             x: landX,
             y: targetY - 22,
-            bg: '#FFF6D8',
+            bg: perfectStreak >= 2 ? '#FFE796' : '#FFF6D8',
             color: '#9C5515',
             age: 0,
             life: 1.05,
           });
+          if (feverHit) {
+            spawnPopup(pancakePopups, LOGICAL_W / 2, 118, 'OVEN GLOW x1.5!', '#8C4D10', { bg: '#FFE58A', fontSize: 12.5, life: 1.25 });
+          }
           partnerMood = 'cheer';
           partnerMoodTimer = 0.85;
           falling = null;
           emitProgress('fluffy');
           advanceAfterLand();
         } else if (absDx <= 32) {
+          perfectStreak = 0;
           const landX = clamp(refX + dx * 0.52, PLATE_X - 23, PLATE_X + 23);
           stack.push({
             x: landX,
@@ -7781,6 +8264,7 @@ export function startPancakeGame(canvas, options = {}) {
           emitProgress('landed');
           advanceAfterLand();
         } else {
+          perfectStreak = 0;
           const startX = clamp(falling.x, 56, 282);
           const endX = clamp(refX + Math.sign(dx) * 8, PLATE_X - 18, PLATE_X + 18);
           const phrase = rescueCount % 2 === 0 ? 'Gotcha!' : 'Saved it!';
@@ -7854,7 +8338,16 @@ export function startPancakeGame(canvas, options = {}) {
       }
 
       if (finalePourTimer >= 2.5) {
-        finishAndReport(false);
+        if (onEndlessReady && !coopEnabled && !endlessMode) {
+          phase = 'endless_choice';
+          try {
+            onEndlessReady({ stack: stack.length, fluffyCount, continueEndless });
+          } catch {
+            // Ignore callback error
+          }
+        } else {
+          finishAndReport(false);
+        }
       }
     }
 
@@ -8412,14 +8905,27 @@ export function startPancakeGame(canvas, options = {}) {
     }
 
     if (phase === 'aim') {
-      const targetY = PLATE_TOP_Y - stack.length * LAYER_STEP - 10;
+      const targetY = PLATE_TOP_Y - Math.min(stack.length, TARGET_LAYERS) * LAYER_STEP - 10;
+      const refX = stack.length === 0 ? PLATE_X : stack[stack.length - 1].x;
+      const bandY = stack.length === 0 ? PLATE_TOP_Y - 2 : stack[stack.length - 1].y - 10;
+      const inSweet = Math.abs(gliderX - refX) <= 18;
       ctx.save();
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 8);
+      traceRoundedRect(ctx, refX - 18, bandY - 4, 36, 8, 4);
+      ctx.fillStyle = inSweet
+        ? `rgba(255, 224, 92, ${0.55 + pulse * 0.3})`
+        : `rgba(246, 186, 68, ${0.32 + pulse * 0.16})`;
+      ctx.fill();
+      ctx.lineWidth = inSweet ? 2 : 1.4;
+      ctx.strokeStyle = inSweet ? '#E58A1E' : 'rgba(218, 146, 42, 0.72)';
+      ctx.stroke();
+
       ctx.setLineDash([4, 5]);
       ctx.beginPath();
       ctx.moveTo(gliderX, gliderY + 22);
       ctx.lineTo(gliderX, targetY);
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = 'rgba(138, 97, 68, 0.34)';
+      ctx.lineWidth = inSweet ? 2.2 : 1.8;
+      ctx.strokeStyle = inSweet ? 'rgba(232, 162, 34, 0.72)' : 'rgba(138, 97, 68, 0.34)';
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
@@ -8472,12 +8978,40 @@ export function startPancakeGame(canvas, options = {}) {
       ctx.restore();
     }
 
+    pancakeParticles.draw(ctx);
     for (const b of badges) {
       drawFloatingBadge(ctx, b);
     }
+    drawFloatingPopups(ctx, pancakePopups, 1 / 60);
 
     drawTopHud();
     drawBottomHint();
+    drawFeverRim(ctx, pancakeFever, LOGICAL_W, LOGICAL_H);
+
+    if (phase === 'endless_choice') {
+      ctx.save();
+      traceRoundedRect(ctx, ENDLESS_BTN_RECT.x, ENDLESS_BTN_RECT.y, ENDLESS_BTN_RECT.w, ENDLESS_BTN_RECT.h, 20);
+      ctx.fillStyle = '#FFE482';
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.font = `800 14px ${FONT_STACK}`;
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Keep Stacking!', ENDLESS_BTN_RECT.x + ENDLESS_BTN_RECT.w / 2, ENDLESS_BTN_RECT.y + ENDLESS_BTN_RECT.h / 2);
+
+      traceRoundedRect(ctx, FINISH_BTN_RECT.x, FINISH_BTN_RECT.y, FINISH_BTN_RECT.w, FINISH_BTN_RECT.h, 16);
+      ctx.fillStyle = '#FFF7E4';
+      ctx.fill();
+      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.font = `700 12px ${FONT_STACK}`;
+      ctx.fillText('Collect Coins', FINISH_BTN_RECT.x + FINISH_BTN_RECT.w / 2, FINISH_BTN_RECT.y + FINISH_BTN_RECT.h / 2);
+      ctx.restore();
+    }
     if (coop && coop.enabled) {
       coop.renderOverlay(ctx);
     }
@@ -8523,6 +9057,7 @@ export function startPancakeGame(canvas, options = {}) {
       abortCtrl.abort();
       coop.destroy();
     },
+    continueEndless,
     finishEarly() {
       if (destroyed || completed) return;
       if (coop.enabled && coop.isGuest) {

@@ -151,6 +151,14 @@ function buildCrossTransportKey(type, role, raw, payload) {
       return `${type}|${String(payload.comboId ?? raw.comboId ?? '')}`;
     case 'coop_action':
       return `${type}|${role}|${String(payload.action ?? payload.kind ?? raw.action ?? '')}|${String(payload.spotId ?? payload.target ?? raw.spotId ?? '')}`;
+    case 'face_react':
+      return `${type}|${role}|${String(payload.faceId ?? payload.face ?? raw.faceId ?? raw.face ?? '')}`;
+    case 'nudge':
+      return `${type}|${role}|${String(payload.kind ?? payload.label ?? raw.kind ?? '')}`;
+    case 'mood_update':
+      return `${type}|${role}|${String(payload.moodId ?? payload.mood ?? raw.moodId ?? '')}`;
+    case 'spinner_spin':
+      return `${type}|${role}|${String(payload.result ?? payload.index ?? payload.seed ?? raw.result ?? '')}`;
     case 'game_invite':
       return `${type}|${role}|${String(payload.gameId ?? raw.gameId ?? '')}|${String(payload.action ?? payload.status ?? raw.action ?? '')}`;
     case 'game_sync':
@@ -983,6 +991,44 @@ export class RoomNet {
       ...data,
       action,
     });
+    this._sendDual(msg);
+    return msg;
+  }
+
+  sendFaceReact(faceId, extra = {}) {
+    let id = '';
+    let base = isPlainObject(extra) ? { ...extra } : {};
+    if (typeof faceId === 'string') {
+      id = faceId.trim();
+    } else if (isPlainObject(faceId)) {
+      base = { ...faceId, ...base };
+      id = String(faceId.faceId ?? faceId.face ?? faceId.id ?? '').trim();
+    }
+    if (!id) return null;
+    const msg = this._makeEnvelope('face_react', {
+      ...base,
+      faceId: id,
+      face: id,
+    });
+    this._sendDual(msg);
+    return msg;
+  }
+
+  sendNudge(payload = {}) {
+    const data = isPlainObject(payload)
+      ? { ...payload }
+      : { message: String(payload ?? '') };
+    const msg = this._makeEnvelope('nudge', {
+      name: this._displayName || data.name || '',
+      ...data,
+    });
+    this._sendDual(msg);
+    return msg;
+  }
+
+  sendSpinnerSpin(payload = {}) {
+    const data = isPlainObject(payload) ? { ...payload } : { value: payload };
+    const msg = this._makeEnvelope('spinner_spin', data);
     this._sendDual(msg);
     return msg;
   }
@@ -1901,6 +1947,10 @@ export class RoomNet {
       case 'emote':
       case 'chat':
       case 'coop_action':
+      case 'face_react':
+      case 'nudge':
+      case 'mood_update':
+      case 'spinner_spin':
       case 'game_invite':
       case 'game_sync':
         this._emit(type, {

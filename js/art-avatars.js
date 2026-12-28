@@ -274,32 +274,65 @@ function getHairColor(colorId) {
   return HAIR_COLORS.find((c) => c.id === colorId) || HAIR_COLORS[0];
 }
 
+const VALID_STYLES = new Set(['masculine', 'feminine', 'cozy']);
+
+const VALID_FACE_IDS = new Set([
+  'face_cozy_smile',
+  'face_sparkle_eyes',
+  'face_cool_smirk',
+  'face_cheeky_cat',
+  'face_derpy_blep',
+  'face_grumpy_pout',
+  'face_sleepy_drool',
+  'face_smug_gremlin',
+  'face_starstruck',
+  'face_dramatic_shock',
+  'face_shy_swirl',
+  'face_cool_shades',
+]);
+
 const DEFAULT_LOOKS = {
   you: {
-    skin: 'peach',
+    style: 'masculine',
+    skin: 'warm',
     hairColor: 'espresso',
-    hair: 'hair_fluffy_crop',
+    hair: 'hair_curtain_flow',
+    face: 'face_cozy_smile',
     outfit: 'out_cream_knit',
     hat: 'hat_none',
     prop: 'prop_warm_matcha',
   },
   her: {
-    skin: 'warm',
+    style: 'feminine',
+    skin: 'peach',
     hairColor: 'chestnut',
-    hair: 'hair_cinnamon_bun',
+    hair: 'hair_wavy_bob',
+    face: 'face_sparkle_eyes',
     outfit: 'out_baker_apron',
     hat: 'hat_strawberry_clip',
     prop: 'prop_croissant',
   },
 };
 
+function normalizeStyle(style, who = 'you') {
+  if (VALID_STYLES.has(style)) return style;
+  return who === 'her' ? 'feminine' : 'masculine';
+}
+
+function normalizeFaceId(faceId, who = 'you') {
+  if (VALID_FACE_IDS.has(faceId)) return faceId;
+  return who === 'her' ? 'face_sparkle_eyes' : 'face_cozy_smile';
+}
+
 function normalizeLook(look, who = 'you') {
   const base = DEFAULT_LOOKS[who] || DEFAULT_LOOKS.you;
   const src = look && typeof look === 'object' ? look : {};
   return {
+    style: normalizeStyle(src.style || base.style, who),
     skin: src.skin || base.skin,
     hairColor: src.hairColor || base.hairColor,
     hair: src.hair || base.hair,
+    face: normalizeFaceId(src.face || base.face, who),
     outfit: src.outfit || base.outfit,
     hat: src.hat || base.hat,
     prop: src.prop || base.prop,
@@ -313,7 +346,8 @@ function isFullCrownHat(hatId) {
     hatId === 'hat_durian_crown' ||
     hatId === 'hat_frog_beret' ||
     hatId === 'hat_chef_beret_rose' ||
-    hatId === 'hat_sleepy_nightcap'
+    hatId === 'hat_sleepy_nightcap' ||
+    hatId === 'hat_corduroy_cap'
   );
 }
 
@@ -352,11 +386,100 @@ function renderSparkle(cx, cy, r = 5, fill = '#FFF5C2', stroke = INK, strokeWidt
 }
 
 // ---------------------------------------------------------------------------
-// 1. Hair Layers (4 Hand-Drawn Styles)
+// 1. Hair Layers (16 Categorized Styles: 6 Male, 6 Female, 4 Cozy)
 // ---------------------------------------------------------------------------
 
 function renderHairBack(hairId, hc) {
   switch (hairId) {
+    // --- 6 Male Styles: Open ears, clean sideburns, short tapered nape (<= y:79) ---
+    case 'hair_curtain_flow':
+      return `
+        <g class="hair-back hair-curtain-flow">
+          <path d="M 27 42
+            C 22 49, 23 58, 25 65
+            L 28 73
+            C 32 76, 44 76.5, 60 76.5
+            C 76 76.5, 88 76, 92 73
+            L 95 65
+            C 97 58, 98 49, 93 42
+            C 86 24, 34 24, 27 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'hair_textured_quiff':
+      return `
+        <g class="hair-back hair-textured-quiff">
+          <path d="M 27 42
+            C 23 48, 24 57, 26 62
+            L 30 69
+            C 38 71.5, 82 71.5, 90 69
+            L 94 62
+            C 96 57, 97 48, 93 42
+            C 86 23, 34 23, 27 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'hair_clean_fade':
+      return `
+        <g class="hair-back hair-clean-fade">
+          <path d="M 27.5 42
+            C 24 47, 24.5 55, 26.5 60
+            L 31 66
+            C 40 68, 80 68, 89 66
+            L 93.5 60
+            C 95.5 55, 96 47, 92.5 42
+            C 86 24, 34 24, 27.5 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+          <path d="M 27.5 58 L 31 65.5 L 89 65.5 L 92.5 58" fill="${INK}" opacity="0.16" />
+        </g>
+      `;
+
+    case 'hair_side_part_soft':
+      return `
+        <g class="hair-back hair-side-part-soft">
+          <path d="M 27 42
+            C 22.5 48.5, 23 57, 25.5 63.5
+            L 29.5 71
+            C 38 73.5, 82 73.5, 90.5 71
+            L 94.5 63.5
+            C 97 57, 97.5 48.5, 93 42
+            C 86 24, 34 24, 27 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'hair_spiky_tuft':
+      return `
+        <g class="hair-back hair-spiky-tuft">
+          <path d="M 26 43
+            L 21.5 49 L 25.5 56 L 24 63
+            L 30 71
+            C 40 73.5, 80 73.5, 90 71
+            L 96 63 L 94.5 56 L 98.5 49 L 94 43
+            C 86 23, 34 23, 26 43 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'hair_wolf_cut':
+      return `
+        <g class="hair-back hair-wolf-cut">
+          <path d="M 26 42
+            C 20 49, 21 59, 23.5 66
+            L 19.5 73 L 26.5 73.5 L 25 78
+            C 32 79, 44 77.5, 60 77.5
+            C 76 77.5, 88 79, 95 78
+            L 93.5 73.5 L 100.5 73 L 96.5 66
+            C 99 59, 100 49, 94 42
+            C 86 24, 34 24, 26 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 23.5 71 L 28 75.5 M 96.5 71 L 92 75.5" fill="none" stroke="${hc.hi}" stroke-width="2.1" stroke-linecap="round" opacity="0.6" />
+        </g>
+      `;
+
+    // --- 6 Female Styles ---
     case 'hair_wavy_bob':
       return `
         <g class="hair-back hair-wavy-bob">
@@ -374,24 +497,75 @@ function renderHairBack(hairId, hc) {
         </g>
       `;
 
+    case 'hair_long_waves':
+      return `
+        <g class="hair-back hair-long-waves">
+          <path d="M 26 42
+            C 16 52, 14 70, 17 86
+            C 13 94, 15 106, 23 111
+            C 28 114, 33 111, 36 105
+            C 44 109, 52 108, 60 108
+            C 68 108, 76 109, 84 105
+            C 87 111, 92 114, 97 111
+            C 105 106, 107 94, 103 86
+            C 106 70, 104 52, 94 42
+            C 86 24, 34 24, 26 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 21 72 C 17 80, 22 89, 20 97 C 19 102, 23 106, 27 104" fill="none" stroke="${hc.hi}" stroke-width="2.4" stroke-linecap="round" opacity="0.62" />
+          <path d="M 99 72 C 103 80, 98 89, 100 97 C 101 102, 97 106, 93 104" fill="none" stroke="${hc.hi}" stroke-width="2.4" stroke-linecap="round" opacity="0.62" />
+        </g>
+      `;
+
     case 'hair_twin_puffs':
       return `
         <g class="hair-back hair-twin-puffs">
-          <!-- Soft nape cradle -->
           <path d="M 26 44 C 20 56, 21 77, 34 86 L 86 86 C 99 77, 100 56, 94 44 C 86 24, 34 24, 26 44 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <!-- Left cozy low puff -->
           <path d="M 24 61 C 12 60, 6 69, 9 79 C 11 87, 21 90, 29 84 C 33 78, 32 65, 24 61 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
           <path d="M 14 70 C 13 65, 19 64, 22 67" fill="none" stroke="${hc.hi}" stroke-width="2.5" stroke-linecap="round" opacity="0.72" />
-          <!-- Left apricot hair tie -->
           <ellipse cx="26" cy="70" rx="3.2" ry="5.2" transform="rotate(14 26 70)" fill="#F6B89A" stroke="${INK}" stroke-width="2" />
-          <!-- Right cozy low puff -->
           <path d="M 96 61 C 108 60, 114 69, 111 79 C 109 87, 99 90, 91 84 C 87 78, 88 65, 96 61 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
           <path d="M 106 70 C 107 65, 101 64, 98 67" fill="none" stroke="${hc.hi}" stroke-width="2.5" stroke-linecap="round" opacity="0.72" />
-          <!-- Right apricot hair tie -->
           <ellipse cx="94" cy="70" rx="3.2" ry="5.2" transform="rotate(-14 94 70)" fill="#F6B89A" stroke="${INK}" stroke-width="2" />
+        </g>
+      `;
+
+    case 'hair_side_braid':
+      return `
+        <g class="hair-back hair-side-braid">
+          <path d="M 26 42 C 19 52, 19 72, 29 84 C 37 89, 83 89, 91 84 C 101 72, 101 52, 94 42 C 86 24, 34 24, 26 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- Chunky woven side braid draping gently over right shoulder -->
+          <g class="braid-tail">
+            <path d="M 86 73 C 96 76, 98 85, 92 90 C 99 94, 99 102, 92 106 C 97 110, 95 117, 89 118 C 82 117, 81 110, 86 106 C 80 102, 81 94, 86 90 C 80 85, 81 76, 86 73 Z"
+              fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+            <path d="M 84.5 82 Q 91 84 95 81 M 83.5 92 Q 91 95 95.5 91 M 84 102 Q 91 105 95 101"
+              fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity="0.6" />
+            <path d="M 88 79 Q 92 80 92.5 84 M 88 89 Q 92 91 92 95 M 88 99 Q 92 101 91.5 105"
+              fill="none" stroke="${hc.hi}" stroke-width="1.9" stroke-linecap="round" opacity="0.7" />
+            <!-- Cream ribbon tie & wispy tail tip -->
+            <path d="M 89 117 C 87 123, 91 126, 94 122 C 95 119, 93 116, 89 117 Z"
+              fill="${hc.fill}" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+            <ellipse cx="89.5" cy="115.5" rx="5.2" ry="2.8" fill="#FFF7EB" stroke="${INK}" stroke-width="1.8" />
+            <path d="M 87.5 116.5 Q 84 121 83 123 M 91.5 116.5 Q 95 121 96 123"
+              fill="none" stroke="#FFF7EB" stroke-width="2.6" stroke-linecap="round" />
+            <path d="M 87.5 116.5 Q 84 121 83 123 M 91.5 116.5 Q 95 121 96 123"
+              fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" />
+          </g>
+        </g>
+      `;
+
+    case 'hair_high_ponytail':
+      return `
+        <g class="hair-back hair-high-ponytail">
+          <path d="M 27 42 C 21 52, 21 69, 27 78 C 34 85, 86 85, 93 78 C 99 69, 99 52, 93 42 C 85 24, 35 24, 27 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- Swishy high ponytail behind crown -->
+          <path d="M 62 18 C 78 6, 102 15, 106 38 C 109 53, 105 68, 97 74 C 95 62, 97 49, 90 38 C 84 29, 73 25, 64 25 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 74 17 C 87 17, 98 28, 101 44" fill="none" stroke="${hc.hi}" stroke-width="2.6" stroke-linecap="round" opacity="0.72" />
         </g>
       `;
 
@@ -400,6 +574,51 @@ function renderHairBack(hairId, hc) {
         <g class="hair-back hair-cinnamon-bun">
           <path d="M 27 42 C 21 52, 21 69, 27 78 C 34 86, 86 86, 93 78 C 99 69, 99 52, 93 42 C 85 24, 35 24, 27 42 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        </g>
+      `;
+
+    // --- 4 Cozy / Unisex Styles ---
+    case 'hair_curly_cloud':
+      return `
+        <g class="hair-back hair-curly-cloud">
+          <path d="M 28 36
+            C 20 38, 16 47, 19 54
+            C 13 60, 14 72, 21 76
+            C 20 84, 28 90, 36 86
+            L 84 86
+            C 92 90, 100 84, 99 76
+            C 106 72, 107 60, 101 54
+            C 104 47, 100 38, 92 36
+            C 84 22, 36 22, 28 36 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'hair_half_up_knot':
+      return `
+        <g class="hair-back hair-half-up-knot">
+          <path d="M 26 42
+            C 18 51, 17 69, 21 82
+            C 23 89, 32 90, 39 87
+            L 81 87
+            C 88 90, 97 89, 99 82
+            C 103 69, 102 51, 94 42
+            C 86 24, 34 24, 26 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'hair_cozy_shag':
+      return `
+        <g class="hair-back hair-cozy-shag">
+          <path d="M 26 42
+            C 18 50, 16 64, 20 75
+            L 17 81 L 24 81 L 26 86
+            C 36 89, 84 89, 94 86
+            L 96 81 L 103 81 L 100 75
+            C 104 64, 102 50, 94 42
+            C 86 24, 34 24, 26 42 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
         </g>
       `;
 
@@ -424,10 +643,144 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
   const underFullHat = isFullCrownHat(hatId);
 
   switch (hairId) {
+    // --- 6 Male Styles ---
+    case 'hair_curtain_flow':
+      return `
+        <g class="hair-front hair-curtain-flow">
+          <!-- Swept center-parted fluffy curtain bangs, open ears & short sideburns -->
+          <path d="M 25 57
+            C 21 39, 34 22, 60 22
+            C 86 22, 99 39, 95 57
+            L 93 64
+            C 91 58, 90 50, 86 45
+            C 80 54, 71 57, 63 50
+            C 61 45, 59 40, 60 35
+            C 61 40, 59 45, 57 50
+            C 49 57, 40 54, 34 45
+            C 30 50, 29 58, 27 64 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 60 28 C 60 33, 60 38, 60 44" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
+          <path d="M 35 41 C 41 32, 50 30, 56 34" fill="none" stroke="${hc.hi}" stroke-width="3.1" stroke-linecap="round" opacity="0.8" />
+          <path d="M 64 34 C 70 30, 79 32, 85 41" fill="none" stroke="${hc.hi}" stroke-width="3.1" stroke-linecap="round" opacity="0.8" />
+          <!-- Short tapered sideburns tucked cleanly above ears -->
+          <path d="M 28 53 L 28.8 63.5 M 92 53 L 91.2 63.5" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" opacity="0.45" />
+        </g>
+      `;
+
+    case 'hair_textured_quiff':
+      return `
+        <g class="hair-front hair-textured-quiff">
+          ${underFullHat ? '' : `
+            <!-- Voluminous swept-up textured front quiff crest -->
+            <path d="M 31 35
+              C 33 19, 49 12, 65 13
+              C 79 14, 88 22, 88 33
+              C 79 27, 65 25, 51 28
+              C 42 30, 35 32, 31 35 Z"
+              fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+            <path d="M 43 22 C 53 16, 68 16, 78 21" fill="none" stroke="${hc.hi}" stroke-width="2.9" stroke-linecap="round" opacity="0.85" />
+          `}
+          <!-- Clean short sides with open ears & swept forehead line -->
+          <path d="M 25.5 56
+            C 23 39, 36 25, 60 25
+            C 84 25, 97 39, 94.5 56
+            L 91.8 63
+            C 91 53, 89 45, 84 41
+            C 75 45, 64 41, 56 39
+            C 47 41, 39 45, 34 42
+            C 30 46, 29 53, 28.2 63 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 38 36 C 46 31, 56 30, 64 31" fill="none" stroke="${hc.hi}" stroke-width="2.7" stroke-linecap="round" opacity="0.78" />
+          <path d="M 69 32 C 76 32, 83 34, 87 38" fill="none" stroke="${hc.hi}" stroke-width="2.5" stroke-linecap="round" opacity="0.74" />
+        </g>
+      `;
+
+    case 'hair_clean_fade':
+      return `
+        <g class="hair-front hair-clean-fade">
+          <!-- Crisp tapered crop top, clean line-up & squared sideburns -->
+          <path d="M 26 55
+            C 24 38, 37 24, 60 24
+            C 83 24, 96 38, 94 55
+            L 91.5 60.5
+            L 89.2 52
+            C 86 43, 76 41, 60 40.5
+            C 44 41, 34 43, 30.8 52
+            L 28.5 60.5 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+          <!-- Subtle textured buzz ticks on top -->
+          <path d="M 41 34 L 44 37 M 51 31 L 54 34 M 62 31 L 64 34 M 72 32 L 75 35 M 57 36 L 60 38.5"
+            fill="none" stroke="${hc.hi}" stroke-width="2.1" stroke-linecap="round" opacity="0.78" />
+          <path d="M 36 33 C 45 27, 59 26, 70 28" fill="none" stroke="${hc.hi}" stroke-width="2.6" stroke-linecap="round" opacity="0.65" />
+          <!-- Soft fade gradient marks at temples -->
+          <path d="M 27.5 52 L 30.5 52 M 89.5 52 L 92.5 52" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" opacity="0.4" />
+        </g>
+      `;
+
+    case 'hair_side_part_soft':
+      return `
+        <g class="hair-front hair-side-part-soft">
+          <!-- Soft 70/30 side part with diagonal swooped fringe & tidy sideburns -->
+          <path d="M 25.5 57
+            C 22.5 39, 35 23, 60 23
+            C 85 23, 97.5 39, 94.5 57
+            L 92 63
+            C 91 54, 89 47, 84 44
+            C 74 52, 60 51, 47 45
+            C 42 48, 37 51, 33 48
+            C 30 52, 29 58, 28 63 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- Clean 70/30 side-part line -->
+          <path d="M 42 29 C 43 35, 45 40, 47 45" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" opacity="0.68" />
+          <path d="M 52 33 C 62 30, 74 32, 83 39" fill="none" stroke="${hc.hi}" stroke-width="3.2" stroke-linecap="round" opacity="0.82" />
+          <path d="M 33 38 C 36 33, 40 31, 43 31" fill="none" stroke="${hc.hi}" stroke-width="2.4" stroke-linecap="round" opacity="0.72" />
+        </g>
+      `;
+
+    case 'hair_spiky_tuft':
+      return `
+        <g class="hair-front hair-spiky-tuft">
+          ${underFullHat ? '' : `
+            <!-- Playful anime-cozy spiky crown tufts -->
+            <path d="M 35 29 L 33 17 L 45 23 L 52 10 L 60 21 L 70 11 L 74 23 L 86 18 L 83 30 Z"
+              fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+            <path d="M 48 21 L 52 14 L 56 20 M 65 21 L 69 15 L 72 21" fill="none" stroke="${hc.hi}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.82" />
+          `}
+          <!-- Short jagged fringe with open ears -->
+          <path d="M 25 57
+            C 22.5 40, 35 24, 60 24
+            C 85 24, 97.5 40, 95 57
+            L 91.5 63.5
+            C 91 55, 89 49, 85 45
+            L 78 52 L 72 44 L 64 53 L 56 44 L 47 52 L 40 44 L 33 50
+            C 30 54, 29 59, 28.5 63.5 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 36 37 C 44 31, 52 30, 58 32" fill="none" stroke="${hc.hi}" stroke-width="2.9" stroke-linecap="round" opacity="0.8" />
+          <path d="M 65 32 C 73 31, 81 34, 85 39" fill="none" stroke="${hc.hi}" stroke-width="2.8" stroke-linecap="round" opacity="0.8" />
+        </g>
+      `;
+
+    case 'hair_wolf_cut':
+      return `
+        <g class="hair-front hair-wolf-cut">
+          <!-- Choppy layered wolf-cut with temple strands framing ears clearly -->
+          <path d="M 24 58
+            C 21 40, 34 23, 60 23
+            C 86 23, 99 40, 96 58
+            L 93 67
+            C 91 59, 90 52, 85 47
+            L 81 55 L 75 46 L 67 54 L 60 44 L 52 54 L 45 46 L 38 55 L 34 47
+            C 30 52, 29 59, 27 67 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 35 39 C 42 31, 51 30, 57 33" fill="none" stroke="${hc.hi}" stroke-width="3" stroke-linecap="round" opacity="0.82" />
+          <path d="M 66 33 C 74 31, 82 34, 86 40" fill="none" stroke="${hc.hi}" stroke-width="3" stroke-linecap="round" opacity="0.82" />
+        </g>
+      `;
+
+    // --- 6 Female Styles ---
     case 'hair_wavy_bob':
       return `
         <g class="hair-front hair-wavy-bob">
-          <!-- Crown cap & curtain-swept bangs -->
           <path d="M 22 61
             C 19 42, 34 24, 60 24
             C 86 24, 101 42, 98 61
@@ -438,11 +791,28 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
             C 27 58, 26 69, 29 80
             C 24 77, 21 70, 22 61 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-          <!-- Subtle parting line -->
           <path d="M 61 30 Q 62 39 62 46" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
-          <!-- Twin glossy kawaii halo highlights -->
           <path d="M 35 42 C 41 34, 51 33, 55 36" fill="none" stroke="${hc.hi}" stroke-width="3.2" stroke-linecap="round" opacity="0.82" />
           <path d="M 68 36 C 74 33, 83 36, 87 42" fill="none" stroke="${hc.hi}" stroke-width="3.2" stroke-linecap="round" opacity="0.82" />
+        </g>
+      `;
+
+    case 'hair_long_waves':
+      return `
+        <g class="hair-front hair-long-waves">
+          <path d="M 22 61
+            C 19 41, 34 23, 60 23
+            C 86 23, 101 41, 98 61
+            C 100 72, 96 81, 91 86
+            C 94 74, 93 58, 86 48
+            C 79 54, 68 54, 60 46
+            C 52 54, 41 54, 34 48
+            C 27 58, 26 74, 29 86
+            C 24 81, 20 72, 22 61 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 60 30 L 60 46" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" opacity="0.6" />
+          <path d="M 34 42 C 41 33, 50 32, 55 35" fill="none" stroke="${hc.hi}" stroke-width="3.2" stroke-linecap="round" opacity="0.82" />
+          <path d="M 65 35 C 72 32, 81 35, 86 42" fill="none" stroke="${hc.hi}" stroke-width="3.2" stroke-linecap="round" opacity="0.82" />
         </g>
       `;
 
@@ -450,18 +820,15 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
       return `
         <g class="hair-front hair-cinnamon-bun">
           ${underFullHat ? '' : `
-            <!-- High puffy swirled cinnamon bun -->
             <path d="M 43 27
               C 40 16, 48 6, 60 6
               C 72 6, 80 16, 77 27
               C 73 32, 47 32, 43 27 Z"
               fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-            <!-- Cinnamon swirl highlight & curl -->
             <path d="M 52 14 C 56 10, 66 10, 69 16 C 70 20, 65 23, 60 22 C 56 21, 56 17, 60 16"
               fill="none" stroke="${hc.hi}" stroke-width="2.4" stroke-linecap="round" opacity="0.85" />
             <path d="M 50 18 C 53 12, 65 11, 70 17" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" opacity="0.45" />
           `}
-          <!-- Smooth tidy bangs with side wisps -->
           <path d="M 23 59
             C 21 40, 36 25, 60 25
             C 84 25, 99 40, 97 59
@@ -473,24 +840,18 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
             C 29 54, 27 64, 28 73
             C 25 70, 23 65, 23 59 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-          <!-- Glossy highlights -->
           <path d="M 36 40 C 43 33, 52 32, 57 34" fill="none" stroke="${hc.hi}" stroke-width="3" stroke-linecap="round" opacity="0.8" />
           <path d="M 67 34 C 74 33, 81 36, 85 41" fill="none" stroke="${hc.hi}" stroke-width="3" stroke-linecap="round" opacity="0.8" />
           ${underFullHat ? '' : `
-            <!-- Cream ribbon bow nestled at base of cinnamon bun -->
             <g class="cinnamon-bow">
-              <!-- Ribbon tails -->
               <path d="M 56 28 Q 49 34 47 38" fill="none" stroke="#F4DFC2" stroke-width="4.2" stroke-linecap="round" />
               <path d="M 56 28 Q 49 34 47 38" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
               <path d="M 64 28 Q 71 34 73 38" fill="none" stroke="#F4DFC2" stroke-width="4.2" stroke-linecap="round" />
               <path d="M 64 28 Q 71 34 73 38" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
-              <!-- Left bow loop -->
               <path d="M 58 26 C 50 20, 44 25, 46 30 C 48 34, 55 31, 58 28 Z"
                 fill="#FFF8EC" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
-              <!-- Right bow loop -->
               <path d="M 62 26 C 70 20, 76 25, 74 30 C 72 34, 65 31, 62 28 Z"
                 fill="#FFF8EC" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
-              <!-- Center knot -->
               <ellipse cx="60" cy="27.2" rx="4.2" ry="3.4" fill="#FBEBD2" stroke="${INK}" stroke-width="2" />
             </g>
           `}
@@ -500,7 +861,6 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
     case 'hair_twin_puffs':
       return `
         <g class="hair-front hair-twin-puffs">
-          <!-- Cozy center-parted rounded bangs & cheek locks -->
           <path d="M 22 60
             C 20 40, 35 24, 60 24
             C 85 24, 100 40, 98 60
@@ -511,11 +871,117 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
             C 30 55, 28 65, 29 75
             C 25 72, 22 66, 22 60 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-          <!-- Center part tick -->
           <path d="M 60 32 L 60 47" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" opacity="0.6" />
-          <!-- Glossy curved highlights -->
           <path d="M 35 41 C 41 33, 50 32, 54 35" fill="none" stroke="${hc.hi}" stroke-width="3.1" stroke-linecap="round" opacity="0.82" />
           <path d="M 66 35 C 71 32, 80 34, 85 41" fill="none" stroke="${hc.hi}" stroke-width="3.1" stroke-linecap="round" opacity="0.82" />
+        </g>
+      `;
+
+    case 'hair_side_braid':
+      return `
+        <g class="hair-front hair-side-braid">
+          <path d="M 22 60
+            C 20 40, 35 24, 60 24
+            C 85 24, 100 40, 98 60
+            C 98 67, 95 73, 91 76
+            C 93 66, 91 55, 85 48
+            C 76 54, 60 54, 48 48
+            C 42 52, 36 53, 33 49
+            C 29 56, 27 65, 29 76
+            C 25 73, 22 67, 22 60 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 46 31 C 46 38, 47 43, 48 48" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" opacity="0.6" />
+          <path d="M 52 34 C 62 32, 74 34, 83 41" fill="none" stroke="${hc.hi}" stroke-width="3.1" stroke-linecap="round" opacity="0.82" />
+          <path d="M 33 41 C 36 36, 40 34, 43 34" fill="none" stroke="${hc.hi}" stroke-width="2.5" stroke-linecap="round" opacity="0.72" />
+        </g>
+      `;
+
+    case 'hair_high_ponytail':
+      return `
+        <g class="hair-front hair-high-ponytail">
+          ${underFullHat ? '' : `
+            <!-- Cream velvet scrunchie at crown base of ponytail -->
+            <ellipse cx="66" cy="24.5" rx="7.5" ry="5" transform="rotate(-22 66 24.5)" fill="#FFF6E6" stroke="${INK}" stroke-width="2" />
+            <path d="M 62 24.5 Q 66 26.5 70 23.5" fill="none" stroke="#E5B7B8" stroke-width="1.8" stroke-linecap="round" />
+          `}
+          <path d="M 23 59
+            C 21 40, 36 24, 60 24
+            C 84 24, 99 40, 97 59
+            C 97 66, 95 72, 91 75
+            C 92 64, 90 54, 85 48
+            C 79 54, 70 53, 64 47
+            C 58 54, 48 54, 42 47
+            C 37 52, 34 52, 31 49
+            C 28 56, 27 65, 29 75
+            C 25 72, 23 66, 23 59 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 36 40 C 43 33, 52 32, 57 34" fill="none" stroke="${hc.hi}" stroke-width="3" stroke-linecap="round" opacity="0.8" />
+          <path d="M 67 34 C 74 33, 81 36, 85 41" fill="none" stroke="${hc.hi}" stroke-width="3" stroke-linecap="round" opacity="0.8" />
+        </g>
+      `;
+
+    // --- 4 Cozy / Unisex Styles ---
+    case 'hair_curly_cloud':
+      return `
+        <g class="hair-front hair-curly-cloud">
+          <path d="M 22 57
+            C 17 50, 18 40, 25 36
+            C 27 27, 37 22, 46 25
+            C 53 19, 67 19, 74 25
+            C 83 22, 93 27, 95 36
+            C 102 40, 103 50, 98 57
+            C 97 64, 94 70, 90 71
+            C 92 61, 89 53, 83 50
+            C 78 56, 68 55, 62 49
+            C 55 56, 44 56, 37 50
+            C 31 54, 28 61, 30 71
+            C 26 70, 23 64, 22 57 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 34 39 C 38 34, 44 35, 44 40" fill="none" stroke="${hc.hi}" stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
+          <path d="M 55 31 C 60 27, 67 29, 66 34" fill="none" stroke="${hc.hi}" stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
+          <path d="M 76 37 C 81 33, 87 35, 86 40" fill="none" stroke="${hc.hi}" stroke-width="2.4" stroke-linecap="round" opacity="0.8" />
+        </g>
+      `;
+
+    case 'hair_half_up_knot':
+      return `
+        <g class="hair-front hair-half-up-knot">
+          ${underFullHat ? '' : `
+            <!-- Cute relaxed top-knot bun + tiny cream tie -->
+            <path d="M 48 25 C 45 15, 52 8, 60 8 C 68 8, 75 15, 72 25 C 68 29, 52 29, 48 25 Z"
+              fill="${hc.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+            <path d="M 54 15 C 58 12, 65 13, 66 18" fill="none" stroke="${hc.hi}" stroke-width="2.2" stroke-linecap="round" opacity="0.8" />
+            <rect x="53.5" y="23.5" width="13" height="4.2" rx="2.1" fill="#F5CFA8" stroke="${INK}" stroke-width="1.6" />
+          `}
+          <path d="M 22 60
+            C 20 40, 35 24, 60 24
+            C 85 24, 100 40, 98 60
+            C 98 67, 95 73, 91 75
+            C 92 64, 90 54, 85 48
+            C 78 54, 67 54, 60 46
+            C 53 54, 42 54, 35 48
+            C 30 54, 28 64, 29 75
+            C 25 73, 22 67, 22 60 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 35 41 C 42 33, 50 32, 55 35" fill="none" stroke="${hc.hi}" stroke-width="3" stroke-linecap="round" opacity="0.82" />
+          <path d="M 65 35 C 71 32, 80 35, 85 41" fill="none" stroke="${hc.hi}" stroke-width="3" stroke-linecap="round" opacity="0.82" />
+        </g>
+      `;
+
+    case 'hair_cozy_shag':
+      return `
+        <g class="hair-front hair-cozy-shag">
+          <path d="M 21 60
+            C 19 41, 33 23, 60 23
+            C 87 23, 101 41, 99 60
+            C 99 68, 95 75, 90 77
+            C 92 66, 91 55, 85 49
+            L 79 56 L 73 48 L 65 55 L 59 47 L 51 56 L 44 48 L 36 55
+            C 29 58, 28 66, 30 77
+            C 25 75, 21 68, 21 60 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 35 39 C 42 31, 51 30, 57 33" fill="none" stroke="${hc.hi}" stroke-width="3.1" stroke-linecap="round" opacity="0.82" />
+          <path d="M 66 33 C 74 31, 82 34, 86 40" fill="none" stroke="${hc.hi}" stroke-width="3.1" stroke-linecap="round" opacity="0.82" />
         </g>
       `;
 
@@ -524,11 +990,9 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
       return `
         <g class="hair-front hair-fluffy-crop">
           ${underFullHat ? '' : `
-            <!-- Playful soft ahoge tuft on top -->
             <path d="M 57 25 C 57 17, 65 14, 68 20 C 65 20, 62 22, 62 26"
               fill="${hc.fill}" stroke="${INK}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
           `}
-          <!-- Fluffy feathered crop bangs -->
           <path d="M 22 60
             C 19 42, 32 23, 60 23
             C 88 23, 101 42, 98 60
@@ -541,7 +1005,6 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
             C 26 55, 27 63, 29 71
             C 25 70, 22 65, 22 60 Z"
             fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-          <!-- Glossy fluffy highlights -->
           <path d="M 35 39 C 42 32, 50 31, 56 33" fill="none" stroke="${hc.hi}" stroke-width="3.2" stroke-linecap="round" opacity="0.82" />
           <path d="M 66 33 C 74 32, 82 35, 86 40" fill="none" stroke="${hc.hi}" stroke-width="3.2" stroke-linecap="round" opacity="0.82" />
           <circle cx="48" cy="39" r="1.7" fill="${hc.hi}" opacity="0.7" />
@@ -571,28 +1034,32 @@ function getFootwearPalette(outfitId) {
       return { shoeMain: '#D99E72', shoeShade: '#B67B50', sockFill: '#FFFDF8', solePad: '#F5DFC4', cuffColor: '#E87A88' };
     case 'out_starry_hoodie':
       return { shoeMain: '#5B6799', shoeShade: '#424C75', sockFill: '#DCE5FA', solePad: '#FFE588', cuffColor: '#FFE588' };
+    case 'out_cottage_denim':
+      return { shoeMain: '#6D4B3B', shoeShade: '#4F3428', sockFill: '#F2E5D2', solePad: '#EAD6BD', cuffColor: '#D6B991' };
+    case 'out_forest_flannel':
+      return { shoeMain: '#785038', shoeShade: '#5A3A27', sockFill: '#E6DEC8', solePad: '#ECD8BF', cuffColor: '#6E8F6B' };
+    case 'out_barista_vest':
+      return { shoeMain: '#5A3E32', shoeShade: '#3E2A21', sockFill: '#F4EAE0', solePad: '#E6D4C2', cuffColor: '' };
     default:
       return { shoeMain: '#8D5B43', shoeShade: '#704531', sockFill: '#FFF8EE', solePad: '#EED6BC', cuffColor: '' };
   }
 }
 
-function renderLegsAndShoes(outfitId, seated) {
+function renderLegsAndShoes(outfitId, seated, style = 'feminine') {
   const { shoeMain, shoeShade, sockFill, solePad, cuffColor } = getFootwearPalette(outfitId);
 
   if (seated) {
     return `
       <g class="chibi-legs-seated">
-        <!-- Left stubby seated leg & forward-facing oval sole -->
         <g class="chibi-leg-left" transform="rotate(-11 45 128)">
           <rect x="37" y="116" width="16" height="12" rx="6" fill="${sockFill}" stroke="${INK}" stroke-width="2.2" />
-          <ellipse cx="45" cy="129.5" rx="9.5" ry="7.6" fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" />
+          <ellipse cx="45" cy="129.5" rx="${style === 'masculine' ? '10.2' : '9.5'}" ry="7.6" fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" />
           <ellipse cx="45" cy="130.3" rx="6.2" ry="4.7" fill="${solePad}" stroke="${INK}" stroke-width="1.5" />
           <path d="M 41.5 130.5 Q 45 132.6 48.5 130.5" fill="none" stroke="${shoeShade}" stroke-width="1.3" stroke-linecap="round" opacity="0.6" />
         </g>
-        <!-- Right stubby seated leg & forward-facing oval sole -->
         <g class="chibi-leg-right" transform="rotate(11 75 128)">
           <rect x="67" y="116" width="16" height="12" rx="6" fill="${sockFill}" stroke="${INK}" stroke-width="2.2" />
-          <ellipse cx="75" cy="129.5" rx="9.5" ry="7.6" fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" />
+          <ellipse cx="75" cy="129.5" rx="${style === 'masculine' ? '10.2' : '9.5'}" ry="7.6" fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" />
           <ellipse cx="75" cy="130.3" rx="6.2" ry="4.7" fill="${solePad}" stroke="${INK}" stroke-width="1.5" />
           <path d="M 71.5 130.5 Q 75 132.6 78.5 130.5" fill="none" stroke="${shoeShade}" stroke-width="1.3" stroke-linecap="round" opacity="0.6" />
         </g>
@@ -600,6 +1067,57 @@ function renderLegsAndShoes(outfitId, seated) {
     `;
   }
 
+  if (style === 'masculine') {
+    // Slightly wider sneakers/boots with cream rubber toe-cap, flat sole band & shoelace cross-ticks
+    return `
+      <g class="chibi-legs-standing legs-masculine">
+        <g class="chibi-leg-left">
+          <rect x="43" y="120" width="11.5" height="11" rx="3.5" fill="${sockFill}" stroke="${INK}" stroke-width="2.3" />
+          <path d="M 35.8 134 C 35.8 126.8, 56 126.8, 56 134 L 56 137.4 C 56 138.6, 35.8 138.6, 35.8 137.4 Z"
+            fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- Flat cream sole band & rubber toe-cap -->
+          <path d="M 36.2 135.4 L 55.6 135.4 L 55.6 137.2 Q 46 138 36.2 137.2 Z" fill="#FFF7EB" stroke="${INK}" stroke-width="1.4" />
+          <path d="M 36 134 C 36.4 130.2, 41.2 129.6, 42.6 134.8 L 36 134.8 Z" fill="#FFF7EB" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" />
+          <!-- Crisp shoelace cross-ticks -->
+          <path d="M 45.2 129.6 L 49.8 131.6 M 49.8 129.6 L 45.2 131.6" stroke="#FFF8EE" stroke-width="1.4" stroke-linecap="round" />
+        </g>
+        <g class="chibi-leg-right">
+          <rect x="65.5" y="120" width="11.5" height="11" rx="3.5" fill="${sockFill}" stroke="${INK}" stroke-width="2.3" />
+          <path d="M 64 134 C 64 126.8, 84.2 126.8, 84.2 134 L 84.2 137.4 C 84.2 138.6, 64 138.6, 64 137.4 Z"
+            fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 64.4 135.4 L 83.8 135.4 L 83.8 137.2 Q 74 138 64.4 137.2 Z" fill="#FFF7EB" stroke="${INK}" stroke-width="1.4" />
+          <path d="M 84 134 C 83.6 130.2, 78.8 129.6, 77.4 134.8 L 84 134.8 Z" fill="#FFF7EB" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" />
+          <path d="M 70.2 129.6 L 74.8 131.6 M 74.8 129.6 L 70.2 131.6" stroke="#FFF8EE" stroke-width="1.4" stroke-linecap="round" />
+        </g>
+      </g>
+    `;
+  }
+
+  if (style === 'cozy') {
+    // Rounded cottage clogs with cork sole & strap dot
+    return `
+      <g class="chibi-legs-standing legs-cozy">
+        <g class="chibi-leg-left">
+          <rect x="42.5" y="120.5" width="11" height="11" rx="4" fill="${sockFill}" stroke="${INK}" stroke-width="2.3" />
+          <path d="M 37 134 C 37 127.2, 55 127.2, 55 134 C 55 138.4, 37 138.4, 37 134 Z"
+            fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 38.2 135.3 Q 46 137.8 53.8 135.3" fill="none" stroke="#DFB482" stroke-width="2.4" stroke-linecap="round" />
+          <path d="M 41 131.5 Q 46 133 51 131.5" fill="none" stroke="${shoeShade}" stroke-width="1.5" stroke-linecap="round" />
+          <circle cx="51.2" cy="131.8" r="1.2" fill="#F2C85B" stroke="${INK}" stroke-width="0.9" />
+        </g>
+        <g class="chibi-leg-right">
+          <rect x="66.5" y="120.5" width="11" height="11" rx="4" fill="${sockFill}" stroke="${INK}" stroke-width="2.3" />
+          <path d="M 65 134 C 65 127.2, 83 127.2, 83 134 C 83 138.4, 65 138.4, 65 134 Z"
+            fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 66.2 135.3 Q 74 137.8 81.8 135.3" fill="none" stroke="#DFB482" stroke-width="2.4" stroke-linecap="round" />
+          <path d="M 69 131.5 Q 74 133 79 131.5" fill="none" stroke="${shoeShade}" stroke-width="1.5" stroke-linecap="round" />
+          <circle cx="68.8" cy="131.8" r="1.2" fill="#F2C85B" stroke="${INK}" stroke-width="0.9" />
+        </g>
+      </g>
+    `;
+  }
+
+  // Feminine: dainty Mary Janes with instep strap & tiny gold buckle dot
   const cuffLeft = cuffColor
     ? `<path d="M 42.5 126.2 L 53 126.2" stroke="${cuffColor}" stroke-width="2.6" stroke-linecap="round" />`
     : '';
@@ -608,31 +1126,34 @@ function renderLegsAndShoes(outfitId, seated) {
     : '';
 
   return `
-    <g class="chibi-legs-standing">
+    <g class="chibi-legs-standing legs-feminine">
       <g class="chibi-leg-left">
-        <!-- Left sock & rounded loaf shoe -->
         <rect x="42.5" y="121" width="10.5" height="11" rx="4.5" fill="${sockFill}" stroke="${INK}" stroke-width="2.3" />
         ${cuffLeft}
-        <path d="M 38 134 C 38 127.5, 54 127.5, 54 134 C 54 138.5, 38 138.5, 38 134 Z"
+        <path d="M 38.4 134 C 38.4 127.6, 53.8 127.6, 53.8 134 C 53.8 138.4, 38.4 138.4, 38.4 134 Z"
           fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         <path d="M 41 135.8 Q 46 137.4 51 135.8" fill="none" stroke="${shoeShade}" stroke-width="1.7" stroke-linecap="round" />
-        <ellipse cx="43.5" cy="131.5" rx="2.3" ry="1.1" fill="#FFFDF7" opacity="0.45" />
+        <!-- Instep Mary Jane strap & gold buckle dot -->
+        <path d="M 41.2 130.6 Q 46.2 132.4 51.6 130.4" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" />
+        <circle cx="49.5" cy="130.8" r="1.4" fill="#F5CC5F" stroke="${INK}" stroke-width="0.9" />
+        <ellipse cx="43.2" cy="132" rx="2.1" ry="1" fill="#FFFDF7" opacity="0.48" />
       </g>
       <g class="chibi-leg-right">
-        <!-- Right sock & rounded loaf shoe -->
         <rect x="67" y="121" width="10.5" height="11" rx="4.5" fill="${sockFill}" stroke="${INK}" stroke-width="2.3" />
         ${cuffRight}
-        <path d="M 66 134 C 66 127.5, 82 127.5, 82 134 C 82 138.5, 66 138.5, 66 134 Z"
+        <path d="M 66.2 134 C 66.2 127.6, 81.6 127.6, 81.6 134 C 81.6 138.4, 66.2 138.4, 66.2 134 Z"
           fill="${shoeMain}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         <path d="M 69 135.8 Q 74 137.4 79 135.8" fill="none" stroke="${shoeShade}" stroke-width="1.7" stroke-linecap="round" />
-        <ellipse cx="71.5" cy="131.5" rx="2.3" ry="1.1" fill="#FFFDF7" opacity="0.45" />
+        <path d="M 68.4 130.4 Q 73.8 132.4 78.8 130.6" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" />
+        <circle cx="70.5" cy="130.8" r="1.4" fill="#F5CC5F" stroke="${INK}" stroke-width="0.9" />
+        <ellipse cx="71.2" cy="132" rx="2.1" ry="1" fill="#FFFDF7" opacity="0.48" />
       </g>
     </g>
   `;
 }
 
 // ---------------------------------------------------------------------------
-// 3. Sleeves, Mitten Paws & 8 Cozy Bell-Shaped Outfits
+// 3. Sleeves, Mitten Paws & 11 Cozy Outfits (Adapted for 3 Style Silhouettes)
 // ---------------------------------------------------------------------------
 
 function getSleevePalette(outfitId) {
@@ -651,19 +1172,30 @@ function getSleevePalette(outfitId) {
       return { fill: '#FAD4DC', shade: '#E5B4BF', cuff: '#FFF6F8' };
     case 'out_starry_hoodie':
       return { fill: '#5B6799', shade: '#46517D', cuff: '#7582B8' };
+    case 'out_cottage_denim':
+      return { fill: '#6F8FAF', shade: '#567391', cuff: '#D9C3A3' };
+    case 'out_forest_flannel':
+      return { fill: '#6E8F6B', shade: '#537250', cuff: '#F4ECDD' };
+    case 'out_barista_vest':
+      return { fill: '#FFF6EA', shade: '#EAE0D2', cuff: '#6F4E3E' };
     case 'out_cream_knit':
     default:
       return { fill: '#FFF3DF', shade: '#EFDBBE', cuff: '#F2DCBC' };
   }
 }
 
-function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'normal', hidePaws = false, propMarkup = '' } = {}) {
+function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'normal', hidePaws = false, propMarkup = '', style = 'feminine' } = {}) {
   const sl = getSleevePalette(outfitId);
-  const cheerfulLift = expression === 'happy' || expression === 'blush' || expression === 'celebrate';
+  const cheerfulLift =
+    expression === 'happy' ||
+    expression === 'blush' ||
+    expression === 'celebrate' ||
+    expression === 'face_starstruck';
+  const shiftX = style === 'masculine' ? 2.2 : style === 'cozy' ? 1.0 : 0;
 
   const leftArm = cheerfulLift
     ? `
-      <g class="arm-left">
+      <g class="arm-left"${shiftX ? ` transform="translate(${(-shiftX).toFixed(1)} 0)"` : ''}>
         <path d="M 40 90 C 31 92, 24 98, 25 106 C 26 111, 33 111, 37 107 L 42 100 Z"
           fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         <path d="M 26.5 104 Q 31 107 35 104" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -672,7 +1204,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
       </g>
     `
     : `
-      <g class="arm-left">
+      <g class="arm-left"${shiftX ? ` transform="translate(${(-shiftX).toFixed(1)} 0)"` : ''}>
         <path d="M 41 90 C 32 94, 27 103, 29 111 C 31 115, 37 114, 39 109 L 43 100 Z"
           fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         <path d="M 29.8 109 Q 34 111 38 108.5" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -683,7 +1215,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
 
   const rightArm = hasProp
     ? `
-      <g class="arm-right arm-holding">
+      <g class="arm-right arm-holding"${shiftX ? ` transform="translate(${shiftX.toFixed(1)} 0)"` : ''}>
         <path d="M 79 90 C 88 92, 95 98, 93 106 C 91 110, 85 110, 82 105 L 77 99 Z"
           fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         <path d="M 84.5 104 Q 88.5 106.8 92.5 104" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -694,7 +1226,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
     `
     : cheerfulLift
       ? `
-        <g class="arm-right">
+        <g class="arm-right"${shiftX ? ` transform="translate(${shiftX.toFixed(1)} 0)"` : ''}>
           <path d="M 80 90 C 89 92, 96 98, 95 106 C 94 111, 87 111, 83 107 L 78 100 Z"
             fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
           <path d="M 85 104 Q 89 107 93.5 104" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -703,7 +1235,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
         </g>
       `
       : `
-        <g class="arm-right">
+        <g class="arm-right"${shiftX ? ` transform="translate(${shiftX.toFixed(1)} 0)"` : ''}>
           <path d="M 79 90 C 88 94, 93 103, 91 111 C 89 115, 83 114, 81 109 L 77 100 Z"
             fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
           <path d="M 82 108.5 Q 86 111 90.2 109" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -715,42 +1247,116 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
   return { leftArm, rightArm };
 }
 
-function renderOutfitTorso(outfitId) {
+function getPantsPalette(outfitId) {
   switch (outfitId) {
     case 'out_baker_apron':
+      return { main: '#5F554D', shade: '#483F38', cuff: '#776C63' };
+    case 'out_gingham_overalls':
+      return { main: '#E899A2', shade: '#CE7883', cuff: '#F4BAC2' };
+    case 'out_matcha_cardigan':
+      return { main: '#7B8A68', shade: '#616F50', cuff: '#96A682' };
+    case 'out_cloud_pajamas':
+      return { main: '#B9CCF0', shade: '#94ABDA', cuff: '#FFF9EE' };
+    case 'out_raincoat_duck':
+      return { main: '#4A5F7D', shade: '#374860', cuff: '#F59E4C' };
+    case 'out_sakura_kimono':
+      return { main: '#5C6D63', shade: '#45544B', cuff: '#809488' };
+    case 'out_starry_hoodie':
+      return { main: '#444E78', shade: '#323A5C', cuff: '#6975A8' };
+    case 'out_cottage_denim':
+      return { main: '#C8AE8C', shade: '#AC916E', cuff: '#E2CEB0' };
+    case 'out_forest_flannel':
+      return { main: '#696259', shade: '#514B43', cuff: '#888075' };
+    case 'out_barista_vest':
+      return { main: '#4F4642', shade: '#3B3330', cuff: '#6E635E' };
+    case 'out_cream_knit':
+    default:
+      return { main: '#8A7968', shade: '#6E5F50', cuff: '#B19F8D' };
+  }
+}
+
+function renderTrouserLegs(outfitId, style = 'masculine') {
+  const p = getPantsPalette(outfitId);
+  const lx1 = style === 'masculine' ? 39.5 : 40.5;
+  const lx2 = style === 'masculine' ? 58.5 : 58.8;
+  const rx1 = style === 'masculine' ? 61.5 : 61.2;
+  const rx2 = style === 'masculine' ? 80.5 : 79.5;
+  const topY = style === 'masculine' ? 111 : 112;
+  const botY = 124.5;
+
+  return `
+    <g class="trouser-legs">
+      <!-- Waist bridge behind hem -->
+      <rect x="${lx1}" y="${topY - 2}" width="${(rx2 - lx1).toFixed(1)}" height="7" fill="${p.main}" stroke="${INK}" stroke-width="2.1" />
+      <!-- Left trouser leg -->
+      <path d="M ${lx1} ${topY} L ${lx2} ${topY} L ${lx2} ${botY} L ${lx1} ${botY} Z"
+        fill="${p.main}" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
+      <rect x="${lx1}" y="${botY - 3.6}" width="${(lx2 - lx1).toFixed(1)}" height="3.8" rx="1"
+        fill="${p.cuff}" stroke="${INK}" stroke-width="1.6" />
+      <!-- Right trouser leg -->
+      <path d="M ${rx1} ${topY} L ${rx2} ${topY} L ${rx2} ${botY} L ${rx1} ${botY} Z"
+        fill="${p.main}" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
+      <rect x="${rx1}" y="${botY - 3.6}" width="${(rx2 - rx1).toFixed(1)}" height="3.8" rx="1"
+        fill="${p.cuff}" stroke="${INK}" stroke-width="1.6" />
+      <!-- Subtle outer leg seam shading -->
+      <path d="M ${rx2 - 4} ${topY + 1} L ${rx2 - 4} ${botY - 4}" stroke="${p.shade}" stroke-width="2.2" opacity="0.45" />
+    </g>
+  `;
+}
+
+function renderTopSilhouette(style, fill, strokeWidth = 2.5) {
+  if (style === 'masculine') {
+    return `<path d="M 40 85 L 80 85 L 81.5 112 L 38.5 112 Z" fill="${fill}" stroke="${INK}" stroke-width="${strokeWidth}" stroke-linejoin="round" />`;
+  }
+  if (style === 'cozy') {
+    return `<path d="M 41.5 85 C 39.5 96, 39 106, 39.5 113.5 L 80.5 113.5 C 81 106, 80.5 96, 78.5 85 Z" fill="${fill}" stroke="${INK}" stroke-width="${strokeWidth}" stroke-linejoin="round" />`;
+  }
+  return `<path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z" fill="${fill}" stroke="${INK}" stroke-width="${strokeWidth}" stroke-linejoin="round" />`;
+}
+
+function renderOutfitTorso(outfitId, style = 'feminine') {
+  const isBoxy = style === 'masculine' || style === 'cozy';
+  const pantsMarkup = isBoxy ? renderTrouserLegs(outfitId, style) : '';
+
+  switch (outfitId) {
+    case 'out_baker_apron':
+      if (isBoxy) {
+        // Zero ruffles on masculine/cozy barista apron: crisp flat-hem canvas apron over sage shirt + trousers
+        return `
+          <g class="outfit-torso out-baker-apron">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#98C379')}
+            <!-- Flat-hem crisp cream barista canvas apron -->
+            <path d="M 45.5 94.5 L 74.5 94.5 L 76.5 119.5 L 43.5 119.5 Z"
+              fill="#F8F0E3" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
+            <path d="M 47.5 85.5 L 46.8 96 M 72.5 85.5 L 73.2 96" fill="none" stroke="#8C5D3B" stroke-width="3.6" stroke-linecap="round" />
+            <path d="M 47.5 85.5 L 46.8 96 M 72.5 85.5 L 73.2 96" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" />
+            <circle cx="46.8" cy="96.5" r="1.8" fill="#E3B353" stroke="${INK}" stroke-width="1" />
+            <circle cx="73.2" cy="96.5" r="1.8" fill="#E3B353" stroke="${INK}" stroke-width="1" />
+            <!-- Straight apron waist tie & rectangular tool pocket -->
+            <line x1="44.2" y1="106.5" x2="75.8" y2="106.5" stroke="#8C5D3B" stroke-width="2.4" stroke-linecap="round" />
+            <rect x="51" y="109.5" width="18" height="7" rx="1.6" fill="#EFE2CE" stroke="${INK}" stroke-width="1.6" />
+            <line x1="60" y1="109.5" x2="60" y2="116.5" stroke="${INK}" stroke-width="1.2" opacity="0.65" />
+            <!-- Clean crew collar -->
+            <path d="M 49 85 Q 60 91 71 85" fill="#FFF8EE" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+          </g>
+        `;
+      }
       return `
         <g class="outfit-torso out-baker-apron">
-          <!-- Sage baker smock bell silhouette -->
-          <path d="M 43 85
-            C 38 97, 34 114, 34 123
-            C 45 127, 75 127, 86 123
-            C 86 114, 82 97, 77 85 Z"
+          <path d="M 43 85 C 38 97, 34 114, 34 123 C 45 127, 75 127, 86 123 C 86 114, 82 97, 77 85 Z"
             fill="#98C379" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <!-- Soft side shading -->
           <path d="M 76 88 C 80 100, 83 113, 83.5 121.5 Q 78 123 73 123.5 C 74 110, 74 96, 72 88 Z"
             fill="#7EA962" opacity="0.45" />
-          <!-- Cream bib apron straps -->
           <path d="M 47.5 86 L 46 104 M 72.5 86 L 74 104" fill="none" stroke="#FFF8EE" stroke-width="4.2" stroke-linecap="round" />
           <path d="M 47.5 86 L 46 104 M 72.5 86 L 74 104" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
-          <!-- Cream ruffled apron bib & skirt -->
-          <path d="M 46 95
-            L 74 95
-            L 75 104
-            C 80 107, 82 117, 81 124
-            Q 75.5 127 70 124.5
-            Q 65 127.5 60 124.8
-            Q 55 127.5 50 124.5
-            Q 44.5 127 39 124
-            C 38 117, 40 107, 45 104 Z"
+          <path d="M 46 95 L 74 95 L 75 104 C 80 107, 82 117, 81 124 Q 75.5 127 70 124.5 Q 65 127.5 60 124.8 Q 55 127.5 50 124.5 Q 44.5 127 39 124 C 38 117, 40 107, 45 104 Z"
             fill="#FFF8EE" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
-          <!-- Apron waistband & subtle shadow -->
           <path d="M 43.5 104.5 Q 60 107.2 76.5 104.5" fill="none" stroke="#E4D2BA" stroke-width="3" stroke-linecap="round" />
           <path d="M 44 104.5 Q 60 107 76 104.5" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" />
-          <!-- Front apron pocket with stitched coral heart -->
           <path d="M 51 110 L 69 110 L 69 117 C 69 121, 51 121, 51 117 Z"
             fill="#FFFDF8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
           ${renderHeart(60, 115.3, 0.62, '#F27D8C', 1.3)}
-          <!-- Sweet cream Peter Pan collar -->
           <path d="M 45 86 C 46 93, 55 94, 60 89 C 65 94, 74 93, 75 86 Z"
             fill="#FFF8EE" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
         </g>
@@ -758,6 +1364,34 @@ function renderOutfitTorso(outfitId) {
 
     case 'out_gingham_overalls': {
       const clipId = nextUid('gingham_clip');
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-gingham-overalls">
+            <defs>
+              <clipPath id="${clipId}">
+                <path d="M 43 96 L 77 96 L 79 112 L 41 112 Z" />
+              </clipPath>
+            </defs>
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#FFF6E8')}
+            <path d="M 43 96 L 77 96 L 79 112 L 41 112 Z" fill="#E899A2" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
+            <g clip-path="url(#${clipId})" opacity="0.4">
+              <rect x="40" y="102" width="40" height="4.5" fill="#D27682" />
+              <rect x="46" y="95" width="5" height="20" fill="#D27682" />
+              <rect x="57.5" y="95" width="5" height="20" fill="#D27682" />
+              <rect x="69" y="95" width="5" height="20" fill="#D27682" />
+            </g>
+            <path d="M 43 96 L 77 96 L 79 112 L 41 112 Z" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
+            <path d="M 46 85.5 L 46 98 M 74 85.5 L 74 98" fill="none" stroke="#E899A2" stroke-width="5.2" stroke-linecap="round" />
+            <path d="M 43.6 85.5 L 43.6 98 M 48.4 85.5 L 48.4 98 M 71.6 85.5 L 71.6 98 M 76.4 85.5 L 76.4 98"
+              fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" />
+            <rect x="52.5" y="101.5" width="15" height="7" rx="1.8" fill="#F1AEB6" stroke="${INK}" stroke-width="1.6" />
+            <circle cx="46" cy="98" r="3.1" fill="#F3C257" stroke="${INK}" stroke-width="1.6" />
+            <circle cx="74" cy="98" r="3.1" fill="#F3C257" stroke="${INK}" stroke-width="1.6" />
+            <path d="M 50 85 Q 60 90 70 85" fill="#FFFDF8" stroke="${INK}" stroke-width="1.8" />
+          </g>
+        `;
+      }
       return `
         <g class="outfit-torso out-gingham-overalls">
           <defs>
@@ -765,20 +1399,10 @@ function renderOutfitTorso(outfitId) {
               <path d="M 44 96 L 76 96 C 81 106, 85 116, 85 123 C 73 127, 47 127, 35 123 C 35 116, 39 106, 44 96 Z" />
             </clipPath>
           </defs>
-          <!-- Cream puff-sleeve blouse base -->
-          <path d="M 43 85
-            C 38 97, 35 113, 35 123
-            C 47 127, 73 127, 85 123
-            C 85 113, 82 97, 77 85 Z"
+          <path d="M 43 85 C 38 97, 35 113, 35 123 C 47 127, 73 127, 85 123 C 85 113, 82 97, 77 85 Z"
             fill="#FFF6E8" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <!-- Berry gingham overalls body -->
-          <path d="M 44 96
-            L 76 96
-            C 81 106, 85 116, 85 123
-            C 73 127, 47 127, 35 123
-            C 35 116, 39 106, 44 96 Z"
+          <path d="M 44 96 L 76 96 C 81 106, 85 116, 85 123 C 73 127, 47 127, 35 123 C 35 116, 39 106, 44 96 Z"
             fill="#E899A2" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
-          <!-- Subtle picnic gingham weave lines clipped cleanly inside overalls -->
           <g clip-path="url(#${clipId})" opacity="0.42">
             <rect x="35" y="102" width="50" height="5" fill="#D27682" />
             <rect x="35" y="113" width="50" height="5" fill="#D27682" />
@@ -786,50 +1410,51 @@ function renderOutfitTorso(outfitId) {
             <rect x="57.2" y="95" width="5.5" height="33" fill="#D27682" />
             <rect x="70.5" y="95" width="5.5" height="33" fill="#D27682" />
           </g>
-          <!-- Re-ink overalls top bib border & center pocket -->
           <path d="M 44 96 L 76 96 C 81 106, 85 116, 85 123 C 73 127, 47 127, 35 123 C 35 116, 39 106, 44 96 Z"
             fill="none" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
-          <!-- Overall straps -->
           <path d="M 46 86 L 46 98.5 M 74 86 L 74 98.5" fill="none" stroke="#E899A2" stroke-width="5.6" stroke-linecap="round" />
           <path d="M 43.4 86 L 43.4 98.5 M 48.6 86 L 48.6 98.5 M 71.4 86 L 71.4 98.5 M 76.6 86 L 76.6 98.5"
             fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" />
-          <!-- Chest pocket with tiny cream stitch -->
           <path d="M 52.5 103 L 67.5 103 L 67.5 110 C 67.5 113.5, 52.5 113.5, 52.5 110 Z"
             fill="#F1AEB6" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
-          <!-- Center seam & tiny pant cuff split -->
           <path d="M 60 116 L 60 125.2" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" />
-          <!-- Gleaming round brass buttons -->
           <circle cx="46" cy="98.5" r="3.4" fill="#F3C257" stroke="${INK}" stroke-width="1.8" />
           <circle cx="45" cy="97.5" r="1" fill="#FFF7D1" />
           <circle cx="74" cy="98.5" r="3.4" fill="#F3C257" stroke="${INK}" stroke-width="1.8" />
           <circle cx="73" cy="97.5" r="1" fill="#FFF7D1" />
-          <!-- Tiny scalloped blouse collar -->
           <path d="M 49 86 Q 54.5 91.5 60 88.5 Q 65.5 91.5 71 86" fill="#FFFDF8" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
         </g>
       `;
     }
 
     case 'out_matcha_cardigan':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-matcha-cardigan">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#E08E6D')}
+            <path d="M 39 109.5 L 81 109.5 L 81.2 112.5 L 38.8 112.5 Z" fill="#CA7857" stroke="${INK}" stroke-width="1.6" />
+            <path d="M 49 85 L 60 100 L 71 85 Z" fill="#FFF6E8" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+            <path d="M 52 86.2 Q 60 90.5 68 86.2" fill="none" stroke="#96BD7B" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M 60 100 L 60 112.2" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round" />
+            <rect x="42" y="102.5" width="10" height="6" rx="2" fill="#D58261" stroke="${INK}" stroke-width="1.5" />
+            <rect x="68" y="102.5" width="10" height="6" rx="2" fill="#D58261" stroke="${INK}" stroke-width="1.5" />
+            <rect x="55.5" y="99.5" width="9" height="4" rx="2" fill="#8C582E" stroke="${INK}" stroke-width="1.5" />
+            <rect x="55.5" y="105.5" width="9" height="4" rx="2" fill="#8C582E" stroke="${INK}" stroke-width="1.5" />
+          </g>
+        `;
+      }
       return `
         <g class="outfit-torso out-matcha-cardigan">
-          <!-- Warm caramel cardigan bell silhouette -->
-          <path d="M 43 85
-            C 37 97, 34 114, 34 123.5
-            C 46 127, 74 127, 86 123.5
-            C 86 114, 83 97, 77 85 Z"
+          <path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z"
             fill="#E08E6D" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <!-- Soft cardigan bottom rib band -->
           <path d="M 34.5 119 Q 60 122.2 85.5 119 L 86 123.5 C 74 127, 46 127, 34 123.5 Z"
             fill="#CA7857" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" />
-          <!-- Inner cream shirt V-neck & subtle matcha collar peek -->
           <path d="M 49 85 L 60 100 L 71 85 Z" fill="#FFF6E8" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
           <path d="M 52 86.5 Q 60 91 68 86.5" fill="none" stroke="#96BD7B" stroke-width="2.4" stroke-linecap="round" />
-          <!-- Center placket opening -->
           <path d="M 60 100 L 60 125.6" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" />
-          <!-- Cozy cardigan patch pockets -->
           <rect x="39.5" y="109" width="11" height="8.5" rx="3" fill="#D58261" stroke="${INK}" stroke-width="1.7" />
           <rect x="69.5" y="109" width="11" height="8.5" rx="3" fill="#D58261" stroke="${INK}" stroke-width="1.7" />
-          <!-- Three wooden duffle toggles with cream rope loops -->
           <g class="cardigan-toggles">
             <path d="M 53.5 102.5 L 66.5 102.5 M 53.5 110 L 66.5 110 M 53.5 117.5 L 66.5 117.5"
               fill="none" stroke="#FFF3DF" stroke-width="2.4" stroke-linecap="round" />
@@ -841,31 +1466,40 @@ function renderOutfitTorso(outfitId) {
       `;
 
     case 'out_cloud_pajamas':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-cloud-pajamas">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#B9CCF0')}
+            <path d="M 39.2 110.2 L 80.8 110.2" fill="none" stroke="#FFF9EE" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M 60 90 L 60 112" fill="none" stroke="#FFF9EE" stroke-width="2.8" stroke-linecap="round" />
+            <path d="M 60 90 L 60 112" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" />
+            <path d="M 45 85.5 C 46 92.5, 55 93.5, 60 89 C 65 93.5, 74 92.5, 75 85.5 Z"
+              fill="#D0DEF7" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+            <circle cx="60" cy="97.5" r="1.7" fill="#FFFDF7" stroke="${INK}" stroke-width="1.1" />
+            <circle cx="60" cy="105" r="1.7" fill="#FFFDF7" stroke="${INK}" stroke-width="1.1" />
+            <path d="M 72.5 96.5 A 4.4 4.4 0 1 0 73.5 104 A 3.3 3.3 0 1 1 72.5 96.5 Z"
+              fill="#FFE680" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" />
+            <circle cx="47.5" cy="100.5" r="1.5" fill="#FFE680" stroke="${INK}" stroke-width="0.9" />
+          </g>
+        `;
+      }
       return `
         <g class="outfit-torso out-cloud-pajamas">
-          <!-- Blueberry cloud-soft loungewear silhouette -->
-          <path d="M 43 85
-            C 37 97, 34 114, 34 123.5
-            C 46 127, 74 127, 86 123.5
-            C 86 114, 83 97, 77 85 Z"
+          <path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z"
             fill="#B9CCF0" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <!-- Soft lower loungewear shadow -->
           <path d="M 75 88 C 79 100, 82 113, 83 122 Q 77 124 72 124.5 C 74 111, 73 98, 71 88 Z"
             fill="#9BB2DF" opacity="0.5" />
-          <!-- Cream piping hem & center placket -->
           <path d="M 35 120.5 Q 60 123.6 85 120.5" fill="none" stroke="#FFF9EE" stroke-width="2.4" stroke-linecap="round" />
           <path d="M 60 91 L 60 125.3" fill="none" stroke="#FFF9EE" stroke-width="3.2" stroke-linecap="round" />
           <path d="M 60 91 L 60 125.3" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" />
-          <!-- Rounded pajama camp collar with cream trim -->
           <path d="M 44 86 C 45 94, 55 95, 60 90 C 65 95, 75 94, 76 86 Z"
             fill="#D0DEF7" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
           <path d="M 46 87.5 C 48 92, 55 92.5, 59 89.2 M 74 87.5 C 72 92, 65 92.5, 61 89.2"
             fill="none" stroke="#FFF9EE" stroke-width="1.6" stroke-linecap="round" />
-          <!-- Tiny pearly sleep buttons -->
           <circle cx="60" cy="99" r="1.8" fill="#FFFDF7" stroke="${INK}" stroke-width="1.2" />
           <circle cx="60" cy="107.5" r="1.8" fill="#FFFDF7" stroke="${INK}" stroke-width="1.2" />
           <circle cx="60" cy="116" r="1.8" fill="#FFFDF7" stroke="${INK}" stroke-width="1.2" />
-          <!-- Embroidered butter-yellow crescent moon + two mini stars -->
           <g class="pajama-moon">
             <path d="M 73.5 101.5 A 5.2 5.2 0 1 0 74.5 110.2 A 3.9 3.9 0 1 1 73.5 101.5 Z"
               fill="#FFE680" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round" />
@@ -877,39 +1511,44 @@ function renderOutfitTorso(outfitId) {
       `;
 
     case 'out_raincoat_duck':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-raincoat-duck">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#FFE066')}
+            <rect x="56.8" y="90" width="6.4" height="22" rx="2.2" fill="#F9B85A" stroke="${INK}" stroke-width="1.6" />
+            <circle cx="60" cy="96.5" r="2.2" fill="#F59E4C" stroke="${INK}" stroke-width="1.3" />
+            <circle cx="60" cy="105.5" r="2.2" fill="#F59E4C" stroke="${INK}" stroke-width="1.3" />
+            <rect x="41.5" y="101.5" width="11.5" height="6.8" rx="1.6" fill="#F7CF4B" stroke="${INK}" stroke-width="1.5" />
+            <rect x="67" y="101.5" width="11.5" height="6.8" rx="1.6" fill="#F7CF4B" stroke="${INK}" stroke-width="1.5" />
+            <circle cx="72.5" cy="105" r="1.9" fill="#FFFDF4" stroke="${INK}" stroke-width="1" />
+            <path d="M 43 85 C 45 92.5, 55 93.5, 60 89 C 65 93.5, 75 92.5, 77 85 Z"
+              fill="#F59E4C" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+            <line x1="39.5" y1="110.8" x2="80.5" y2="110.8" stroke="#F59E4C" stroke-width="2" stroke-linecap="round" />
+          </g>
+        `;
+      }
       return `
         <g class="outfit-torso out-raincoat-duck">
-          <!-- Sunny yellow flared vinyl raincoat silhouette -->
-          <path d="M 42 85
-            C 36 97, 32 114, 32 123.8
-            C 45 127.4, 75 127.4, 88 123.8
-            C 88 114, 84 97, 78 85 Z"
+          <path d="M 42 85 C 36 97, 32 114, 32 123.8 C 45 127.4, 75 127.4, 88 123.8 C 88 114, 84 97, 78 85 Z"
             fill="#FFE066" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <!-- Soft golden raincoat shading on right -->
           <path d="M 76 88 C 80 100, 84 113, 85 122.4 Q 79 124.2 73.5 124.5 C 74.5 111, 74 97, 72 88 Z"
             fill="#EAC144" opacity="0.52" />
-          <!-- Glossy waterproof vinyl gleam -->
           <path d="M 41 97 C 39 104, 38 111, 38 117" fill="none" stroke="#FFFDF4" stroke-width="2.6" stroke-linecap="round" opacity="0.72" />
-          <!-- Center tangerine storm placket -->
           <rect x="56.5" y="91" width="7" height="34.2" rx="3" fill="#F9B85A" stroke="${INK}" stroke-width="1.8" />
-          <!-- Three shiny duck-orange raincoat buttons -->
           <circle cx="60" cy="99" r="2.4" fill="#F59E4C" stroke="${INK}" stroke-width="1.5" />
           <circle cx="60" cy="108" r="2.4" fill="#F59E4C" stroke="${INK}" stroke-width="1.5" />
           <circle cx="60" cy="117" r="2.4" fill="#F59E4C" stroke="${INK}" stroke-width="1.5" />
-          <!-- Flap rain pockets -->
           <path d="M 38.5 110 L 51.5 110 L 51.5 118.5 C 51.5 120.5, 38.5 120.5, 38.5 118.5 Z"
             fill="#F7CF4B" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" />
           <path d="M 38 110 L 52 110 L 50.5 113.4 L 39.5 113.4 Z" fill="#F59E4C" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" />
           <path d="M 68.5 110 L 81.5 110 L 81.5 118.5 C 81.5 120.5, 68.5 120.5, 68.5 118.5 Z"
             fill="#F7CF4B" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" />
           <path d="M 68 110 L 82 110 L 80.5 113.4 L 69.5 113.4 Z" fill="#F59E4C" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" />
-          <!-- Cute embroidered mini duckling patch on right pocket -->
           <circle cx="75" cy="116.4" r="2.2" fill="#FFFDF4" stroke="${INK}" stroke-width="1.1" />
           <ellipse cx="77.4" cy="116.6" rx="1.4" ry="0.9" fill="#F59E4C" stroke="${INK}" stroke-width="0.9" />
-          <!-- Snug scalloped rain-hood collar -->
           <path d="M 42.5 85.5 C 44 93.5, 55 95, 60 90 C 65 95, 76 93.5, 77.5 85.5 Z"
             fill="#F59E4C" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
-          <!-- Crisp orange hem piping -->
           <path d="M 33.5 122.4 Q 60 125.6 86.5 122.4" fill="none" stroke="#F59E4C" stroke-width="2.2" stroke-linecap="round" />
         </g>
       `;
@@ -925,31 +1564,38 @@ function renderOutfitTorso(outfitId) {
           <circle cx="0" cy="0" r="1.4" fill="#FFE074" />
         </g>
       `;
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-sakura-kimono">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#FAD4DC')}
+            <path d="M 48 85 L 60 97 L 72 85 Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M 45 86 L 62 103 M 75 86 L 59 99" fill="none" stroke="#FFF8FA" stroke-width="3" stroke-linecap="round" />
+            <path d="M 45 86 L 62 103 M 75 86 L 59 99" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
+            <rect x="39" y="102" width="42" height="8" rx="1.8" fill="#5C6D63" stroke="${INK}" stroke-width="1.9" />
+            <line x1="39.5" y1="106" x2="80.5" y2="106" stroke="#FFF7EB" stroke-width="1.8" />
+            <circle cx="60" cy="106" r="2.2" fill="#FFE588" stroke="${INK}" stroke-width="1.2" />
+            ${miniSakura(47, 96, 0.72)}
+            ${miniSakura(73, 96, 0.72)}
+          </g>
+        `;
+      }
       return `
         <g class="outfit-torso out-sakura-kimono">
-          <!-- Graceful sakura-blush kimono robe silhouette -->
-          <path d="M 43 85
-            C 38 97, 35 113, 35 124
-            C 47 127.2, 73 127.2, 85 124
-            C 85 113, 82 97, 77 85 Z"
+          <path d="M 43 85 C 38 97, 35 113, 35 124 C 47 127.2, 73 127.2, 85 124 C 85 113, 82 97, 77 85 Z"
             fill="#FAD4DC" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <!-- Soft blush skirt shadow -->
           <path d="M 74 92 C 78 103, 81 114, 82.5 122.6 Q 77 124.2 71.5 124.6 C 72.5 112, 72 100, 70 92 Z"
             fill="#E7B3C0" opacity="0.48" />
-          <!-- Crisp cream inner juban collar + left-over-right kimono wrap -->
           <path d="M 48 85 L 60 97 L 72 85 Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
           <path d="M 45 86 L 62 103 M 75 86 L 59 99" fill="none" stroke="#FFF8FA" stroke-width="3.2" stroke-linecap="round" />
           <path d="M 45 86 L 62 103 M 75 86 L 59 99" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" />
-          <!-- Delicate sakura blossoms across hem -->
           ${miniSakura(45, 118.5, 0.95)}
           ${miniSakura(73.5, 116.5, 1.05)}
           ${miniSakura(59, 121.5, 0.78)}
-          <!-- Soft sage-matcha woven obi sash -->
           <path d="M 38.5 101.5 Q 60 104.2 81.5 101.5 L 82.8 110.5 Q 60 113.4 37.2 110.5 Z"
             fill="#98C379" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
           <path d="M 38.2 106.4 Q 60 109.2 81.8 106.4" fill="none" stroke="#FFF7EB" stroke-width="2.2" stroke-linecap="round" />
           <path d="M 38.2 106.4 Q 60 109.2 81.8 106.4" fill="none" stroke="${INK}" stroke-width="1" stroke-linecap="round" opacity="0.5" />
-          <!-- Plum-rose obijime knot & dangling gold-tipped ribbon ends -->
           <path d="M 58 107.8 L 55.5 116 M 62 107.8 L 64.5 116" fill="none" stroke="#F28594" stroke-width="2.6" stroke-linecap="round" />
           <path d="M 58 107.8 L 55.5 116 M 62 107.8 L 64.5 116" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" />
           <ellipse cx="60" cy="107.2" rx="4.4" ry="3.2" fill="#F28594" stroke="${INK}" stroke-width="1.7" />
@@ -959,31 +1605,40 @@ function renderOutfitTorso(outfitId) {
     }
 
     case 'out_starry_hoodie':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-starry-hoodie">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#5B6799')}
+            <rect x="38.8" y="109" width="42.4" height="3.6" rx="1.2" fill="#46517D" stroke="${INK}" stroke-width="1.5" />
+            <path d="M 43 85 C 45 93, 55 94.5, 60 90 C 65 94.5, 75 93, 77 85 Z"
+              fill="#6E7BB0" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+            <path d="M 46.5 103 L 73.5 103 L 75.5 109.2 L 44.5 109.2 Z" fill="#4E5988" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M 63 93.8 A 4.2 4.2 0 1 0 63.8 100.8 A 3.1 3.1 0 1 1 63 93.8 Z" fill="#FFE588" stroke="${INK}" stroke-width="1.2" />
+            ${renderSparkle(46.5, 97.5, 3.2, '#FFE588', null, 0)}
+            ${renderSparkle(74, 98.5, 2.8, '#FFF3BE', null, 0)}
+            <path d="M 55 91.5 L 54.5 101 M 65 91.5 L 65.5 101" stroke="#FFF7E6" stroke-width="2" stroke-linecap="round" />
+            <circle cx="54.5" cy="101.5" r="1.5" fill="#FFE588" stroke="${INK}" stroke-width="0.9" />
+            <circle cx="65.5" cy="101.5" r="1.5" fill="#FFE588" stroke="${INK}" stroke-width="0.9" />
+          </g>
+        `;
+      }
       return `
         <g class="outfit-torso out-starry-hoodie">
-          <!-- Oversized cozy twilight-indigo hoodie silhouette -->
-          <path d="M 42 85
-            C 36 97, 33 114, 33.5 123.5
-            C 46 127.2, 74 127.2, 86.5 123.5
-            C 87 114, 84 97, 78 85 Z"
+          <path d="M 42 85 C 36 97, 33 114, 33.5 123.5 C 46 127.2, 74 127.2, 86.5 123.5 C 87 114, 84 97, 78 85 Z"
             fill="#5B6799" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <!-- Soft midnight-indigo ribbed hem band -->
           <path d="M 34 118.8 Q 60 122 86 118.8 L 86.5 123.5 C 74 127.2, 46 127.2, 33.5 123.5 Z"
             fill="#46517D" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
-          <!-- Cozy draped hood collar around shoulders -->
           <path d="M 42 85.5 C 44 95, 56 96.5, 60 91 C 64 96.5, 76 95, 78 85.5 Z"
             fill="#6E7BB0" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
-          <!-- Front kangaroo hand-warmer pocket -->
           <path d="M 45 109.5 L 75 109.5 L 78 119 C 70 120.8, 50 120.8, 42 119 Z"
             fill="#4E5988" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
-          <!-- Glowing butter-gold constellation moon & sparkles -->
           <path d="M 63.2 95.8 A 4.8 4.8 0 1 0 64.2 104 A 3.6 3.6 0 1 1 63.2 95.8 Z"
             fill="#FFE588" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" />
           ${renderSparkle(46.5, 100.5, 3.6, '#FFE588', null, 0)}
           ${renderSparkle(74, 102.5, 3.2, '#FFF3BE', null, 0)}
           <circle cx="51" cy="105.5" r="1.2" fill="#FFF3BE" />
           <circle cx="69.5" cy="96.5" r="1.1" fill="#FFF3BE" />
-          <!-- Cream hoodie drawstrings tipped with tiny golden stars -->
           <path d="M 55 92.5 C 54 97.5, 53.5 101.5, 54 105.5 M 65 92.5 C 66 97.5, 66.5 101.5, 66 105.5"
             fill="none" stroke="#FFF7E6" stroke-width="2.2" stroke-linecap="round" />
           <circle cx="54" cy="106" r="1.8" fill="#FFE588" stroke="${INK}" stroke-width="1.1" />
@@ -991,31 +1646,166 @@ function renderOutfitTorso(outfitId) {
         </g>
       `;
 
+    // --- 3 New Outfits ---
+    case 'out_cottage_denim':
+      if (isBoxy) {
+        // Washed indigo denim chore jacket with brass buttons over oat tee + tan chinos
+        return `
+          <g class="outfit-torso out-cottage-denim">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#6F8FAF')}
+            <!-- Inner oat tee -->
+            <path d="M 53 85 L 67 85 L 66 111.5 L 54 111.5 Z" fill="#F2E4CE" stroke="${INK}" stroke-width="1.8" />
+            <!-- Open jacket lapels & contrast ochre stitching -->
+            <path d="M 45 85 L 53.5 92 L 53.5 111.5 M 75 85 L 66.5 92 L 66.5 111.5" fill="none" stroke="#E5B77B" stroke-width="1.3" stroke-dasharray="2.5 2" />
+            <path d="M 45 85 L 53 91 L 52 96 L 44 90 Z" fill="#82A0BF" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M 75 85 L 67 91 L 68 96 L 76 90 Z" fill="#82A0BF" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" />
+            <!-- Utility chore pockets & brass buttons -->
+            <rect x="42" y="100.5" width="9.5" height="7.5" rx="1.6" fill="#5D7C9B" stroke="${INK}" stroke-width="1.5" />
+            <rect x="68.5" y="100.5" width="9.5" height="7.5" rx="1.6" fill="#5D7C9B" stroke="${INK}" stroke-width="1.5" />
+            <circle cx="51.2" cy="98" r="2" fill="#E9BE5B" stroke="${INK}" stroke-width="1" />
+            <circle cx="51.2" cy="106" r="2" fill="#E9BE5B" stroke="${INK}" stroke-width="1" />
+            <circle cx="68.8" cy="98" r="2" fill="#E9BE5B" stroke="${INK}" stroke-width="1" />
+          </g>
+        `;
+      }
+      // Feminine denim skirtall over soft oat blouse
+      return `
+        <g class="outfit-torso out-cottage-denim">
+          <path d="M 43 85 C 38 97, 35 113, 35 123 C 47 127, 73 127, 85 123 C 85 113, 82 97, 77 85 Z"
+            fill="#F2E4CE" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 45 96 L 75 96 C 80 106, 85 116, 85 123.5 C 73 127, 47 127, 35 123.5 C 35 116, 40 106, 45 96 Z"
+            fill="#6F8FAF" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
+          <path d="M 47 86 L 47 98 M 73 86 L 73 98" fill="none" stroke="#6F8FAF" stroke-width="5.2" stroke-linecap="round" />
+          <path d="M 44.5 86 L 44.5 98 M 49.5 86 L 49.5 98 M 70.5 86 L 70.5 98 M 75.5 86 L 75.5 98" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" />
+          <circle cx="47" cy="98" r="2.8" fill="#E9BE5B" stroke="${INK}" stroke-width="1.4" />
+          <circle cx="73" cy="98" r="2.8" fill="#E9BE5B" stroke="${INK}" stroke-width="1.4" />
+          <line x1="60" y1="108" x2="60" y2="124.5" stroke="#E5B77B" stroke-width="1.4" stroke-dasharray="3 2.5" />
+          <rect x="52" y="102" width="16" height="7" rx="2" fill="#5D7C9B" stroke="${INK}" stroke-width="1.6" />
+          <path d="M 49 86 Q 54.5 91.5 60 88.5 Q 65.5 91.5 71 86" fill="#FFFDF8" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'out_forest_flannel': {
+      const flClip = nextUid('flannel_clip');
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-forest-flannel">
+            <defs>
+              <clipPath id="${flClip}">
+                ${style === 'masculine'
+                  ? '<path d="M 40 85 L 80 85 L 81.5 112 L 38.5 112 Z" />'
+                  : '<path d="M 41.5 85 C 39.5 96, 39 106, 39.5 113.5 L 80.5 113.5 C 81 106, 80.5 96, 78.5 85 Z" />'}
+              </clipPath>
+            </defs>
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#6E8F6B')}
+            <g clip-path="url(#${flClip})" opacity="0.46">
+              <rect x="38" y="92" width="46" height="4" fill="#F2EAD9" />
+              <rect x="38" y="103" width="46" height="4" fill="#F2EAD9" />
+              <rect x="44" y="84" width="4" height="32" fill="#465E44" />
+              <rect x="72" y="84" width="4" height="32" fill="#465E44" />
+            </g>
+            ${renderTopSilhouette(style, 'none', 2.4)}
+            <!-- Cream tee peeking under open overshirt -->
+            <path d="M 54 85 L 66 85 L 65 111.8 L 55 111.8 Z" fill="#FFF7EB" stroke="${INK}" stroke-width="1.8" />
+            <rect x="42.5" y="97.5" width="9" height="7" rx="1.4" fill="#5D7E5A" stroke="${INK}" stroke-width="1.4" />
+            <rect x="68.5" y="97.5" width="9" height="7" rx="1.4" fill="#5D7E5A" stroke="${INK}" stroke-width="1.4" />
+            <path d="M 45 85 L 54 91 L 53 95 L 43.5 89 Z M 75 85 L 66 91 L 67 95 L 76.5 89 Z"
+              fill="#5C7C59" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" />
+          </g>
+        `;
+      }
+      return `
+        <g class="outfit-torso out-forest-flannel">
+          <defs>
+            <clipPath id="${flClip}">
+              <path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z" />
+            </clipPath>
+          </defs>
+          <path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z"
+            fill="#6E8F6B" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <g clip-path="url(#${flClip})" opacity="0.46">
+            <rect x="33" y="95" width="54" height="4.5" fill="#F2EAD9" />
+            <rect x="33" y="111" width="54" height="4.5" fill="#F2EAD9" />
+            <rect x="44" y="84" width="4.5" height="44" fill="#465E44" />
+            <rect x="57.8" y="84" width="4.5" height="44" fill="#465E44" />
+            <rect x="71.5" y="84" width="4.5" height="44" fill="#465E44" />
+          </g>
+          <path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z"
+            fill="none" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <line x1="60" y1="90" x2="60" y2="125.5" stroke="${INK}" stroke-width="1.8" />
+          <rect x="39.5" y="104" width="41" height="4.8" rx="2" fill="#8C5D3B" stroke="${INK}" stroke-width="1.6" />
+          <circle cx="60" cy="106.4" r="2.1" fill="#E9BE5B" stroke="${INK}" stroke-width="1.1" />
+          <path d="M 45 85.5 C 47 93, 55 94, 60 89 C 65 94, 73 93, 75 85.5 Z"
+            fill="#FFF7EB" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+        </g>
+      `;
+    }
+
+    case 'out_barista_vest':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-barista-vest">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#6F4E3E')}
+            <!-- Crisp cream dress shirt V-front & mini bow tie -->
+            <path d="M 48 85 L 60 99 L 72 85 Z" fill="#FFF7EC" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+            <path d="M 55 88.5 L 60 91 L 55 93.5 Z M 65 88.5 L 60 91 L 65 93.5 Z" fill="#C9735B" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" />
+            <circle cx="60" cy="91" r="1.9" fill="#E58B72" stroke="${INK}" stroke-width="1" />
+            <!-- Tailored vest brass buttons & welt pocket -->
+            <line x1="60" y1="99" x2="60" y2="111.8" stroke="${INK}" stroke-width="1.7" />
+            <circle cx="57" cy="102.5" r="1.4" fill="#E9BE5B" />
+            <circle cx="57" cy="107.8" r="1.4" fill="#E9BE5B" />
+            <line x1="66" y1="103" x2="75" y2="103" stroke="#E5C8A3" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M 40 111.5 L 54 111.5 L 60 109.5 L 66 111.5 L 80 111.5" fill="none" stroke="${INK}" stroke-width="2" />
+          </g>
+        `;
+      }
+      return `
+        <g class="outfit-torso out-barista-vest">
+          <path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z"
+            fill="#6F4E3E" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 48 85 L 60 99 L 72 85 Z" fill="#FFF7EC" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+          <path d="M 55 88.5 L 60 91 L 55 93.5 Z M 65 88.5 L 60 91 L 65 93.5 Z" fill="#C9735B" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" />
+          <circle cx="60" cy="91" r="1.9" fill="#E58B72" stroke="${INK}" stroke-width="1" />
+          <path d="M 36.5 107.5 Q 60 110.5 83.5 107.5" fill="none" stroke="#E9C7A1" stroke-width="2.4" stroke-linecap="round" />
+          <path d="M 48 111 L 46 124 M 60 110.5 L 60 125.5 M 72 111 L 74 124" stroke="#4D3428" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
+          <circle cx="60" cy="103" r="1.8" fill="#E9BE5B" stroke="${INK}" stroke-width="1" />
+        </g>
+      `;
+
     case 'out_cream_knit':
     default:
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-cream-knit">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#FFF3DF')}
+            <rect x="${style === 'masculine' ? '38.8' : '39.8'}" y="${style === 'masculine' ? '108.5' : '110'}" width="${style === 'masculine' ? '42.4' : '40.4'}" height="3.5" rx="1" fill="#F2DFC2" stroke="${INK}" stroke-width="1.5" />
+            <g fill="none" stroke="#D9A16C" stroke-width="1.7" stroke-linecap="round" opacity="0.82">
+              <path d="M 57 93 Q 63 97 57 101 Q 63 105 57 108" />
+              <path d="M 63 93 Q 57 97 63 101 Q 57 105 63 108" />
+              <path d="M 46.5 94 L 46 107 M 73.5 94 L 74 107" stroke-dasharray="3.2 3.2" />
+            </g>
+            <path d="M 44 85.5 C 46 92, 74 92, 76 85.5 C 71 88.5, 49 88.5, 44 85.5 Z"
+              fill="#F7E6CA" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+          </g>
+        `;
+      }
       return `
         <g class="outfit-torso out-cream-knit">
-          <!-- Plump bell-shaped cream cable-knit sweater -->
-          <path d="M 43 85
-            C 37 97, 34 114, 34 123.5
-            C 46 127, 74 127, 86 123.5
-            C 86 114, 83 97, 77 85 Z"
+          <path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z"
             fill="#FFF3DF" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-          <!-- Warm biscuit bottom rib band -->
           <path d="M 34.5 118.5 Q 60 121.8 85.5 118.5 L 86 123.5 C 74 127, 46 127, 34 123.5 Z"
             fill="#F2DFC2" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" />
-          <!-- Rib stitch ticks on hem -->
           <path d="M 43 120 L 43 124.5 M 51.5 120.8 L 51.5 125.5 M 60 121.2 L 60 125.8 M 68.5 120.8 L 68.5 125.5 M 77 120 L 77 124.5"
             fill="none" stroke="#C99667" stroke-width="1.4" stroke-linecap="round" opacity="0.7" />
-          <!-- Hand-drawn cable-knit twist columns -->
           <g fill="none" stroke="#D9A16C" stroke-width="1.8" stroke-linecap="round" opacity="0.82">
-            <!-- Center braided cable diamond -->
             <path d="M 57 96 Q 63 100 57 104 Q 63 108 57 112 Q 63 116 57 118" />
             <path d="M 63 96 Q 57 100 63 104 Q 57 108 63 112 Q 57 116 63 118" />
-            <!-- Flanking vertical knit stitch lines -->
             <path d="M 47 97 L 45.5 116 M 73 97 L 74.5 116" stroke-dasharray="3.5 3.5" />
           </g>
-          <!-- Chunky ribbed sweater collar -->
           <path d="M 44 85.5 C 46 93, 74 93, 76 85.5 C 71 89, 49 89, 44 85.5 Z"
             fill="#F7E6CA" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
           <path d="M 52 88 L 52 91 M 60 89 L 60 92 M 68 88 L 68 91" fill="none" stroke="#C99667" stroke-width="1.4" stroke-linecap="round" />
@@ -1203,83 +1993,190 @@ function renderProp(propId) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Plush Mochi Head & Low-Set Kawaii Face (y: 60..76, ZERO NOSE!)
+// 5. Plush Mochi Head (3 Style Silhouettes) & 12 Selectable/Funny Faces
 // ---------------------------------------------------------------------------
 
-function renderMochiHead(skin) {
+function renderMochiHead(skin, style = 'feminine') {
+  if (style === 'masculine') {
+    // Slightly squarer-tapered jaw & flatter chin plane (x: 24.5..95.5), ears cy="64"
+    return `
+      <g class="chibi-head-base head-masculine">
+        <ellipse cx="24.5" cy="64" rx="5.3" ry="6.2" fill="${skin.fill}" stroke="${INK}" stroke-width="2.4" />
+        <path d="M 22.8 63 Q 24.8 64 23.2 66" fill="none" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round" />
+        <ellipse cx="95.5" cy="64" rx="5.3" ry="6.2" fill="${skin.fill}" stroke="${INK}" stroke-width="2.4" />
+        <path d="M 97.2 63 Q 95.2 64 96.8 66" fill="none" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 60 28
+          C 38 28, 25.5 43, 24.5 62
+          C 24.2 74, 33 84.5, 49.5 86.2
+          Q 60 87 70.5 86.2
+          C 87 84.5, 95.8 74, 95.5 62
+          C 94.5 43, 82 28, 60 28 Z"
+          fill="${skin.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M 29.5 73.5
+          C 35 82.2, 46 84.8, 60 84.8
+          C 74 84.8, 85 82.2, 90.5 73.5
+          C 84 79.4, 73 82, 60 82
+          C 47 82, 36 79.4, 29.5 73.5 Z"
+          fill="${skin.shade}" opacity="0.48" />
+      </g>
+    `;
+  }
+
+  if (style === 'cozy') {
+    // Balanced soft contour (x: 24..96)
+    return `
+      <g class="chibi-head-base head-cozy">
+        <ellipse cx="24.5" cy="65" rx="5.1" ry="6.3" fill="${skin.fill}" stroke="${INK}" stroke-width="2.4" />
+        <path d="M 22.8 64 Q 24.8 65 23.2 67" fill="none" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round" />
+        <ellipse cx="95.5" cy="65" rx="5.1" ry="6.3" fill="${skin.fill}" stroke="${INK}" stroke-width="2.4" />
+        <path d="M 97.2 64 Q 95.2 65 96.8 67" fill="none" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 60 28
+          C 37.5 28, 25 43.5, 24 62.5
+          C 23.4 76.5, 34.5 86.2, 60 86.8
+          C 85.5 86.2, 96.6 76.5, 96 62.5
+          C 95 43.5, 82.5 28, 60 28 Z"
+          fill="${skin.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M 28.5 73
+          C 33.5 82.2, 45 85.2, 60 85.2
+          C 75 85.2, 86.5 82.2, 91.5 73
+          C 85 79.4, 74 82.1, 60 82.1
+          C 46 82.1, 35 79.4, 28.5 73 Z"
+          fill="${skin.shade}" opacity="0.5" />
+      </g>
+    `;
+  }
+
+  // Feminine: plush bottom-heavy rounded mochi cheeks (x: 23..97), ears cy="65.5"
   return `
-    <g class="chibi-head-base">
-      <!-- Tiny soft rounded side ears -->
-      <ellipse cx="24.5" cy="65.5" rx="5.2" ry="6.4" fill="${skin.fill}" stroke="${INK}" stroke-width="2.4" />
-      <path d="M 22.8 64.5 Q 24.8 65.5 23.2 67.5" fill="none" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round" />
-      <ellipse cx="95.5" cy="65.5" rx="5.2" ry="6.4" fill="${skin.fill}" stroke="${INK}" stroke-width="2.4" />
-      <path d="M 97.2 64.5 Q 95.2 65.5 96.8 67.5" fill="none" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round" />
-
-      <!-- Plush bottom-heavy mochi head shape -->
+    <g class="chibi-head-base head-feminine">
+      <ellipse cx="24.2" cy="65.5" rx="5.0" ry="6.2" fill="${skin.fill}" stroke="${INK}" stroke-width="2.4" />
+      <path d="M 22.6 64.5 Q 24.6 65.5 23 67.5" fill="none" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round" />
+      <ellipse cx="95.8" cy="65.5" rx="5.0" ry="6.2" fill="${skin.fill}" stroke="${INK}" stroke-width="2.4" />
+      <path d="M 97.4 64.5 Q 95.4 65.5 97 67.5" fill="none" stroke="${skin.shade}" stroke-width="1.8" stroke-linecap="round" />
       <path d="M 60 28
-        C 37 28, 25 44, 24 63
-        C 23 78, 36 87, 60 87
-        C 84 87, 97 78, 96 63
-        C 95 44, 83 28, 60 28 Z"
+        C 36.5 28, 24.5 44, 23 63
+        C 22.2 78.5, 36 87.2, 60 87.2
+        C 84 87.2, 97.8 78.5, 97 63
+        C 95.5 44, 83.5 28, 60 28 Z"
         fill="${skin.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
-
-      <!-- Warm lower-cheek shading crescent for soft plush depth -->
       <path d="M 27.5 72.5
         C 32.5 82.2, 44.5 85.4, 60 85.4
         C 75.5 85.4, 87.5 82.2, 92.5 72.5
         C 86 79.5, 74.5 82.2, 60 82.2
         C 45.5 82.2, 34 79.5, 27.5 72.5 Z"
-        fill="${skin.shade}" opacity="0.52" />
+        fill="${skin.shade}" opacity="0.54" />
     </g>
   `;
 }
 
-function renderFace(expression = 'normal') {
-  const cleanExpr = normalizeExpression(expression);
+function getStyleCheeks(style, extraOpacity = 0) {
+  if (style === 'masculine') {
+    const op = Math.min(0.68, 0.32 + extraOpacity).toFixed(2);
+    return `
+      <ellipse cx="34.5" cy="72.6" rx="5.6" ry="2.8" fill="#EFA07F" opacity="${op}" />
+      <ellipse cx="85.5" cy="72.6" rx="5.6" ry="2.8" fill="#EFA07F" opacity="${op}" />
+    `;
+  }
+  if (style === 'cozy') {
+    const op = Math.min(0.75, 0.50 + extraOpacity).toFixed(2);
+    return `
+      <ellipse cx="34.5" cy="72.5" rx="6.2" ry="3.3" fill="#FF98AA" opacity="${op}" />
+      <ellipse cx="85.5" cy="72.5" rx="6.2" ry="3.3" fill="#FF98AA" opacity="${op}" />
+    `;
+  }
+  const op = Math.min(0.84, 0.64 + extraOpacity).toFixed(2);
+  return `
+    <ellipse cx="34.2" cy="72.5" rx="6.6" ry="3.6" fill="#FF8FA3" opacity="${op}" />
+    <circle cx="31.5" cy="71.2" r="1.25" fill="#FFFDF7" opacity="0.82" />
+    <ellipse cx="85.8" cy="72.5" rx="6.6" ry="3.6" fill="#FF8FA3" opacity="${op}" />
+    <circle cx="88.5" cy="71.2" r="1.25" fill="#FFFDF7" opacity="0.82" />
+  `;
+}
+
+function renderStyleBrows(style, hc, lift = 0) {
+  const browColor = hc?.fill || INK;
+  if (style === 'masculine') {
+    const y = (57.8 + lift).toFixed(1);
+    return `
+      <g fill="none" stroke="${browColor}" stroke-width="2.7" stroke-linecap="round">
+        <path d="M 37.8 ${y} L 48.6 ${(58.1 + lift).toFixed(1)}" />
+        <path d="M 71.4 ${(58.1 + lift).toFixed(1)} L 82.2 ${y}" />
+      </g>
+    `;
+  }
+  if (style === 'cozy') {
+    const y = (57.8 + lift).toFixed(1);
+    return `
+      <g fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" opacity="0.88">
+        <path d="M 38.4 ${y} Q 43.4 ${(56.2 + lift).toFixed(1)} 48.2 ${y}" />
+        <path d="M 71.8 ${y} Q 76.6 ${(56.2 + lift).toFixed(1)} 81.6 ${y}" />
+      </g>
+    `;
+  }
+  const y = (57.2 + lift).toFixed(1);
+  return `
+    <g fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity="0.85">
+      <path d="M 38.4 ${y} Q 43.5 ${(54.4 + lift).toFixed(1)} 48.2 ${(56.8 + lift).toFixed(1)}" />
+      <path d="M 71.8 ${(56.8 + lift).toFixed(1)} Q 76.5 ${(54.4 + lift).toFixed(1)} 81.6 ${y}" />
+    </g>
+  `;
+}
+
+function renderStyleLashes(style) {
+  if (style !== 'feminine') return '';
+  return `
+    <g fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round">
+      <path d="M 39.6 62.6 Q 37.2 61.5 36.2 59.8" />
+      <path d="M 80.4 62.6 Q 82.8 61.5 83.8 59.8" />
+    </g>
+  `;
+}
+
+function renderFace(expression = 'normal', look = null) {
+  const resolved = normalizeLook(look, look && look.who ? look.who : 'you');
+  const style = resolved.style || 'feminine';
+  const hc = getHairColor(resolved.hairColor);
+  const raw = String(expression || '').trim();
+  const faceKey =
+    VALID_FACE_IDS.has(raw)
+      ? raw
+      : raw === 'happy' || raw === 'blush' || raw === 'celebrate' || raw === 'sleepy' || raw === 'curious'
+        ? raw
+        : resolved.face || 'face_cozy_smile';
   const blinkStyle = 'transform-box:fill-box;transform-origin:50% 55%;';
 
-  if (cleanExpr === 'celebrate') {
+  // --- Existing Live Reaction Aliases ---
+  if (faceKey === 'celebrate') {
     return `
       <g class="face-celebrate">
-        <!-- Extra rosy oval blush cheeks -->
-        <ellipse cx="34.2" cy="72.5" rx="7.2" ry="3.9" fill="#FF8FA3" opacity="0.78" />
-        <ellipse cx="85.8" cy="72.5" rx="7.2" ry="3.9" fill="#FF8FA3" opacity="0.78" />
-        <!-- Sparkly joyful curved eyes -->
+        ${getStyleCheeks(style, 0.16)}
         <g class="eyes-celebrate">
           <path d="M 37.8 66.8 Q 43.5 59.5 49.2 66.8" fill="none" stroke="${INK}" stroke-width="2.9" stroke-linecap="round" />
           <path d="M 70.8 66.8 Q 76.5 59.5 82.2 66.8" fill="none" stroke="${INK}" stroke-width="2.9" stroke-linecap="round" />
           ${renderSparkle(49.5, 59.5, 2.8, '#FFE688', INK, 0.9)}
           ${renderSparkle(70.5, 59.5, 2.6, '#FFF3B0', INK, 0.9)}
         </g>
-        <!-- Wide open happy celebrate smile -->
         <path d="M 54 71.2 Q 60 72.6 66 71.2 Q 65.4 78.2 60 78.2 Q 54.6 78.2 54 71.2 Z"
           fill="#E57A86" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
         <path d="M 57 75.8 Q 60 73.8 63 75.8 Q 60 77.6 57 75.8 Z" fill="#FFAEBC" />
-        <!-- Cheerful twinkling sparkles -->
         ${renderSparkle(98, 43, 5.6, '#FFE688', INK, 1.3)}
         ${renderSparkle(24, 46, 4.2, '#FFCFD8', INK, 1.1)}
       </g>
     `;
   }
 
-  if (cleanExpr === 'sleepy') {
+  if (faceKey === 'sleepy') {
     return `
       <g class="face-sleepy">
-        <!-- Soft drowsy blush cheeks -->
-        <ellipse cx="34.5" cy="72.6" rx="6.6" ry="3.4" fill="#FF8FA3" opacity="0.56" />
-        <ellipse cx="85.5" cy="72.6" rx="6.6" ry="3.4" fill="#FF8FA3" opacity="0.56" />
-        <!-- Relaxed half-lidded curved eyes -->
+        ${getStyleCheeks(style, -0.04)}
         <g class="eyes-sleepy">
           <path d="M 38.6 63.2 Q 43.5 64.5 48.4 63.2" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" opacity="0.32" />
           <path d="M 71.6 63.2 Q 76.5 64.5 81.4 63.2" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" opacity="0.32" />
           <path d="M 38.2 65.4 Q 43.5 69.2 48.8 65.4" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" />
           <path d="M 71.2 65.4 Q 76.5 69.2 81.8 65.4" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" />
-          <path d="M 38.2 65.4 L 36.6 66.6 M 81.8 65.4 L 83.4 66.6" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
         </g>
-        <!-- Tiny cozy o mouth -->
         <ellipse cx="60" cy="73.8" rx="2.6" ry="3.1" fill="#E88B97" stroke="${INK}" stroke-width="1.8" />
         <ellipse cx="59.4" cy="72.9" rx="0.9" ry="0.7" fill="#FFCFD8" opacity="0.85" />
-        <!-- Soft hand-inked sleepy zzz lines -->
         <g fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.62">
           <path d="M 92.5 43 L 97.5 43 L 92.5 48 L 97.5 48" />
           <path d="M 99.5 35 L 103.5 35 L 99.5 39 L 103.5 39" />
@@ -1288,62 +2185,50 @@ function renderFace(expression = 'normal') {
     `;
   }
 
-  if (cleanExpr === 'curious') {
+  if (faceKey === 'curious') {
     return `
       <g class="face-curious">
-        <!-- Soft rosy blush cheeks -->
-        <ellipse cx="34.5" cy="72.4" rx="6.0" ry="3.3" fill="#FF8FA3" opacity="0.56" />
-        <ellipse cx="85.5" cy="72.4" rx="6.0" ry="3.3" fill="#FF8FA3" opacity="0.56" />
-        <!-- Gently tilted curious brows -->
-        <g fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round">
+        ${getStyleCheeks(style, -0.04)}
+        <g fill="none" stroke="${style === 'masculine' ? hc.fill : INK}" stroke-width="${style === 'masculine' ? '2.5' : '1.9'}" stroke-linecap="round">
           <path d="M 38.2 58.2 Q 43.2 55.6 48.2 57.6" />
           <path d="M 72.2 57.8 Q 77.2 57.2 81.8 59.0" />
         </g>
-        <!-- Wide bright glossy bean eyes with periodic CSS .eye-blink -->
         <g class="eye-blink" style="${blinkStyle}">
-          <!-- Left wide eye -->
+          ${renderStyleLashes(style)}
           <ellipse cx="43.5" cy="65.2" rx="4.8" ry="5.8" fill="#3B261E" />
           <ellipse cx="43.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
           <circle cx="41.9" cy="63.0" r="2.0" fill="#FFFDF7" />
           <circle cx="45.6" cy="67.8" r="0.95" fill="#FFFDF7" />
-          <!-- Right wide eye -->
           <ellipse cx="76.5" cy="65.2" rx="4.8" ry="5.8" fill="#3B261E" />
           <ellipse cx="76.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
           <circle cx="74.9" cy="63.0" r="2.0" fill="#FFFDF7" />
           <circle cx="78.6" cy="67.8" r="0.95" fill="#FFFDF7" />
         </g>
-        <!-- Slight curious o mouth -->
         <ellipse cx="60" cy="73.6" rx="2.5" ry="2.8" fill="#E88B97" stroke="${INK}" stroke-width="1.8" />
         <ellipse cx="59.4" cy="72.8" rx="0.85" ry="0.65" fill="#FFCFD8" opacity="0.85" />
       </g>
     `;
   }
 
-  if (cleanExpr === 'happy') {
+  if (faceKey === 'happy') {
     return `
       <g class="face-happy">
-        <!-- Rosy oval blush cheeks -->
-        <ellipse cx="34.5" cy="72.5" rx="6.8" ry="3.8" fill="#FF8FA3" opacity="0.72" />
-        <ellipse cx="85.5" cy="72.5" rx="6.8" ry="3.8" fill="#FF8FA3" opacity="0.72" />
-        <!-- Joyful ^ ^ curved squint eyes (y: 61..68) -->
+        ${getStyleCheeks(style, 0.12)}
         <g class="eyes-happy">
           <path d="M 38.2 67.2 Q 43.5 60.5 48.8 67.2" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round" />
           <path d="M 71.2 67.2 Q 76.5 60.5 81.8 67.2" fill="none" stroke="${INK}" stroke-width="2.8" stroke-linecap="round" />
         </g>
-        <!-- Happy open bean smile (y: 71..77) -->
         <path d="M 55.2 71.4 Q 60 72.4 64.8 71.4 Q 64.4 77.2 60 77.2 Q 55.6 77.2 55.2 71.4 Z"
           fill="#E57A86" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
         <path d="M 57.5 75.2 Q 60 73.6 62.5 75.2 Q 60 76.8 57.5 75.2 Z" fill="#FFAEBC" />
-        <!-- Cheerful temple sparkle -->
         ${renderSparkle(98, 46, 5.2, '#FFF3B0', INK, 1.3)}
       </g>
     `;
   }
 
-  if (cleanExpr === 'blush') {
+  if (faceKey === 'blush') {
     return `
       <g class="face-blush">
-        <!-- Extra rosy cheeks + cute diagonal blush hash ticks -->
         <ellipse cx="34.2" cy="72.5" rx="7.5" ry="4.1" fill="#FF8FA3" opacity="0.82" />
         <ellipse cx="85.8" cy="72.5" rx="7.5" ry="4.1" fill="#FF8FA3" opacity="0.82" />
         <g stroke="#EC647D" stroke-width="1.35" stroke-linecap="round" opacity="0.9">
@@ -1352,23 +2237,19 @@ function renderFace(expression = 'normal') {
           <line x1="83.5" y1="74.5" x2="85.5" y2="71.2" />
           <line x1="87" y1="74.2" x2="89" y2="71" />
         </g>
-        <!-- Starry glossy bean eyes with periodic CSS .eye-blink -->
         <g class="eye-blink" style="${blinkStyle}">
-          <!-- Left starry eye -->
+          ${renderStyleLashes(style)}
           <ellipse cx="43.5" cy="65.6" rx="4.7" ry="5.5" fill="#3B261E" />
           <ellipse cx="43.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
           ${renderSparkle(42.2, 63.8, 2.7, '#FFFDF7', null, 0)}
           <circle cx="45.6" cy="68.3" r="0.95" fill="#FFF7F0" />
-          <!-- Right starry eye -->
           <ellipse cx="76.5" cy="65.6" rx="4.7" ry="5.5" fill="#3B261E" />
           <ellipse cx="76.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
           ${renderSparkle(75.2, 63.8, 2.7, '#FFFDF7', null, 0)}
           <circle cx="78.6" cy="68.3" r="0.95" fill="#FFF7F0" />
         </g>
-        <!-- Wavy w cat-smile (y: 72..76) -->
         <path d="M 53.8 72.5 Q 56.9 76.4 60 72.8 Q 63.1 76.4 66.2 72.5"
           fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
-        <!-- Floating temple heart -->
         <g class="floating-heart">
           ${renderHeart(98.5, 42, 1.15, '#F68295', 1.7)}
         </g>
@@ -1376,35 +2257,282 @@ function renderFace(expression = 'normal') {
     `;
   }
 
-  // Default: 'normal' warm cozy mochi expression (low-set y: 60..76, zero nose)
-  return `
-    <g class="face-normal">
-      <!-- Rosy oval blush cheeks -->
-      <ellipse cx="34.5" cy="72.4" rx="6.4" ry="3.5" fill="#FF8FA3" opacity="0.62" />
-      <ellipse cx="85.5" cy="72.4" rx="6.4" ry="3.5" fill="#FF8FA3" opacity="0.62" />
-      <!-- Warm glossy bean eyes with dual white catchlights + periodic CSS .eye-blink -->
-      <g class="eye-blink" style="${blinkStyle}">
-        <!-- Left eye -->
-        <ellipse cx="43.5" cy="65.6" rx="4.4" ry="5.2" fill="#3B261E" />
-        <ellipse cx="43.5" cy="68.4" rx="2.7" ry="1.5" fill="#7D4E3A" opacity="0.68" />
-        <circle cx="42" cy="63.6" r="1.75" fill="#FFFDF7" />
-        <circle cx="45.3" cy="67.8" r="0.85" fill="#FFFDF7" />
-        <!-- Right eye -->
-        <ellipse cx="76.5" cy="65.6" rx="4.4" ry="5.2" fill="#3B261E" />
-        <ellipse cx="76.5" cy="68.4" rx="2.7" ry="1.5" fill="#7D4E3A" opacity="0.68" />
-        <circle cx="75" cy="63.6" r="1.75" fill="#FFFDF7" />
-        <circle cx="78.3" cy="67.8" r="0.85" fill="#FFFDF7" />
-      </g>
-      <!-- Gentle tiny kawaii smile (ZERO nose) -->
-      <path d="M 55.8 72.5 Q 60 76.2 64.2 72.5"
-        fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" />
-    </g>
-  `;
+  // --- 12 Selectable Resting / Live-Override Faces ---
+  switch (faceKey) {
+    case 'face_sparkle_eyes':
+      return `
+        <g class="face-sparkle-eyes">
+          ${getStyleCheeks(style, 0.08)}
+          ${renderStyleBrows(style, hc, -0.5)}
+          <g class="eye-blink" style="${blinkStyle}">
+            ${renderStyleLashes(style)}
+            <ellipse cx="43.5" cy="65.6" rx="4.9" ry="5.8" fill="#3B261E" />
+            <ellipse cx="43.5" cy="68.8" rx="3.2" ry="1.9" fill="#9B6148" opacity="0.82" />
+            ${renderSparkle(42.1, 63.6, 3.0, '#FFFDF7', null, 0)}
+            <circle cx="45.8" cy="68.2" r="1.1" fill="#FFF6C4" />
+            <ellipse cx="76.5" cy="65.6" rx="4.9" ry="5.8" fill="#3B261E" />
+            <ellipse cx="76.5" cy="68.8" rx="3.2" ry="1.9" fill="#9B6148" opacity="0.82" />
+            ${renderSparkle(75.1, 63.6, 3.0, '#FFFDF7', null, 0)}
+            <circle cx="78.8" cy="68.2" r="1.1" fill="#FFF6C4" />
+          </g>
+          <path d="M 55.2 72.5 Q 60 76.8 64.8 72.5" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" />
+        </g>
+      `;
+
+    case 'face_cool_smirk':
+      return `
+        <g class="face-cool-smirk">
+          ${getStyleCheeks(style, -0.04)}
+          <!-- Asymmetric raised cocky brow -->
+          <g fill="none" stroke="${style === 'masculine' ? hc.fill : INK}" stroke-width="${style === 'masculine' ? '2.7' : '1.9'}" stroke-linecap="round">
+            <path d="M 37.8 59.2 L 48.6 58.6" />
+            <path d="M 71.4 58.2 Q 76.5 54.4 82.6 56.6" />
+          </g>
+          <g class="eye-blink" style="${blinkStyle}">
+            ${renderStyleLashes(style)}
+            <!-- Relaxed half-lidded eyes -->
+            <path d="M 39.1 65.2 A 4.4 4.8 0 0 0 47.9 65.2 Z" fill="#3B261E" />
+            <path d="M 37.8 64.8 L 49.2 64.8" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="42.1" cy="66.6" r="1.15" fill="#FFFDF7" />
+            <path d="M 72.1 65.2 A 4.4 4.8 0 0 0 80.9 65.2 Z" fill="#3B261E" />
+            <path d="M 70.8 64.8 L 82.2 64.8" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="75.1" cy="66.6" r="1.15" fill="#FFFDF7" />
+          </g>
+          <!-- Lopsided confident smirk -->
+          <path d="M 55.2 74.2 Q 61.5 74.8 66.2 71.2" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" />
+        </g>
+      `;
+
+    case 'face_cheeky_cat':
+      return `
+        <g class="face-cheeky-cat">
+          ${getStyleCheeks(style, 0.08)}
+          ${renderStyleBrows(style, hc, -0.4)}
+          <g class="eye-blink" style="${blinkStyle}">
+            ${renderStyleLashes(style)}
+            <ellipse cx="43.5" cy="65.6" rx="4.5" ry="5.3" fill="#3B261E" />
+            <circle cx="42.1" cy="63.6" r="1.85" fill="#FFFDF7" />
+            <circle cx="45.2" cy="67.7" r="0.9" fill="#FFFDF7" />
+            <ellipse cx="76.5" cy="65.6" rx="4.5" ry="5.3" fill="#3B261E" />
+            <circle cx="75.1" cy="63.6" r="1.85" fill="#FFFDF7" />
+            <circle cx="78.2" cy="67.7" r="0.9" fill="#FFFDF7" />
+          </g>
+          <!-- Cute :3 cat mouth -->
+          <path d="M 53.6 72.4 Q 56.8 76.6 60 72.6 Q 63.2 76.6 66.4 72.4"
+            fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'face_derpy_blep':
+      return `
+        <g class="face-derpy-blep">
+          ${getStyleCheeks(style, 0.05)}
+          <g fill="none" stroke="${style === 'masculine' ? hc.fill : INK}" stroke-width="${style === 'masculine' ? '2.5' : '1.9'}" stroke-linecap="round">
+            <path d="M 38.4 56.2 Q 43.2 54.4 47.8 56.8" />
+            <path d="M 72.4 58.6 Q 77.2 56.8 81.8 58.4" />
+          </g>
+          <!-- Wide white-sclera circle eyes with mismatched off-kilter dot pupils -->
+          <circle cx="43.5" cy="65.2" r="6.2" fill="#FFFDF8" stroke="${INK}" stroke-width="2.2" />
+          <circle cx="45.4" cy="63.6" r="2.1" fill="#3B261E" />
+          <circle cx="44.8" cy="63" r="0.7" fill="#FFFDF7" />
+          <circle cx="76.5" cy="65.8" r="5.6" fill="#FFFDF8" stroke="${INK}" stroke-width="2.2" />
+          <circle cx="74.4" cy="67.4" r="2.6" fill="#3B261E" />
+          <circle cx="73.7" cy="66.6" r="0.8" fill="#FFFDF7" />
+          <!-- Silly pink rounded tongue blep sticking out -->
+          <path d="M 55.2 72.8 Q 60 73.6 64.8 72.8" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" />
+          <path d="M 58.8 73.2 L 58.8 77.8 C 58.8 81.4, 65.2 81.4, 65.2 77.8 L 65.2 73.2 Z"
+            fill="#FF94A8" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+          <path d="M 62 74 L 62 77.2" fill="none" stroke="#E0677F" stroke-width="1.3" stroke-linecap="round" />
+        </g>
+      `;
+
+    case 'face_grumpy_pout':
+      return `
+        <g class="face-grumpy-pout">
+          <!-- Puffed squirrel cheeks with rosy arcs -->
+          <ellipse cx="33.8" cy="72.4" rx="7.6" ry="4.4" fill="#FF92A5" opacity="0.74" />
+          <ellipse cx="86.2" cy="72.4" rx="7.6" ry="4.4" fill="#FF92A5" opacity="0.74" />
+          <path d="M 38.2 70.6 Q 34.4 72.6 38.4 75.4 M 81.8 70.6 Q 85.6 72.6 81.6 75.4"
+            fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" opacity="0.75" />
+          <!-- Sharp angled V brows -->
+          <g fill="none" stroke="${style === 'masculine' ? hc.fill : INK}" stroke-width="${style === 'masculine' ? '2.8' : '2.2'}" stroke-linecap="round">
+            <path d="M 37.5 57.6 L 49.6 62.6" />
+            <path d="M 82.5 57.6 L 70.4 62.6" />
+          </g>
+          <g class="eyes-grumpy">
+            <ellipse cx="43.5" cy="66.2" rx="4.2" ry="4.4" fill="#3B261E" />
+            <circle cx="42.1" cy="64.6" r="1.4" fill="#FFFDF7" />
+            <ellipse cx="76.5" cy="66.2" rx="4.2" ry="4.4" fill="#3B261E" />
+            <circle cx="75.1" cy="64.6" r="1.4" fill="#FFFDF7" />
+          </g>
+          <!-- Inverted grumpy pout -->
+          <path d="M 55.2 75.8 Q 60 71.2 64.8 75.8" fill="none" stroke="${INK}" stroke-width="2.3" stroke-linecap="round" />
+        </g>
+      `;
+
+    case 'face_sleepy_drool':
+      return `
+        <g class="face-sleepy-drool">
+          ${getStyleCheeks(style, 0.04)}
+          <!-- Soft relaxed droopy brows -->
+          <g fill="none" stroke="${style === 'masculine' ? hc.fill : INK}" stroke-width="${style === 'masculine' ? '2.4' : '1.7'}" stroke-linecap="round" opacity="0.72">
+            <path d="M 38.6 59.8 L 48 58.6" />
+            <path d="M 72 58.6 L 81.4 59.8" />
+          </g>
+          <!-- Heavy closed curved lids -->
+          <path d="M 37.8 65.8 Q 43.5 70.2 49.2 65.8" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" />
+          <path d="M 70.8 65.8 Q 76.5 70.2 82.2 65.8" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" />
+          <!-- Tiny drowsy open mouth + glossy sky-blue drool droplet -->
+          <ellipse cx="60" cy="73.8" rx="3.1" ry="3.2" fill="#E88B97" stroke="${INK}" stroke-width="1.8" />
+          <path d="M 62.6 74.6 C 64.6 77.6, 65.8 81.6, 63 83 C 60.4 81.6, 61.2 77.6, 62.6 74.6 Z"
+            fill="#9BD6FF" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" />
+          <circle cx="62.4" cy="79.5" r="0.9" fill="#FFFDF9" />
+          <!-- Floating comic zZz -->
+          <g fill="none" stroke="#5B78A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 88 50 L 93 50 L 88 55 L 93 55" />
+            <path d="M 94.5 41 L 100.5 41 L 94.5 47 L 100.5 47" />
+          </g>
+        </g>
+      `;
+
+    case 'face_smug_gremlin':
+      return `
+        <g class="face-smug-gremlin">
+          ${getStyleCheeks(style, 0.04)}
+          <!-- Scheming angled brows -->
+          <g fill="none" stroke="${style === 'masculine' ? hc.fill : INK}" stroke-width="${style === 'masculine' ? '2.6' : '2.0'}" stroke-linecap="round">
+            <path d="M 37.8 56.8 Q 44.5 60.4 49.4 61.2" />
+            <path d="M 82.2 56.8 Q 75.5 60.4 70.6 61.2" />
+          </g>
+          <!-- Half-moon hooded gremlin eyes -->
+          <path d="M 38.4 64.8 A 5.2 4.8 0 0 0 48.6 64.8 Z" fill="#3B261E" stroke="${INK}" stroke-width="1.5" />
+          <line x1="37.2" y1="64.6" x2="49.8" y2="64.6" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" />
+          <circle cx="44.8" cy="66.5" r="1.2" fill="#FFFDF7" />
+          <path d="M 71.4 64.8 A 5.2 4.8 0 0 0 81.6 64.8 Z" fill="#3B261E" stroke="${INK}" stroke-width="1.5" />
+          <line x1="70.2" y1="64.6" x2="82.8" y2="64.6" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" />
+          <circle cx="75.2" cy="66.5" r="1.2" fill="#FFFDF7" />
+          <!-- Wide mischievous w grin + sharp white snaggletooth fang -->
+          <path d="M 50.8 72.2 Q 55.4 78.2 60 73.2 Q 64.6 78.2 69.2 72.2"
+            fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <polygon points="65.2,74.2 67.6,77.6 68.4,73.2" fill="#FFFDF8" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'face_starstruck':
+      return `
+        <g class="face-starstruck">
+          ${getStyleCheeks(style, 0.14)}
+          ${renderStyleBrows(style, hc, -1.6)}
+          <!-- Giant golden 4-point star pupils -->
+          <g class="eyes-starstruck">
+            <ellipse cx="43.5" cy="65.4" rx="5.5" ry="6.2" fill="#3B261E" />
+            ${renderSparkle(43.5, 65.4, 5.2, '#FFD94A', '#FFF8D2', 0.9)}
+            <ellipse cx="76.5" cy="65.4" rx="5.5" ry="6.2" fill="#3B261E" />
+            ${renderSparkle(76.5, 65.4, 5.2, '#FFD94A', '#FFF8D2', 0.9)}
+          </g>
+          <path d="M 54.4 72.4 Q 60 73.4 65.6 72.4 Q 65 78.6 60 78.6 Q 55 78.6 54.4 72.4 Z"
+            fill="#E57A86" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+          <path d="M 57.2 76.2 Q 60 74.4 62.8 76.2 Q 60 77.8 57.2 76.2 Z" fill="#FFAEBC" />
+          ${renderSparkle(30, 68, 2.8, '#FFE688', INK, 0.8)}
+          ${renderSparkle(90, 68, 2.8, '#FFE688', INK, 0.8)}
+        </g>
+      `;
+
+    case 'face_dramatic_shock':
+      return `
+        <g class="face-dramatic-shock">
+          <!-- Vertical manga gloom lines across forehead -->
+          <g stroke="#5D6B8E" stroke-width="1.6" stroke-linecap="round" opacity="0.62">
+            <line x1="34" y1="45" x2="34" y2="55" />
+            <line x1="42" y1="43" x2="42" y2="54" />
+            <line x1="51" y1="42" x2="51" y2="52" />
+            <line x1="69" y1="42" x2="69" y2="52" />
+            <line x1="78" y1="43" x2="78" y2="54" />
+            <line x1="86" y1="45" x2="86" y2="55" />
+          </g>
+          <!-- Hollow ring O_O eyes with tiny pinprick pupils -->
+          <circle cx="43.5" cy="65.2" r="5.9" fill="#FFFDF8" stroke="${INK}" stroke-width="2.3" />
+          <circle cx="43.5" cy="65.2" r="1.4" fill="${INK}" />
+          <circle cx="76.5" cy="65.2" r="5.9" fill="#FFFDF8" stroke="${INK}" stroke-width="2.3" />
+          <circle cx="76.5" cy="65.2" r="1.4" fill="${INK}" />
+          <!-- Tall gasped O mouth -->
+          <ellipse cx="60" cy="75.8" rx="4.2" ry="6.2" fill="#E47A86" stroke="${INK}" stroke-width="2.1" />
+          <ellipse cx="60" cy="78.8" rx="2.6" ry="2.2" fill="#FFAEBC" />
+        </g>
+      `;
+
+    case 'face_shy_swirl':
+      return `
+        <g class="face-shy-swirl">
+          <!-- Continuous pink blush band + diagonal /// ticks -->
+          <rect x="27.5" y="68.5" width="65" height="7.6" rx="3.8" fill="#FF98AC" opacity="0.58" />
+          <g stroke="#EC647D" stroke-width="1.4" stroke-linecap="round" opacity="0.9">
+            <line x1="30.5" y1="74.6" x2="32.8" y2="70.2" />
+            <line x1="34.5" y1="74.6" x2="36.8" y2="70.2" />
+            <line x1="83.2" y1="74.6" x2="85.5" y2="70.2" />
+            <line x1="87.2" y1="74.6" x2="89.5" y2="70.2" />
+          </g>
+          <!-- Dizzy spiral swirl eyes -->
+          <path d="M 43.5 64.5 A 1.3 1.3 0 1 1 42.3 65.8 A 2.6 2.6 0 1 1 45.6 64.4 A 4.0 4.0 0 1 1 41.2 66.8"
+            fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" />
+          <path d="M 76.5 64.5 A 1.3 1.3 0 1 1 75.3 65.8 A 2.6 2.6 0 1 1 78.6 64.4 A 4.0 4.0 0 1 1 74.2 66.8"
+            fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" />
+          <!-- Wobbly flustered squiggle mouth -->
+          <path d="M 53.5 74.6 Q 55.6 72.2 57.8 74.6 T 62.2 74.6 T 66.5 74.6"
+            fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'face_cool_shades':
+      return `
+        <g class="face-cool-shades">
+          ${getStyleCheeks(style, -0.02)}
+          <!-- Peeking winking brow/eye hint over tilted shades -->
+          <path d="M 73.2 57.6 Q 77.6 55.6 81.8 57.8" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round" />
+          <circle cx="77.2" cy="60.8" r="1.4" fill="${INK}" opacity="0.7" />
+          <!-- Retro espresso rounded-square sunglasses tilted jauntily -->
+          <g transform="rotate(-4.5 60 65)">
+            <line x1="25" y1="63.5" x2="34" y2="63.5" stroke="${INK}" stroke-width="2.8" stroke-linecap="round" />
+            <line x1="86" y1="63.5" x2="95" y2="63.5" stroke="${INK}" stroke-width="2.8" stroke-linecap="round" />
+            <rect x="33" y="59" width="23" height="12.5" rx="4.2" fill="#3B2B25" stroke="${INK}" stroke-width="2.3" />
+            <rect x="64" y="59" width="23" height="12.5" rx="4.2" fill="#3B2B25" stroke="${INK}" stroke-width="2.3" />
+            <path d="M 56 62.5 Q 60 60.8 64 62.5" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" />
+            <!-- Diagonal gloss shine slashes -->
+            <path d="M 38 69 L 44.5 61 M 44 69 L 47.5 64.5" stroke="#FFFDF8" stroke-width="2.1" stroke-linecap="round" opacity="0.82" />
+            <path d="M 69 69 L 75.5 61 M 75 69 L 78.5 64.5" stroke="#FFFDF8" stroke-width="2.1" stroke-linecap="round" opacity="0.82" />
+          </g>
+          <!-- Confident grin -->
+          <path d="M 54 74.6 Q 60.8 77.6 67 72.8" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" />
+        </g>
+      `;
+
+    case 'face_cozy_smile':
+    default:
+      return `
+        <g class="face-cozy-smile">
+          ${getStyleCheeks(style, 0)}
+          ${renderStyleBrows(style, hc, 0)}
+          <g class="eye-blink" style="${blinkStyle}">
+            ${renderStyleLashes(style)}
+            <ellipse cx="43.5" cy="65.6" rx="4.4" ry="5.2" fill="#3B261E" />
+            <ellipse cx="43.5" cy="68.4" rx="2.7" ry="1.5" fill="#7D4E3A" opacity="0.68" />
+            <circle cx="42" cy="63.6" r="1.75" fill="#FFFDF7" />
+            <circle cx="45.3" cy="67.8" r="0.85" fill="#FFFDF7" />
+            <ellipse cx="76.5" cy="65.6" rx="4.4" ry="5.2" fill="#3B261E" />
+            <ellipse cx="76.5" cy="68.4" rx="2.7" ry="1.5" fill="#7D4E3A" opacity="0.68" />
+            <circle cx="75" cy="63.6" r="1.75" fill="#FFFDF7" />
+            <circle cx="78.3" cy="67.8" r="0.85" fill="#FFFDF7" />
+          </g>
+          <path d="M 55.8 72.5 Q 60 76.2 64.2 72.5"
+            fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" />
+        </g>
+      `;
+  }
 }
 
 export function renderAvatarFaceInner(look, expression = 'normal') {
-  normalizeLook(look, look && look.who ? look.who : 'you');
-  return renderFace(expression);
+  const resolved = normalizeLook(look, look && look.who ? look.who : 'you');
+  return renderFace(expression, resolved);
 }
 
 // ---------------------------------------------------------------------------
@@ -1727,6 +2855,35 @@ function renderHat(hatId) {
       `;
     }
 
+    case 'hat_corduroy_cap':
+      return `
+        <g class="chibi-hat hat-corduroy-cap">
+          <!-- Tiny button pip at top of 6-panel corduroy crown -->
+          <ellipse cx="60" cy="17.5" rx="3.8" ry="2.4" fill="#A06B43" stroke="${INK}" stroke-width="1.8" />
+          <!-- Warm caramel-oak 6-panel dad cap crown -->
+          <path d="M 25 41
+            C 25 22, 40 16, 60 16
+            C 80 16, 95 22, 95 41 Z"
+            fill="#C78A56" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- Subtle corduroy vertical panel seams & ribbed grain -->
+          <path d="M 42 19 C 38 26, 37 33, 37 40 M 60 16.5 L 60 39 M 78 19 C 82 26, 83 33, 83 40"
+            fill="none" stroke="#9D6538" stroke-width="1.6" stroke-linecap="round" opacity="0.72" />
+          <path d="M 32 32 C 33 27, 37 23, 42 21" fill="none" stroke="#E5B282" stroke-width="2.4" stroke-linecap="round" opacity="0.65" />
+          <!-- Tiny embroidered espresso coffee-bean emblem on front panel -->
+          <g transform="rotate(-18 60 29)">
+            <ellipse cx="60" cy="29" rx="4.4" ry="5.6" fill="#5A3A29" stroke="${INK}" stroke-width="1.4" />
+            <path d="M 60 24.4 Q 58 29 60.4 33.4" fill="none" stroke="#F4E2C6" stroke-width="1.3" stroke-linecap="round" />
+          </g>
+          <!-- Curved corduroy brim / visor -->
+          <path d="M 22 41
+            C 28 34, 92 34, 98 41
+            C 98 46.5, 81 48.5, 60 48.5
+            C 39 48.5, 22 46.5, 22 41 Z"
+            fill="#B07443" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 28 43.2 Q 60 46.2 92 43.2" fill="none" stroke="#E5B282" stroke-width="1.5" stroke-dasharray="3.5 2.5" stroke-linecap="round" opacity="0.78" />
+        </g>
+      `;
+
     case 'hat_none':
     default:
       return '';
@@ -1767,15 +2924,17 @@ function renderSpeechSticker(text, cx = 60, cy = 6, compact = false) {
 // ---------------------------------------------------------------------------
 
 function normalizeExpression(expr) {
+  if (VALID_FACE_IDS.has(expr)) return expr;
   if (
     expr === 'happy' ||
     expr === 'blush' ||
     expr === 'celebrate' ||
     expr === 'sleepy' ||
     expr === 'curious' ||
-    expr === 'normal'
+    expr === 'normal' ||
+    expr === 'idle'
   ) {
-    return expr;
+    return expr === 'idle' ? 'normal' : expr;
   }
   return 'normal';
 }
@@ -1799,7 +2958,12 @@ export function renderChibiAvatar(look, options = {}) {
   const hc = getHairColor(resolved.hairColor);
   const hasProp = resolved.prop && resolved.prop !== 'prop_none';
   const propMarkup = hasProp ? renderProp(resolved.prop) : '';
-  const arms = renderArmsAndPaws(resolved.outfit, skin, { hasProp, expression: cleanExpr, propMarkup });
+  const arms = renderArmsAndPaws(resolved.outfit, skin, {
+    hasProp,
+    expression: cleanExpr === 'normal' ? resolved.face : cleanExpr,
+    propMarkup,
+    style: resolved.style,
+  });
   const walkCls = moving && !seated ? ' is-walking' : '';
 
   const characterLayers = `
@@ -1807,11 +2971,11 @@ export function renderChibiAvatar(look, options = {}) {
       ${renderGroundShadow(seated)}
       <g class="chibi-walk-rig${walkCls}">
         ${renderHairBack(resolved.hair, hc)}
-        ${renderLegsAndShoes(resolved.outfit, seated)}
+        ${renderLegsAndShoes(resolved.outfit, seated, resolved.style)}
         ${arms.leftArm}
-        ${renderOutfitTorso(resolved.outfit)}
+        ${renderOutfitTorso(resolved.outfit, resolved.style)}
         ${arms.rightArm}
-        ${renderMochiHead(skin)}
+        ${renderMochiHead(skin, resolved.style)}
         <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
         ${renderHairFront(resolved.hair, hc, resolved.hat)}
         ${renderHat(resolved.hat)}
@@ -1846,7 +3010,11 @@ function extractPartnerLook(state, who) {
   ];
   let base = normalizeLook(null, who);
   for (const c of candidates) {
-    if (c && typeof c === 'object' && ('skin' in c || 'hair' in c || 'outfit' in c || 'hat' in c)) {
+    if (
+      c &&
+      typeof c === 'object' &&
+      ('skin' in c || 'hair' in c || 'outfit' in c || 'hat' in c || 'style' in c || 'face' in c)
+    ) {
       base = normalizeLook(c, who);
       break;
     }
@@ -1858,6 +3026,8 @@ function extractPartnerLook(state, who) {
     const fieldMap = {
       hairs: 'hair',
       hair: 'hair',
+      faces: 'face',
+      face: 'face',
       outfits: 'outfit',
       outfit: 'outfit',
       hats: 'hat',
@@ -1865,11 +3035,13 @@ function extractPartnerLook(state, who) {
       props: 'prop',
       prop: 'prop',
       skin: 'skin',
+      style: 'style',
+      styles: 'style',
       hairColor: 'hairColor',
     };
     const field = fieldMap[prev.category];
     if (field) {
-      return { ...base, [field]: prev.itemId };
+      return normalizeLook({ ...base, [field]: prev.itemId }, who);
     }
   }
   return base;
@@ -2741,7 +3913,7 @@ function buildDuoStageData(state) {
          aria-label="${actor.ariaLabel}">
         <g class="coop-actor-motion">
           <g class="coop-actor-pose-rig" transform="${poseRigTransform}">
-            <g class="coop-actor-flip-box" data-flip-layer="true"${flipAttr}>
+            <g class="coop-actor-flip-box" data-flip-layer="true" data-avatar-flip="${escapeXml(actor.facing)}"${flipAttr}>
               <g transform="translate(-60 -138)">
                 ${chibiGroup}
               </g>
@@ -2828,6 +4000,7 @@ export function renderDuoStageInRoom(state, options = {}) {
 function normalizeCategory(category) {
   const c = String(category || '').toLowerCase();
   if (c === 'hair' || c === 'hairs') return 'hairs';
+  if (c === 'face' || c === 'faces') return 'faces';
   if (c === 'outfit' || c === 'outfits') return 'outfits';
   if (c === 'hat' || c === 'hats') return 'hats';
   if (c === 'prop' || c === 'props') return 'props';
@@ -2837,6 +4010,7 @@ function normalizeCategory(category) {
 function renderStickerBackdrop(category) {
   const tints = {
     hairs: { bg: '#FFF5E8', ring: '#F3DEC5' },
+    faces: { bg: '#FFF4F7', ring: '#F4CFD9' },
     outfits: { bg: '#FFF3F0', ring: '#F4D7D0' },
     hats: { bg: '#F4F9EE', ring: '#D9E8CB' },
     props: { bg: '#FFF8E6', ring: '#F3E0B8' },
@@ -2853,40 +4027,47 @@ function renderStickerBackdrop(category) {
 
 export function renderClosetThumbnail(category, itemId, activeLook) {
   const cat = normalizeCategory(category);
-  const look = normalizeLook(activeLook, 'you');
+  const look = normalizeLook(activeLook, activeLook && activeLook.who ? activeLook.who : 'you');
   const skin = getSkin(look.skin);
   const hc = getHairColor(look.hairColor);
 
   let content = '';
 
   if (cat === 'hairs') {
-    // Zoomed mini mochi head preview in avatar's current skin & hairColor
+    // Zoomed mini mochi head preview in avatar's current skin, style & hairColor
     content = `
       <g transform="translate(44 47) scale(0.73) translate(-60 -55)">
         ${renderHairBack(itemId, hc)}
-        ${renderMochiHead(skin)}
-        <!-- Soft serene closed-eyes doll preview so the hairstyle is the hero -->
-        <ellipse cx="35" cy="72.5" rx="6" ry="3.2" fill="#FF8FA3" opacity="0.58" />
-        <ellipse cx="85" cy="72.5" rx="6" ry="3.2" fill="#FF8FA3" opacity="0.58" />
+        ${renderMochiHead(skin, look.style)}
+        <ellipse cx="35" cy="72.5" rx="${look.style === 'masculine' ? '5.4' : '6'}" ry="3.1" fill="#FF8FA3" opacity="${look.style === 'masculine' ? '0.32' : '0.58'}" />
+        <ellipse cx="85" cy="72.5" rx="${look.style === 'masculine' ? '5.4' : '6'}" ry="3.1" fill="#FF8FA3" opacity="${look.style === 'masculine' ? '0.32' : '0.58'}" />
         <path d="M 39.5 66 Q 43.5 63.2 47.5 66" fill="none" stroke="${INK}" stroke-width="2.3" stroke-linecap="round" />
         <path d="M 72.5 66 Q 76.5 63.2 80.5 66" fill="none" stroke="${INK}" stroke-width="2.3" stroke-linecap="round" />
         <path d="M 56.5 72.6 Q 60 75.6 63.5 72.6" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" />
         ${renderHairFront(itemId, hc, 'hat_none')}
       </g>
     `;
+  } else if (cat === 'faces') {
+    // Zoomed crisp head + live face preview matching user's skin, style & brow color
+    const previewLook = { ...look, face: itemId };
+    content = `
+      <g transform="translate(44 44) scale(0.86) translate(-60 -62)">
+        ${renderMochiHead(skin, look.style)}
+        <g class="chibi-face">${renderFace(itemId, previewLook)}</g>
+      </g>
+    `;
   } else if (cat === 'outfits') {
-    // Boutique wooden hanger + exact outfit torso & matching sleeves
-    const arms = renderArmsAndPaws(itemId, skin, { hasProp: false, expression: 'normal', hidePaws: true });
+    // Boutique wooden hanger + exact outfit torso & matching sleeves respecting look.style
+    const arms = renderArmsAndPaws(itemId, skin, { hasProp: false, expression: 'normal', hidePaws: true, style: look.style });
     content = `
       <g transform="translate(44 47) scale(1.02) translate(-60 -100)">
-        <!-- Honey-oak wooden boutique hanger -->
         <path d="M 59.5 74 C 59.5 69, 64.5 67.5, 64.5 64.5 C 64.5 61.5, 59 61, 57.5 64"
           fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" />
         <path d="M 40 87 L 60 74 L 80 87" fill="none" stroke="#C98F5B" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" />
         <path d="M 40 87 L 60 74 L 80 87" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         ${arms.leftArm}
         ${arms.rightArm}
-        ${renderOutfitTorso(itemId)}
+        ${renderOutfitTorso(itemId, look.style)}
       </g>
     `;
   } else if (cat === 'hats') {
@@ -2947,6 +4128,12 @@ export function renderClosetThumbnail(category, itemId, activeLook) {
           ${renderHat(itemId)}
         </g>
       `;
+    } else if (itemId === 'hat_corduroy_cap') {
+      content = `
+        <g transform="translate(44 47) scale(0.92) translate(-60 -32)">
+          ${renderHat(itemId)}
+        </g>
+      `;
     } else if (itemId === 'hat_flower_crown') {
       content = `
         <g transform="translate(44 47) scale(0.92) translate(-60 -35)">
@@ -2962,7 +4149,6 @@ export function renderClosetThumbnail(category, itemId, activeLook) {
     }
   } else if (cat === 'props') {
     if (itemId === 'prop_none') {
-      // Cozy waving pair of chibi mitten paws ("Free Hands")
       content = `
         <g class="thumb-prop-none">
           <g transform="rotate(-14 33 47)">
@@ -3023,7 +4209,6 @@ export function renderClosetThumbnail(category, itemId, activeLook) {
     }
   }
 
-  // Fallback label lookup for accessibility
   const list = CLOSET_CATALOG[cat] || [];
   const itemMeta = list.find((i) => i.id === itemId);
   const label = itemMeta ? itemMeta.name : itemId;

@@ -262,6 +262,67 @@ function mergeRoomState(existing, incoming, options = {}) {
     merged.scrapbook = mergeScrapbook(existing.scrapbook, cleanIncoming.scrapbook);
   }
 
+  if (isPlainObject(existing.moods) || isPlainObject(cleanIncoming.moods)) {
+    const nextMoods = isPlainObject(existing.moods) ? { ...existing.moods } : {};
+    if (isPlainObject(cleanIncoming.moods)) {
+      for (const who of ["you", "her"]) {
+        if (isPlainObject(cleanIncoming.moods[who])) {
+          const prevMood = isPlainObject(nextMoods[who]) ? nextMoods[who] : {};
+          const prevTs = Number.isFinite(prevMood.updatedAt) ? prevMood.updatedAt : 0;
+          const nextTs = Number.isFinite(cleanIncoming.moods[who].updatedAt) ? cleanIncoming.moods[who].updatedAt : 0;
+          nextMoods[who] = nextTs >= prevTs ? { ...prevMood, ...cleanIncoming.moods[who] } : prevMood;
+        }
+      }
+    }
+    merged.moods = nextMoods;
+  }
+
+  if (isPlainObject(existing.roleNames) || isPlainObject(cleanIncoming.roleNames)) {
+    merged.roleNames = {
+      ...(isPlainObject(existing.roleNames) ? existing.roleNames : {}),
+      ...(isPlainObject(cleanIncoming.roleNames) ? cleanIncoming.roleNames : {}),
+    };
+  }
+
+  if (isPlainObject(existing.arcadeMeta) || isPlainObject(cleanIncoming.arcadeMeta)) {
+    const prevMeta = isPlainObject(existing.arcadeMeta) ? existing.arcadeMeta : {};
+    const nextMeta = isPlainObject(cleanIncoming.arcadeMeta) ? cleanIncoming.arcadeMeta : {};
+    const mergedStars = { ...(isPlainObject(prevMeta.stars) ? prevMeta.stars : {}) };
+    if (isPlainObject(nextMeta.stars)) {
+      for (const [k, v] of Object.entries(nextMeta.stars)) {
+        if (Number.isFinite(v)) {
+          mergedStars[k] = Math.max(mergedStars[k] || 0, Math.min(3, Math.floor(v)));
+        }
+      }
+    }
+    const mergedBest = { ...(isPlainObject(prevMeta.bestScores) ? prevMeta.bestScores : {}) };
+    if (isPlainObject(nextMeta.bestScores)) {
+      for (const [k, v] of Object.entries(nextMeta.bestScores)) {
+        if (Number.isFinite(v)) {
+          mergedBest[k] = Math.max(mergedBest[k] || 0, Math.floor(v));
+        }
+      }
+    }
+    const unionIds = (a, b) => Array.from(new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]));
+    merged.arcadeMeta = {
+      ...prevMeta,
+      ...nextMeta,
+      stars: mergedStars,
+      bestScores: mergedBest,
+      harmonyPoints: Math.max(
+        Number.isFinite(prevMeta.harmonyPoints) ? prevMeta.harmonyPoints : 0,
+        Number.isFinite(nextMeta.harmonyPoints) ? nextMeta.harmonyPoints : 0
+      ),
+      crumbStamps: Math.max(
+        Number.isFinite(prevMeta.crumbStamps) ? prevMeta.crumbStamps : 0,
+        Number.isFinite(nextMeta.crumbStamps) ? nextMeta.crumbStamps : 0
+      ),
+      pondLog: unionIds(prevMeta.pondLog, nextMeta.pondLog),
+      latteStamps: unionIds(prevMeta.latteStamps, nextMeta.latteStamps),
+      claimedStarMilestones: unionIds(prevMeta.claimedStarMilestones, nextMeta.claimedStarMilestones),
+    };
+  }
+
   const shallowNestedKeys = [
     "materials",
     "minigames",
@@ -273,6 +334,9 @@ function mergeRoomState(existing, incoming, options = {}) {
     "petCare",
     "positions",
     "coop",
+    "questionJar",
+    "calendar",
+    "spinner",
   ];
   for (const key of shallowNestedKeys) {
     if (isPlainObject(existing[key]) && isPlainObject(cleanIncoming[key])) {
@@ -304,7 +368,7 @@ export default {
       return Response.json(
         {
           ok: true,
-          service: "honeycrumb-nook",
+          service: "second-home",
           mode: "do-ws",
           ts: Date.now(),
         },
@@ -964,6 +1028,23 @@ export class CoupleRoomDO extends DurableObject {
           ws,
           this.makeEnvelope(
             "game_sync",
+            session.clientId,
+            session.role,
+            { ...data, role: session.role, clientId: session.clientId },
+            { ts: inboundTs, msgId: inboundMsgId }
+          )
+        );
+        return;
+      }
+
+      case "nudge":
+      case "face_react":
+      case "mood_update":
+      case "spinner_spin": {
+        this.broadcastToPeers(
+          ws,
+          this.makeEnvelope(
+            msg.type,
             session.clientId,
             session.role,
             { ...data, role: session.role, clientId: session.clientId },

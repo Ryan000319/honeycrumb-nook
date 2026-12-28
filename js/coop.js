@@ -198,6 +198,18 @@ const BOT_EMOTE_MIRROR = {
   blow_kiss: 'blow_kiss',
 };
 
+const FUNNY_FACE_BOT_REPLIES = {
+  face_smug_gremlin: 'face_dramatic_shock',
+  face_cool_shades: 'face_shy_swirl',
+  face_derpy_blep: 'face_cheeky_cat',
+  face_dramatic_shock: 'face_smug_gremlin',
+  face_shy_swirl: 'face_cool_shades',
+  face_cheeky_cat: 'face_derpy_blep',
+  face_uwu_sparkle: 'face_shy_swirl',
+  face_sleepy_drool: 'face_dramatic_shock',
+  face_angry_puff: 'face_derpy_blep',
+};
+
 const NON_WALK_FLOOR_ACTIONS = new Set([
   'open-note',
   'tap-treat',
@@ -508,6 +520,17 @@ function ensureCoopStyles() {
       0% { opacity: 0.72; transform: translate(-50%, -50%) scale(0.55); }
       45% { opacity: 0.62; transform: translate(-50%, -50%) translate(var(--dx, 0px), -5px) scale(1.05); }
       100% { opacity: 0; transform: translate(-50%, -50%) translate(calc(var(--dx, 0px) * 1.6), -11px) scale(1.45); }
+    }
+    @keyframes hc-coop-nudge-ring {
+      0% { opacity: 0.92; transform: translate(-50%, -50%) scale(0.28); }
+      55% { opacity: 0.58; transform: translate(-50%, -50%) scale(1.08); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.62); }
+    }
+    @keyframes hc-coop-nudge-label {
+      0% { opacity: 0; transform: translate(-50%, -50%) translateY(6px) scale(0.75); }
+      20% { opacity: 1; transform: translate(-50%, -50%) translateY(-4px) scale(1.04); }
+      78% { opacity: 1; transform: translate(-50%, -50%) translateY(-10px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -50%) translateY(-20px) scale(0.92); }
     }
     @keyframes hc-coop-pose-hug {
       0%, 100% { transform: translateY(0px) scale(1); }
@@ -835,6 +858,52 @@ function ensureCoopStyles() {
       animation: hc-coop-foot-dust 0.48s ease-out forwards;
     }
 
+    :where(.coop-nudge-wave) {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      pointer-events: none;
+      z-index: 25;
+    }
+    :where(.coop-nudge-ring) {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      border: 3px solid #F497A6;
+      background: radial-gradient(circle, rgba(255, 224, 232, 0.42) 0%, rgba(255, 244, 220, 0.16) 55%, rgba(255, 244, 220, 0) 72%);
+      animation: hc-coop-nudge-ring 1.25s cubic-bezier(0.22, 0.85, 0.36, 1) forwards;
+    }
+    :where(.coop-nudge-ring--inner) {
+      width: 96px;
+      height: 96px;
+      border-color: #FFE082;
+      animation-delay: 0.12s;
+    }
+    :where(.coop-nudge-pill) {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 2px solid var(--ink, #4A352A);
+      background: #FFF8EC;
+      color: var(--ink, #4A352A);
+      font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 3px 0 rgba(74, 53, 42, 0.18);
+      animation: hc-coop-nudge-label 1.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
     [data-view="iphone"] .coop-action-pill {
       display: none !important;
     }
@@ -857,6 +926,28 @@ function ensureCoopStyles() {
 
 function clientToRoomCoords(svg, clientX, clientY) {
   if (!svg) return null;
+  if (typeof svg.getScreenCTM === 'function') {
+    try {
+      const ctm = svg.getScreenCTM();
+      if (ctm && typeof ctm.inverse === 'function') {
+        const inv = ctm.inverse();
+        let pt = null;
+        if (typeof DOMPoint === 'function') {
+          pt = new DOMPoint(clientX, clientY).matrixTransform(inv);
+        } else if (typeof svg.createSVGPoint === 'function') {
+          const raw = svg.createSVGPoint();
+          raw.x = clientX;
+          raw.y = clientY;
+          pt = raw.matrixTransform(inv);
+        }
+        if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+          return { x: pt.x, y: pt.y };
+        }
+      }
+    } catch {
+      // Fallback to getBoundingClientRect math below
+    }
+  }
   const rect = svg.getBoundingClientRect?.();
   if (!rect || rect.width <= 0 || rect.height <= 0) return null;
   const scale = Math.min(rect.width / 400, rect.height / 440) || 1;
@@ -877,6 +968,33 @@ function roomToOverlayPx(svg, overlayEl, rx, ry) {
   const height = overlayEl.offsetHeight || overlayRect.height;
   const cssScaleX = width > 0 ? overlayRect.width / width : 1;
   const cssScaleY = height > 0 ? overlayRect.height / height : 1;
+
+  if (svg && typeof svg.getScreenCTM === 'function') {
+    try {
+      const ctm = svg.getScreenCTM();
+      if (ctm) {
+        let screenPt = null;
+        if (typeof DOMPoint === 'function') {
+          screenPt = new DOMPoint(rx, ry).matrixTransform(ctm);
+        } else if (typeof svg.createSVGPoint === 'function') {
+          const raw = svg.createSVGPoint();
+          raw.x = rx;
+          raw.y = ry;
+          screenPt = raw.matrixTransform(ctm);
+        }
+        if (screenPt && Number.isFinite(screenPt.x) && Number.isFinite(screenPt.y)) {
+          return {
+            x: (screenPt.x - overlayRect.left) / (cssScaleX || 1),
+            y: (screenPt.y - overlayRect.top) / (cssScaleY || 1),
+            width,
+            height,
+          };
+        }
+      }
+    } catch {
+      // Fallback to getBoundingClientRect math below
+    }
+  }
 
   if (svg) {
     const rect = svg.getBoundingClientRect?.();
@@ -1065,10 +1183,10 @@ export function createCoopController(config = {}) {
   let localTypingActive = false;
   let localTypingTimer = null;
 
-  // Timed actor metadata (bubbles, poses, emotes, typing expiry)
+  // Timed actor metadata (bubbles, poses, emotes, expressions, typing expiry)
   const actorTimers = {
-    you: { bubbleUntil: 0, emoteUntil: 0, poseUntil: 0, typingUntil: 0 },
-    her: { bubbleUntil: 0, emoteUntil: 0, poseUntil: 0, typingUntil: 0 },
+    you: { bubbleUntil: 0, emoteUntil: 0, poseUntil: 0, exprUntil: 0, typingUntil: 0 },
+    her: { bubbleUntil: 0, emoteUntil: 0, poseUntil: 0, exprUntil: 0, typingUntil: 0 },
   };
 
   // Co-op duets & alignment
@@ -1396,6 +1514,28 @@ export function createCoopController(config = {}) {
     return cache;
   }
 
+  function applyFace(who, exprOverride = null) {
+    const cache = resolveActorSvgNode(who);
+    const el = cache.el;
+    if (!el) return;
+    const st = safeGetState();
+    const actor = actors[who];
+    const expr = exprOverride != null ? String(exprOverride) : (actor?.expression || 'idle');
+    el.dataset.expression = expr;
+    if (cache.faceEl && cache.faceEl.isConnected && typeof renderAvatarFaceInner === 'function') {
+      const look = st.avatars?.[who];
+      if (look) {
+        const mappedExpr = expr === 'idle' ? 'normal' : expr;
+        try {
+          cache.faceEl.innerHTML = renderAvatarFaceInner(look, mappedExpr);
+        } catch {
+          // Ignore face re-render errors if look data is incomplete
+        }
+      }
+    }
+    cache.lastExpr = expr;
+  }
+
   function syncSvgActors(force = false) {
     const svg = resolveRoomSvg();
     if (!svg) return;
@@ -1479,19 +1619,7 @@ export function createCoopController(config = {}) {
 
       const expr = actor.expression || 'idle';
       if (force || cache.lastExpr !== expr) {
-        el.dataset.expression = expr;
-        if (cache.faceEl && cache.faceEl.isConnected && typeof renderAvatarFaceInner === 'function') {
-          const look = st.avatars?.[who];
-          if (look) {
-            const mappedExpr = expr === 'idle' ? 'normal' : expr;
-            try {
-              cache.faceEl.innerHTML = renderAvatarFaceInner(look, mappedExpr);
-            } catch {
-              // Ignore face re-render errors if look data is incomplete
-            }
-          }
-        }
-        cache.lastExpr = expr;
+        applyFace(who, expr);
       }
 
       if (force || cache.lastOtherRoom !== otherRoom) {
@@ -1994,6 +2122,98 @@ export function createCoopController(config = {}) {
     if (isBotActive()) {
       scheduleBotChatReply(text);
     }
+    return true;
+  }
+
+  function triggerNudgeWave(fromName) {
+    const layer = ensureOverlayLayer();
+    const svg = resolveRoomSvg();
+    const partner = actors[getPartnerWho()] || actors.her;
+    const rx = partner ? partner.x : 200;
+    const ry = partner ? partner.y - 46 : 290;
+    const pos = roomToOverlayPx(svg, layer, rx, ry);
+    if (!layer || !pos) return;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'coop-nudge-wave';
+    wrap.style.left = `${pos.x.toFixed(1)}px`;
+    wrap.style.top = `${pos.y.toFixed(1)}px`;
+
+    const cleanName = String(fromName || '').trim().slice(0, 24);
+    const pillMarkup = cleanName
+      ? `<div class="coop-nudge-pill">${buildHeartSvg(14, '#F07D8F')}<span>${escapeHtml(cleanName)} sent a nudge!</span></div>`
+      : `<div class="coop-nudge-pill">${buildHeartSvg(16, '#F07D8F')}</div>`;
+
+    wrap.innerHTML = `
+      <div class="coop-nudge-ring"></div>
+      <div class="coop-nudge-ring coop-nudge-ring--inner"></div>
+      ${pillMarkup}
+    `;
+    layer.appendChild(wrap);
+    playSoundCue('heart');
+    spawnBurstAtRoomPoint(rx, ry - 12, 'hearts');
+
+    scheduleTimeout(() => {
+      wrap.remove();
+    }, 1520);
+  }
+
+  function triggerFunnyFace(faceId, opts = {}) {
+    const cleanId = String(faceId || '').trim();
+    if (!cleanId) return false;
+    const {
+      broadcast = true,
+      fromRemote = false,
+      fromBot = false,
+      who: whoArg = null,
+    } = opts;
+
+    const who = whoArg === 'you' || whoArg === 'her' ? whoArg : getMyWho();
+    const actor = actors[who];
+    if (!actor) return false;
+
+    const now = performance.now();
+    actor.expression = cleanId;
+    actor.pose = 'hop';
+    actor.poseSeq = (actor.poseSeq || 0) + 1;
+    actorTimers[who].poseUntil = now + 900;
+    actorTimers[who].exprUntil = now + 3800;
+
+    syncStateActorsMirror();
+    syncSvgActors(true);
+    applyFace(who, cleanId);
+    onPoseUpdate?.(who, { ...actor });
+    spawnBurstAtRoomPoint(actor.x, actor.y - 68, 'sparkles');
+    if (sound && typeof sound.funnyFace === 'function') {
+      try {
+        sound.funnyFace(cleanId);
+      } catch {
+        playSoundCue('giggle', who);
+      }
+    } else {
+      playSoundCue('giggle', who);
+    }
+
+    if (broadcast && !fromRemote && !fromBot && who === getMyWho()) {
+      try {
+        net?.sendFaceReact?.(cleanId);
+      } catch {
+        // Ignore offline net errors
+      }
+      if (isBotActive()) {
+        const replyFace = FUNNY_FACE_BOT_REPLIES[cleanId] || 'face_cheeky_cat';
+        const partnerWho = getPartnerWho();
+        scheduleTimeout(() => {
+          if (!isBotActive()) return;
+          triggerFunnyFace(replyFace, {
+            broadcast: false,
+            fromBot: true,
+            who: partnerWho,
+          });
+        }, 600);
+      }
+    }
+
     return true;
   }
 
@@ -2675,9 +2895,16 @@ export function createCoopController(config = {}) {
         actor.emoteId = null;
         timers.emoteUntil = 0;
       }
+      if (timers.exprUntil > 0 && now >= timers.exprUntil) {
+        timers.exprUntil = 0;
+        actor.expression = 'idle';
+        onPoseUpdate?.(who, { ...actor });
+      }
       if (actor.pose !== 'idle' && timers.poseUntil > 0 && now >= timers.poseUntil) {
         actor.pose = 'idle';
-        actor.expression = 'idle';
+        if (!(timers.exprUntil > now)) {
+          actor.expression = 'idle';
+        }
         timers.poseUntil = 0;
         onPoseUpdate?.(who, { ...actor });
       }
@@ -3318,6 +3545,25 @@ export function createCoopController(config = {}) {
     addSub('coop_action', handleRemoteCoop);
     addSub('coopAction', handleRemoteCoop);
 
+    addSub('face_react', (msg) => {
+      markPeerOnline(true);
+      const faceId = typeof msg === 'string'
+        ? msg
+        : (msg?.faceId || msg?.face || msg?.id || msg?.payload?.faceId || msg?.payload?.face);
+      if (!faceId) return;
+      const rawWho = msg?.who || msg?.role;
+      const who = rawWho === 'you' || rawWho === 'her' ? rawWho : getPartnerWho();
+      triggerFunnyFace(faceId, { broadcast: false, fromRemote: true, who });
+    });
+
+    addSub('nudge', (msg) => {
+      markPeerOnline(true);
+      const fromName = typeof msg === 'string'
+        ? msg
+        : (msg?.name || msg?.fromName || msg?.payload?.name || getDisplayName(getPartnerWho()));
+      triggerNudgeWave(fromName);
+    });
+
     addSub('chat', (msg) => {
       markPeerOnline(true);
       const text = typeof msg === 'string' ? msg : (msg?.text || msg?.message || '');
@@ -3481,6 +3727,7 @@ export function createCoopController(config = {}) {
       actorTimers[who].bubbleUntil = 0;
       actorTimers[who].emoteUntil = 0;
       actorTimers[who].poseUntil = 0;
+      actorTimers[who].exprUntil = 0;
       actorTimers[who].typingUntil = 0;
     }
 
@@ -3562,6 +3809,9 @@ export function createCoopController(config = {}) {
     handleTapAvatar,
     didConsumeStageClick,
     triggerEmote,
+    triggerFunnyFace,
+    triggerNudgeWave,
+    applyFace,
     triggerCoopAction,
     comeHereAndHug,
     sendChat,

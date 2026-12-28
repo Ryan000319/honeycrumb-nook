@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://honeycrumb-nook.honeycrumb.workers.dev/sitemap.xml

@@ -1368,6 +1368,8 @@ export function renderPetThumbnail(speciesId, accessoryId = 'pacc_none') {
   const safeSpecies = normalizeSpeciesId(speciesId);
   const safeAcc = normalizeAccessoryId(accessoryId);
   const meta = getSpeciesMeta(safeSpecies);
+  const accMeta = getAccessoryMeta(safeAcc);
+  const imgFile = safeSpecies.replace('_', '-');
 
   const tints = {
     pet_cat: { bg: '#FFF7EC', ring: '#F1DEC2' },
@@ -1388,7 +1390,8 @@ export function renderPetThumbnail(speciesId, accessoryId = 'pacc_none') {
     petName: meta.defaultName,
   });
 
-  return `<svg class="hc-pet-thumb-svg" viewBox="0 0 88 78" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeXml(`${meta.defaultName} the ${meta.species}`)}">
+  const altLabel = escapeXml(`${meta.defaultName} the ${meta.species}`);
+  const fallbackSvg = `<svg class="hc-pet-thumb-svg pet-thumb-svg" viewBox="0 0 88 78" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${altLabel}" style="display:none;width:100%;height:100%">
     <rect x="3" y="3" width="82" height="72" rx="18" fill="${palette.bg}" stroke="${palette.ring}" stroke-width="2" />
     <circle cx="15" cy="14" r="2.1" fill="${CREAM_HI}" opacity="0.92" />
     <circle cx="74" cy="65" r="1.8" fill="${palette.ring}" opacity="0.85" />
@@ -1396,6 +1399,17 @@ export function renderPetThumbnail(speciesId, accessoryId = 'pacc_none') {
       ${petGroup}
     </g>
   </svg>`;
+
+  const accessoryOverlay =
+    safeAcc !== 'pacc_none' && accMeta.slot !== 'none'
+      ? `<span class="pet-portrait-acc-badge" aria-label="${escapeXml(accMeta.name)}" title="${escapeXml(accMeta.name)}" style="position:absolute;right:4px;bottom:4px;width:24px;height:24px;border-radius:999px;background:#FFF9EE;border:1.8px solid ${INK};display:flex;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(74,53,42,0.18);pointer-events:none"><svg viewBox="-20 -18 40 34" width="18" height="16" aria-hidden="true">${renderAccessoryArt(safeAcc)}</svg></span>`
+      : '';
+
+  return `<span class="pet-portrait-frame" style="position:relative;display:block;width:100%;height:100%;border-radius:16px;overflow:hidden;background:${palette.bg};border:2px solid ${palette.ring}">
+    <img class="pet-portrait-img" src="./assets/pets/${imgFile}.webp" alt="${altLabel}" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';" />
+    ${fallbackSvg}
+    ${accessoryOverlay}
+  </span>`;
 }
 
 // ============================================================================

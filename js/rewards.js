@@ -94,6 +94,55 @@ export const GIFT_CATEGORY_TABS = [
 const VOUCHER_TONE_KEYS = Object.keys(VOUCHER_TONES);
 const GIFT_RIBBON_KEYS = Object.keys(GIFT_RIBBON_TONES);
 
+const TREAT_ASSET_SLUGS = {
+  warm_matcha: 'treat-matcha',
+  honey_pancakes: 'treat-pancakes',
+  shortcake_slice: 'treat-shortcake',
+  butter_croissant: 'treat-croissant',
+};
+
+const PLUSHIE_ASSET_SLUGS = {
+  plush_toast_bunny: 'plush-toast-bunny',
+  plush_matcha_frog: 'plush-matcha-frog',
+  plush_sleepy_duck: 'plush-sleepy-duck',
+  plush_croissant_cat: 'plush-croissant-cat',
+  plush_boba_bear: 'plush-boba-bear',
+  plush_durian_cub: 'plush-durian-cub',
+};
+
+function renderPaintedThumb({ src, fallbackIcon, size = 24, renderIconFn = defaultRenderIcon, alt = '' }) {
+  const safeSize = Math.max(14, Number(size) || 24);
+  const svgHtml = safeIcon(renderIconFn, fallbackIcon, Math.max(14, Math.round(safeSize * 0.86)));
+  if (!src) return svgHtml;
+  return `
+    <span class="hc-painted-thumb" style="width:${safeSize}px;height:${safeSize}px;">
+      <img
+        src="${escapeHtml(src)}"
+        alt="${escapeHtml(alt)}"
+        width="${safeSize}"
+        height="${safeSize}"
+        loading="lazy"
+        decoding="async"
+        onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"
+      >
+      <span class="hc-painted-fallback" style="display:none;">${svgHtml}</span>
+    </span>
+  `;
+}
+
+function getGiftAssetSrc(item) {
+  if (!item) return '';
+  if (item.kind === 'treat' || item.category === 'treat') {
+    const slug = TREAT_ASSET_SLUGS[item.itemId || item.id];
+    return slug ? `./assets/treats/${slug}.webp` : '';
+  }
+  if (item.kind === 'plushie' || item.category === 'plushie' || item.rewardType === 'plushie') {
+    const slug = PLUSHIE_ASSET_SLUGS[item.itemId || item.id];
+    return slug ? `./assets/plushies/${slug}.webp` : '';
+  }
+  return '';
+}
+
 /* ==========================================================================
    Safe Helpers & Defensive State Normalization
    ========================================================================== */
@@ -266,11 +315,11 @@ export function ensureRewardsStyles() {
       }
       :where(.hc-card) {
         position: relative;
-        border-radius: 17px;
-        border: 2.2px solid var(--ink, #4A352A);
+        border-radius: 20px;
+        border: 1px solid rgba(74, 53, 42, 0.08);
         background: var(--parchment, #FDF3E3);
-        padding: 11px;
-        box-shadow: 0 3.5px 0 rgba(74, 53, 42, 0.18);
+        padding: 12px;
+        box-shadow: 0 5px 16px rgba(74, 53, 42, 0.08), 0 1px 2px rgba(74, 53, 42, 0.05);
       }
       :where(.hc-card--cream) {
         background: linear-gradient(180deg, var(--cream-hi, #FFFDF8) 0%, var(--cream, #FFF9F0) 100%);
@@ -476,10 +525,10 @@ export function ensureRewardsStyles() {
       }
       :where(.hc-voucher-ticket) {
         position: relative;
-        padding: 13px 13px 10px;
-        border-radius: 14px;
-        border: 2.2px solid var(--ink, #4A352A);
-        box-shadow: 0 3.5px 0 rgba(74, 53, 42, 0.18);
+        padding: 14px 13px 11px;
+        border-radius: 18px;
+        border: 1px solid rgba(74, 53, 42, 0.09);
+        box-shadow: 0 5px 14px rgba(74, 53, 42, 0.08);
         overflow: hidden;
       }
       :where(.hc-voucher-magnet) {
@@ -676,16 +725,58 @@ export function ensureRewardsStyles() {
       :where(.hc-gift-item) {
         display: flex;
         align-items: center;
-        gap: 7px;
-        padding: 7px 8px;
-        border-radius: 12px;
-        border: 2px solid var(--ink, #4A352A);
+        gap: 8px;
+        padding: 8px 9px;
+        border-radius: 15px;
+        border: 1px solid rgba(74, 53, 42, 0.08);
         background: var(--cream, #FFF9F0);
         text-align: left;
+        box-shadow: 0 2px 6px rgba(74, 53, 42, 0.06);
       }
       :where(.hc-gift-item.is-selected) {
         background: var(--butter-soft, #FEF5DA);
-        box-shadow: 0 0 0 1.5px var(--terracotta, #E47A56);
+        box-shadow: 0 0 0 2px rgba(228, 122, 86, 0.55), 0 4px 10px rgba(74, 53, 42, 0.08);
+      }
+      :where(.hc-painted-thumb) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border-radius: 10px;
+        overflow: hidden;
+        background: rgba(255, 253, 248, 0.72);
+      }
+      :where(.hc-painted-thumb img) {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      :where(.hc-painted-fallback) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+      }
+      :where(.hc-plushie-shelf) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+      }
+      :where(.hc-plushie-chip) {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 8px 6px;
+        border-radius: 14px;
+        background: rgba(255, 253, 248, 0.86);
+        box-shadow: 0 2px 7px rgba(74, 53, 42, 0.06);
+        text-align: center;
+      }
+      :where(.hc-plushie-chip.is-locked) {
+        opacity: 0.56;
       }
       :where(.hc-gift-item__name) {
         font-family: var(--font-display, system-ui, sans-serif);
@@ -2107,6 +2198,17 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
       ? `${item.kind === 'treat' ? 'Treat' : 'Owned'} +${wrapFee} wrap`
       : `${quote.itemCoins} + ${wrapFee} wrap = ${quote.totalCost}`;
 
+    const assetSrc = getGiftAssetSrc(item);
+    const thumbHtml = assetSrc
+      ? renderPaintedThumb({
+          src: assetSrc,
+          fallbackIcon: item.icon,
+          size: 30,
+          renderIconFn: renderIcon,
+          alt: item.name,
+        })
+      : safeIcon(renderIcon, item.icon, 20);
+
     return `
       <button
         type="button"
@@ -2117,7 +2219,7 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
         data-gift-item-id="${escapeHtml(item.id)}"
       >
         <span class="icon-wrap">
-          ${safeIcon(renderIcon, item.icon, 18)}
+          ${thumbHtml}
         </span>
         <span style="min-width:0;">
           <span class="hc-gift-item__name" style="display:block;">${escapeHtml(item.name)}</span>
@@ -2213,11 +2315,44 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
     </div>
   `;
 
+  const plushieShelfHtml = `
+    <div class="hc-card hc-card--butter">
+      <div class="hc-section-head">
+        <div>
+          <h3 class="hc-section-title">Plushie Collection</h3>
+          <p class="hc-section-sub">Scoop them in the claw game or unbox them in Mystery Care Boxes.</p>
+        </div>
+        <span class="hc-pill hc-pill--butter tabular">${state.ownedPlushies.length}/${CLAW_PLUSHIES.length}</span>
+      </div>
+      <div class="hc-plushie-shelf">
+        ${CLAW_PLUSHIES.map((p) => {
+          const owned = state.ownedPlushies.includes(p.id);
+          const slug = PLUSHIE_ASSET_SLUGS[p.id];
+          const src = slug ? `./assets/plushies/${slug}.webp` : '';
+          return `
+            <div class="hc-plushie-chip ${owned ? '' : 'is-locked'}">
+              ${renderPaintedThumb({
+                src,
+                fallbackIcon: 'claw',
+                size: 40,
+                renderIconFn: renderIcon,
+                alt: p.name,
+              })}
+              <span class="hc-gift-item__name">${escapeHtml(p.name)}</span>
+              <span class="hc-gift-item__cost">${owned ? 'Collected' : escapeHtml(p.rarity)}</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
   return `
     <section class="hc-rewards-stack hc-gift-shop" aria-label="Surprise Counter Gift Wrapping">
       ${counterStageHtml}
       ${mysteryBoxHtml}
       ${customWrapBenchHtml}
+      ${plushieShelfHtml}
     </section>
   `;
 }
