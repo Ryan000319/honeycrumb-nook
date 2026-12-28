@@ -1,13 +1,13 @@
 // Second Home v5 Service Worker: lightweight shell & asset cache.
 // Always bypasses /api/* and WebSocket upgrades so live co-op stays instant.
 
-const CACHE_NAME = 'second-home-v13';
+const CACHE_NAME = 'second-home-v14';
 const SHELL_URLS = [
   './',
   './index.html',
   './ios-download.html',
-  './styles.css?v=13',
-  './js/app.js?v=13',
+  './styles.css?v=14',
+  './js/app.js?v=14',
   './js/art-travel.js',
   './js/voice.js',
   './manifest.webmanifest',

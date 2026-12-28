@@ -1658,51 +1658,74 @@ export function renderArcadeMetaStrip(state) {
     `;
   }).join('');
 
+  const readyMilestones = getStarMilestonesList().filter((m) => !meta.claimedMilestones.includes(m.stars) && totalStars >= m.stars);
+
   return `
     <div class="qol-arcade-strip" aria-label="Daily quests and star progress">
       ${state.restedBonusGames > 0 ? `
         <div class="qol-rested-ribbon">
-          ${safeIcon('sparkle', 15)}
-          <span>Rested Morning Bonus: ${state.restedBonusGames} game${state.restedBonusGames === 1 ? '' : 's'} left at +50% Honey Coins!</span>
+          ${safeIcon('sparkle', 14)}
+          <span>Rested Bonus: ${state.restedBonusGames} game${state.restedBonusGames === 1 ? '' : 's'} at +50% Coins!</span>
         </div>
       ` : ''}
-      <div class="qol-head">
+      <div class="qol-head qol-arcade-head">
         <span class="qol-ticket qol-ticket--butter">
-          ${safeIcon('flame', 14)}
-          <span>2x Today: ${escapeHtml(spotlightMeta.name)}</span>
+          ${safeIcon('flame', 13)}
+          <span>2x: ${escapeHtml(spotlightMeta.name)}</span>
         </span>
         <span class="qol-ticket">
-          ${safeIcon('star', 14)}
-          <span class="tabular">${totalStars}/36 Stars</span>
+          ${safeIcon('star', 13)}
+          <span class="tabular">${totalStars}/36</span>
         </span>
       </div>
       <div class="qol-star-track" aria-label="${totalStars} of 36 stars earned">
         <div class="qol-star-fill" style="width:${starPct}%;"></div>
       </div>
-      <div class="qol-milestone-row" aria-label="Star Milestones">
-        ${getStarMilestonesList().map((m) => {
-          const claimed = meta.claimedMilestones.includes(m.stars);
-          const ready = !claimed && totalStars >= m.stars;
-          if (claimed) {
-            return `<span class="qol-ticket qol-ticket--matcha tabular" style="font-size:10px; padding:2px 7px;">${safeIcon('check', 11)}<span>${m.stars}*</span></span>`;
-          }
-          if (ready) {
-            return `<button type="button" class="qol-pebble-btn qol-pebble-btn--butter tabular" style="min-height:24px; padding:2px 8px; font-size:10.5px;" data-action="claim-star-milestone" data-stars="${m.stars}">${safeIcon('gift', 12)}<span>Claim ${m.stars}*</span></button>`;
-          }
-          return `<span class="qol-ticket tabular" style="font-size:10px; padding:2px 7px; opacity:0.65;">${safeIcon('star', 10)}<span>${m.stars}*</span></span>`;
-        }).join('')}
-      </div>
-      <div class="qol-quest-grid">${questCards}</div>
-      ${canClaimParcel ? `
-        <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" data-action="claim-daily-quest-parcel">
-          ${safeIcon('gift', 16)}
-          <span>Open Cozy Parcel!</span>
-        </button>
-      ` : dq.claimedParcel ? `
-        <span class="qol-sub" style="text-align:center;">Today's Cozy Parcel opened. Sweet work!</span>
-      ` : `
-        <span class="qol-sub" style="text-align:center;">Finish ${Math.max(0, 2 - completedQuests)} more quest${2 - completedQuests === 1 ? '' : 's'} to open your Cozy Parcel.</span>
-      `}
+      ${canClaimParcel || readyMilestones.length > 0 ? `
+        <div class="qol-arcade-claims">
+          ${canClaimParcel ? `
+            <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" data-action="claim-daily-quest-parcel">
+              ${safeIcon('gift', 14)}
+              <span>Open Cozy Parcel!</span>
+            </button>
+          ` : ''}
+          ${readyMilestones.map((m) => `
+            <button type="button" class="qol-pebble-btn qol-pebble-btn--butter tabular" style="min-height:28px; padding:3px 9px; font-size:11px;" data-action="claim-star-milestone" data-stars="${m.stars}">
+              ${safeIcon('gift', 13)}<span>Claim ${m.stars}*</span>
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
+      <details class="qol-arcade-details">
+        <summary class="qol-arcade-summary">
+          <span class="qol-title-row" style="gap:5px;">
+            ${safeIcon('quest', 13)}
+            <span>Daily Quests (${completedQuests}/3) &amp; Star Rewards</span>
+          </span>
+          ${safeIcon('chevronDown', 13)}
+        </summary>
+        <div class="qol-arcade-details-body">
+          <div class="qol-milestone-row" aria-label="Star Milestones">
+            ${getStarMilestonesList().map((m) => {
+              const claimed = meta.claimedMilestones.includes(m.stars);
+              const ready = !claimed && totalStars >= m.stars;
+              if (claimed) {
+                return `<span class="qol-ticket qol-ticket--matcha tabular" style="font-size:10px; padding:2px 7px;">${safeIcon('check', 11)}<span>${m.stars}*</span></span>`;
+              }
+              if (ready) {
+                return `<button type="button" class="qol-pebble-btn qol-pebble-btn--butter tabular" style="min-height:24px; padding:2px 8px; font-size:10.5px;" data-action="claim-star-milestone" data-stars="${m.stars}">${safeIcon('gift', 12)}<span>Claim ${m.stars}*</span></button>`;
+              }
+              return `<span class="qol-ticket tabular" style="font-size:10px; padding:2px 7px; opacity:0.65;">${safeIcon('star', 10)}<span>${m.stars}*</span></span>`;
+            }).join('')}
+          </div>
+          <div class="qol-quest-grid">${questCards}</div>
+          ${dq.claimedParcel ? `
+            <span class="qol-sub" style="text-align:center;">Today's Cozy Parcel opened. Sweet work!</span>
+          ` : `
+            <span class="qol-sub" style="text-align:center;">Finish ${Math.max(0, 2 - completedQuests)} more quest${2 - completedQuests === 1 ? '' : 's'} to open your Cozy Parcel.</span>
+          `}
+        </div>
+      </details>
     </div>
   `;
 }

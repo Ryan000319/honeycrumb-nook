@@ -49,6 +49,7 @@ let muted = false;
 let sfxVolume = 1;
 let musicVolume = 1;
 let voiceDuckActive = false;
+let voiceSessionActive = false;
 let gestureHooked = false;
 let resumePromise = null;
 let lastPrimedState = '';
@@ -162,8 +163,11 @@ function getAudioContextClass() {
 
 function enablePlaybackAudioSession() {
   try {
-    if (typeof navigator !== 'undefined' && navigator.audioSession && navigator.audioSession.type !== 'playback') {
-      navigator.audioSession.type = 'playback';
+    if (typeof navigator !== 'undefined' && navigator.audioSession) {
+      const desired = voiceSessionActive ? 'play-and-record' : 'playback';
+      if (navigator.audioSession.type !== desired) {
+        navigator.audioSession.type = desired;
+      }
     }
   } catch {
     // Ignore on browsers without AudioSession API
@@ -1574,6 +1578,27 @@ export const sound = {
       // Safe no-op
     }
     return voiceDuckActive;
+  },
+
+  setAudioSessionForVoice(active) {
+    voiceSessionActive = Boolean(active);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession) {
+        if (voiceSessionActive) {
+          try {
+            navigator.audioSession.type = 'play-and-record';
+          } catch {
+            navigator.audioSession.type = 'auto';
+          }
+        } else {
+          // Reset cleanly out of play-and-record so iOS restores full stereo speaker output
+          navigator.audioSession.type = 'playback';
+        }
+      }
+    } catch {
+      // Ignore on browsers without AudioSession API
+    }
+    return voiceSessionActive;
   },
 
   getMusicVolume() {

@@ -87,21 +87,13 @@ export function renderRoomPennantsHtml(state, isRoomUnlocked) {
       </button>
     `;
   }).join('')}
-  <button
-    type="button"
-    class="room-pennant room-pennant--travel ${activeDestId ? 'is-active' : ''}"
-    data-action="open-travel"
-    title="Travel Getaways &amp; Couple Passport"
-  >
-    ${renderIcon('plane', 14)}
-    <span>${activeDestId ? 'Trip' : 'Travel'}</span>
-  </button>
   </div>`;
 }
 
 /* ---------- Curved Expression Sticker Fan (Emotes | Funny Faces | Duets) ---------- */
-export function renderExpressionFanHtml(state, activeLook, activeTab = 'emotes') {
+export function renderExpressionFanHtml(state, activeLook, activeTab = 'emotes', opts = {}) {
   const safeTab = ['emotes', 'faces', 'duets'].includes(activeTab) ? activeTab : 'emotes';
+  const holding = Boolean(opts?.holdingHands);
   const tabsHtml = [
     { id: 'emotes', label: 'Emotes' },
     { id: 'faces',  label: 'Funny Faces' },
@@ -159,17 +151,21 @@ export function renderExpressionFanHtml(state, activeLook, activeTab = 'emotes')
   } else {
     bodyHtml = `
       <div class="fan-duet-row">
-        ${COOP_ACTIONS.map((act) => `
+        ${COOP_ACTIONS.map((act) => {
+          const isHold = act.id === 'hold_hands';
+          const label = isHold && holding ? 'Let Go' : act.label;
+          return `
           <button
             type="button"
-            class="fan-duet-petal"
+            class="fan-duet-petal ${isHold && holding ? 'is-active' : ''}"
             data-action="trigger-duet"
             data-duet-id="${act.id}"
           >
             ${renderIcon(act.icon, 16)}
-            <span>${esc(act.label)}</span>
+            <span>${esc(label)}</span>
           </button>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     `;
   }
@@ -191,7 +187,8 @@ export function renderExpressionFanHtml(state, activeLook, activeTab = 'emotes')
 }
 
 /* ---------- Soft Proximity Duet Cloud Ribbon ---------- */
-export function renderProximityDuetCloudHtml(expanded = false) {
+export function renderProximityDuetCloudHtml(expanded = false, opts = {}) {
+  const holding = Boolean(opts?.holdingHands);
   if (!expanded) {
     return `
       <button type="button" class="duet-cloud-trigger" data-action="toggle-duet-arc">
@@ -202,12 +199,16 @@ export function renderProximityDuetCloudHtml(expanded = false) {
   }
   return `
     <div class="duet-petal-arc">
-      ${COOP_ACTIONS.map((act) => `
-        <button type="button" class="fan-duet-petal" data-action="trigger-duet" data-duet-id="${act.id}">
+      ${COOP_ACTIONS.map((act) => {
+        const isHold = act.id === 'hold_hands';
+        const label = isHold && holding ? 'Let Go' : act.label;
+        return `
+        <button type="button" class="fan-duet-petal ${isHold && holding ? 'is-active' : ''}" data-action="trigger-duet" data-duet-id="${act.id}">
           ${renderIcon(act.icon, 15)}
-          <span>${esc(act.label)}</span>
+          <span>${esc(label)}</span>
         </button>
-      `).join('')}
+      `;
+      }).join('')}
       <button type="button" class="fan-duet-petal fan-duet-petal--close" data-action="toggle-duet-arc" aria-label="Hide duets">
         ${renderIcon('close', 13)}
       </button>

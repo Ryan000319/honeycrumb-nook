@@ -37,6 +37,7 @@ export function createRoomVoiceController({
   let speakingTimer = null;
   let makingOffer = false;
   let ignoreOffer = false;
+  let pendingIceCandidates = [];
   let unsubscribeSignal = null;
   let destroyed = false;
 
@@ -68,6 +69,132 @@ export function createRoomVoiceController({
     }
     remoteAudioEl = el;
     return el;
+  }
+
+  function setIosAudioSessionForCapture(active) {
+    try {
+      sound?.setAudioSessionForVoice?.(active);
+    } catch {
+      // Ignore missing sound bridge errors
+    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession) {
+        if (active) {
+          try {
+            navigator.audioSession.type = 'play-and-record';
+          } catch {
+            navigator.audioSession.type = 'auto';
+          }
+        } else {
+          navigator.audioSession.type = 'playback';
+        }
+      }
+    } catch {
+      // Ignore on browsers without AudioSession API
+    }
+  }
+
+  function formatMicError(err) {
+    const name = String(err?.name || '');
+    const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
+    const isIos = /iPhone|iPad|iPod/i.test(ua);
+    const isChromeIos = /CriOS/i.test(ua);
+    const isFirefoxIos = /FxiOS/i.test(ua);
+    const isEdgeIos = /EdgiOS/i.test(ua);
+
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      if (isChromeIos) return 'Mic permission blocked. Enable Microphone for Chrome in iOS Settings.';
+      if (isFirefoxIos) return 'Mic permission blocked. Enable Microphone for Firefox in iOS Settings.';
+      if (isEdgeIos) return 'Mic permission blocked. Enable Microphone for Edge in iOS Settings.';
+      if (isIos) return 'Mic permission blocked. Allow Microphone in Safari website settings.';
+      return 'Mic permission blocked. Allow microphone access in browser settings.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'No microphone found on this device.';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+      return 'Microphone is busy in another app. Close it and tap Room Voice again.';
+    }
+    if (name === 'SecurityError') {
+      return 'Microphone requires a secure HTTPS connection.';
+    }
+    return name
+      ? `Could not start microphone (${name}). Try reloading or opening in Safari.`
+      : 'Could not start microphone in this browser.';
+  }
+
+  async function acquireMicStream(media) {
+    try {
+      return await media.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video: false,
+      });
+    } catch (firstErr) {
+      const name = String(firstErr?.name || '');
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+        throw firstErr;
+      }
+      if (name === 'InvalidStateError') {
+        try {
+          if (typeof navigator !== 'undefined' && navigator.audioSession) {
+            navigator.audioSession.type = 'auto';
+          }
+        } catch {
+          // Ignore AudioSession fallback errors
+        }
+      }
+      return await media.getUserMedia({ audio: true, video: false });
+    }
+  }
+
+  function serializeDesc(desc) {
+    if (!desc) return null;
+    return { type: desc.type, sdp: desc.sdp };
+  }
+
+  function serializeCandidate(candidate) {
+    if (!candidate) return null;
+    if (typeof candidate.toJSON === 'function') {
+      return candidate.toJSON();
+    }
+    return {
+      candidate: candidate.candidate,
+      sdpMid: candidate.sdpMid ?? null,
+      sdpMLineIndex: candidate.sdpMLineIndex ?? null,
+    };
+  }
+
+  async function flushPendingIce(conn) {
+    if (!conn || !conn.remoteDescription || pendingIceCandidates.length === 0) return;
+    const queued = pendingIceCandidates.splice(0, pendingIceCandidates.length);
+    for (const candidate of queued) {
+      try {
+        await conn.addIceCandidate(candidate);
+      } catch {
+        // Ignore stale candidate errors
+      }
+    }
+  }
+
+  async function startOfferIfNeeded(conn) {
+    if (!conn || makingOffer || conn.signalingState !== 'stable') return;
+    makingOffer = true;
+    try {
+      const offer = await conn.createOffer({ offerToReceiveAudio: true });
+      await conn.setLocalDescription(offer);
+      const sdp = serializeDesc(conn.localDescription || offer);
+      if (sdp) {
+        sendSig('offer', { sdp });
+      }
+    } catch {
+      // Ignore transient negotiation race
+    } finally {
+      makingOffer = false;
+    }
   }
 
   function sendSig(kind, extra = {}) {
@@ -116,6 +243,7 @@ export function createRoomVoiceController({
   function closePeerConnection() {
     makingOffer = false;
     ignoreOffer = false;
+    pendingIceCandidates = [];
     if (pc) {
       try {
         pc.onicecandidate = null;
@@ -143,6 +271,7 @@ export function createRoomVoiceController({
       const AC = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
       if (!AC || !stream) return;
       audioCtx = new AC();
+      audioCtx.resume?.().catch(() => {});
       const src = audioCtx.createMediaStreamSource(stream);
       localAnalyser = audioCtx.createAnalyser();
       localAnalyser.fftSize = 256;
@@ -200,7 +329,7 @@ export function createRoomVoiceController({
 
     conn.onicecandidate = (evt) => {
       if (evt?.candidate) {
-        sendSig('ice', { candidate: evt.candidate.toJSON ? evt.candidate.toJSON() : evt.candidate });
+        sendSig('ice', { candidate: serializeCandidate(evt.candidate) });
       }
     };
 
@@ -218,17 +347,9 @@ export function createRoomVoiceController({
       emit();
     };
 
-    conn.onnegotiationneeded = async () => {
-      try {
-        makingOffer = true;
-        await conn.setLocalDescription();
-        if (conn.localDescription) {
-          sendSig('offer', { sdp: conn.localDescription });
-        }
-      } catch {
-        // Ignore renegotiation race
-      } finally {
-        makingOffer = false;
+    conn.onnegotiationneeded = () => {
+      if (!isPolite() && voiceState.partnerInVoice) {
+        startOfferIfNeeded(conn);
       }
     };
 
@@ -272,20 +393,12 @@ export function createRoomVoiceController({
     }
 
     try {
-      const audio = ensureRemoteAudioEl();
-      if (audio) audio.load?.();
-
-      const stream = await media.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-        video: false,
-      });
+      setIosAudioSessionForCapture(true);
+      const stream = await acquireMicStream(media);
 
       if (destroyed) {
         for (const t of stream.getTracks()) t.stop();
+        setIosAudioSessionForCapture(false);
         return false;
       }
 
@@ -293,22 +406,15 @@ export function createRoomVoiceController({
       voiceState.joined = true;
       voiceState.muted = false;
       voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
+      ensureRemoteAudioEl();
       sound?.setVoiceDucking?.(true);
+      sound?.unlock?.();
       setupSpeakingMonitor(stream);
       sendSig('join', { muted: false });
 
-      if (voiceState.partnerInVoice) {
+      if (voiceState.partnerInVoice && !isPolite()) {
         const conn = createPeerConnection();
-        if (!isPolite()) {
-          makingOffer = true;
-          try {
-            const offer = await conn.createOffer({ offerToReceiveAudio: true });
-            await conn.setLocalDescription(offer);
-            sendSig('offer', { sdp: conn.localDescription });
-          } finally {
-            makingOffer = false;
-          }
-        }
+        await startOfferIfNeeded(conn);
       }
 
       onToast?.(`Joined voice for Room ${roomCode}! Only people here can hear you.`, {
@@ -321,12 +427,12 @@ export function createRoomVoiceController({
     } catch (err) {
       stopLocalMedia();
       closePeerConnection();
+      setIosAudioSessionForCapture(false);
+      sound?.setVoiceDucking?.(false);
       voiceState.joined = false;
       voiceState.status = 'error';
-      voiceState.errorMsg = err?.name === 'NotAllowedError'
-        ? 'Mic permission denied. Allow mic in Safari settings.'
-        : 'Could not start microphone in this browser.';
-      onToast?.(voiceState.errorMsg, { icon: 'micOff', tone: 'rose', duration: 3000 });
+      voiceState.errorMsg = formatMicError(err);
+      onToast?.(voiceState.errorMsg, { icon: 'micOff', tone: 'rose', duration: 3600 });
       emit();
       return false;
     }
@@ -360,6 +466,7 @@ export function createRoomVoiceController({
     }
     closePeerConnection();
     stopLocalMedia();
+    setIosAudioSessionForCapture(false);
     sound?.setVoiceDucking?.(false);
     if (wasJoined && !silent) {
       onToast?.('Left Room Voice.', { icon: 'micOff', tone: 'oat', duration: 1800 });
@@ -397,16 +504,10 @@ export function createRoomVoiceController({
         voiceState.status = 'connecting';
         const conn = createPeerConnection();
         if (!isPolite()) {
-          makingOffer = true;
-          try {
-            const offer = await conn.createOffer({ offerToReceiveAudio: true });
-            await conn.setLocalDescription(offer);
-            sendSig('offer', { sdp: conn.localDescription });
-          } catch {
-            // Wait for polite peer offer
-          } finally {
-            makingOffer = false;
-          }
+          await startOfferIfNeeded(conn);
+        } else {
+          // Acknowledge so an impolite partner joining after us learns we are in voice and initiates the offer
+          sendSig('mute', { muted: voiceState.muted });
         }
       } else {
         onToast?.('Your partner joined Room Voice! Tap Mic to talk.', {
@@ -435,10 +536,17 @@ export function createRoomVoiceController({
     }
 
     if (kind === 'mute') {
+      const wasPartnerInVoice = voiceState.partnerInVoice;
+      voiceState.partnerInVoice = true;
       voiceState.partnerMuted = Boolean(data.muted);
       if (voiceState.partnerMuted && voiceState.partnerSpeaking) {
         voiceState.partnerSpeaking = false;
         onSpeakingChange?.(partnerWho, false);
+      }
+      if (!wasPartnerInVoice && voiceState.joined && !isPolite()) {
+        voiceState.status = 'connecting';
+        const conn = createPeerConnection();
+        await startOfferIfNeeded(conn);
       }
       emit();
       return;
@@ -457,15 +565,19 @@ export function createRoomVoiceController({
     if (!voiceState.joined) return;
 
     if (kind === 'offer' && data.sdp) {
+      voiceState.partnerInVoice = true;
       const conn = createPeerConnection();
       const offerCollision = makingOffer || conn.signalingState !== 'stable';
       ignoreOffer = !isPolite() && offerCollision;
       if (ignoreOffer) return;
       try {
         await conn.setRemoteDescription(data.sdp);
-        await conn.setLocalDescription(await conn.createAnswer());
-        if (conn.localDescription) {
-          sendSig('answer', { sdp: conn.localDescription });
+        await flushPendingIce(conn);
+        const answer = await conn.createAnswer();
+        await conn.setLocalDescription(answer);
+        const sdp = serializeDesc(conn.localDescription || answer);
+        if (sdp) {
+          sendSig('answer', { sdp });
         }
       } catch {
         // Ignore transient SDP errors
@@ -474,15 +586,23 @@ export function createRoomVoiceController({
     }
 
     if (kind === 'answer' && data.sdp && pc) {
+      voiceState.partnerInVoice = true;
       try {
         await pc.setRemoteDescription(data.sdp);
+        await flushPendingIce(pc);
       } catch {
         // Ignore stale answer errors
       }
       return;
     }
 
-    if (kind === 'ice' && data.candidate && pc) {
+    if (kind === 'ice' && data.candidate) {
+      if (!pc || !pc.remoteDescription) {
+        if (pendingIceCandidates.length < 64) {
+          pendingIceCandidates.push(data.candidate);
+        }
+        return;
+      }
       try {
         await pc.addIceCandidate(data.candidate);
       } catch {

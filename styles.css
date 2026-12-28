@@ -8786,7 +8786,7 @@ html[data-power-mode="cool"] .hc-jukebox-spin,
    Zero backdrop-filter blurs, zero drop-shadow filters, GPU-only keyframes.
    ========================================================================== */
 
-/* --- 1. Room Voice & Quick Couple Actions Console (fills lower floor space) --- */
+/* --- 1. Room Voice & Animation Keyframes --- */
 @keyframes voiceEqPulse {
   0%, 100% { transform: scaleY(0.35); }
   50% { transform: scaleY(1); }
@@ -8801,149 +8801,6 @@ html[data-power-mode="cool"] .hc-jukebox-spin,
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-2px); }
 }
-
-.couple-stage-tray {
-  position: absolute;
-  z-index: 42;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 7px 9px;
-  border-radius: 18px;
-  border: 2.5px solid #3B2820;
-  background: #FFF9EE;
-  box-shadow: 3px 3px 0 #3B2820;
-  pointer-events: auto;
-  contain: layout style;
-}
-
-.cst-voice-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.cst-voice-main {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 2px solid #3B2820;
-  background: #E9F6E0;
-  color: #3B2820;
-  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
-  font-size: 11.5px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: 1.5px 2px 0 #3B2820;
-  flex-shrink: 0;
-}
-
-.cst-voice-main:active {
-  transform: translate(1px, 1px);
-  box-shadow: 0.5px 1px 0 #3B2820;
-}
-
-.cst-voice-main.is-live {
-  background: #B9E8A4;
-}
-
-.cst-voice-main.is-waiting {
-  background: #FCE69C;
-}
-
-.cst-voice-main.is-muted {
-  background: #EFE2D2;
-}
-
-.cst-voice-main.is-partner-calling {
-  background: #F9B8C8;
-  animation: voiceCallBounce 1.1s ease-in-out infinite;
-}
-
-.cst-room-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1.6px dashed #8F6D59;
-  background: #FFF3DE;
-  color: #5C4033;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cst-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin-left: auto;
-  border-radius: 50%;
-  border: 2px solid #3B2820;
-  background: #FFE2E2;
-  cursor: pointer;
-  flex-shrink: 0;
-  box-shadow: 1px 2px 0 #3B2820;
-}
-
-.cst-icon-btn:active {
-  transform: translate(1px, 1px);
-}
-
-.cst-quick-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  padding-bottom: 1px;
-}
-
-.cst-quick-row::-webkit-scrollbar {
-  display: none;
-}
-
-.cst-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 29px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1.9px solid #3B2820;
-  background: #FFFDF7;
-  color: #3B2820;
-  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-  box-shadow: 1.5px 2px 0 #3B2820;
-}
-
-.cst-pill:active {
-  transform: translate(1px, 1px);
-}
-
-.cst-pill--sky { background: #DFF1FC; }
-.cst-pill--rose { background: #FDE2E8; }
-.cst-pill--butter { background: #FEF1C6; }
-.cst-pill--matcha { background: #DEF0D2; }
-.cst-pill.is-active { background: #F8C46C; }
 
 .voice-eq {
   display: inline-flex;
@@ -8966,78 +8823,6 @@ html[data-power-mode="cool"] .hc-jukebox-spin,
 
 .voice-eq i:nth-child(2) { animation-delay: 0.16s; }
 .voice-eq i:nth-child(3) { animation-delay: 0.32s; }
-
-/* Responsive placement for #couple-stage-tray across all 6 viewports */
-html[data-view="iphone"] .couple-stage-tray {
-  left: 10px;
-  right: 12px;
-  bottom: calc(134px + env(safe-area-inset-bottom, 0px));
-}
-
-html[data-view="iphone"] .proximity-duet-cloud {
-  display: none !important;
-}
-
-@media (max-height: 739px) {
-  html[data-view="iphone"] .couple-stage-tray {
-    flex-direction: row;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 6px;
-    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  html[data-view="iphone"] .couple-stage-tray::-webkit-scrollbar {
-    display: none;
-  }
-  html[data-view="iphone"] .cst-room-badge {
-    display: none;
-  }
-  html[data-view="iphone"] .cst-voice-row {
-    flex-shrink: 0;
-  }
-  html[data-view="iphone"] .cst-quick-row {
-    overflow-x: visible;
-    padding-bottom: 0;
-  }
-}
-
-html[data-view="ipad-portrait"] .couple-stage-tray {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  left: 14px;
-  right: 14px;
-  max-width: 680px;
-  bottom: calc(132px + env(safe-area-inset-bottom, 0px));
-  padding: 5px 8px;
-}
-
-html[data-view="desktop"] .couple-stage-tray,
-html[data-view="ipad-landscape"] .couple-stage-tray {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  left: 14px;
-  bottom: 74px;
-  max-width: calc(100% - var(--sketchbook-w) - 108px);
-  padding: 5px 8px;
-}
-
-html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .couple-stage-tray,
-html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .couple-stage-tray {
-  max-width: calc(100% - 28px);
-}
-
-html[data-view="iphone"][data-drawer-open="true"] .couple-stage-tray,
-html[data-view="ipad-portrait"][data-drawer-open="true"] .couple-stage-tray,
-html[data-kb-open="true"][data-view="iphone"] .couple-stage-tray,
-html[data-kb-open="true"][data-view="ipad-portrait"] .couple-stage-tray {
-  opacity: 0 !important;
-  pointer-events: none !important;
-  visibility: hidden !important;
-}
 
 /* --- 2. Hold Hands Heart Link & Speaking Badge in Co-Op Overlay --- */
 .coop-hand-link {
@@ -9409,15 +9194,284 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .travel-tr
   border-color: #3B2820 !important;
 }
 
-/* Pause new v13 loops under reduced motion, cool mode, or occluded scene */
+/* Pause new v13/v14 loops under reduced motion, cool mode, or occluded scene */
 html.is-reduced-motion .voice-eq i,
 html.is-reduced-motion .coop-hand-link,
-html.is-reduced-motion .cst-voice-main.is-partner-calling,
+html.is-reduced-motion .voice-dock-btn.is-partner-calling,
 html[data-power-mode="cool"] .voice-eq i,
 html[data-power-mode="cool"] .coop-hand-link,
-html[data-power-mode="cool"] .cst-voice-main.is-partner-calling,
+html[data-power-mode="cool"] .voice-dock-btn.is-partner-calling,
 #game-screen[data-scene-paused="true"] .voice-eq i,
 #game-screen[data-scene-paused="true"] .coop-hand-link,
-#game-screen[data-scene-paused="true"] .cst-voice-main.is-partner-calling {
+#game-screen[data-scene-paused="true"] .voice-dock-btn.is-partner-calling {
   animation: none !important;
+}
+
+/* ==========================================================================
+   SECOND HOME v14: Clean Simple UI, Voice Button Beside Chat, Centered Sheets
+   Zero backdrop-filter blurs, zero drop-shadow filters, GPU-only keyframes.
+   ========================================================================== */
+
+/* 1. Centered 6-Tab Bottom Dock (Play, Decor, Closet, Pets, Travel, Us) */
+html[data-view="iphone"] .bottom-dock,
+html[data-view="ipad-portrait"] .bottom-dock {
+  left: 12px !important;
+  right: 12px !important;
+  margin: 0 auto !important;
+  width: auto !important;
+  max-width: min(440px, calc(100% - 24px)) !important;
+  padding: 5px 6px !important;
+  gap: 2px !important;
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  align-items: center;
+  box-sizing: border-box !important;
+}
+
+html[data-view="iphone"] .dock-key,
+html[data-view="ipad-portrait"] .dock-key {
+  font-size: 9.5px !important;
+  padding: 3px 1px !important;
+  min-width: 0 !important;
+}
+
+/* 2. Centered Expression Dock with Compact Voice Button Beside Chat */
+html[data-view="iphone"] .expression-dock,
+html[data-view="ipad-portrait"] .expression-dock {
+  left: 12px !important;
+  right: 12px !important;
+  margin: 0 auto !important;
+  width: auto !important;
+  max-width: min(440px, calc(100% - 24px)) !important;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px)) !important;
+  box-sizing: border-box !important;
+}
+
+html[data-view="desktop"] .expression-dock,
+html[data-view="ipad-landscape"] .expression-dock {
+  left: 14px !important;
+  width: min(410px, calc(100% - var(--sketchbook-w) - 104px)) !important;
+  max-width: calc(100% - var(--sketchbook-w) - 104px) !important;
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .expression-dock,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .expression-dock {
+  width: min(410px, calc(100% - 28px)) !important;
+  max-width: calc(100% - 28px) !important;
+}
+
+.expression-dock__row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+.floating-chat-capsule {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0 !important;
+}
+
+.voice-dock-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.voice-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2.3px solid #3B2820;
+  background: #E9F6E0;
+  color: #3B2820;
+  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 2px 3px 0 #3B2820;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.voice-dock-btn:active {
+  transform: translate(1px, 2px);
+  box-shadow: 1px 1px 0 #3B2820;
+}
+
+.voice-dock-btn--pill {
+  width: auto;
+  height: 46px;
+  padding: 0 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.voice-dock-btn.is-live {
+  background: #B9E8A4;
+}
+
+.voice-dock-btn.is-waiting {
+  background: #FCE69C;
+}
+
+.voice-dock-btn.is-muted {
+  background: #EFE2D2;
+}
+
+.voice-dock-btn.is-partner-calling {
+  background: #F9B8C8;
+  animation: voiceCallBounce 1.1s ease-in-out infinite;
+}
+
+.voice-dock-leave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #3B2820;
+  background: #FFE2E2;
+  color: #3B2820;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.voice-dock-leave:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0.5px 1px 0 #3B2820;
+}
+
+.fan-duet-petal.is-active {
+  background: #F8C46C !important;
+  border-color: #3B2820 !important;
+}
+
+/* 3. Centered Edge-Safe Drawers & Play Sheet (zero bottom/side edge touching) */
+html[data-view="iphone"] .drawer-sheet,
+html[data-view="ipad-portrait"] .drawer-sheet {
+  left: 12px !important;
+  right: 12px !important;
+  margin: 0 auto !important;
+  width: auto !important;
+  max-width: min(560px, calc(100% - 24px)) !important;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px)) !important;
+  padding: 0 0 14px 0 !important;
+  box-sizing: border-box !important;
+}
+
+.drawer-scroll {
+  padding: 10px 14px 16px !important;
+  box-sizing: border-box !important;
+}
+
+html[data-view="iphone"] .play-overlay,
+html[data-view="ipad-portrait"] .play-overlay {
+  left: 12px !important;
+  right: 12px !important;
+  margin: 0 auto !important;
+  width: auto !important;
+  max-width: min(620px, calc(100% - 24px)) !important;
+  top: calc(62px + env(safe-area-inset-top, 0px)) !important;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 12px 12px 14px !important;
+  box-sizing: border-box !important;
+}
+
+html[data-view="ipad-portrait"] .play-overlay {
+  top: calc(118px + env(safe-area-inset-top, 0px)) !important;
+}
+
+.clipboard-board {
+  padding: 0 !important;
+  gap: 10px !important;
+  box-sizing: border-box !important;
+}
+
+.clipboard-paper {
+  padding: 4px 4px 14px !important;
+  box-sizing: border-box !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+
+.specials-grid {
+  padding: 2px 2px 6px !important;
+  gap: 10px !important;
+}
+
+/* 4. Compact Collapsible Arcade Meta Strip inside Play Sheet */
+.qol-arcade-strip {
+  gap: 7px !important;
+  padding: 9px 10px !important;
+  box-sizing: border-box !important;
+}
+
+.qol-arcade-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qol-arcade-claims {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.qol-arcade-details {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.qol-arcade-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.8px solid #3B2820;
+  background: #FFF9EE;
+  color: #3B2820;
+  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  box-sizing: border-box;
+}
+
+.qol-arcade-summary::-webkit-details-marker {
+  display: none;
+}
+
+.qol-arcade-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 8px;
+}
+
+/* Ensure Travel drawer cards fit comfortably inside #drawer-sheet */
+.drawer-scroll .travel-grid {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
 }

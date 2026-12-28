@@ -31,7 +31,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=13">
+  <link rel="stylesheet" href="./styles.css?v=14">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -193,6 +193,7 @@
                   aria-label="Send message"
                 ></button>
               </form>
+              <div id="voice-dock-controls" class="voice-dock-controls" aria-label="Room Voice Chat"></div>
             </div>
           </div>
 
@@ -269,19 +270,6 @@
           <!-- Travel Getaway Active Status Strip -->
           <div id="travel-trip-bar" class="travel-trip-bar" hidden aria-live="polite"></div>
 
-          <!-- Couple Room Voice & Quick Actions Tray (uses lower floor space cleanly) -->
-          <div id="couple-stage-tray" class="couple-stage-tray" aria-label="Room Voice and Couple Quick Actions"></div>
-
-          <!-- Travel, Limited Boutique & Couple Passport Modal -->
-          <section
-            id="travel-modal"
-            class="qol-modal-overlay"
-            hidden
-            role="dialog"
-            aria-modal="true"
-            aria-label="Travel Getaways and Couple Passport"
-          ></section>
-
           <!-- Native Add to Home Screen Dialog (Safari Web App Only) -->
           <dialog
             id="ios-download-dialog"
@@ -316,6 +304,6 @@
     </p>
   </noscript>
 
-  <script type="module" src="./js/app.js?v=13"></script>
+  <script type="module" src="./js/app.js?v=14"></script>
 </body>
 </html>

@@ -468,8 +468,7 @@ const dom = {
   celebrationOverlay: document.getElementById('celebration-overlay'),
   iosInstallPill: document.getElementById('ios-install-pill'),
   travelTripBar: document.getElementById('travel-trip-bar'),
-  coupleStageTray: document.getElementById('couple-stage-tray'),
-  travelModal: document.getElementById('travel-modal'),
+  voiceDockControls: document.getElementById('voice-dock-controls'),
   iosDownloadDialog: document.getElementById('ios-download-dialog'),
   iosHomeScreenCoach: document.getElementById('ios-homescreen-coach'),
   fxOverlay: document.getElementById('fx-overlay'),
@@ -1240,19 +1239,7 @@ function renderMobileRoomMenu() {
           : `<span class="room-tab__cost tabular">${room.unlockCoins}</span>`}
       </button>
     `;
-  }).join('') + `
-    <button
-      type="button"
-      class="mobile-room-option mobile-room-option--travel ${activeDest ? 'is-active' : ''}"
-      data-action="open-travel"
-    >
-      <span class="mobile-room-option__left">
-        ${renderIcon('plane', 16)}
-        <span>${activeDest ? `Trip: ${escapeHtml(activeDest.shortLabel)} & Boutique` : 'Travel & Passport'}</span>
-      </span>
-      ${renderIcon('chevronRight', 14)}
-    </button>
-  `;
+  }).join('');
 }
 
 function formatTripCountdown(expiresAt) {
@@ -1262,84 +1249,83 @@ function formatTripCountdown(expiresAt) {
   return `${mm}:${ss}`;
 }
 
-function renderCoupleStageTray() {
-  if (!dom.coupleStageTray) return;
+function renderVoiceDockButton() {
+  if (!dom.voiceDockControls) return;
   const vs = latestVoiceState || {};
-  const activeDest = getActiveDestination(state);
-  const near = Boolean(mobileInProximity || coopCtrl?.isInProximity?.());
-  const holding = Boolean(latestHoldingHands || coopCtrl?.isHoldingHands?.());
-
-  let voiceLabel = 'Room Voice';
+  const speaking = Boolean(vs.localSpeaking || vs.partnerSpeaking);
   let voiceTone = '';
   if (vs.joined) {
-    if (vs.status === 'connected') {
-      voiceLabel = vs.muted ? 'Muted' : 'Live Voice';
-      voiceTone = vs.muted ? 'is-muted' : 'is-live';
+    if (vs.muted) {
+      voiceTone = 'is-muted';
+    } else if (vs.status === 'connected') {
+      voiceTone = 'is-live';
     } else {
-      voiceLabel = vs.muted ? 'Muted' : 'Waiting';
       voiceTone = 'is-waiting';
     }
-  } else if (vs.partnerInVoice) {
-    voiceLabel = 'Join Voice!';
-    voiceTone = 'is-partner-calling';
   }
 
-  dom.coupleStageTray.innerHTML = `
-    <div class="cst-voice-row">
+  if (!vs.joined && !vs.partnerInVoice) {
+    dom.voiceDockControls.innerHTML = `
       <button
         type="button"
-        class="cst-voice-main ${voiceTone}"
-        data-action="${vs.joined ? 'toggle-voice-mute' : 'toggle-voice-join'}"
-        aria-pressed="${Boolean(vs.joined)}"
+        class="voice-dock-btn"
+        data-action="toggle-voice-join"
+        aria-pressed="false"
+        aria-label="Join Room Voice for Room ${escapeHtml(state.roomCode)}"
+        title="Room Voice (Room ${escapeHtml(state.roomCode)} only)"
       >
-        ${renderIcon(vs.joined && !vs.muted ? 'micOn' : 'micOff', 15)}
-        <span>${escapeHtml(voiceLabel)}</span>
-        ${vs.joined && (vs.localSpeaking || vs.partnerSpeaking) ? `<span class="voice-eq"><i></i><i></i><i></i></span>` : ''}
+        ${renderIcon('micOff', 20)}
       </button>
-      <span class="cst-room-badge" title="Private voice chat scoped strictly to Room ${escapeHtml(state.roomCode)}">
-        Room ${escapeHtml(state.roomCode)}
-      </span>
-      ${vs.joined ? `
-        <button type="button" class="cst-icon-btn cst-icon-btn--leave" data-action="leave-voice" aria-label="Leave Room Voice" title="Leave voice">
-          ${renderIcon('phoneLeave', 14)}
-        </button>
-      ` : ''}
-    </div>
-    <div class="cst-quick-row">
-      <button type="button" class="cst-pill ${holding ? 'is-active' : ''}" data-action="toggle-hold-hands">
-        ${renderIcon('holdHands', 14)}
-        <span>${holding ? 'Let Go' : 'Hold Hands'}</span>
+    `;
+    return;
+  }
+
+  if (!vs.joined && vs.partnerInVoice) {
+    dom.voiceDockControls.innerHTML = `
+      <button
+        type="button"
+        class="voice-dock-btn voice-dock-btn--pill is-partner-calling"
+        data-action="toggle-voice-join"
+        aria-pressed="false"
+        aria-label="Partner is in Room Voice. Tap to join."
+        title="Tap to join Room ${escapeHtml(state.roomCode)} Voice"
+      >
+        ${renderIcon('micOn', 16)}
+        <span>Join</span>
       </button>
-      <button type="button" class="cst-pill cst-pill--sky ${activeDest ? 'is-active' : ''}" data-action="${activeDest ? 'open-travel-boutique' : 'open-travel'}">
-        ${renderIcon(activeDest ? 'boutique' : 'plane', 14)}
-        <span>${activeDest ? `${escapeHtml(activeDest.shortLabel)} Shop` : 'Travel'}</span>
-      </button>
-      <button type="button" class="cst-pill cst-pill--rose" data-action="coop-action" data-duet-id="cuddle_sit">
-        ${renderIcon('cuddle', 14)}
-        <span>Cuddle</span>
-      </button>
-      <button type="button" class="cst-pill cst-pill--rose" data-action="coop-action" data-duet-id="cheek_kiss">
-        ${renderIcon('cheekKiss', 14)}
-        <span>Kiss</span>
-      </button>
-      <button type="button" class="cst-pill cst-pill--butter" data-action="coop-action" data-duet-id="couple_selfie">
-        ${renderIcon('selfie', 14)}
-        <span>Selfie</span>
-      </button>
-      ${near ? `
-        <button type="button" class="cst-pill cst-pill--matcha" data-action="coop-action" data-duet-id="hug">
-          ${renderIcon('hug', 14)}
-          <span>Hug +5</span>
-        </button>
-      ` : ''}
-    </div>
+    `;
+    return;
+  }
+
+  const label = vs.muted ? 'Muted' : vs.status === 'connected' ? 'Live' : 'Wait';
+  dom.voiceDockControls.innerHTML = `
+    <button
+      type="button"
+      class="voice-dock-btn voice-dock-btn--pill ${voiceTone}"
+      data-action="toggle-voice-mute"
+      aria-pressed="true"
+      aria-label="${vs.muted ? 'Unmute microphone' : 'Mute microphone'}"
+      title="Room ${escapeHtml(state.roomCode)} Voice"
+    >
+      ${renderIcon(vs.muted ? 'micOff' : 'micOn', 16)}
+      ${speaking ? `<span class="voice-eq"><i></i><i></i><i></i></span>` : `<span>${label}</span>`}
+    </button>
+    <button
+      type="button"
+      class="voice-dock-leave"
+      data-action="leave-voice"
+      aria-label="Leave Room Voice"
+      title="Leave voice"
+    >
+      ${renderIcon('phoneLeave', 14)}
+    </button>
   `;
 }
 
 function renderTravelTripBar() {
   if (!dom.travelTripBar) return;
   const dest = getActiveDestination(state);
-  const blocked = Boolean(state.ui.activeDrawer || state.ui.travelModalOpen || isPlayingMinigameNow());
+  const blocked = Boolean(state.ui.activeDrawer || isPlayingMinigameNow());
   if (!dest || blocked) {
     dom.travelTripBar.hidden = true;
     dom.travelTripBar.innerHTML = '';
@@ -1368,14 +1354,7 @@ function isItemOwnedInState(item) {
   return false;
 }
 
-function renderTravelModal() {
-  if (!dom.travelModal) return;
-  if (!state.ui.travelModalOpen) {
-    dom.travelModal.hidden = true;
-    dom.travelModal.innerHTML = '';
-    return;
-  }
-  dom.travelModal.hidden = false;
+function renderTravelDrawer() {
   const tab = ['trips', 'boutique', 'passport'].includes(state.ui.travelTab) ? state.ui.travelTab : 'trips';
   const activeDest = getActiveDestination(state);
   const stamps = Array.isArray(state.travel?.stamps) ? state.travel.stamps : [];
@@ -1498,21 +1477,28 @@ function renderTravelModal() {
     `;
   }
 
-  dom.travelModal.innerHTML = `
-    <div class="qol-modal-card travel-modal-card">
-      <div class="qol-modal-head">
-        <h2>${renderIcon('passport', 20)} <span>Travel &amp; Passport</span></h2>
-        <button type="button" class="pebble-tool-btn" data-action="close-travel" aria-label="Close Travel Modal">
-          ${renderIcon('close', 16)}
-        </button>
-      </div>
-      <div class="travel-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected="${tab === 'trips'}" class="fan-tab ${tab === 'trips' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="trips">Getaways</button>
-        <button type="button" role="tab" aria-selected="${tab === 'boutique'}" class="fan-tab ${tab === 'boutique' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="boutique">Limited Shop</button>
-        <button type="button" role="tab" aria-selected="${tab === 'passport'}" class="fan-tab ${tab === 'passport' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="passport">Passport</button>
-      </div>
-      <div class="travel-modal-body">${bodyHtml}</div>
+  return `
+    <span class="washi-tape washi-tape--butter" aria-hidden="true"></span>
+    <div class="drawer-header">
+      <h2 class="drawer-title">
+        <span class="icon-wrap">${renderIcon('plane', 18)}</span>
+        <span>Travel</span>
+      </h2>
+      <span class="pantry-strip tabular">
+        ${activeDest
+          ? `${escapeHtml(activeDest.shortLabel)} ${formatTripCountdown(state.travel?.expiresAt)}`
+          : `${stamps.length}/${TRAVEL_DESTINATIONS.length} Stamps`}
+      </span>
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Travel">
+        ${renderIcon('close', 15)}
+      </button>
     </div>
+    <div class="drawer-subbar" role="tablist" aria-label="Travel sections">
+      <button type="button" role="tab" aria-selected="${tab === 'trips'}" class="filter-pill ${tab === 'trips' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="trips">Getaways</button>
+      <button type="button" role="tab" aria-selected="${tab === 'boutique'}" class="filter-pill ${tab === 'boutique' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="boutique">Limited Shop</button>
+      <button type="button" role="tab" aria-selected="${tab === 'passport'}" class="filter-pill ${tab === 'passport' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="passport">Passport</button>
+    </div>
+    <div class="drawer-scroll">${bodyHtml}</div>
   `;
 }
 
@@ -1733,7 +1719,6 @@ function closeTransientOverlays({ except = null, render = true } = {}) {
   }
   if (except !== 'guidebook') state.ui.guidebookOpen = false;
   if (except !== 'polaroid') state.ui.polaroidModal = null;
-  if (except !== 'travel') state.ui.travelModalOpen = false;
   if (except !== 'coach' && homeScreenCoachOpen) {
     homeScreenCoachOpen = false;
     if (dom.iosHomeScreenCoach) {
@@ -1757,7 +1742,6 @@ function closeTransientOverlays({ except = null, render = true } = {}) {
     renderGuidebookOverlay();
     renderCelebrationOverlay();
     renderTourOverlay();
-    renderTravelModal();
     renderTravelTripBar();
     renderIosInstallPill();
     syncScenePauseState();
@@ -1773,7 +1757,6 @@ function syncScenePauseState() {
     state.ui.guidebookOpen ||
     Boolean(activeQolModal) ||
     Boolean(state.ui.polaroidModal) ||
-    Boolean(state.ui.travelModalOpen) ||
     iosOpen ||
     homeScreenCoachOpen
   );
@@ -1792,7 +1775,6 @@ function renderIosInstallPill() {
     !state.onboarding?.completed ||
     Boolean(welcomeDraft.editing) ||
     state.ui.activeDrawer ||
-    state.ui.travelModalOpen ||
     state.ui.settingsOpen ||
     state.ui.jarPopoverOpen ||
     state.ui.guidebookOpen ||
@@ -1891,12 +1873,14 @@ function renderExpressionDock() {
   `;
 
   if (dom.expressionFan) {
+    const holding = Boolean(latestHoldingHands || coopCtrl?.isHoldingHands?.());
     dom.expressionFan.hidden = !fanOpen;
     if (fanOpen) {
       dom.expressionFan.innerHTML = renderExpressionFanHtml(
         state,
         getEffectiveLook(state, state.activePov),
-        state.ui.expressionFanTab || 'emotes'
+        state.ui.expressionFanTab || 'emotes',
+        { holdingHands: holding }
       );
     } else {
       dom.expressionFan.innerHTML = '';
@@ -1904,13 +1888,16 @@ function renderExpressionDock() {
   }
 
   if (dom.proximityDuetCloud) {
+    const holding = Boolean(latestHoldingHands || coopCtrl?.isHoldingHands?.());
     dom.proximityDuetCloud.hidden = !near || fanOpen;
     if (near && !fanOpen) {
-      dom.proximityDuetCloud.innerHTML = renderProximityDuetCloudHtml(duetArcOpen);
+      dom.proximityDuetCloud.innerHTML = renderProximityDuetCloudHtml(duetArcOpen, { holdingHands: holding });
     } else {
       dom.proximityDuetCloud.innerHTML = '';
     }
   }
+
+  renderVoiceDockButton();
 
   const sendBtn = dom.floatingChatForm?.querySelector('.floating-chat-send');
   if (sendBtn) {
@@ -3309,6 +3296,8 @@ function renderDrawerSheet() {
     dom.drawerSheet.innerHTML = renderPetsDrawer();
   } else if (drawer === 'rewards') {
     dom.drawerSheet.innerHTML = renderRewardsDrawer();
+  } else if (drawer === 'travel') {
+    dom.drawerSheet.innerHTML = renderTravelDrawer();
   } else if (drawer === 'coop') {
     dom.drawerSheet.innerHTML = renderCoopDrawer();
     const log = document.getElementById('coop-chat-log');
@@ -3381,14 +3370,14 @@ function renderPlayOverlay() {
 
     dom.playOverlay.innerHTML = `
       <div class="clipboard-board" style="height:100%;">
+        <div class="clipboard-head">
+          <h2 class="clipboard-title">12 Cafe Mini-Games</h2>
+          ${renderPantryStripHtml()}
+          <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Play">
+            ${renderIcon('close', 15)}
+          </button>
+        </div>
         <div class="clipboard-paper">
-          <div class="clipboard-head">
-            <h2 class="clipboard-title">12 Cafe Mini-Games</h2>
-            ${renderPantryStripHtml()}
-            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Play">
-              ${renderIcon('close', 15)}
-            </button>
-          </div>
           ${renderArcadeMetaStrip(state)}
           <div class="specials-grid">${cardsHtml}</div>
         </div>
@@ -3538,16 +3527,18 @@ function renderBottomDock() {
     { id: 'decor',   label: 'Decor',    icon: 'decor',  tone: 'matcha' },
     { id: 'closet',  label: 'Closet',   icon: 'closet', tone: 'blueberry' },
     { id: 'pets',    label: 'Pets',     icon: 'paw',    tone: 'rose' },
+    { id: 'travel',  label: 'Travel',   icon: 'plane',  tone: 'sky', badge: Boolean(getActiveDestination(state)) },
     { id: 'rewards', label: 'Rewards',  icon: 'gift',   tone: 'butter', badge: unreadReward },
     { id: 'coop',    label: 'Us',       icon: 'users',  tone: 'lavender' },
   ];
 
-  // Calm 5-charm capsule on iPhone & iPad Portrait (Rewards + Us both accessible cleanly!)
+  // Clean 6-tab capsule on iPhone & iPad Portrait: Play, Decor, Closet, Pets, Travel, Us
   const keys = isSplit ? allKeys : [
     allKeys[0],
     allKeys[1],
     allKeys[2],
     allKeys[3],
+    allKeys[4],
     { id: 'coop', label: 'Us', icon: 'heart', tone: 'rose', badge: unreadReward },
   ];
 
@@ -3561,7 +3552,7 @@ function renderBottomDock() {
       title="${k.label}"
     >
       ${k.badge ? '<span class="wax-pip" aria-label="New notification"></span>' : ''}
-      <span class="icon-wrap">${renderIcon(k.icon, isSplit ? 18 : 21)}</span>
+      <span class="icon-wrap">${renderIcon(k.icon, isSplit ? 18 : 19)}</span>
       <span class="dock-key__label">${k.label}</span>
     </button>
   `).join('');
@@ -3627,9 +3618,7 @@ function renderAll({ skipRoom = false, skipPlay = false, skipSocial = false } = 
   renderTourOverlay();
   renderGuidebookOverlay();
   renderCelebrationOverlay();
-  renderCoupleStageTray();
   renderTravelTripBar();
-  renderTravelModal();
   renderIosInstallPill();
   syncScenePauseState();
 }
@@ -5159,13 +5148,24 @@ async function handleAction(action, target) {
         renderMobileSocialFab();
         renderMobileSocialTray();
       }
-      if (coopCtrl?.isInProximity?.()) {
+      if (duetId === 'hold_hands') {
+        if (coopCtrl?.isHoldingHands?.() || coopCtrl?.isInProximity?.()) {
+          coopCtrl?.toggleHoldHands?.();
+        } else if (coopCtrl?.comeHereAndHug) {
+          coopCtrl.comeHereAndHug('hold_hands');
+        } else {
+          coopCtrl?.toggleHoldHands?.();
+        }
+      } else if (coopCtrl?.isInProximity?.()) {
         coopCtrl.triggerCoopAction(duetId, {});
       } else if (coopCtrl?.comeHereAndHug) {
         coopCtrl.comeHereAndHug(duetId);
       } else {
         coopCtrl?.triggerCoopAction?.(duetId, {});
       }
+      state.ui.expressionFanOpen = false;
+      duetArcOpen = false;
+      renderExpressionDock();
       break;
     }
 
@@ -5291,8 +5291,7 @@ async function handleAction(action, target) {
         sound.woodClick();
         showToast(`Limited souvenir! Fly to ${access.destination?.shortLabel || 'its destination'} to buy.`, { icon: 'plane', tone: 'sky', duration: 2600 });
         state.ui.travelTab = 'trips';
-        state.ui.travelModalOpen = true;
-        renderTravelModal();
+        openDrawer('travel');
         break;
       }
       if (state.coins < item.coins) break;
@@ -5393,8 +5392,7 @@ async function handleAction(action, target) {
         sound.woodClick();
         showToast(`Limited souvenir! Fly to ${access.destination?.shortLabel || 'its destination'} to buy.`, { icon: 'plane', tone: 'sky', duration: 2600 });
         state.ui.travelTab = 'trips';
-        state.ui.travelModalOpen = true;
-        renderTravelModal();
+        openDrawer('travel');
         break;
       }
       if (state.coins < item.coins) break;
@@ -5612,8 +5610,7 @@ async function handleAction(action, target) {
           sound.woodClick();
           showToast(`Limited souvenir! Fly to ${access.destination?.shortLabel || 'its destination'} to buy.`, { icon: 'plane', tone: 'sky', duration: 2600 });
           state.ui.travelTab = 'trips';
-          state.ui.travelModalOpen = true;
-          renderTravelModal();
+          openDrawer('travel');
         } else if (state.coins >= acc.coins) {
           state.coins -= acc.coins;
           state.ownedPetAccessories.push(accId);
@@ -6078,30 +6075,27 @@ async function handleAction(action, target) {
       sound.paper();
       mobileRoomMenuOpen = false;
       state.ui.travelTab = 'trips';
-      state.ui.travelModalOpen = true;
-      renderAll();
+      openDrawer('travel');
       break;
     }
 
     case 'open-travel-boutique': {
       sound.paper();
       state.ui.travelTab = 'boutique';
-      state.ui.travelModalOpen = true;
-      renderAll();
+      openDrawer('travel');
       break;
     }
 
     case 'close-travel': {
       sound.woodClick();
-      state.ui.travelModalOpen = false;
-      renderAll();
+      closeDrawer();
       break;
     }
 
     case 'set-travel-tab': {
       sound.woodClick();
       state.ui.travelTab = target.dataset.tab || 'trips';
-      renderTravelModal();
+      renderDrawerSheet();
       break;
     }
 
@@ -6115,6 +6109,7 @@ async function handleAction(action, target) {
       }
       sound.celebrate();
       state.ui.travelModalOpen = false;
+      state.ui.activeDrawer = null;
       coopCtrl?.setRoom?.(destId);
       coopCtrl?.invalidateProjection?.();
       persist({ sync: true, immediate: true });
@@ -6142,6 +6137,7 @@ async function handleAction(action, target) {
       const prev = returnHomeFromTravel(state);
       sound.paper();
       state.ui.travelModalOpen = false;
+      state.ui.activeDrawer = null;
       coopCtrl?.setRoom?.(state.activeRoomId);
       coopCtrl?.invalidateProjection?.();
       persist({ sync: true, immediate: true });
@@ -7056,7 +7052,6 @@ document.addEventListener('click', (e) => {
     state.ui.polaroidModal = null;
     renderCelebrationOverlay();
     renderTourOverlay();
-    renderTravelModal();
     renderTravelTripBar();
     renderIosInstallPill();
     syncScenePauseState();
@@ -7416,12 +7411,6 @@ window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (homeScreenCoachOpen) {
     closeHomeScreenCoach();
-  } else if (state.ui.travelModalOpen) {
-    state.ui.travelModalOpen = false;
-    renderTravelModal();
-    renderTravelTripBar();
-    renderIosInstallPill();
-    syncScenePauseState();
   } else if (welcomeDraft.editing) {
     welcomeDraft.editing = false;
     renderWelcomeOverlay();
@@ -7465,7 +7454,6 @@ window.addEventListener('keydown', (e) => {
     state.ui.polaroidModal = null;
     renderCelebrationOverlay();
     renderTourOverlay();
-    renderTravelModal();
     renderTravelTripBar();
     renderIosInstallPill();
     syncScenePauseState();
@@ -7697,7 +7685,7 @@ function bootControllers() {
     },
     onHoldHandsChange(active) {
       latestHoldingHands = Boolean(active);
-      renderCoupleStageTray();
+      renderExpressionDock();
     },
     onCoupleSelfie(info) {
       triggerSelfiePolaroid(info?.roomId || state.travel?.activeDestId || state.activeRoomId, 'Couple Selfie!');
@@ -7710,7 +7698,7 @@ function bootControllers() {
     sound,
     onStateChange(vs) {
       latestVoiceState = vs;
-      renderCoupleStageTray();
+      renderVoiceDockButton();
     },
     onSpeakingChange(who, active) {
       coopCtrl?.setVoiceSpeaking?.(who, active);
@@ -7847,17 +7835,6 @@ sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
 powerGovernor.setUserMode(state.settings?.powerMode || 'auto');
 powerGovernor.setReducedMotion(Boolean(state.settings?.reducedMotion));
 powerGovernor.setHapticsEnabled(state.settings?.hapticsEnabled !== false);
-if (dom.travelModal) {
-  dom.travelModal.addEventListener('click', (e) => {
-    if (e.target === dom.travelModal) {
-      state.ui.travelModalOpen = false;
-      renderTravelModal();
-      renderTravelTripBar();
-      renderIosInstallPill();
-      syncScenePauseState();
-    }
-  });
-}
 
 setupViewportListeners();
 bootControllers();
