@@ -35,33 +35,39 @@ export function ensureAvatarMotionStyles() {
     }
     @keyframes hc-walk-bob {
       0%, 100% { transform: translateY(0px) rotate(0deg); }
-      25% { transform: translateY(-3.2px) rotate(-1.9deg); }
-      50% { transform: translateY(0.4px) rotate(0deg); }
-      75% { transform: translateY(-3.2px) rotate(1.9deg); }
+      25% { transform: translateY(-4.8px) rotate(-2.8deg); }
+      50% { transform: translateY(0.5px) rotate(0deg); }
+      75% { transform: translateY(-4.8px) rotate(2.8deg); }
     }
     @keyframes hc-leg-step-l {
       0%, 100% { transform: translateY(0px) rotate(0deg); }
-      25% { transform: translateY(-4.6px) rotate(14deg); }
+      25% { transform: translateY(-6.2px) rotate(20deg); }
       50% { transform: translateY(0px) rotate(0deg); }
-      75% { transform: translateY(1px) rotate(-10deg); }
+      75% { transform: translateY(1.2px) rotate(-15deg); }
     }
     @keyframes hc-leg-step-r {
       0%, 100% { transform: translateY(0px) rotate(0deg); }
-      25% { transform: translateY(1px) rotate(-10deg); }
+      25% { transform: translateY(1.2px) rotate(-15deg); }
       50% { transform: translateY(0px) rotate(0deg); }
-      75% { transform: translateY(-4.6px) rotate(14deg); }
+      75% { transform: translateY(-6.2px) rotate(20deg); }
     }
     @keyframes hc-arm-swing-l {
       0%, 100% { transform: rotate(0deg); }
-      25% { transform: rotate(-16deg); }
+      25% { transform: rotate(-22deg); }
       50% { transform: rotate(0deg); }
-      75% { transform: rotate(14deg); }
+      75% { transform: rotate(18deg); }
     }
     @keyframes hc-arm-swing-r {
       0%, 100% { transform: rotate(0deg); }
-      25% { transform: rotate(14deg); }
+      25% { transform: rotate(18deg); }
       50% { transform: rotate(0deg); }
-      75% { transform: rotate(-16deg); }
+      75% { transform: rotate(-22deg); }
+    }
+    @keyframes hc-shadow-pulse {
+      0%, 100% { transform: scale(1, 1); }
+      25% { transform: scale(0.86, 0.88); }
+      50% { transform: scale(1, 1); }
+      75% { transform: scale(0.86, 0.88); }
     }
     @keyframes hc-avatar-hop {
       0% { transform: translateY(0px) scale(1, 1); }
@@ -150,45 +156,37 @@ export function ensureAvatarMotionStyles() {
       transform-box: fill-box;
       transform-origin: 15% 18%;
     }
+    .chibi-ground-shadow {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
     .is-walking .chibi-walk-rig,
     .chibi-walk-rig.is-walking {
-      animation: hc-walk-bob 0.42s ease-in-out infinite;
+      animation: hc-walk-bob 0.36s ease-in-out infinite;
     }
     .is-walking .chibi-leg-left,
     .chibi-walk-rig.is-walking .chibi-leg-left {
-      animation: hc-leg-step-l 0.42s ease-in-out infinite;
+      animation: hc-leg-step-l 0.36s ease-in-out infinite;
     }
     .is-walking .chibi-leg-right,
     .chibi-walk-rig.is-walking .chibi-leg-right {
-      animation: hc-leg-step-r 0.42s ease-in-out infinite;
+      animation: hc-leg-step-r 0.36s ease-in-out infinite;
     }
     .is-walking .arm-left,
     .chibi-walk-rig.is-walking .arm-left {
-      animation: hc-arm-swing-l 0.42s ease-in-out infinite;
+      animation: hc-arm-swing-l 0.36s ease-in-out infinite;
     }
     .is-walking .arm-right,
     .chibi-walk-rig.is-walking .arm-right {
-      animation: hc-arm-swing-r 0.42s ease-in-out infinite;
+      animation: hc-arm-swing-r 0.36s ease-in-out infinite;
     }
-    .coop-actor .coop-actor-flip-box {
-      transform-box: view-box;
-      transform-origin: 0px 0px;
-    }
-    .coop-actor[data-facing="right"] .coop-actor-flip-box {
-      transform: scaleX(1);
-    }
-    .coop-actor[data-facing="left"] .coop-actor-flip-box {
-      transform: scaleX(-1);
-    }
-    .coop-actor.facing-right .coop-actor-flip-box {
-      transform: scaleX(1);
-    }
-    .coop-actor.facing-left .coop-actor-flip-box,
-    .coop-actor.is-flipped .coop-actor-flip-box {
-      transform: scaleX(-1);
+    .is-walking .chibi-ground-shadow {
+      animation: hc-shadow-pulse 0.36s ease-in-out infinite;
     }
     .diorama-stage .coop-actor[data-action="tap-avatar"].is-hopping,
-    .diorama-stage .coop-actor[data-action="tap-avatar"].is-twirling {
+    .diorama-stage .coop-actor[data-action="tap-avatar"].is-twirling,
+    .diorama-stage .coop-actor[data-action="tap-avatar"].is-walking,
+    .diorama-stage [data-avatar-actor].is-walking {
       animation: none !important;
     }
     .coop-actor-motion {
@@ -237,6 +235,7 @@ export function ensureAvatarMotionStyles() {
       .steam-wisp,
       .floating-heart,
       .chibi-walk-rig,
+      .chibi-ground-shadow,
       .chibi-leg-left,
       .chibi-leg-right,
       .arm-left,
@@ -658,9 +657,9 @@ function getSleevePalette(outfitId) {
   }
 }
 
-function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'normal', hidePaws = false } = {}) {
+function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'normal', hidePaws = false, propMarkup = '' } = {}) {
   const sl = getSleevePalette(outfitId);
-  const cheerfulLift = expression === 'happy' || expression === 'blush';
+  const cheerfulLift = expression === 'happy' || expression === 'blush' || expression === 'celebrate';
 
   const leftArm = cheerfulLift
     ? `
@@ -690,6 +689,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
         <path d="M 84.5 104 Q 88.5 106.8 92.5 104" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
         <path d="M 84.5 104 Q 88.5 106.8 92.5 104" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" />
         ${hidePaws ? '' : `<ellipse cx="90.5" cy="107.8" rx="5.4" ry="5" fill="${skin.fill}" stroke="${INK}" stroke-width="2.3" />`}
+        ${propMarkup}
       </g>
     `
     : cheerfulLift
@@ -1235,11 +1235,93 @@ function renderMochiHead(skin) {
 }
 
 function renderFace(expression = 'normal') {
+  const cleanExpr = normalizeExpression(expression);
   const blinkStyle = 'transform-box:fill-box;transform-origin:50% 55%;';
 
-  if (expression === 'happy') {
+  if (cleanExpr === 'celebrate') {
     return `
-      <g class="chibi-face face-happy">
+      <g class="face-celebrate">
+        <!-- Extra rosy oval blush cheeks -->
+        <ellipse cx="34.2" cy="72.5" rx="7.2" ry="3.9" fill="#FF8FA3" opacity="0.78" />
+        <ellipse cx="85.8" cy="72.5" rx="7.2" ry="3.9" fill="#FF8FA3" opacity="0.78" />
+        <!-- Sparkly joyful curved eyes -->
+        <g class="eyes-celebrate">
+          <path d="M 37.8 66.8 Q 43.5 59.5 49.2 66.8" fill="none" stroke="${INK}" stroke-width="2.9" stroke-linecap="round" />
+          <path d="M 70.8 66.8 Q 76.5 59.5 82.2 66.8" fill="none" stroke="${INK}" stroke-width="2.9" stroke-linecap="round" />
+          ${renderSparkle(49.5, 59.5, 2.8, '#FFE688', INK, 0.9)}
+          ${renderSparkle(70.5, 59.5, 2.6, '#FFF3B0', INK, 0.9)}
+        </g>
+        <!-- Wide open happy celebrate smile -->
+        <path d="M 54 71.2 Q 60 72.6 66 71.2 Q 65.4 78.2 60 78.2 Q 54.6 78.2 54 71.2 Z"
+          fill="#E57A86" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+        <path d="M 57 75.8 Q 60 73.8 63 75.8 Q 60 77.6 57 75.8 Z" fill="#FFAEBC" />
+        <!-- Cheerful twinkling sparkles -->
+        ${renderSparkle(98, 43, 5.6, '#FFE688', INK, 1.3)}
+        ${renderSparkle(24, 46, 4.2, '#FFCFD8', INK, 1.1)}
+      </g>
+    `;
+  }
+
+  if (cleanExpr === 'sleepy') {
+    return `
+      <g class="face-sleepy">
+        <!-- Soft drowsy blush cheeks -->
+        <ellipse cx="34.5" cy="72.6" rx="6.6" ry="3.4" fill="#FF8FA3" opacity="0.56" />
+        <ellipse cx="85.5" cy="72.6" rx="6.6" ry="3.4" fill="#FF8FA3" opacity="0.56" />
+        <!-- Relaxed half-lidded curved eyes -->
+        <g class="eyes-sleepy">
+          <path d="M 38.6 63.2 Q 43.5 64.5 48.4 63.2" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" opacity="0.32" />
+          <path d="M 71.6 63.2 Q 76.5 64.5 81.4 63.2" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" opacity="0.32" />
+          <path d="M 38.2 65.4 Q 43.5 69.2 48.8 65.4" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M 71.2 65.4 Q 76.5 69.2 81.8 65.4" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M 38.2 65.4 L 36.6 66.6 M 81.8 65.4 L 83.4 66.6" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
+        </g>
+        <!-- Tiny cozy o mouth -->
+        <ellipse cx="60" cy="73.8" rx="2.6" ry="3.1" fill="#E88B97" stroke="${INK}" stroke-width="1.8" />
+        <ellipse cx="59.4" cy="72.9" rx="0.9" ry="0.7" fill="#FFCFD8" opacity="0.85" />
+        <!-- Soft hand-inked sleepy zzz lines -->
+        <g fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.62">
+          <path d="M 92.5 43 L 97.5 43 L 92.5 48 L 97.5 48" />
+          <path d="M 99.5 35 L 103.5 35 L 99.5 39 L 103.5 39" />
+        </g>
+      </g>
+    `;
+  }
+
+  if (cleanExpr === 'curious') {
+    return `
+      <g class="face-curious">
+        <!-- Soft rosy blush cheeks -->
+        <ellipse cx="34.5" cy="72.4" rx="6.0" ry="3.3" fill="#FF8FA3" opacity="0.56" />
+        <ellipse cx="85.5" cy="72.4" rx="6.0" ry="3.3" fill="#FF8FA3" opacity="0.56" />
+        <!-- Gently tilted curious brows -->
+        <g fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round">
+          <path d="M 38.2 58.2 Q 43.2 55.6 48.2 57.6" />
+          <path d="M 72.2 57.8 Q 77.2 57.2 81.8 59.0" />
+        </g>
+        <!-- Wide bright glossy bean eyes with periodic CSS .eye-blink -->
+        <g class="eye-blink" style="${blinkStyle}">
+          <!-- Left wide eye -->
+          <ellipse cx="43.5" cy="65.2" rx="4.8" ry="5.8" fill="#3B261E" />
+          <ellipse cx="43.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
+          <circle cx="41.9" cy="63.0" r="2.0" fill="#FFFDF7" />
+          <circle cx="45.6" cy="67.8" r="0.95" fill="#FFFDF7" />
+          <!-- Right wide eye -->
+          <ellipse cx="76.5" cy="65.2" rx="4.8" ry="5.8" fill="#3B261E" />
+          <ellipse cx="76.5" cy="68.5" rx="3.1" ry="1.8" fill="#8B5642" opacity="0.72" />
+          <circle cx="74.9" cy="63.0" r="2.0" fill="#FFFDF7" />
+          <circle cx="78.6" cy="67.8" r="0.95" fill="#FFFDF7" />
+        </g>
+        <!-- Slight curious o mouth -->
+        <ellipse cx="60" cy="73.6" rx="2.5" ry="2.8" fill="#E88B97" stroke="${INK}" stroke-width="1.8" />
+        <ellipse cx="59.4" cy="72.8" rx="0.85" ry="0.65" fill="#FFCFD8" opacity="0.85" />
+      </g>
+    `;
+  }
+
+  if (cleanExpr === 'happy') {
+    return `
+      <g class="face-happy">
         <!-- Rosy oval blush cheeks -->
         <ellipse cx="34.5" cy="72.5" rx="6.8" ry="3.8" fill="#FF8FA3" opacity="0.72" />
         <ellipse cx="85.5" cy="72.5" rx="6.8" ry="3.8" fill="#FF8FA3" opacity="0.72" />
@@ -1258,9 +1340,9 @@ function renderFace(expression = 'normal') {
     `;
   }
 
-  if (expression === 'blush') {
+  if (cleanExpr === 'blush') {
     return `
-      <g class="chibi-face face-blush">
+      <g class="face-blush">
         <!-- Extra rosy cheeks + cute diagonal blush hash ticks -->
         <ellipse cx="34.2" cy="72.5" rx="7.5" ry="4.1" fill="#FF8FA3" opacity="0.82" />
         <ellipse cx="85.8" cy="72.5" rx="7.5" ry="4.1" fill="#FF8FA3" opacity="0.82" />
@@ -1296,7 +1378,7 @@ function renderFace(expression = 'normal') {
 
   // Default: 'normal' warm cozy mochi expression (low-set y: 60..76, zero nose)
   return `
-    <g class="chibi-face face-normal">
+    <g class="face-normal">
       <!-- Rosy oval blush cheeks -->
       <ellipse cx="34.5" cy="72.4" rx="6.4" ry="3.5" fill="#FF8FA3" opacity="0.62" />
       <ellipse cx="85.5" cy="72.4" rx="6.4" ry="3.5" fill="#FF8FA3" opacity="0.62" />
@@ -1318,6 +1400,11 @@ function renderFace(expression = 'normal') {
         fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" />
     </g>
   `;
+}
+
+export function renderAvatarFaceInner(look, expression = 'normal') {
+  normalizeLook(look, look && look.who ? look.who : 'you');
+  return renderFace(expression);
 }
 
 // ---------------------------------------------------------------------------
@@ -1680,7 +1767,16 @@ function renderSpeechSticker(text, cx = 60, cy = 6, compact = false) {
 // ---------------------------------------------------------------------------
 
 function normalizeExpression(expr) {
-  if (expr === 'happy' || expr === 'blush' || expr === 'normal') return expr;
+  if (
+    expr === 'happy' ||
+    expr === 'blush' ||
+    expr === 'celebrate' ||
+    expr === 'sleepy' ||
+    expr === 'curious' ||
+    expr === 'normal'
+  ) {
+    return expr;
+  }
   return 'normal';
 }
 
@@ -1702,7 +1798,8 @@ export function renderChibiAvatar(look, options = {}) {
   const skin = getSkin(resolved.skin);
   const hc = getHairColor(resolved.hairColor);
   const hasProp = resolved.prop && resolved.prop !== 'prop_none';
-  const arms = renderArmsAndPaws(resolved.outfit, skin, { hasProp, expression: cleanExpr });
+  const propMarkup = hasProp ? renderProp(resolved.prop) : '';
+  const arms = renderArmsAndPaws(resolved.outfit, skin, { hasProp, expression: cleanExpr, propMarkup });
   const walkCls = moving && !seated ? ' is-walking' : '';
 
   const characterLayers = `
@@ -1714,9 +1811,8 @@ export function renderChibiAvatar(look, options = {}) {
         ${arms.leftArm}
         ${renderOutfitTorso(resolved.outfit)}
         ${arms.rightArm}
-        ${hasProp ? renderProp(resolved.prop) : ''}
         ${renderMochiHead(skin)}
-        ${renderFace(cleanExpr)}
+        <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
         ${renderHairFront(resolved.hair, hc, resolved.hat)}
         ${renderHat(resolved.hat)}
       </g>
@@ -2500,7 +2596,7 @@ function getDuetActorPoseConfig(duetId, who, isLeftSide) {
   }
 }
 
-export function renderDuoStageInRoom(state) {
+function buildDuoStageData(state) {
   ensureAvatarMotionStyles();
   const safeState = state && typeof state === 'object' ? state : {};
   const roomId = getActiveRoomId(safeState);
@@ -2528,7 +2624,7 @@ export function renderDuoStageInRoom(state) {
 
   const freeWalk = extractFreeWalkPositions(safeState, roomId);
   const isFreeWalk = Boolean(freeWalk);
-  const activeDuet = resolveActiveDuet(safeState, freeWalk?.you, freeWalk?.her);
+  const activeDuet = isFreeWalk ? '' : resolveActiveDuet(safeState, freeWalk?.you, freeWalk?.her);
 
   const youX = freeWalk?.you ? freeWalk.you.x : layout.youX;
   const youY = freeWalk?.you ? freeWalk.you.y : layout.youY;
@@ -2608,6 +2704,7 @@ export function renderDuoStageInRoom(state) {
   // Y-depth sorting so closer actor (larger y) always paints in front
   actors.sort((a, b) => a.y - b.y);
 
+  const actorByWho = { you: '', her: '' };
   const actorMarkup = actors
     .map((actor) => {
       const chibiGroup = renderChibiAvatar(actor.look, {
@@ -2617,20 +2714,22 @@ export function renderDuoStageInRoom(state) {
         flipX: false,
         standalone: false,
         speechText: '',
-        moving: actor.moving,
+        moving: false,
       });
 
       const walkClass = actor.moving ? ' is-walking' : '';
-      const flipAttr = actor.facing === 'left' ? ' transform="scale(-1 1)"' : '';
+      const dir = actor.facing === 'left' ? -1 : 1;
+      const flipAttr = ` transform="scale(${dir}, 1)"`;
       const poseRigTransform =
         actor.tilt !== 0
           ? `scale(${actor.scale}) rotate(${actor.tilt} 0 -26)`
           : `scale(${actor.scale})`;
 
-      return `
+      const markup = `
       <g id="${actor.id}"
          class="duo-avatar-hit duo-avatar-${actor.who} coop-actor${walkClass}${actor.animClass}"
          data-avatar-actor="${actor.who}"
+         data-depth-y="${Math.round(actor.y)}"
          data-action="tap-avatar"
          data-who="${actor.who}"
          data-facing="${escapeXml(actor.facing)}"
@@ -2652,23 +2751,70 @@ export function renderDuoStageInRoom(state) {
         </g>
         <rect x="-32" y="-88" width="64" height="90" rx="18" fill="transparent" />
       </g>`;
+      actorByWho[actor.who] = markup;
+      return markup;
     })
     .join('');
 
   const midX = (youX + herX) / 2;
   const midY = (youY + herY) / 2;
-  const partnerDist = Math.hypot(youX - herX, youY - herY);
   const bubbleX = isFreeWalk ? midX : layout.bubbleX;
   const bubbleY = isFreeWalk ? Math.min(youY, herY) - 94 : layout.bubbleY;
 
   const showCenterBubble = isFreeWalk
-    ? Boolean(bubbleText) || (!activeDuet && !youSpeech && !herSpeech && partnerDist < 108)
+    ? Boolean(bubbleText)
     : Boolean(bubbleText) || (!activeDuet && !youSpeech && !herSpeech);
+
+  return {
+    roomId,
+    spotId,
+    tier,
+    layout,
+    isFreeWalk,
+    activeDuet,
+    actorByWho,
+    actorMarkup,
+    midX,
+    midY,
+    bubbleX,
+    bubbleY,
+    bubbleText,
+    celebrating,
+    showCenterBubble,
+  };
+}
+
+export function renderDuoActorMarkupList(state) {
+  const { actorByWho } = buildDuoStageData(state);
+  return { you: actorByWho.you, her: actorByWho.her };
+}
+
+export function renderDuoStageInRoom(state, options = {}) {
+  const {
+    roomId,
+    spotId,
+    tier,
+    layout,
+    isFreeWalk,
+    activeDuet,
+    actorMarkup,
+    midX,
+    midY,
+    bubbleX,
+    bubbleY,
+    bubbleText,
+    celebrating,
+    showCenterBubble,
+  } = buildDuoStageData(state);
+
+  if (options && options.unwrapStage === true) {
+    return actorMarkup;
+  }
 
   return `
     <g class="duo-stage" data-room="${escapeXml(roomId)}" data-spot="${escapeXml(spotId)}" data-tier="${tier}" data-mode="${isFreeWalk ? 'freewalk' : 'staged'}" data-duet="${escapeXml(activeDuet)}">
       ${actorMarkup}
-      ${activeDuet ? renderCoopDuetFX(activeDuet, midX, midY) : ''}
+      ${activeDuet && !isFreeWalk ? renderCoopDuetFX(activeDuet, midX, midY) : ''}
       ${!isFreeWalk ? renderDuoSceneExtras(spotId, tier, layout.bubbleX, layout.bubbleY, celebrating) : ''}
       ${showCenterBubble ? renderDuoStickerBubble(bubbleX, bubbleY, bubbleText, celebrating || Boolean(activeDuet), spotId) : ''}
     </g>

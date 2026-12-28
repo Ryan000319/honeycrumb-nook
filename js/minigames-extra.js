@@ -1919,6 +1919,8 @@ export function startTeaMergeGame(canvas, options = {}) {
   }
 
   function handleKeyDown(ev) {
+    const tag = ev.target?.tagName?.toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ev.target?.isContentEditable) return;
     if (destroyed || phase !== 'play') return;
     const keyMap = {
       ArrowUp: 'up',
@@ -1948,8 +1950,6 @@ export function startTeaMergeGame(canvas, options = {}) {
 
   canvas.addEventListener('pointerdown', handlePointerDown, { signal: abortCtrl.signal });
   canvas.addEventListener('pointermove', handlePointerMove, { signal: abortCtrl.signal });
-  canvas.addEventListener('pointerup', handlePointerUp, { signal: abortCtrl.signal });
-  canvas.addEventListener('pointercancel', handlePointerUp, { signal: abortCtrl.signal });
   if (typeof window !== 'undefined') {
     window.addEventListener('pointerup', handlePointerUp, { signal: abortCtrl.signal });
     window.addEventListener('pointercancel', handlePointerUp, { signal: abortCtrl.signal });
@@ -2686,6 +2686,7 @@ export function startTeaMergeGame(canvas, options = {}) {
     lastTime = ts;
 
     update(dt);
+    if (destroyed || completed) { rafId = 0; return; }
     render();
     rafId = requestAnimationFrame(loop);
   }
@@ -3322,6 +3323,8 @@ export function startPlushieClawGame(canvas, options = {}) {
   }
 
   function handleKeyDown(ev) {
+    const tag = ev.target?.tagName?.toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ev.target?.isContentEditable) return;
     if (destroyed || phase === 'done') return;
     if (coop.enabled && myRole === 'spotter') {
       if (ev.key === ' ' || ev.key === 'Enter') {
@@ -3354,13 +3357,12 @@ export function startPlushieClawGame(canvas, options = {}) {
 
   canvas.addEventListener('pointerdown', handlePointerDown, { signal: abortCtrl.signal });
   canvas.addEventListener('pointermove', handlePointerMove, { signal: abortCtrl.signal });
-  canvas.addEventListener('pointerup', handlePointerUp, { signal: abortCtrl.signal });
-  canvas.addEventListener('pointercancel', handlePointerUp, { signal: abortCtrl.signal });
   if (typeof window !== 'undefined') {
     window.addEventListener('pointerup', handlePointerUp, { signal: abortCtrl.signal });
     window.addEventListener('pointercancel', handlePointerUp, { signal: abortCtrl.signal });
     window.addEventListener('keydown', handleKeyDown, { signal: abortCtrl.signal });
     window.addEventListener('keyup', handleKeyUp, { signal: abortCtrl.signal });
+    window.addEventListener('blur', () => { moveDir = 0; draggingAim = false; dragPointerId = null; }, { signal: abortCtrl.signal });
   }
 
   // ---- Physics & Claw State Machine ----
@@ -4263,6 +4265,7 @@ export function startPlushieClawGame(canvas, options = {}) {
     lastTime = ts;
 
     update(dt);
+    if (destroyed || completed) { rafId = 0; return; }
     render();
     rafId = requestAnimationFrame(loop);
   }

@@ -3754,9 +3754,8 @@ export function startDurianGame(canvas, options = {}) {
     },
     { signal: abortCtrl.signal }
   );
-  canvas.addEventListener('pointerup', handlePointerUp, { signal: abortCtrl.signal });
   window.addEventListener('pointerup', handlePointerUp, { signal: abortCtrl.signal });
-  canvas.addEventListener('pointercancel', handlePointerCancel, { signal: abortCtrl.signal });
+  window.addEventListener('pointercancel', handlePointerCancel, { signal: abortCtrl.signal });
   window.addEventListener('keydown', handleKeyDown, { signal: abortCtrl.signal });
 
   // ---- Rendering ----
@@ -4445,6 +4444,7 @@ export function startDurianGame(canvas, options = {}) {
     lastTime = ts;
 
     update(dt);
+    if (destroyed || completed) { rafId = 0; return; }
     render();
     rafId = requestAnimationFrame(loop);
   }
@@ -5765,6 +5765,7 @@ export function startTileMatchGame(canvas, options = {}) {
     lastTime = ts;
 
     update(dt);
+    if (destroyed || completed) { rafId = 0; return; }
     render();
     rafId = requestAnimationFrame(loop);
   }
@@ -6781,9 +6782,8 @@ export function startPantrySortGame(canvas, options = {}) {
     },
     { signal: abortCtrl.signal }
   );
-  canvas.addEventListener('pointerup', handlePointerUp, { signal: abortCtrl.signal });
   window.addEventListener('pointerup', handlePointerUp, { signal: abortCtrl.signal });
-  canvas.addEventListener('pointercancel', handlePointerCancel, { signal: abortCtrl.signal });
+  window.addEventListener('pointercancel', handlePointerCancel, { signal: abortCtrl.signal });
 
   // ---- Rendering ----
 
@@ -7117,6 +7117,7 @@ export function startPantrySortGame(canvas, options = {}) {
     lastTime = ts;
 
     update(dt);
+    if (destroyed || completed) { rafId = 0; return; }
     render();
     rafId = requestAnimationFrame(loop);
   }
@@ -8489,6 +8490,7 @@ export function startPancakeGame(canvas, options = {}) {
     lastTime = ts;
 
     update(dt);
+    if (destroyed || completed) { rafId = 0; return; }
     render();
     rafId = requestAnimationFrame(loop);
   }

@@ -56,8 +56,8 @@ function f1(n) {
   return Number(n).toFixed(1);
 }
 
-function embedCounterGiftParcel(gift, x, y, scale = 0.44) {
-  if (!gift) return '';
+function embedCounterGiftParcel(gift, x, y, scale = 0.44, depthY = null) {
+  if (!gift || gift.opened || !(gift.wrapped || gift.itemId || gift.kind)) return '';
   let raw = '';
   try {
     raw = renderCounterGiftParcelSVG(gift, { compact: true });
@@ -66,11 +66,269 @@ function embedCounterGiftParcel(gift, x, y, scale = 0.44) {
   }
   if (!raw) return '';
   const sized = raw.replace('<svg ', '<svg width="120" height="112" ');
+  const depthAttr = depthY !== null && Number.isFinite(Number(depthY)) ? ` data-depth-y="${Number(depthY)}"` : '';
   return `
-    <g class="counter-gift-parcel" data-action="tap-counter-gift" style="cursor:pointer" transform="translate(${f1(x)}, ${f1(y)}) scale(${scale})">
+    <g class="counter-gift-parcel" data-action="tap-counter-gift"${depthAttr} style="cursor:pointer" transform="translate(${f1(x)}, ${f1(y)}) scale(${scale})">
       ${sized}
     </g>
   `;
+}
+
+// ============================================================================
+// 0. UNIFIED Y-DEPTH STAGE HELPERS (Shared by Bakery, Garden & Loft)
+// ============================================================================
+
+function parseSvgAttr(openTag, attrName) {
+  const re = new RegExp(`\\b${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
+  const m = openTag.match(re);
+  if (!m) return null;
+  return m[1] !== undefined ? m[1] : m[2];
+}
+
+function parseDepthYFromOpenTag(openTag, fallbackY = 340) {
+  const explicit = parseSvgAttr(openTag, 'data-depth-y');
+  if (explicit !== null) {
+    const n = Number(explicit);
+    if (Number.isFinite(n)) return n;
+  }
+  const tf = parseSvgAttr(openTag, 'transform');
+  if (tf) {
+    const m = tf.match(/translate\(\s*[-+]?[\d.]+(?:e[-+]?\d+)?[\s,]+([-+]?[\d.]+(?:e[-+]?\d+)?)/i);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n)) return n;
+    }
+  }
+  return fallbackY;
+}
+
+function ensureDepthAttr(markup, depthY) {
+  const gt = markup.indexOf('>');
+  if (gt === -1) return markup;
+  const openTag = markup.slice(0, gt);
+  const val = Number.isFinite(Number(depthY)) ? String(Number(depthY)) : '340';
+  if (/\bdata-depth-y\s*=/i.test(openTag)) {
+    const updated = openTag.replace(
+      /\bdata-depth-y\s*=\s*(?:"[^"]*"|'[^']*')/i,
+      `data-depth-y="${val}"`
+    );
+    return updated + markup.slice(gt);
+  }
+  if (openTag.endsWith('/')) {
+    return `${openTag.slice(0, -1)} data-depth-y="${val}"/>${markup.slice(gt + 1)}`;
+  }
+  return `${openTag} data-depth-y="${val}"${markup.slice(gt)}`;
+}
+
+// Balanced <g ...> / </g> scanner so nested groups inside chibis/pets stay intact.
+function scanTopLevelSvgGroups(markup) {
+  const str = String(markup || '');
+  const len = str.length;
+  const groups = [];
+  const leftovers = [];
+  let cursor = 0;
+
+  while (cursor < len) {
+    const openIdx = str.indexOf('<g', cursor);
+    if (openIdx === -1) {
+      const tail = str.slice(cursor);
+      if (tail.trim()) leftovers.push(tail);
+      break;
+    }
+    const nextCh = str[openIdx + 2];
+    if (nextCh && !/[\s>/]/.test(nextCh)) {
+      const skip = str.slice(cursor, openIdx + 2);
+      if (skip.trim()) leftovers.push(skip);
+      cursor = openIdx + 2;
+      continue;
+    }
+    if (openIdx > cursor) {
+      const between = str.slice(cursor, openIdx);
+      if (between.trim()) leftovers.push(between);
+    }
+
+    let i = openIdx + 2;
+    let quote = null;
+    while (i < len) {
+      const ch = str[i];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        break;
+      }
+      i += 1;
+    }
+    if (i >= len) break;
+    const openTagEnd = i + 1;
+    const openTag = str.slice(openIdx, openTagEnd);
+    const selfClosing = str[i - 1] === '/';
+
+    if (selfClosing) {
+      groups.push({ full: openTag, openTag, inner: '' });
+      cursor = openTagEnd;
+      continue;
+    }
+
+    let depth = 1;
+    let pos = openTagEnd;
+    let innerEndPos = len;
+    let endPos = len;
+
+    while (pos < len && depth > 0) {
+      const nextLt = str.indexOf('<', pos);
+      if (nextLt === -1) break;
+
+      if (str.startsWith('<!--', nextLt)) {
+        const cEnd = str.indexOf('-->', nextLt + 4);
+        pos = cEnd === -1 ? len : cEnd + 3;
+        continue;
+      }
+      if (str.startsWith('</g', nextLt)) {
+        const afterClose = str[nextLt + 3];
+        if (afterClose && /[\s>]/.test(afterClose)) {
+          const closeGt = str.indexOf('>', nextLt + 3);
+          if (closeGt === -1) break;
+          depth -= 1;
+          if (depth === 0) {
+            innerEndPos = nextLt;
+            endPos = closeGt + 1;
+          }
+          pos = closeGt + 1;
+          continue;
+        }
+      }
+      if (str.startsWith('<g', nextLt)) {
+        const afterOpen = str[nextLt + 2];
+        if (afterOpen && /[\s>/]/.test(afterOpen)) {
+          let j = nextLt + 2;
+          let q = null;
+          while (j < len) {
+            const c = str[j];
+            if (q) {
+              if (c === q) q = null;
+            } else if (c === '"' || c === "'") {
+              q = c;
+            } else if (c === '>') {
+              break;
+            }
+            j += 1;
+          }
+          if (j >= len) break;
+          if (str[j - 1] !== '/') {
+            depth += 1;
+          }
+          pos = j + 1;
+          continue;
+        }
+      }
+      pos = nextLt + 1;
+    }
+
+    groups.push({
+      full: str.slice(openIdx, endPos),
+      openTag,
+      inner: str.slice(openTagEnd, innerEndPos),
+    });
+    cursor = endPos;
+  }
+
+  return { groups, leftovers };
+}
+
+function classifyActorGroup(openTag) {
+  const id = parseSvgAttr(openTag, 'id') || '';
+  const dataActor = parseSvgAttr(openTag, 'data-avatar-actor') || '';
+  const dataWho = parseSvgAttr(openTag, 'data-who') || '';
+  const cls = parseSvgAttr(openTag, 'class') || '';
+
+  if (id === 'room-pet-actor') return 'pet';
+  if (id === 'coop-actor-you' || dataActor === 'you') return 'you';
+  if (id === 'coop-actor-her' || dataActor === 'her') return 'her';
+  if (/\bcoop-actor\b/.test(cls) && (dataWho === 'you' || dataWho === 'her')) {
+    return dataWho;
+  }
+  return null;
+}
+
+export function extractDepthActors(avatarStageMarkup = '', petStageMarkup = '') {
+  const actors = [];
+  const leftovers = [];
+  let petStageShell = '';
+
+  const processAvatarGroups = (markup) => {
+    const { groups, leftovers: textRest } = scanTopLevelSvgGroups(markup);
+    for (const piece of textRest) {
+      if (piece.replace(/<!--[\s\S]*?-->/g, '').trim()) {
+        leftovers.push(piece);
+      }
+    }
+    for (const g of groups) {
+      const cls = parseSvgAttr(g.openTag, 'class') || '';
+      if (/\bduo-stage\b/.test(cls) && !classifyActorGroup(g.openTag)) {
+        processAvatarGroups(g.inner);
+        continue;
+      }
+      const kind = classifyActorGroup(g.openTag);
+      if (kind === 'you' || kind === 'her') {
+        const depthY = parseDepthYFromOpenTag(g.openTag, 346);
+        actors.push({ kind, depthY, markup: ensureDepthAttr(g.full, depthY) });
+      } else if (kind === 'pet') {
+        const depthY = parseDepthYFromOpenTag(g.openTag, 372);
+        actors.push({ kind, depthY, markup: ensureDepthAttr(g.full, depthY) });
+      } else if (g.full.trim()) {
+        leftovers.push(g.full);
+      }
+    }
+  };
+
+  const processPetGroups = (markup) => {
+    const { groups, leftovers: textRest } = scanTopLevelSvgGroups(markup);
+    for (const piece of textRest) {
+      if (piece.replace(/<!--[\s\S]*?-->/g, '').trim()) {
+        leftovers.push(piece);
+      }
+    }
+    for (const g of groups) {
+      const id = parseSvgAttr(g.openTag, 'id') || '';
+      if (id === 'room-pet-stage') {
+        // Keep an empty metadata carrier for #room-pet-stage while promoting #room-pet-actor into #room-depth-stage
+        petStageShell = `${g.openTag}</g>`;
+        processPetGroups(g.inner);
+        continue;
+      }
+      const kind = classifyActorGroup(g.openTag);
+      if (kind === 'pet') {
+        const depthY = parseDepthYFromOpenTag(g.openTag, 372);
+        actors.push({ kind, depthY, markup: ensureDepthAttr(g.full, depthY) });
+      } else if (g.full.trim()) {
+        leftovers.push(g.full);
+      }
+    }
+  };
+
+  if (avatarStageMarkup) processAvatarGroups(avatarStageMarkup);
+  if (petStageMarkup) processPetGroups(petStageMarkup);
+
+  return {
+    actors,
+    petStageShell,
+    leftoverMarkup: leftovers.join('\n'),
+  };
+}
+
+export function buildSortedDepthStage(items = []) {
+  const valid = items
+    .filter((item) => item && typeof item.markup === 'string' && item.markup.trim().length > 0)
+    .map((item, idx) => ({
+      depthY: Number.isFinite(Number(item.depthY)) ? Number(item.depthY) : 0,
+      idx,
+      markup: item.markup,
+    }))
+    .sort((a, b) => (a.depthY !== b.depthY ? a.depthY - b.depthY : a.idx - b.idx));
+
+  return `<g id="room-depth-stage" class="room-depth-stage">\n${valid.map((it) => it.markup).join('\n')}\n</g>`;
 }
 
 // ============================================================================
@@ -146,8 +404,10 @@ function renderSkyCelestials(lighting, x, y, w, h, starCount = 5) {
 
 function renderCloud(cx, cy, scale, fill, stroke, cls) {
   return `
-    <g class="${cls}" transform="translate(${f1(cx)}, ${f1(cy)}) scale(${f1(scale)})">
-      <path d="M-22 6 C-26 6 -27 1 -21 -1 C-19 -8 -10 -11 -3 -7 C3 -13 15 -12 18 -3 C24 -2 25 5 19 6 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.4" stroke-linejoin="round"/>
+    <g transform="translate(${f1(cx)}, ${f1(cy)}) scale(${f1(scale)})">
+      <g class="${cls}">
+        <path d="M-22 6 C-26 6 -27 1 -21 -1 C-19 -8 -10 -11 -3 -7 C3 -13 15 -12 18 -3 C24 -2 25 5 19 6 Z" fill="${fill}" stroke="${stroke}" stroke-width="1.4" stroke-linejoin="round"/>
+      </g>
     </g>
   `;
 }
@@ -257,11 +517,21 @@ export function renderSkyViewScene(
       ${blossom(x + w * 0.69, y + h * 0.17, 8 * sc)}
       ${blossom(x + w * 0.65, y + h * 0.36, 7.5 * sc)}
       <!-- Drifting sakura petals -->
-      <ellipse cx="${px(0.44)}" cy="${py(0.48)}" rx="${f1(3.6 * sc)}" ry="${f1(2.1 * sc)}" transform="rotate(-24 ${px(0.44)} ${py(0.48)})" fill="${petalA}" stroke="${INK}" stroke-width="0.9" class="hcr-mote-a"/>
-      <ellipse cx="${px(0.58)}" cy="${py(0.58)}" rx="${f1(3.2 * sc)}" ry="${f1(1.9 * sc)}" transform="rotate(28 ${px(0.58)} ${py(0.58)})" fill="${petalB}" stroke="${INK}" stroke-width="0.8" class="hcr-mote-b"/>
-      <ellipse cx="${px(0.28)}" cy="${py(0.62)}" rx="${f1(3 * sc)}" ry="${f1(1.8 * sc)}" transform="rotate(16 ${px(0.28)} ${py(0.62)})" fill="${petalC}" stroke="${INK}" stroke-width="0.8" class="hcr-mote-c"/>
-      <ellipse cx="${px(0.72)}" cy="${py(0.54)}" rx="${f1(3.3 * sc)}" ry="${f1(1.9 * sc)}" transform="rotate(-32 ${px(0.72)} ${py(0.54)})" fill="${petalA}" stroke="${INK}" stroke-width="0.8" class="hcr-mote-a"/>
-      <ellipse cx="${px(0.49)}" cy="${py(0.73)}" rx="${f1(2.9 * sc)}" ry="${f1(1.7 * sc)}" transform="rotate(20 ${px(0.49)} ${py(0.73)})" fill="${petalB}" class="hcr-mote-b"/>
+      <g transform="translate(${px(0.44)}, ${py(0.48)}) rotate(-24)">
+        <g class="hcr-mote-a"><ellipse cx="0" cy="0" rx="${f1(3.6 * sc)}" ry="${f1(2.1 * sc)}" fill="${petalA}" stroke="${INK}" stroke-width="0.9"/></g>
+      </g>
+      <g transform="translate(${px(0.58)}, ${py(0.58)}) rotate(28)">
+        <g class="hcr-mote-b"><ellipse cx="0" cy="0" rx="${f1(3.2 * sc)}" ry="${f1(1.9 * sc)}" fill="${petalB}" stroke="${INK}" stroke-width="0.8"/></g>
+      </g>
+      <g transform="translate(${px(0.28)}, ${py(0.62)}) rotate(16)">
+        <g class="hcr-mote-c"><ellipse cx="0" cy="0" rx="${f1(3 * sc)}" ry="${f1(1.8 * sc)}" fill="${petalC}" stroke="${INK}" stroke-width="0.8"/></g>
+      </g>
+      <g transform="translate(${px(0.72)}, ${py(0.54)}) rotate(-32)">
+        <g class="hcr-mote-a"><ellipse cx="0" cy="0" rx="${f1(3.3 * sc)}" ry="${f1(1.9 * sc)}" fill="${petalA}" stroke="${INK}" stroke-width="0.8"/></g>
+      </g>
+      <g transform="translate(${px(0.49)}, ${py(0.73)}) rotate(20)">
+        <g class="hcr-mote-b"><ellipse cx="0" cy="0" rx="${f1(2.9 * sc)}" ry="${f1(1.7 * sc)}" fill="${petalB}"/></g>
+      </g>
     `;
   } else if (safeSky === 'sky_harbor') {
     const seaTop = mode === 'dusk' ? '#2A3B5E' : mode === 'golden' ? '#7D9AA9' : '#73B6DD';
@@ -305,12 +575,14 @@ export function renderSkyViewScene(
         <path d="M-6 -28 L0 -34 L6 -28 Z" fill="#E36F63" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
       </g>
       <!-- Tiny bobbing sailboat -->
-      <g class="hcr-cloud-b" transform="translate(${f1(boatX)}, ${f1(boatY)}) scale(${f1(sc * 0.85)})">
-        <path d="M-11 0 L11 0 L7 6 L-7 6 Z" fill="#D58663" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
-        <line x1="0" y1="0" x2="0" y2="-18" stroke="${INK}" stroke-width="1.6"/>
-        <path d="M0 -17 L10 -3 L0 -3 Z" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
-        <path d="M-1 -14 L-8 -3 L-1 -3 Z" fill="#FDE9C4" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
-        ${mode === 'dusk' ? '<circle cx="0" cy="-2" r="2.2" fill="#FFE494"/>' : ''}
+      <g transform="translate(${f1(boatX)}, ${f1(boatY)}) scale(${f1(sc * 0.85)})">
+        <g class="hcr-cloud-b">
+          <path d="M-11 0 L11 0 L7 6 L-7 6 Z" fill="#D58663" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+          <line x1="0" y1="0" x2="0" y2="-18" stroke="${INK}" stroke-width="1.6"/>
+          <path d="M0 -17 L10 -3 L0 -3 Z" fill="${CREAM_HI}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M-1 -14 L-8 -3 L-1 -3 Z" fill="#FDE9C4" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+          ${mode === 'dusk' ? '<circle cx="0" cy="-2" r="2.2" fill="#FFE494"/>' : ''}
+        </g>
       </g>
       ${
         mode !== 'dusk'
@@ -1388,6 +1660,7 @@ export function renderGardenDioramaBody({
   roomStyle,
   avatarStageMarkup = '',
   petStageMarkup = '',
+  chalkAnchorsMarkup = '',
   spotGroup,
 } = {}) {
   const mode = normLighting(lighting || state?.lighting || 'day');
@@ -1399,8 +1672,8 @@ export function renderGardenDioramaBody({
   const wrapSpot =
     typeof spotGroup === 'function'
       ? spotGroup
-      : (id, inner) =>
-          `<g class="room-spot spot-${id}" data-action="tap-spot" data-spot-id="${id}" style="cursor:pointer">${inner}</g>`;
+      : (id, inner, extraAttrs = '') =>
+          `<g class="room-spot spot-${id}" data-action="tap-spot" data-spot-id="${id}"${extraAttrs ? ` ${extraAttrs}` : ''} style="cursor:pointer">${inner}</g>`;
 
   const tiers = {
     patio_pergola: getActiveTier(state, 'patio_pergola'),
@@ -1411,6 +1684,22 @@ export function renderGardenDioramaBody({
 
   const hedgeCol = mode === 'dusk' ? '#3B5647' : mode === 'golden' ? '#79995A' : '#7CB064';
   const hedgeHi = mode === 'dusk' ? '#4C6B59' : mode === 'golden' ? '#95B56E' : '#96C77A';
+
+  const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
+  const depthItems = [...actors];
+
+  if (tiers.patio_picnic === 0) {
+    const giftOnCloth = embedCounterGiftParcel(state?.counterGift, 130, 344, 0.42, 340);
+    if (giftOnCloth) {
+      depthItems.push({ depthY: 340, markup: giftOnCloth });
+    }
+  } else {
+    const picnicAndGift = `${renderGardenSpotArt('patio_picnic', tiers.patio_picnic, mode, uid)}${embedCounterGiftParcel(state?.counterGift, 130, 328, 0.42)}`;
+    depthItems.push({
+      depthY: 396,
+      markup: wrapSpot('patio_picnic', picnicAndGift, 'data-depth-y="396"'),
+    });
+  }
 
   return `
     <!-- 1. Open-air garden sky backdrop -->
@@ -1433,18 +1722,19 @@ export function renderGardenDioramaBody({
     <!-- 4. Patio terrace ground styled by active flooring -->
     ${renderFloorSurface(floorId, { x: 0, y: 238, w: 400, h: 202 })}
 
-    <!-- 5. Back & mid-plane garden spots -->
+    <!-- 5. Back & mid-plane garden spots (flat T0 picnic blanket stays on floor layer) -->
     ${wrapSpot('patio_pergola', renderGardenSpotArt('patio_pergola', tiers.patio_pergola, mode, uid))}
     ${wrapSpot('patio_swing', renderGardenSpotArt('patio_swing', tiers.patio_swing, mode, uid))}
     ${wrapSpot('patio_pond', renderGardenSpotArt('patio_pond', tiers.patio_pond, mode, uid))}
+    ${tiers.patio_picnic === 0 ? wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', 0, mode, uid)) : ''}
 
-    <!-- 6. Live avatars & companion pet stage -->
-    <g class="room-avatar-stage">${avatarStageMarkup}</g>
-    <g class="room-pet-layer">${petStageMarkup}</g>
+    <!-- 5b. Chalk anchors below #room-depth-stage so avatars always win clicks -->
+    ${chalkAnchorsMarkup}
+    ${petStageShell}
 
-    <!-- 7. Foreground picnic spot + optional wrapped counter gift -->
-    ${wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', tiers.patio_picnic, mode, uid))}
-    ${state?.counterGift ? embedCounterGiftParcel(state.counterGift, 224, 344, 0.44) : ''}
+    <!-- 6. Unified dynamic Y-depth stage (picnic T1-3, avatars, pet) -->
+    ${buildSortedDepthStage(depthItems)}
+    ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
   `;
 }
 
@@ -1461,12 +1751,22 @@ const LOFT_SHELF_SLOTS = [
   { x: 88, y: 171 },
 ];
 
-function renderLoftShelfPlushies(state) {
+const LOFT_SHELF_SLOTS_ARCHED = [
+  { x: 28, y: 143 },
+  { x: 58, y: 143 },
+  { x: 88, y: 143 },
+  { x: 28, y: 177 },
+  { x: 58, y: 177 },
+  { x: 88, y: 177 },
+];
+
+function renderLoftShelfPlushies(state, tier = 0) {
   const validIds = new Set(CLAW_PLUSHIES.map((p) => p.id));
   const rawList = Array.isArray(state?.ownedPlushies) ? state.ownedPlushies : [];
   const won = rawList.filter((id) => validIds.has(id)).slice(0, 6);
+  const slots = tier >= 2 ? LOFT_SHELF_SLOTS_ARCHED : LOFT_SHELF_SLOTS;
 
-  return LOFT_SHELF_SLOTS.map((slot, idx) => {
+  return slots.map((slot, idx) => {
     const plushId = won[idx];
     if (plushId) {
       return `
@@ -1631,7 +1931,7 @@ export function renderLoftSpotArt(
 
   if (spotId === 'loft_shelf') {
     // Anchored at (70, 192), spanning x: 18..122, y: 120..248
-    const plushieMarkup = renderLoftShelfPlushies(state);
+    const plushieMarkup = renderLoftShelfPlushies(state, t);
 
     if (t === 0) {
       // Stacked Wooden Apple Crates
@@ -1742,15 +2042,15 @@ export function renderLoftSpotArt(
     const isPlaying = Boolean(activeTrack && activeTrack !== 'track_none');
     const musicNotes = isPlaying
       ? `
-        <g class="hcr-music-a" transform="translate(310, 152)">
+        <g transform="translate(310, 152)"><g class="hcr-music-a">
           <path d="M0 10 L0 -4 L10 -7 L10 7" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
           <ellipse cx="-2.5" cy="10" rx="3.4" ry="2.4" fill="#F49AA8" stroke="${INK}" stroke-width="1.4"/>
           <ellipse cx="7.5" cy="7" rx="3.4" ry="2.4" fill="#FFE285" stroke="${INK}" stroke-width="1.4"/>
-        </g>
-        <g class="hcr-music-b" transform="translate(348, 138)">
+        </g></g>
+        <g transform="translate(348, 138)"><g class="hcr-music-b">
           <path d="M0 10 L0 -4 Q6 -3 7 1" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
           <ellipse cx="-2.5" cy="10" rx="3.2" ry="2.2" fill="#9BC383" stroke="${INK}" stroke-width="1.4"/>
-        </g>
+        </g></g>
       `
       : '';
 
@@ -1979,6 +2279,7 @@ export function renderLoftDioramaBody({
   roomStyle,
   avatarStageMarkup = '',
   petStageMarkup = '',
+  chalkAnchorsMarkup = '',
   spotGroup,
 } = {}) {
   const mode = normLighting(lighting || state?.lighting || 'day');
@@ -1990,8 +2291,8 @@ export function renderLoftDioramaBody({
   const wrapSpot =
     typeof spotGroup === 'function'
       ? spotGroup
-      : (id, inner) =>
-          `<g class="room-spot spot-${id}" data-action="tap-spot" data-spot-id="${id}" style="cursor:pointer">${inner}</g>`;
+      : (id, inner, extraAttrs = '') =>
+          `<g class="room-spot spot-${id}" data-action="tap-spot" data-spot-id="${id}"${extraAttrs ? ` ${extraAttrs}` : ''} style="cursor:pointer">${inner}</g>`;
 
   const tiers = {
     loft_skylight: getActiveTier(state, 'loft_skylight'),
@@ -2001,6 +2302,20 @@ export function renderLoftDioramaBody({
   };
 
   const loftState = state ? { ...state, _previewSkyId: style.skyId } : { _previewSkyId: style.skyId };
+
+  const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
+  const bedDepthY = tiers.loft_bed === 0 ? 350 : 394;
+  const depthItems = [
+    {
+      depthY: bedDepthY,
+      markup: wrapSpot(
+        'loft_bed',
+        renderLoftSpotArt('loft_bed', tiers.loft_bed, mode, uid, loftState),
+        `data-depth-y="${bedDepthY}"`
+      ),
+    },
+    ...actors,
+  ];
 
   return `
     <!-- 1. Attic roof planking in outer A-frame eaves -->
@@ -2035,18 +2350,19 @@ export function renderLoftDioramaBody({
     <!-- 4. Attic floorboards styled by active flooring -->
     ${renderFloorSurface(floorId, { x: 0, y: 238, w: 400, h: 202 })}
 
-    <!-- 5. Back & mid-plane loft spots -->
+    <!-- 5. Back & mid-plane loft spots + skylight-sill gift parcel -->
     ${wrapSpot('loft_skylight', renderLoftSpotArt('loft_skylight', tiers.loft_skylight, mode, uid, loftState))}
     ${wrapSpot('loft_shelf', renderLoftSpotArt('loft_shelf', tiers.loft_shelf, mode, uid, loftState))}
     ${wrapSpot('loft_vinyl', renderLoftSpotArt('loft_vinyl', tiers.loft_vinyl, mode, uid, loftState))}
-    ${state?.counterGift ? embedCounterGiftParcel(state.counterGift, 274, 214, 0.42) : ''}
+    ${embedCounterGiftParcel(state?.counterGift, 174, 114, 0.38)}
 
-    <!-- 6. Live avatars & companion pet stage -->
-    <g class="room-avatar-stage">${avatarStageMarkup}</g>
-    <g class="room-pet-layer">${petStageMarkup}</g>
+    <!-- 5b. Chalk anchors below #room-depth-stage so avatars always win clicks -->
+    ${chalkAnchorsMarkup}
+    ${petStageShell}
 
-    <!-- 7. Foreground cloud daybed -->
-    ${wrapSpot('loft_bed', renderLoftSpotArt('loft_bed', tiers.loft_bed, mode, uid, loftState))}
+    <!-- 6. Unified dynamic Y-depth stage (loft bed, avatars, pet) -->
+    ${buildSortedDepthStage(depthItems)}
+    ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
   `;
 }
 

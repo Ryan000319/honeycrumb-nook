@@ -7,8 +7,8 @@ import {
   PET_ACCESSORIES,
   ECONOMY_CONFIG,
   getRoomConfig,
-  getSpotConfig,
 } from './catalog.js';
+import { clampToWalkMesh, sortDepthStage } from './coop.js';
 
 const INK = '#4A352A';
 const CREAM_HI = '#FFFDF7';
@@ -415,7 +415,7 @@ function renderDoubleBlissAuraBehind(cx, cy, uid) {
 // Merged double-heart burst floating above pet during double-petting bliss
 function renderDoubleBlissHeartsFront(hx, hy) {
   const cx = clamp(hx, 26, 58);
-  const cy = clamp(hy, 13, 24);
+  const cy = clamp(hy, 16, 24);
   return `
     <g class="hc-pet-double-hearts" aria-hidden="true">
       <!-- Radiant honey starburst behind merged hearts -->
@@ -435,7 +435,7 @@ function renderDoubleBlissHeartsFront(hx, hy) {
       <!-- Orbiting sparkles & tiny floating bliss hearts -->
       ${renderSparkle(cx - 15.5, cy - 3.5, 4.1, '#FFF6C4', INK, 1.15)}
       ${renderSparkle(cx + 15.8, cy - 2.2, 4.3, '#FFF6C4', INK, 1.15)}
-      ${renderSparkle(cx, cy - 11.4, 3.3, '#FFE98A', INK, 1.1)}
+      ${renderSparkle(cx, cy - 10.2, 3.0, '#FFE98A', INK, 1.1)}
       ${renderHeart(cx - 12.2, cy + 7.2, 0.52, '#F7A8B6', 1.2)}
       ${renderHeart(cx + 12.6, cy + 6.8, 0.52, '#FFD27A', 1.2)}
     </g>
@@ -1457,11 +1457,83 @@ export function renderPetAccessoryThumbnail(accessoryId) {
 // STATE READERS FOR ROOM STAGE & AI CONTROLLER
 // ============================================================================
 
+const PET_ROOM_SPAWNS = {
+  bakery: { x: 286, y: 392 },
+  garden: { x: 298, y: 392 },
+  loft: { x: 88, y: 392 },
+};
+
+const PET_ROOM_WAYPOINTS = {
+  bakery: [
+    { kind: 'spawn', x: 286, y: 392 },
+    { kind: 'rug', x: 140, y: 388 },
+    { kind: 'bed', x: 84, y: 364 },
+    { kind: 'sunbeam', x: 216, y: 296 },
+    { kind: 'bowl', x: 258, y: 302 },
+  ],
+  garden: [
+    { kind: 'spawn', x: 298, y: 392 },
+    { kind: 'sunbeam', x: 276, y: 346 },
+    { kind: 'pondside', x: 334, y: 368 },
+    { kind: 'bed', x: 110, y: 304 },
+    { kind: 'rug', x: 214, y: 312 },
+  ],
+  loft: [
+    { kind: 'spawn', x: 88, y: 392 },
+    { kind: 'bed', x: 118, y: 344 },
+    { kind: 'bowl', x: 86, y: 292 },
+    { kind: 'rug', x: 210, y: 302 },
+    { kind: 'vinyl', x: 314, y: 302 },
+  ],
+};
+
+function getLiveAvatarPositions(state) {
+  const out = [];
+  const actors = state?.actors;
+  if (actors && typeof actors === 'object') {
+    for (const who of ['you', 'her']) {
+      const a = actors[who];
+      if (a && Number.isFinite(Number(a.x)) && Number.isFinite(Number(a.y))) {
+        out.push({ x: Number(a.x), y: Number(a.y) });
+      }
+    }
+  }
+  return out;
+}
+
+function applyAvatarSeparation(roomId, px, py, state) {
+  const sepRx = 38;
+  const sepRy = 16;
+  let nx = px;
+  let ny = py;
+  const avatars = getLiveAvatarPositions(state);
+  for (const av of avatars) {
+    const dx = nx - av.x;
+    const dy = ny - av.y;
+    const normX = dx / sepRx;
+    const normY = dy / sepRy;
+    const d2 = normX * normX + normY * normY;
+    if (d2 < 1) {
+      const d = Math.sqrt(d2);
+      if (d < 0.001) {
+        nx += sepRx;
+      } else {
+        const push = (1 - d) * 1.02;
+        nx += (normX / d) * sepRx * push;
+        ny += (normY / d) * sepRy * push;
+      }
+    }
+  }
+  return clampToWalkMesh(roomId, nx, ny, state);
+}
+
 function readActivePetInfo(state) {
   const pets = state?.pets && typeof state.pets === 'object' ? state.pets : {};
   const uiPet = state?.ui?.petState && typeof state.ui.petState === 'object' ? state.ui.petState : {};
+  const preview = state?.ui?.preview;
 
-  const speciesId = normalizeSpeciesId(pets.activeId || pets.activePetId || 'pet_cat');
+  let speciesId = normalizeSpeciesId(pets.activeId || pets.activePetId || 'pet_cat');
+  if (preview?.type === 'pet' && preview.petId) speciesId = normalizeSpeciesId(preview.petId);
   const meta = getSpeciesMeta(speciesId);
 
   const rawAcc =
@@ -1471,7 +1543,8 @@ function readActivePetInfo(state) {
     pets.activeAccessoryId ??
     pets.accessoryId ??
     'pacc_none';
-  const accessoryId = normalizeAccessoryId(rawAcc);
+  let accessoryId = normalizeAccessoryId(rawAcc);
+  if (preview?.type === 'petAcc' && preview.itemId) accessoryId = normalizeAccessoryId(preview.itemId);
 
   const rawName =
     pets.names?.[speciesId] ??
@@ -1487,15 +1560,18 @@ function readActivePetInfo(state) {
 
   const roomId = state?.activeRoomId || state?.currentRoomId || 'bakery';
   const roomCfg = getRoomConfig(roomId);
+  const resolvedRoomId = roomCfg?.id || 'bakery';
   const bounds = roomCfg?.walkBounds || { minX: 46, maxX: 356, minY: 258, maxY: 404 };
+  const spawn = PET_ROOM_SPAWNS[resolvedRoomId] || PET_ROOM_SPAWNS.bakery;
 
-  const defaultX = clamp(188, bounds.minX + 24, bounds.maxX - 24);
-  const defaultY = clamp(376, bounds.minY + 24, bounds.maxY - 12);
   const rawX = Number(uiPet.x ?? pets.x ?? pets.pos?.x);
   const rawY = Number(uiPet.y ?? pets.y ?? pets.pos?.y);
 
-  const x = Number.isFinite(rawX) ? clamp(rawX, bounds.minX, bounds.maxX) : defaultX;
-  const y = Number.isFinite(rawY) ? clamp(rawY, bounds.minY, bounds.maxY) : defaultY;
+  const baseX = Number.isFinite(rawX) ? rawX : spawn.x;
+  const baseY = Number.isFinite(rawY) ? rawY : spawn.y;
+  const clamped = clampToWalkMesh(resolvedRoomId, baseX, baseY, state);
+  const x = clamp(clamped.x, bounds.minX, bounds.maxX);
+  const y = clamp(clamped.y, bounds.minY, bounds.maxY);
 
   return {
     speciesId,
@@ -1506,7 +1582,7 @@ function readActivePetInfo(state) {
     expr,
     facing,
     doubleBliss,
-    roomId: roomCfg?.id || 'bakery',
+    roomId: resolvedRoomId,
     bounds,
     x,
     y,
@@ -1514,17 +1590,25 @@ function readActivePetInfo(state) {
 }
 
 // ============================================================================
-// EXPORT 4: renderPetStageInRoom(state)
+// EXPORT 4: renderPetStageInRoom(state, options = {})
 // Embeddable <g id="room-pet-stage"> inside the 400x440 room SVG
 // ============================================================================
 
-export function renderPetStageInRoom(state) {
+export function renderPetStageInRoom(state, options = {}) {
   ensurePetMotionStyles();
   const info = readActivePetInfo(state);
+  const uiPet = state?.ui?.petState && typeof state.ui.petState === 'object' ? state.ui.petState : null;
   const s = PET_STAGE_SCALE;
   const offsetX = (-42 * s).toFixed(2);
   const offsetY = (-63 * s).toFixed(2);
-  const aiClass = info.pose === 'nap' ? 'hc-pet-nap' : (info.doubleBliss ? 'hc-pet-happy' : 'hc-pet-idle');
+  const aiClass =
+    info.pose === 'nap'
+      ? 'hc-pet-nap'
+      : info.doubleBliss || uiPet?.aiState === 'happy'
+        ? 'hc-pet-happy'
+        : uiPet?.aiState === 'walk'
+          ? 'hc-pet-walking'
+          : 'hc-pet-idle';
 
   const petGroup = renderPetSVG(info.speciesId, {
     accessoryId: info.accessoryId,
@@ -1537,11 +1621,9 @@ export function renderPetStageInRoom(state) {
   });
 
   const ariaLabel = `Pet ${info.petName} the ${info.meta.species}`;
-
-  return `
-    <g id="room-pet-stage" class="room-pet-stage" data-pet-id="${info.speciesId}" data-pet-pose="${info.pose}">
-      <g id="room-pet-actor"
+  const actorMarkup = `<g id="room-pet-actor"
          class="room-pet-actor ${aiClass} hc-pet-species-${info.speciesId}"
+         data-depth-y="${Math.round(info.y)}"
          transform="translate(${info.x.toFixed(1)} ${info.y.toFixed(1)})"
          data-action="tap-pet"
          data-pet-id="${info.speciesId}"
@@ -1560,7 +1642,15 @@ export function renderPetStageInRoom(state) {
                 data-action="tap-pet"
                 data-pet-id="${info.speciesId}" />
         </g>
-      </g>
+      </g>`;
+
+  if (options.unwrap === true) {
+    return actorMarkup;
+  }
+
+  return `
+    <g id="room-pet-stage" class="room-pet-stage" data-pet-id="${info.speciesId}" data-pet-pose="${info.pose}">
+      ${actorMarkup}
     </g>
   `;
 }
@@ -1661,56 +1751,31 @@ function formatCareLine(kind, speciesId, petName) {
 // ROOM FLOOR WAYPOINTS (CENTER RUG, PET BED/BOWL CORNER & NEAR AVATARS)
 // ============================================================================
 
-function computeRoomWaypoints(state, bounds) {
+function computeRoomWaypoints(state) {
   const roomId = state?.activeRoomId || state?.currentRoomId || 'bakery';
-  const minX = bounds.minX + 18;
-  const maxX = bounds.maxX - 18;
-  const minY = bounds.minY + 18;
-  const maxY = bounds.maxY - 10;
+  const resolvedRoomId = PET_ROOM_WAYPOINTS[roomId] ? roomId : 'bakery';
+  const baseSpots = PET_ROOM_WAYPOINTS[resolvedRoomId].map((pt) => ({ ...pt }));
 
-  const baseSpots =
-    roomId === 'garden'
-      ? [
-          { kind: 'rug', x: 184, y: 368 },
-          { kind: 'bed', x: 96, y: 326 },
-          { kind: 'sunbeam', x: 258, y: 356 },
-          { kind: 'pondside', x: 294, y: 342 },
-          { kind: 'bowl', x: 118, y: 382 },
-        ]
-      : roomId === 'loft'
-        ? [
-            { kind: 'rug', x: 186, y: 366 },
-            { kind: 'bed', x: 108, y: 344 },
-            { kind: 'sunbeam', x: 244, y: 374 },
-            { kind: 'bowl', x: 146, y: 386 },
-            { kind: 'vinyl', x: 302, y: 314 },
-          ]
-        : [
-            { kind: 'rug', x: 212, y: 376 },
-            { kind: 'bed', x: 122, y: 356 },
-            { kind: 'bowl', x: 148, y: 332 },
-            { kind: 'sunbeam', x: 278, y: 368 },
-            { kind: 'hearthside', x: 316, y: 312 },
-          ];
-
-  // Add a friendly spot near the couple's current room hangout spot
-  const activeSpotId = state?.activeSceneSpotId;
-  if (activeSpotId) {
-    const spot = getSpotConfig(activeSpotId);
-    if (spot?.anchor) {
-      baseSpots.push({
-        kind: 'avatars',
-        x: spot.anchor.x + randRange(-36, 36),
-        y: Math.max(minY + 8, spot.anchor.y + 42),
-      });
-    }
+  // Add a friendly spot near the live avatars (never static spot.anchor)
+  const liveAvatars = getLiveAvatarPositions(state);
+  if (liveAvatars.length > 0) {
+    const av = pickRandom(liveAvatars);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    baseSpots.push({
+      kind: 'avatars',
+      x: av.x + side * randRange(40, 56),
+      y: av.y + randRange(-4, 18),
+    });
   }
 
-  return baseSpots.map((pt) => ({
-    kind: pt.kind,
-    x: clamp(pt.x, minX, maxX),
-    y: clamp(pt.y, minY, maxY),
-  }));
+  return baseSpots.map((pt) => {
+    const safePt = applyAvatarSeparation(resolvedRoomId, pt.x, pt.y, state);
+    return {
+      kind: pt.kind,
+      x: safePt.x,
+      y: safePt.y,
+    };
+  });
 }
 
 // ============================================================================
@@ -1837,6 +1902,11 @@ export function createPetController({
     const actor = getActorEl();
     if (!actor) return;
     actor.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    actor.setAttribute('data-depth-y', String(Math.round(y)));
+    const svg = typeof actor.closest === 'function' ? actor.closest('svg') : null;
+    if (svg && typeof sortDepthStage === 'function') {
+      sortDepthStage(svg);
+    }
   }
 
   function applyActorClasses(actor, speciesId) {
@@ -1980,6 +2050,10 @@ export function createPetController({
     if (destroyed) return;
     stopWalkLoop();
     clearStateTimer();
+    if (happyTimerId) {
+      clearTimeout(happyTimerId);
+      happyTimerId = null;
+    }
 
     const nextExpr = doubleBliss ? 'bliss' : 'normal';
     const needsVisualSwap = pose !== 'awake' || expr !== nextExpr;
@@ -2037,7 +2111,7 @@ export function createPetController({
 
     const state = safeGetState();
     const info = readActivePetInfo(state);
-    const candidates = computeRoomWaypoints(state, info.bounds).filter(
+    const candidates = computeRoomWaypoints(state).filter(
       (pt) => Math.hypot(pt.x - x, pt.y - y) > 26
     );
     const chosen = candidates.length > 0 ? pickRandom(candidates) : { kind: 'rug', x: info.x, y: info.y };
@@ -2060,8 +2134,10 @@ export function createPetController({
 
     if (typeof requestAnimationFrame !== 'function') {
       // Non-browser test fallback: step straight to destination cleanly
-      x = chosen.x;
-      y = chosen.y;
+      const safeEnd = applyAvatarSeparation(info.roomId, chosen.x, chosen.y, state);
+      x = safeEnd.x;
+      y = safeEnd.y;
+      writeUiPetSnapshot(state);
       enterIdle();
       return;
     }
@@ -2077,14 +2153,18 @@ export function createPetController({
       const dt = Math.min(0.08, Math.max(0.004, (nowMs - lastFrameMs) / 1000));
       lastFrameMs = nowMs;
 
+      const curState = safeGetState();
+      const curInfo = readActivePetInfo(curState);
       const dx = walkTarget.x - x;
       const dy = walkTarget.y - y;
       const dist = Math.hypot(dx, dy);
 
       if (dist <= speed * dt + 1.2) {
         const reachedKind = walkTarget.kind;
-        x = walkTarget.x;
-        y = walkTarget.y;
+        const safeEnd = applyAvatarSeparation(curInfo.roomId, walkTarget.x, walkTarget.y, curState);
+        x = safeEnd.x;
+        y = safeEnd.y;
+        writeUiPetSnapshot(curState);
         applyActorTransformOnly();
         walkTarget = null;
         rafId = null;
@@ -2099,9 +2179,21 @@ export function createPetController({
         return;
       }
 
-      x += (dx / dist) * speed * dt;
-      y += (dy / dist) * speed * dt;
+      const rawNx = x + (dx / dist) * speed * dt;
+      const rawNy = y + (dy / dist) * speed * dt;
+      const safeNext = applyAvatarSeparation(curInfo.roomId, rawNx, rawNy, curState);
+      const moved = Math.hypot(safeNext.x - x, safeNext.y - y);
+      x = safeNext.x;
+      y = safeNext.y;
+      writeUiPetSnapshot(curState);
       applyActorTransformOnly();
+
+      if (moved < 0.12) {
+        walkTarget = null;
+        rafId = null;
+        enterIdle();
+        return;
+      }
       rafId = requestAnimationFrame(step);
     };
 
@@ -2131,6 +2223,10 @@ export function createPetController({
   function sendNetEvent(eventName, payload) {
     if (!net) return;
     try {
+      if (eventName === 'pet_action' && typeof net.sendPetAction === 'function') {
+        net.sendPetAction(payload);
+        return;
+      }
       if (typeof net.send === 'function') {
         net.send(eventName, payload);
       } else if (typeof net.broadcast === 'function') {
@@ -2161,6 +2257,7 @@ export function createPetController({
     if (!options.force && now - lastDoubleBlissAt < 1200) {
       return false;
     }
+    const skipCoins = doubleBliss || (!options.force && now - lastDoubleBlissAt < DOUBLE_BLISS_COOLDOWN_MS);
     lastDoubleBlissAt = now;
     lastPetBy.you = 0;
     lastPetBy.her = 0;
@@ -2209,7 +2306,7 @@ export function createPetController({
     }
 
     try {
-      if (typeof onAwardCoins === 'function') {
+      if (!skipCoins && typeof onAwardCoins === 'function') {
         onAwardCoins(bonusCoins, 'double_pet');
       }
     } catch {
@@ -2217,7 +2314,9 @@ export function createPetController({
     }
 
     emitToast(
-      `Double pet bliss! Both of you spoiled ${info.petName} together (+${bonusCoins} Cozy Coins).`
+      skipCoins
+        ? `Double pet bliss! Both of you spoiled ${info.petName} together.`
+        : `Double pet bliss! Both of you spoiled ${info.petName} together (+${bonusCoins} Cozy Coins).`
     );
     notifyChange();
 
@@ -2231,6 +2330,10 @@ export function createPetController({
 
     doubleBlissTimerId = setTimeout(() => {
       doubleBlissTimerId = null;
+      if (happyTimerId) {
+        clearTimeout(happyTimerId);
+        happyTimerId = null;
+      }
       doubleBliss = false;
       const curState = safeGetState();
       if (curState?.pets && typeof curState.pets === 'object') {
@@ -2428,10 +2531,18 @@ export function createPetController({
     if (roomChanged) {
       lastRoomId = info.roomId;
       stopWalkLoop();
-      if (aiState === 'walk') aiState = 'idle';
+      const roomSpawn = PET_ROOM_SPAWNS[info.roomId] || PET_ROOM_SPAWNS.bakery;
+      const clampedSpawn = clampToWalkMesh(info.roomId, roomSpawn.x, roomSpawn.y, state);
+      x = clampedSpawn.x;
+      y = clampedSpawn.y;
+      if (aiState === 'walk') {
+        enterIdle(randRange(1800, 3600));
+      }
+    } else {
+      const clamped = clampToWalkMesh(info.roomId, x, y, state);
+      x = clamped.x;
+      y = clamped.y;
     }
-    x = clamp(x, info.bounds.minX + 12, info.bounds.maxX - 12);
-    y = clamp(y, info.bounds.minY + 14, info.bounds.maxY - 8);
 
     const visualMismatch =
       info.speciesId !== lastSpeciesId ||
@@ -2446,7 +2557,7 @@ export function createPetController({
     const actor = getActorEl();
     if (!actor) return;
 
-    if (visualMismatch || aiState === 'walk' || aiState === 'nap' || doubleBliss) {
+    if (visualMismatch) {
       rerenderActorVisualInPlace();
     } else {
       applyActorTransformOnly();
@@ -2495,6 +2606,48 @@ export function createPetController({
     }
   });
 
+  function reset() {
+    stopWalkLoop();
+    clearStateTimer();
+    if (happyTimerId) {
+      clearTimeout(happyTimerId);
+      happyTimerId = null;
+    }
+    if (doubleBlissTimerId) {
+      clearTimeout(doubleBlissTimerId);
+      doubleBlissTimerId = null;
+    }
+    if (squishTimerId) {
+      clearTimeout(squishTimerId);
+      squishTimerId = null;
+    }
+    const state = safeGetState();
+    const info = readActivePetInfo(state);
+    const spawn = PET_ROOM_SPAWNS[info.roomId] || PET_ROOM_SPAWNS.bakery;
+    const clampedSpawn = clampToWalkMesh(info.roomId, spawn.x, spawn.y, state);
+    x = clampedSpawn.x;
+    y = clampedSpawn.y;
+    aiState = 'idle';
+    pose = 'awake';
+    expr = 'normal';
+    facing = 1;
+    doubleBliss = false;
+    lastPetBy.you = 0;
+    lastPetBy.her = 0;
+    lastDoubleBlissAt = 0;
+    lastRoomId = info.roomId;
+    lastSpeciesId = info.speciesId;
+    lastAccessoryId = info.accessoryId;
+    if (state?.pets && typeof state.pets === 'object') {
+      state.pets.doubleBliss = false;
+    }
+    writeUiPetSnapshot(state);
+    if (!destroyed) {
+      rerenderActorVisualInPlace();
+      enterIdle(randRange(2200, 4400));
+    }
+  }
+
   function destroy() {
     destroyed = true;
     stopWalkLoop();
@@ -2523,6 +2676,7 @@ export function createPetController({
     syncAfterRoomRender,
     triggerDoublePetCelebration,
     getSnapshot,
+    reset,
     destroy,
   };
 }

@@ -430,7 +430,8 @@ html:not([data-format="auto"]) .game-frame {
 /* Desktop Studio (Auto fills screen; Forced uses 1240x760 scaled cleanly) */
 html[data-view="desktop"] .game-frame {
   width: min(1320px, calc(100vw - 24px));
-  height: min(820px, calc(100dvh - 76px));
+  height: min(820px, 100%);
+  max-height: 100%;
 }
 
 html[data-format="desktop"] .game-frame {
@@ -441,7 +442,8 @@ html[data-format="desktop"] .game-frame {
 /* iPad Split-Stage Landscape Folio (1024x768 forced, or responsive in auto) */
 html[data-view="ipad-landscape"] .game-frame {
   width: min(1080px, calc(100vw - 24px));
-  height: min(768px, calc(100dvh - 76px));
+  height: min(768px, 100%);
+  max-height: 100%;
   border-radius: 32px;
 }
 
@@ -453,7 +455,8 @@ html[data-format="ipad"] .game-frame {
 /* iPad Portrait Storybook (720px wide single-column) */
 html[data-view="ipad-portrait"] .game-frame {
   width: min(720px, calc(100vw - 24px));
-  height: min(940px, calc(100dvh - 76px));
+  height: min(940px, 100%);
+  max-height: 100%;
   border-radius: 32px;
 }
 
@@ -1026,15 +1029,19 @@ html[data-view="ipad-portrait"] .notebook-column > * {
 
 .toast-ribbon {
   position: absolute;
-  top: 106px;
+  top: calc(106px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%) translateY(-10px);
   z-index: 52;
   width: max-content;
-  max-width: calc(100% - 28px);
+  max-width: calc(100% - 24px);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.22s ease, transform 0.28s var(--spring);
+}
+
+html[data-view="iphone"] .toast-ribbon {
+  top: calc(64px + env(safe-area-inset-top, 0px));
 }
 
 .toast-ribbon.is-visible {
@@ -1066,7 +1073,7 @@ html[data-view="ipad-portrait"] .notebook-column > * {
 
 .coop-invite-banner {
   position: absolute;
-  top: 106px;
+  top: calc(106px + env(safe-area-inset-top, 0px));
   left: 12px;
   right: 12px;
   z-index: 54;
@@ -1081,6 +1088,10 @@ html[data-view="ipad-portrait"] .notebook-column > * {
   gap: 10px;
   flex-wrap: wrap;
   animation: popover-drop 0.3s var(--spring) both;
+}
+
+html[data-view="iphone"] .coop-invite-banner {
+  top: calc(64px + env(safe-area-inset-top, 0px));
 }
 
 .coop-invite-banner::before {
@@ -1138,18 +1149,29 @@ html[data-view="ipad-portrait"] .notebook-column > * {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, #FFF9F0 0%, #FDF0DA 56%, #D9A16C 56.5%, #E2AE7B 100%);
+  background: linear-gradient(
+    180deg,
+    var(--vp-wall, #FFF9F0) 0%,
+    var(--vp-wall-low, #FDF0DA) 54%,
+    var(--vp-floor, #D9A16C) 54.5%,
+    var(--vp-floor-low, #E2AE7B) 100%
+  );
 }
 
 .game-screen[data-lighting="golden"] .diorama-viewport {
-  background: linear-gradient(180deg, #FDE8C8 0%, #F7D8AE 56%, #CA8E55 56.5%, #D49A62 100%);
+  filter: sepia(0.06) saturate(1.06);
 }
 
 .game-screen[data-lighting="dusk"] .diorama-viewport {
-  background: linear-gradient(180deg, #C7B2A8 0%, #B89D91 56%, #92674A 56.5%, #9B7051 100%);
+  filter: brightness(0.95) saturate(0.96);
 }
 
-html[data-view="iphone"] .diorama-viewport,
+html[data-view="iphone"] .diorama-viewport {
+  margin-top: -8px;
+  padding-top: 8px;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
 html[data-view="ipad-portrait"] .diorama-viewport {
   padding-bottom: calc(var(--dock-h) + 46px);
 }
@@ -1199,9 +1221,8 @@ html[data-view="ipad-portrait"] .game-screen[data-camera="notes"] .diorama-camer
 
 .diorama-stage {
   position: relative;
+  width: 100%;
   height: 100%;
-  max-width: 100%;
-  aspect-ratio: 400 / 440;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1222,8 +1243,6 @@ html[data-view="ipad-portrait"] .game-screen[data-camera="notes"] .diorama-camer
 .diorama-stage [data-action="tap-avatar"],
 .diorama-stage [data-avatar-who],
 .diorama-stage [data-action="tap-pet"] {
-  transform-box: fill-box;
-  transform-origin: center bottom;
   transition: filter 0.16s ease;
 }
 
@@ -1232,16 +1251,16 @@ html[data-view="ipad-portrait"] .game-screen[data-camera="notes"] .diorama-camer
   filter: drop-shadow(0 3px 4px rgba(74, 53, 42, 0.24));
 }
 
-.diorama-stage .is-hopping {
+.diorama-stage .coop-actor.is-hopping .coop-actor-motion {
+  transform-box: fill-box;
+  transform-origin: center bottom;
   animation: avatar-hop 0.52s var(--spring);
 }
 
-.diorama-stage .is-twirling {
+.diorama-stage .coop-actor.is-twirling .coop-actor-motion {
+  transform-box: fill-box;
+  transform-origin: center bottom;
   animation: avatar-twirl 0.62s var(--spring);
-}
-
-.diorama-stage .is-walking {
-  animation: walk-bob 0.36s ease-in-out infinite;
 }
 
 .floating-fx-layer {
@@ -1269,61 +1288,256 @@ html[data-view="ipad-portrait"] .game-screen[data-camera="notes"] .diorama-camer
   animation: walk-ripple-pop 0.55s ease-out forwards;
 }
 
-/* Proximity Couple Duet Actions Bar */
-.proximity-bar {
+/* Minimalist iPhone Room Dropdown & Floating Quick-React Pill */
+.mobile-room-menu {
   position: absolute;
-  bottom: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 25;
+  top: calc(58px + env(safe-area-inset-top, 0px));
+  left: 10px;
+  right: 10px;
+  max-width: 280px;
+  z-index: 62;
+  background: var(--cream);
+  border: 2.5px solid var(--ink);
+  border-radius: 18px;
+  padding: 8px;
+  box-shadow: 0 8px 0 rgba(74, 53, 42, 0.2), 0 16px 32px rgba(74, 53, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  animation: popover-drop 0.22s var(--spring) both;
+}
+
+.mobile-room-option {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 8px;
-  border-radius: 999px;
-  border: 2.2px solid var(--ink);
-  background: rgba(255, 249, 240, 0.96);
-  box-shadow: 0 5px 0 rgba(74, 53, 42, 0.22);
-  max-width: calc(100% - 16px);
-  overflow-x: auto;
-  scrollbar-width: none;
-  animation: popover-drop 0.24s var(--spring) both;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: var(--cream-hi);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  box-shadow: 0 2px 0 rgba(74, 53, 42, 0.16);
 }
 
-html[data-view="iphone"] .proximity-bar,
-html[data-view="ipad-portrait"] .proximity-bar {
-  bottom: calc(var(--dock-h) + 54px);
+.mobile-room-option.is-active {
+  background: var(--butter);
 }
 
-.proximity-bar::-webkit-scrollbar {
+.mobile-room-option.is-locked {
+  background: var(--oat);
+  color: var(--ink-soft);
+}
+
+.mobile-room-option__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobile-social-fab {
   display: none;
 }
 
-.duet-pill {
+html[data-view="iphone"] .mobile-social-fab {
+  position: absolute;
+  right: 12px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px) + 10px);
+  z-index: 29;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+html[data-view="iphone"][data-drawer-open="true"] .mobile-social-fab {
+  display: none;
+}
+
+.mobile-fab-btn {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 9px;
+  justify-content: center;
+  gap: 5px;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 12px;
   border-radius: 999px;
-  border: 1.8px solid var(--ink);
+  border: 2.3px solid var(--ink);
+  background: var(--cream-hi);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 4px 0 rgba(74, 53, 42, 0.28), 0 8px 18px rgba(74, 53, 42, 0.16);
+  transition: transform 0.15s var(--spring), background-color 0.16s ease;
+}
+
+.mobile-fab-btn--react {
+  width: 46px;
+  padding: 0;
+  background: linear-gradient(180deg, var(--rose-soft) 0%, #F9CDD7 100%);
+}
+
+.mobile-fab-btn--duet {
+  height: 44px;
+  background: linear-gradient(180deg, var(--butter-soft) 0%, var(--butter) 100%);
+  animation: popover-drop 0.22s var(--spring) both;
+}
+
+.mobile-fab-btn:active {
+  transform: translateY(2px) scale(0.96);
+}
+
+.mobile-social-tray {
+  display: none;
+}
+
+html[data-view="iphone"] .mobile-social-tray {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px) + 8px);
+  z-index: 44;
+  background: var(--cream);
+  border: 2.5px solid var(--ink);
+  border-radius: 22px;
+  padding: 12px;
+  box-shadow: 0 8px 0 rgba(74, 53, 42, 0.2), 0 16px 34px rgba(74, 53, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: sheet-rise 0.24s var(--spring-soft) both;
+}
+
+.mobile-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobile-tray-title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mobile-tray-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mobile-emote-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mobile-emote-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 5px 4px;
+  border-radius: 13px;
+  border: 2px solid var(--ink);
+  background: var(--cream-hi);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  box-shadow: 0 2px 0 rgba(74, 53, 42, 0.2);
+}
+
+.mobile-emote-tile:active {
+  transform: translateY(1.5px);
+  background: var(--butter-soft);
+}
+
+.mobile-duet-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.mobile-duet-row::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-duet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1.9px solid var(--ink);
   background: var(--rose-soft);
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
   flex-shrink: 0;
-  box-shadow: 0 2px 0 rgba(74, 53, 42, 0.25);
-  transition: transform 0.14s var(--spring), background-color 0.16s ease;
+  box-shadow: 0 2px 0 rgba(74, 53, 42, 0.18);
 }
 
-.duet-pill:hover {
-  background: var(--butter-soft);
-  transform: translateY(-1px);
+.mobile-tray-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.duet-pill:active {
-  transform: translateY(1.5px);
+.mobile-tray-chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: var(--cream-hi);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.mobile-tray-send-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  flex-shrink: 0;
+}
+
+/* Hide floating stage controls, pinned bottom social bar & 2-row proximity pill on iPhone */
+html[data-view="iphone"] .stage-controls-row,
+html[data-view="iphone"] .stage-social-bar,
+html[data-view="iphone"] .coop-action-pill {
+  display: none !important;
+}
+
+/* Hide keyboard key numbers on touch tablets */
+html[data-view="ipad-landscape"] .emote-btn__key,
+html[data-view="ipad-portrait"] .emote-btn__key {
+  display: none;
 }
 
 /* ==========================================================================
@@ -1443,13 +1657,82 @@ html[data-view="iphone"] .emote-btn__label {
    Dream Jar & Locked Room Popovers
    ========================================================================== */
 
+/* Compact Single-Row iPhone Top Awning */
+html[data-view="iphone"] .awning-canopy {
+  padding: 6px 8px 5px;
+  gap: 5px;
+}
+
+html[data-view="iphone"] .awning-scallops {
+  height: 8px;
+}
+
+.mobile-room-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 13px;
+  border: 2.2px solid var(--ink);
+  background: var(--butter);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2.5px 0 var(--ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mobile-room-trigger:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+html[data-view="iphone"] .dream-jar-ribbon {
+  min-height: 40px;
+  padding: 4px 7px 4px 6px;
+  gap: 5px;
+}
+
+html[data-view="iphone"] .dream-jar-ribbon__icon {
+  width: 24px;
+  height: 24px;
+}
+
+html[data-view="iphone"] .dream-jar-ribbon__name {
+  display: none;
+}
+
+html[data-view="iphone"] .dream-jar-ribbon__top {
+  justify-content: flex-end;
+}
+
+html[data-view="iphone"] .coin-pill {
+  min-height: 40px;
+  padding: 4px 7px;
+  font-size: 12.5px;
+}
+
+.mobile-menu-trigger {
+  width: 40px;
+  height: 40px;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  flex-shrink: 0;
+}
+
+/* Dream Jar & Locked Room Popovers */
 .jar-popover,
 .room-unlock-popover {
   position: absolute;
-  top: 70px;
+  top: calc(64px + env(safe-area-inset-top, 0px));
   left: 12px;
   right: 12px;
   max-width: 440px;
+  max-height: calc(100% - 144px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
   margin: 0 auto;
   z-index: 48;
   background: var(--cream);
@@ -1491,7 +1774,7 @@ html[data-view="iphone"] .emote-btn__label {
   flex-shrink: 0;
 }
 
-.jar-popover__thumb svg {
+.jar-popover__thumb > svg {
   width: 100%;
   height: 100%;
 }
@@ -1583,9 +1866,10 @@ html[data-view="iphone"] .emote-btn__label {
   left: 0;
   right: 0;
   bottom: var(--kb-offset, 0px);
-  height: var(--dock-h);
+  height: auto;
+  min-height: calc(64px + env(safe-area-inset-bottom, 0px));
   z-index: 42;
-  padding: 7px 7px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
   background:
     repeating-linear-gradient(
       90deg,
@@ -1601,10 +1885,16 @@ html[data-view="iphone"] .emote-btn__label {
   align-items: center;
 }
 
+html[data-view="iphone"] .bottom-dock {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
 html[data-view="desktop"] .bottom-dock,
 html[data-view="ipad-landscape"] .bottom-dock {
   position: static;
   order: -1;
+  min-height: 0;
   height: auto;
   padding: 8px 8px 7px;
   border-top: none;
@@ -1614,7 +1904,7 @@ html[data-view="ipad-landscape"] .bottom-dock {
 
 .dock-key {
   position: relative;
-  height: 54px;
+  height: 48px;
   padding: 4px 2px !important;
   border-radius: 13px !important;
   flex-direction: column;
@@ -1622,17 +1912,26 @@ html[data-view="ipad-landscape"] .bottom-dock {
   font-size: 10.5px !important;
 }
 
-html[data-view="desktop"] .dock-key,
+/* Calm inactive dock keys on iPhone: soft cream resting state, colorful pop only when active */
+html[data-view="iphone"] .dock-key:not(.is-open) {
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 2.5px 0 rgba(74, 53, 42, 0.3);
+}
+
 html[data-view="ipad-landscape"] .dock-key {
-  height: 48px;
+  height: 46px;
 }
 
 .dock-key__label {
   font-family: var(--font-display);
-  font-size: 10.2px;
+  font-size: clamp(9.2px, 1vw, 10.4px);
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dock-key.is-open {
@@ -1930,7 +2229,7 @@ html[data-view="ipad-landscape"] .drawer-close-btn {
   overflow: hidden;
 }
 
-.spot-thumb svg {
+.spot-thumb > svg {
   width: 100%;
   height: 100%;
 }
@@ -3210,9 +3509,10 @@ html[data-view="ipad-portrait"] .specials-grid {
 
 .special-card__btn {
   flex: 1;
-  min-width: 72px;
+  min-width: 0;
   padding: 5.5px 6px !important;
   font-size: 11px !important;
+  white-space: nowrap;
 }
 
 /* Active Mini-Game Stage */
@@ -3272,15 +3572,19 @@ html[data-view="ipad-portrait"] .specials-grid {
   position: relative;
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  container-type: size;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .minigame-canvas {
-  height: 100%;
-  width: auto;
+  width: min(100cqw, calc(100cqh * 0.85));
+  height: min(100cqh, calc(100cqw / 0.85));
   max-width: 100%;
+  max-height: 100%;
   aspect-ratio: 340 / 400;
   display: block;
   touch-action: none;
@@ -3665,6 +3969,82 @@ html[data-view="ipad-portrait"] .specials-grid {
   .room-code-input {
     font-size: 16px;
   }
+}
+
+html[data-view="iphone"] .drawer-sheet {
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px));
+  height: clamp(260px, 48dvh, 410px);
+  min-height: 220px;
+  max-height: calc(100% - var(--kb-offset, 0px) - 70px - env(safe-area-inset-top, 0px));
+}
+
+html[data-view="iphone"] .swatch-dot {
+  width: 28px;
+  height: 28px;
+}
+
+html[data-view="iphone"] .swatch-strip {
+  padding: 6px 0 8px;
+}
+
+html[data-view="iphone"] .play-overlay {
+  top: calc(58px + env(safe-area-inset-top, 0px));
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Native phone popover hygiene */
+@media (max-width: 767px) {
+  html[data-format="auto"] .format-switcher-group,
+  html[data-format="iphone"] .format-switcher-group,
+  html[data-format="auto"] .studio-split-btn,
+  html[data-format="iphone"] .studio-split-btn {
+    display: none !important;
+  }
+
+  html[data-format="auto"] .studio-header,
+  html[data-format="iphone"] .studio-header {
+    top: calc(58px + env(safe-area-inset-top, 0px)) !important;
+    max-height: calc(100dvh - 130px - env(safe-area-inset-top, 0px));
+    overflow-y: auto;
+  }
+}
+
+.studio-mobile-close-row {
+  display: none;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+  border-bottom: 1.5px dashed rgba(122, 92, 75, 0.3);
+}
+
+/* Real-phone popover behavior only inside @media (max-width: 767px) so Desktop users keep the Format Switcher visible when previewing iPhone! */
+.studio-mobile-only-controls {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+  .studio-mobile-close-row,
+  .studio-mobile-only-controls {
+    display: flex;
+  }
+
+  .studio-header {
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .studio-header.is-mobile-open {
+    display: flex !important;
+  }
+}
+
+html[data-view="iphone"] .mobile-studio-quick-bar {
+  display: flex;
 }
 
 @media (prefers-reduced-motion: reduce) {

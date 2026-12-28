@@ -12,6 +12,8 @@ import {
   renderGardenDioramaBody,
   renderLoftDioramaBody,
   renderExtraSpotThumbnail,
+  buildSortedDepthStage,
+  extractDepthActors,
 } from './art-room-scenes.js';
 
 export { renderBackgroundSwatchSVG };
@@ -1316,13 +1318,13 @@ function renderBakeryJukeboxProp(activeTrackId) {
 }
 
 function renderCounterGiftLayer(counterGift) {
-  if (!counterGift || !(counterGift.wrapped || counterGift.itemId || counterGift.kind)) {
+  if (!counterGift || counterGift.opened || !(counterGift.wrapped || counterGift.itemId || counterGift.kind)) {
     return '';
   }
   const rawSvg = renderCounterGiftParcelSVG(counterGift, { compact: true });
   const sizedSvg = rawSvg.replace('<svg ', '<svg width="120" height="112" ');
   return `
-    <g class="room-counter-gift" data-action="tap-counter-gift" transform="translate(114, 198) scale(0.56)" style="cursor:pointer">
+    <g class="room-counter-gift" data-action="tap-counter-gift" transform="translate(52, 200) scale(0.46)" style="cursor:pointer">
       ${sizedSvg}
     </g>
   `;
@@ -1611,13 +1613,16 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   const roomStyle = resolveRoomStyle(state, activeRoomId);
 
   const activeDrawer = state?.ui?.activeDrawer || null;
+  const decorSubTab = state?.ui?.decorSubTab || 'spots';
+  const showChalkAnchors = activeDrawer === 'decor' && decorSubTab === 'spots';
   const decorFilter = state?.ui?.decorFilter || null;
   const justUpgradedSpot = state?.ui?.justUpgradedSpot || null;
 
-  const spotGroup = (spotId, inner) => {
+  const spotGroup = (spotId, inner, extraAttrs = '') => {
     const upgradedCls = justUpgradedSpot === spotId ? ' just-upgraded' : '';
     const previewCls = state?.spots?.[spotId]?.isPreview ? ' is-previewing' : '';
-    return `<g class="room-spot spot-${spotId}${upgradedCls}${previewCls}" data-action="tap-spot" data-spot-id="${spotId}" style="cursor:pointer">${inner}</g>`;
+    const attrStr = extraAttrs ? ` ${extraAttrs.trim()}` : '';
+    return `<g class="room-spot spot-${spotId}${upgradedCls}${previewCls}" data-action="tap-spot" data-spot-id="${spotId}"${attrStr} style="cursor:pointer">${inner}</g>`;
   };
 
   const sharedDefs = `
@@ -1651,7 +1656,8 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   `;
 
   if (activeRoomId === 'garden') {
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" data-lighting="${lighting}" data-room="garden">
+    const gardenChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'garden') : '';
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" data-lighting="${lighting}" data-room="garden">
       ${DIORAMA_STYLE}
       <defs>${sharedDefs}</defs>
       ${renderGardenDioramaBody({
@@ -1661,16 +1667,17 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         roomStyle,
         avatarStageMarkup,
         petStageMarkup,
+        chalkAnchorsMarkup: gardenChalk,
         spotGroup,
       })}
       ${renderExtraRoomLighting(lighting, 'garden', uid)}
       ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'garden') : ''}
-      ${activeDrawer === 'decor' ? renderChalkAnchors(decorFilter, 'garden') : ''}
     </svg>`;
   }
 
   if (activeRoomId === 'loft') {
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" data-lighting="${lighting}" data-room="loft">
+    const loftChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'loft') : '';
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" data-lighting="${lighting}" data-room="loft">
       ${DIORAMA_STYLE}
       <defs>${sharedDefs}</defs>
       ${renderLoftDioramaBody({
@@ -1680,11 +1687,11 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         roomStyle,
         avatarStageMarkup,
         petStageMarkup,
+        chalkAnchorsMarkup: loftChalk,
         spotGroup,
       })}
       ${renderExtraRoomLighting(lighting, 'loft', uid)}
       ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'loft') : ''}
-      ${activeDrawer === 'decor' ? renderChalkAnchors(decorFilter, 'loft') : ''}
     </svg>`;
   }
 
@@ -1699,8 +1706,36 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   const treatId = state?.partnerTrace?.treatId || 'warm_matcha';
   const isUnread = Boolean(state?.partnerTrace?.unread);
   const activeTrackId = state?.activeTrackId || state?.jukebox?.activeTrackId || 'track_none';
+  const bakeryChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'bakery') : '';
 
-  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid slice" data-lighting="${lighting}" data-room="bakery">
+  const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
+  const counterAndGift = `${renderSpotCounterArt(tiers.spot_counter, {
+    includeInteractive: true,
+    treatId,
+    isUnread,
+  })}${renderCounterGiftLayer(state?.counterGift)}`;
+
+  const depthItems = [
+    {
+      depthY: 321,
+      markup: spotGroup('spot_counter', counterAndGift, 'data-depth-y="321"'),
+    },
+    ...actors,
+  ];
+
+  if (tiers.spot_lounge >= 1) {
+    const loungeDepthY = tiers.spot_lounge === 1 ? 364 : tiers.spot_lounge === 2 ? 368 : 372;
+    depthItems.push({
+      depthY: loungeDepthY,
+      markup: spotGroup(
+        'spot_lounge',
+        renderSpotLoungeArt(tiers.spot_lounge, lighting),
+        `data-depth-y="${loungeDepthY}"`
+      ),
+    });
+  }
+
+  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" data-lighting="${lighting}" data-room="bakery">
     ${DIORAMA_STYLE}
     <defs>
       ${sharedDefs}
@@ -1712,44 +1747,26 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     <!-- 1. Cozy cottage room architecture with dynamic wallpaper & flooring -->
     ${renderRoomShell(uid, roomStyle)}
 
-    <!-- 2. Back-wall & floor furniture layers -->
+    <!-- 2. Back-wall & flat floor furniture layers -->
     ${spotGroup('spot_wall', renderSpotWallArt(tiers.spot_wall, lighting))}
     ${spotGroup('spot_window', renderSpotWindowArt(tiers.spot_window, lighting, uid, roomStyle.skyId))}
     ${spotGroup('spot_hearth', renderSpotHearthArt(tiers.spot_hearth, lighting))}
     ${renderBakeryJukeboxProp(activeTrackId)}
-    ${spotGroup('spot_lounge', renderSpotLoungeArt(tiers.spot_lounge, lighting))}
+    ${tiers.spot_lounge === 0 ? spotGroup('spot_lounge', renderSpotLoungeArt(0, lighting)) : ''}
 
-    <!-- 3. Middle/foreground avatar stage (avatars walk & cuddle across the room) -->
-    <g class="room-avatar-stage">
-      ${avatarStageMarkup}
-    </g>
+    <!-- 2b. Chalk anchor badges before #room-depth-stage so avatars always win clicks -->
+    ${bakeryChalk}
+    ${petStageShell}
 
-    <!-- 4. Foreground-left cafe nook with interactive Partner Trace Treat & Sticky Note -->
-    ${spotGroup(
-      'spot_counter',
-      renderSpotCounterArt(tiers.spot_counter, {
-        includeInteractive: true,
-        treatId,
-        isUnread,
-      })
-    )}
+    <!-- 3. Unified dynamic Y-depth stage (counter+gift, lounge T1-3, avatars, pet) -->
+    ${buildSortedDepthStage(depthItems)}
+    ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
 
-    <!-- 4b. Clickable wrapped Surprise Counter Gift parcel resting on top of the counter -->
-    ${renderCounterGiftLayer(state?.counterGift)}
-
-    <!-- 4c. Interactive nook pet layer (after counter so pet taps are never blocked) -->
-    <g class="room-pet-layer">
-      ${petStageMarkup}
-    </g>
-
-    <!-- 5. Atmospheric lighting overlay (sunbeams / golden wash / dusk lamp halos) -->
+    <!-- 4. Atmospheric lighting overlay (sunbeams / golden wash / dusk lamp halos) -->
     ${renderLightingAtmosphere(lighting, tiers, uid)}
 
-    <!-- 6. Celebratory sparkles when a spot was just upgraded -->
+    <!-- 5. Celebratory sparkles when a spot was just upgraded -->
     ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'bakery') : ''}
-
-    <!-- 7. Pulsing chalk anchor badges while Decor drawer is open -->
-    ${activeDrawer === 'decor' ? renderChalkAnchors(decorFilter, 'bakery') : ''}
   </svg>`;
 }
 

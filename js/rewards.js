@@ -285,6 +285,7 @@ export function ensureRewardsStyles() {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 8px;
         margin-bottom: 8px;
       }
@@ -316,6 +317,10 @@ export function ensureRewardsStyles() {
         font-weight: 700;
         color: var(--ink, #4A352A);
         white-space: nowrap;
+      }
+      :where(.hc-pill--wrap) {
+        white-space: normal;
+        max-width: 100%;
       }
       :where(.hc-pill--matcha) {
         background: var(--matcha-soft, #EAF4E2);
@@ -366,6 +371,10 @@ export function ensureRewardsStyles() {
         border: 2px solid var(--ink, #4A352A);
         background: var(--cream, #FFF9F0);
         box-shadow: 0 2.5px 0 rgba(74, 53, 42, 0.14);
+      }
+      :where(.hc-track-row > .cozy-btn, .hc-track-row > .hc-pill) {
+        flex-shrink: 0;
+        white-space: nowrap;
       }
       :where(.hc-track-row.is-active) {
         background: linear-gradient(180deg, #FFFDF4 0%, #FEF1C8 100%);
@@ -439,8 +448,17 @@ export function ensureRewardsStyles() {
         height: auto;
         display: block;
       }
+      @keyframes hc-crank-spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
       :where(.hc-gacha-crank-arm) {
         transition: transform 0.72s cubic-bezier(0.34, 1.48, 0.64, 1);
+      }
+      :where(.hc-gacha-crank-arm.is-spinning) {
+        transform-box: view-box;
+        transform-origin: 90px 150px;
+        animation: hc-crank-spin 0.72s cubic-bezier(0.34, 1.48, 0.64, 1) 1;
       }
       :where(.hc-gacha-copy) {
         flex: 1;
@@ -464,21 +482,6 @@ export function ensureRewardsStyles() {
         box-shadow: 0 3.5px 0 rgba(74, 53, 42, 0.18);
         overflow: hidden;
       }
-      :where(.hc-voucher-ticket::before),
-      :where(.hc-voucher-ticket::after) {
-        content: '';
-        position: absolute;
-        top: 56%;
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background: var(--cream, #FFF9F0);
-        border: 2px solid var(--ink, #4A352A);
-        transform: translateY(-50%);
-        pointer-events: none;
-      }
-      :where(.hc-voucher-ticket::before) { left: -9px; }
-      :where(.hc-voucher-ticket::after) { right: -9px; }
       :where(.hc-voucher-magnet) {
         position: absolute;
         top: -1px;
@@ -522,13 +525,30 @@ export function ensureRewardsStyles() {
         line-height: 1.25;
       }
       :where(.hc-voucher-perf) {
+        position: relative;
         margin: 9px 6px 8px;
         border-top: 2px dashed rgba(74, 53, 42, 0.34);
       }
+      :where(.hc-voucher-perf::before),
+      :where(.hc-voucher-perf::after) {
+        content: '';
+        position: absolute;
+        top: -1px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--cream, #FFF9F0);
+        border: 2px solid var(--ink, #4A352A);
+        transform: translateY(-50%);
+        pointer-events: none;
+      }
+      :where(.hc-voucher-perf::before) { left: -28px; }
+      :where(.hc-voucher-perf::after) { right: -28px; }
       :where(.hc-voucher-foot) {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 8px;
       }
       :where(.hc-voucher-meta) {
@@ -540,16 +560,14 @@ export function ensureRewardsStyles() {
         opacity: 0.92;
       }
       :where(.hc-rubber-stamp) {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        transform: rotate(-10deg);
+        position: static;
+        transform: rotate(-3deg);
         padding: 4px 8px;
         border-radius: 8px;
         border: 2.2px solid #B64352;
         outline: 1.5px dashed rgba(182, 67, 82, 0.65);
         outline-offset: -4px;
-        background: rgba(255, 245, 246, 0.88);
+        background: rgba(255, 245, 246, 0.92);
         color: #A63343;
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 9.5px;
@@ -557,6 +575,7 @@ export function ensureRewardsStyles() {
         letter-spacing: 0.06em;
         text-transform: uppercase;
         pointer-events: none;
+        flex-shrink: 0;
         box-shadow: 0 2px 0 rgba(166, 51, 67, 0.14);
       }
 
@@ -651,8 +670,6 @@ export function ensureRewardsStyles() {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px;
-        max-height: 176px;
-        overflow-y: auto;
         padding: 2px 1px 4px;
         margin-bottom: 8px;
       }
@@ -957,7 +974,7 @@ export function renderJukeboxSection(state, renderIcon = defaultRenderIcon) {
                   <span>Quiet</span>
                 </button>
               ` : `
-                <span class="hc-pill hc-pill--matcha">
+                <span class="hc-pill hc-pill--matcha hc-pill--wrap">
                   ${safeIcon(renderIcon, 'sparkle', 12)}
                   <span>Tap Play below to spin a cozy loop</span>
                 </span>
@@ -1036,6 +1053,7 @@ export function rollCapsuleVoucher(state) {
 
   state.vouchers.unshift(voucher);
   state.ui.crankSpinCount = (state.ui.crankSpinCount || 0) + 1;
+  state.ui.lastCrankAt = Date.now();
   state.ui.lastRolledVoucherId = voucher.id;
   state.ui.lastCapsuleColor = toneMeta.capsuleTop;
 
@@ -1124,7 +1142,7 @@ export function redeemVoucherTogether(state, voucherId) {
   };
 }
 
-export function renderCapsuleMachineSVG({ spinCount = 0, lastCapsuleColor = '#E58195' } = {}) {
+export function renderCapsuleMachineSVG({ spinCount = 0, lastCapsuleColor = '#E58195', isSpinning = false } = {}) {
   const rotationDeg = Math.max(0, Number(spinCount) || 0) * 360;
 
   return `
@@ -1149,7 +1167,7 @@ export function renderCapsuleMachineSVG({ spinCount = 0, lastCapsuleColor = '#E5
       <circle cx="90" cy="150" r="19" fill="#FCE2A0" stroke="${INK}" stroke-width="2.6"/>
       <circle cx="90" cy="150" r="13.5" fill="#F2C96B" stroke="${GRAIN}" stroke-width="1.4" stroke-dasharray="6 3"/>
       <g
-        class="hc-gacha-crank-arm"
+        class="hc-gacha-crank-arm${isSpinning ? ' is-spinning' : ''}"
         style="transform: rotate(${rotationDeg}deg); transform-origin: 90px 150px;"
       >
         <rect x="75" y="144.5" width="30" height="11" rx="5.5" fill="#FFF4DC" stroke="${INK}" stroke-width="2.4"/>
@@ -1201,6 +1219,7 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
   const canCreateCustom = state.coins >= customCost;
   const spinCount = state.ui.crankSpinCount || 0;
   const lastColor = state.ui.lastCapsuleColor || '#E58195';
+  const isSpinning = Date.now() - (state.jukebox?.lastCrankAt || state.ui?.lastCrankAt || 0) < 1200;
 
   const collectedTemplateIds = new Set(
     state.vouchers.filter((v) => v.templateId).map((v) => v.templateId),
@@ -1240,16 +1259,11 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
             data-voucher-card="${escapeHtml(v.id)}"
           >
             <span class="hc-voucher-magnet" style="background:${tone.magnet};" aria-hidden="true"></span>
-            ${v.redeemed ? `
-              <div class="hc-rubber-stamp" aria-label="Redeemed together">
-                REDEEMED TOGETHER
-              </div>
-            ` : ''}
             <div class="hc-voucher-top">
               <div class="hc-voucher-icon">
                 ${safeIcon(renderIcon, v.icon || 'heart', 20)}
               </div>
-              <div style="flex:1; min-width:0; padding-right:${v.redeemed ? '74px' : '0'};">
+              <div style="flex:1; min-width:0;">
                 <div class="hc-voucher-title">${escapeHtml(v.title)}</div>
                 <p class="hc-voucher-detail">${escapeHtml(v.detail)}</p>
               </div>
@@ -1260,10 +1274,9 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
                 From ${escapeHtml(fromName)}${v.isCustom ? ' &middot; Custom' : ' &middot; Capsule'}
               </span>
               ${v.redeemed ? `
-                <span class="hc-pill hc-pill--matcha">
-                  ${safeIcon(renderIcon, 'check', 12)}
-                  <span>Stamped &amp; Kept</span>
-                </span>
+                <div class="hc-rubber-stamp" aria-label="Redeemed together">
+                  REDEEMED TOGETHER
+                </div>
               ` : `
                 <button
                   type="button"
@@ -1296,7 +1309,7 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
             data-action="roll-capsule-voucher"
             aria-label="Turn capsule crank for ${rollCost} Honey Coins"
           >
-            ${renderCapsuleMachineSVG({ spinCount, lastCapsuleColor: lastColor })}
+            ${renderCapsuleMachineSVG({ spinCount, lastCapsuleColor: lastColor, isSpinning })}
           </button>
           <div class="hc-gacha-copy">
             <div class="hc-section-head" style="margin-bottom:0;">
@@ -1740,6 +1753,7 @@ export function advanceCounterGiftTap(state) {
   // Tap 1: Loosen satin ribbon & reveal handwritten personal gift tag
   if (gift.tapStage === 0) {
     gift.tapStage = 1;
+    gift.stage1At = Date.now();
     const fromName = getPartnerName(state, gift.from);
     return {
       ok: true,
@@ -1753,6 +1767,11 @@ export function advanceCounterGiftTap(state) {
       summary: `"${gift.tagNote}" Tap again to lift the lid!`,
       confetti: false,
     };
+  }
+
+  // Guard against rapid double-taps skipping reading the personal gift tag
+  if (gift.stage1At && Date.now() - gift.stage1At < 350) {
+    return { ok: false, reason: 'too_fast', stage: 1, gift };
   }
 
   // Tap 2: Burst ribbon confetti & equip / award the surprise!
@@ -1854,7 +1873,7 @@ export function renderCounterGiftParcelSVG(gift, { compact = false } = {}) {
   const isMystery = gift?.kind === 'mystery';
 
   return `
-    <svg viewBox="0 0 120 112" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 120 112" width="120" height="112" fill="none" aria-hidden="true">
       <ellipse cx="60" cy="100" rx="40" ry="6.5" fill="${INK}" fill-opacity="0.16"/>
 
       ${stage === 2 ? `
@@ -1935,8 +1954,9 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
     ? state.ui.giftCategory
     : 'hats';
   const categoryItems = getWrappableCatalogForCategory(activeCategory);
+  const selectedId = state.ui.giftSelectedId || state.ui.giftSelectedItemId;
   const selectedItem =
-    categoryItems.find((i) => i.id === state.ui.giftSelectedId) || categoryItems[0] || null;
+    categoryItems.find((i) => i.id === selectedId) || categoryItems[0] || null;
 
   if (selectedItem && state.ui.giftSelectedId !== selectedItem.id) {
     state.ui.giftSelectedId = selectedItem.id;
@@ -1997,7 +2017,7 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
         </p>
       `;
       stageBtnHtml = `
-        <span class="hc-pill hc-pill--matcha">
+        <span class="hc-pill hc-pill--matcha hc-pill--wrap">
           ${safeIcon(renderIcon, 'check', 12)}
           <span>Unboxed! Wrap a new surprise below</span>
         </span>
