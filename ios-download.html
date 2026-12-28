@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FFFBF2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Second Home">
+  <title>Download Second Home for iOS | Our Cozy Place for Two</title>
+  <meta name="description" content="Download Second Home for iPhone and iPad with Dynamic Island Live Activities, Lock and Home Screen widgets, Core Haptics, Siri Shortcuts, and cool battery-smart performance.">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css?v=9">
+  <style>
+    html, body {
+      height: auto !important;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      overflow-y: auto !important;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(221, 240, 251, 0.9), transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(252, 224, 139, 0.65), transparent 40%),
+        linear-gradient(180deg, #FFFBF2 0%, #FEF3DF 100%);
+      color: #3B2820;
+      font-family: Nunito, system-ui, -apple-system, sans-serif;
+    }
+
+    .ios-page-wrap {
+      width: min(860px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) 0 calc(40px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .ios-page-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .ios-page-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #3B2820;
+      font-family: Fredoka, Nunito, sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .ios-page-hero {
+      background: #FFFDF7;
+      border: 2.5px solid #3B2820;
+      border-radius: 26px;
+      box-shadow: 4px 5px 0 #3B2820;
+      padding: 0 22px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ios-page-hero-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin: 0 -22px;
+      padding: 20px 22px 18px;
+      background-image: radial-gradient(rgba(59, 40, 32, 0.08) 1.5px, transparent 1.5px);
+      background-size: 10px 10px;
+      background-color: #DDF0FB;
+      border-bottom: 2.5px solid #3B2820;
+    }
+
+    .ios-page-icon {
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+      border: 2.5px solid #3B2820;
+      box-shadow: 3px 4px 0 #3B2820;
+      background: #FFFBF2;
+      flex-shrink: 0;
+    }
+
+    .ios-page-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #FCE08B;
+      border: 2px solid #3B2820;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11.5px;
+      font-weight: 800;
+      box-shadow: 2px 2px 0 #3B2820;
+      margin-bottom: 6px;
+    }
+
+    .ios-page-h1 {
+      margin: 0;
+      font-family: Fredoka, Nunito, sans-serif;
+      font-size: clamp(24px, 4vw, 34px);
+      line-height: 1.1;
+      color: #3B2820;
+    }
+
+    .ios-page-sub {
+      margin: 4px 0 0;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #644638;
+      line-height: 1.45;
+      max-width: 60ch;
+    }
+
+    .ios-page-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .ios-page-card {
+      background: #FFFDF7;
+      border: 2.5px solid #3B2820;
+      border-radius: 20px;
+      box-shadow: 3px 4px 0 #3B2820;
+      padding: 15px 15px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .ios-page-card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      border: 2px solid #3B2820;
+      background: #FFF4DC;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 2px 2px 0 #3B2820;
+    }
+
+    .ios-page-card h2 {
+      margin: 0 0 4px;
+      font-family: Fredoka, Nunito, sans-serif;
+      font-size: 16.5px;
+      color: #3B2820;
+    }
+
+    .ios-page-card p {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #644638;
+      line-height: 1.4;
+    }
+
+    .ios-page-install {
+      background: #FFF5E4;
+      border: 2.5px solid #3B2820;
+      border-radius: 22px;
+      box-shadow: 4px 5px 0 #3B2820;
+      padding: 18px 20px;
+    }
+
+    .ios-page-install h2 {
+      margin: 0 0 8px;
+      font-family: Fredoka, Nunito, sans-serif;
+      font-size: 19px;
+    }
+
+    .ios-page-steps {
+      margin: 0;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #4A352A;
+      line-height: 1.45;
+    }
+
+    .ios-page-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .ios-page-note {
+      font-size: 12px;
+      font-weight: 700;
+      color: #6E5041;
+      margin: 0;
+    }
+
+    @media (max-width: 640px) {
+      .ios-page-grid {
+        grid-template-columns: 1fr;
+      }
+      .ios-page-hero {
+        padding: 0 16px 18px;
+      }
+      .ios-page-hero-top {
+        margin: 0 -16px;
+        padding: 16px 16px 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="ios-page-wrap">
+    <nav class="ios-page-nav" aria-label="Page navigation">
+      <a class="ios-page-brand" href="./">
+        <img src="./assets/icons/apple-touch-icon-180.png" alt="Second Home icon" width="38" height="38" style="border-radius:11px; border:2px solid #3B2820; box-shadow:2px 2px 0 #3B2820;">
+        <span>Second Home</span>
+      </a>
+      <a class="cozy-btn cozy-btn--oat" href="./" style="text-decoration:none;">
+        <span>Play in Web Browser</span>
+      </a>
+    </nav>
+
+    <section class="ios-page-hero" aria-labelledby="ios-page-heading">
+      <div class="ios-page-hero-top">
+        <img class="ios-page-icon" src="./assets/icons/apple-touch-icon-180.png" alt="Second Home iOS app icon">
+        <div style="flex:1; min-width:220px;">
+          <span id="ios-version-badge" class="ios-page-meta">iOS 17.0+ | v5.2.0</span>
+          <h1 id="ios-page-heading" class="ios-page-h1">Second Home for iOS</h1>
+          <p class="ios-page-sub">
+            Your cozy place for two, built for iPhone and iPad with Dynamic Island, Lock and Home Screen widgets, Core Haptics, Siri Shortcuts, and cool battery-smart rendering.
+          </p>
+        </div>
+      </div>
+
+      <div id="ios-release-actions" class="ios-page-btns" aria-label="iOS Download Options">
+        <a class="cozy-btn cozy-btn--matcha" href="https://github.com/Ryan000319/honeycrumb-nook/releases" target="_blank" rel="noopener" style="text-decoration:none;">
+          <span>GitHub Releases</span>
+        </a>
+        <a class="cozy-btn cozy-btn--butter" href="./" style="text-decoration:none;">
+          <span>Launch Instant Web App</span>
+        </a>
+      </div>
+      <p id="ios-release-status" class="ios-page-note">
+        Checking live App Store, TestFlight, and signed .ipa release channels...
+      </p>
+    </section>
+
+    <section class="ios-page-grid" aria-label="Apple Ecosystem Features">
+      <article class="ios-page-card">
+        <div class="ios-page-card-icon" data-icon="dynamicIsland"></div>
+        <div>
+          <h2>Dynamic Island &amp; Live Activities</h2>
+          <p>See partner presence, your active room, Cozy Days streak, and live Dream Jar progress right in the Dynamic Island and Lock Screen.</p>
+        </div>
+      </article>
+      <article class="ios-page-card">
+        <div class="ios-page-card-icon" data-icon="widgetGrid"></div>
+        <div>
+          <h2>Home &amp; Lock Screen Widgets</h2>
+          <p>Glanceable Small, Medium, circular, rectangular, and inline widgets styled in warm cream and espresso comic ink.</p>
+        </div>
+      </article>
+      <article class="ios-page-card">
+        <div class="ios-page-card-icon" data-icon="batteryLeaf"></div>
+        <div>
+          <h2>Cool &amp; Battery-Smart Engine</h2>
+          <p>ProMotion 120Hz capped cleanly at 60fps, Low Power and thermal cooling guards (30fps / 20fps), DPR scaling, and instant background pause.</p>
+        </div>
+      </article>
+      <article class="ios-page-card">
+        <div class="ios-page-card-icon" data-icon="bellNotify"></div>
+        <div>
+          <h2>Core Haptics, Siri &amp; Push</h2>
+          <p>Heartfelt Taptic Engine feedback that auto-sleeps when idle, Siri Shortcuts to send nudges hands-free, and anniversary reminders.</p>
+        </div>
+      </article>
+    </section>
+
+    <section class="ios-page-install" aria-labelledby="ios-safari-heading">
+      <h2 id="ios-safari-heading">Install Instantly from iPhone Safari</h2>
+      <ol class="ios-page-steps">
+        <li>Open <strong>honeycrumb-nook.honeycrumb.workers.dev</strong> in Safari on your iPhone or iPad.</li>
+        <li>Tap the <strong>Share</strong> icon in the toolbar, then choose <strong>Add to Home Screen</strong>.</li>
+        <li>Launch Second Home full-screen from your Home Screen with offline caching, reduced battery drain, and smooth 60fps play.</li>
+      </ol>
+    </section>
+  </main>
+
+  <script type="module">
+    import { renderIcon } from './js/icons.js';
+    import { fetchIosReleaseInfo } from './js/ios-bridge.js';
+
+    for (const el of document.querySelectorAll('[data-icon]')) {
+      const iconName = el.getAttribute('data-icon');
+      if (iconName) el.innerHTML = renderIcon(iconName, 24);
+    }
+
+    function createBtn(label, href, variant, iconName) {
+      const a = document.createElement('a');
+      a.className = `cozy-btn cozy-btn--${variant}`;
+      a.href = href;
+      if (/^https?:/i.test(href)) {
+        a.target = '_blank';
+        a.rel = 'noopener';
+      }
+      a.style.textDecoration = 'none';
+      a.innerHTML = `${renderIcon(iconName, 17)}<span></span>`;
+      a.querySelector('span').textContent = label;
+      return a;
+    }
+
+    fetchIosReleaseInfo().then((info) => {
+      const badge = document.getElementById('ios-version-badge');
+      if (badge) {
+        badge.textContent = `iOS ${info.minIosVersion || '17.0'}+ | v${info.version || '5.2.0'}`;
+      }
+
+      const actions = document.getElementById('ios-release-actions');
+      const status = document.getElementById('ios-release-status');
+      if (!actions) return;
+
+      actions.innerHTML = '';
+      let hasDirect = false;
+
+      if (info.appStoreUrl) {
+        actions.appendChild(createBtn('Download on App Store', info.appStoreUrl, 'terracotta', 'download'));
+        hasDirect = true;
+      }
+      if (info.testFlightUrl) {
+        actions.appendChild(createBtn('Join TestFlight Beta', info.testFlightUrl, 'sky', 'appleApp'));
+        hasDirect = true;
+      }
+      if (info.ipaUrl) {
+        actions.appendChild(createBtn('Direct Signed .ipa', info.ipaUrl, 'butter', 'download'));
+        const altUrl = `altstore://source?url=${encodeURIComponent(info.altStoreFeedUrl || 'https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json')}`;
+        actions.appendChild(createBtn('Add AltStore Source', altUrl, 'oat', 'widgetGrid'));
+        hasDirect = true;
+      }
+
+      actions.appendChild(createBtn('GitHub Releases', info.releasesPageUrl || 'https://github.com/Ryan000319/honeycrumb-nook/releases', 'matcha', 'download'));
+      actions.appendChild(createBtn('Launch Web App', './', 'oat', 'keybowl'));
+
+      if (status) {
+        status.textContent = hasDirect
+          ? 'Signed iOS build channels are ready above. You can also install instantly via Safari Add to Home Screen below.'
+          : 'Signed App Store, TestFlight, or .ipa links appear here automatically once published via Xcode / GitHub Actions. Use Safari Add to Home Screen below to play full-screen right now.';
+      }
+    }).catch(() => undefined);
+  </script>
+</body>
+</html>

@@ -2270,14 +2270,23 @@ export function createPetController({
         rafId = null;
         return;
       }
+      const power = typeof window !== 'undefined' ? window.__shPower : null;
+      const powerProfile = power?.getProfile?.();
       const curState = safeGetState();
       if (
         (typeof document !== 'undefined' && document.hidden) ||
+        powerProfile?.mode === 'paused' ||
+        power?.getState?.().nativeThermalState === 'critical' ||
         !curState?.onboarding?.completed ||
         Boolean(curState?.ui?.activeGameId) ||
         (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
       ) {
         rafId = null;
+        return;
+      }
+
+      if (power && !power.shouldRenderFrame(nowMs, lastFrameMs)) {
+        rafId = requestAnimationFrame(step);
         return;
       }
 

@@ -909,6 +909,68 @@ export const ICONS = {
     <circle cx="12" cy="12" r="8.2" fill="#FFF3DC" fill-opacity="0.82"/>
     <path d="M9.6 6.2 L15.4 12 L9.6 17.8" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
   `,
+
+  appleApp: `
+    <ellipse cx="12" cy="21.1" rx="6.2" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="6" y="2.8" width="12" height="18" rx="3.4" fill="#DDF0FB" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="9.6" y="4.7" width="4.8" height="1.5" rx="0.75" fill="${INK}"/>
+    <path d="M8.6 12.2 L12 9.4 L15.4 12.2 L15.4 15.8 C15.4 16.3 15 16.7 14.5 16.7 L9.5 16.7 C9 16.7 8.6 16.3 8.6 15.8 Z" fill="#FFF5DF" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M7.9 12.4 L12 8.8 L16.1 12.4" fill="none" stroke="#EE9E91" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 14.9 C11.2 14.2 10.6 13.7 10.6 13.1 C10.6 12.6 11 12.3 11.4 12.3 C11.7 12.3 11.9 12.5 12 12.7 C12.1 12.5 12.3 12.3 12.6 12.3 C13 12.3 13.4 12.6 13.4 13.1 C13.4 13.7 12.8 14.2 12 14.9 Z" fill="#E87A88"/>
+    <path d="M10.2 18.7 L13.8 18.7" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+  `,
+
+  download: `
+    <ellipse cx="12" cy="21" rx="7.6" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="4" y="14.2" width="16" height="5.4" rx="2.4" fill="#FFF3DC" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12 4.2 L12 13.4" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M8.1 9.8 L12 13.8 L15.9 9.8" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="17" cy="16.9" r="1" fill="#98C379" stroke="${INK}" stroke-width="1.1"/>
+  `,
+
+  dynamicIsland: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="5" y="2.8" width="14" height="17.8" rx="4" fill="#FFF5E4" stroke="${INK}" stroke-width="2"/>
+    <rect x="7.5" y="5.2" width="9" height="4.2" rx="2.1" fill="${INK}"/>
+    <circle cx="10" cy="7.3" r="1.2" fill="#E87A88"/>
+    <circle cx="14.1" cy="7.3" r="0.95" fill="#F5C451"/>
+    <rect x="7.8" y="11.6" width="8.4" height="2.4" rx="1.2" fill="#C9E3B6" stroke="${INK}" stroke-width="1.2"/>
+    <rect x="7.8" y="15.3" width="5.2" height="2.1" rx="1" fill="#F7C7CF" stroke="${INK}" stroke-width="1.1"/>
+  `,
+
+  widgetGrid: `
+    <ellipse cx="12" cy="21.1" rx="7.6" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="3.4" y="3.6" width="7.8" height="7.8" rx="2.4" fill="#FCE08B" stroke="${INK}" stroke-width="1.9"/>
+    <rect x="12.8" y="3.6" width="7.8" height="7.8" rx="2.4" fill="#F7C7CF" stroke="${INK}" stroke-width="1.9"/>
+    <rect x="3.4" y="13" width="17.2" height="6.8" rx="2.6" fill="#C9E3B6" stroke="${INK}" stroke-width="1.9"/>
+    <circle cx="7.3" cy="7.5" r="1.8" fill="#FFFDF7" stroke="${INK}" stroke-width="1.3"/>
+    <path d="M16.7 9.4 C15.7 8.5 14.9 7.8 14.9 6.9 C14.9 6.2 15.4 5.8 16 5.8 C16.3 5.8 16.5 6 16.7 6.3 C16.9 6 17.1 5.8 17.4 5.8 C18 5.8 18.5 6.2 18.5 6.9 C18.5 7.8 17.7 8.5 16.7 9.4 Z" fill="#E87A88"/>
+    <path d="M6.8 16.4 L17.2 16.4" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+  `,
+
+  batteryLeaf: `
+    <ellipse cx="11.5" cy="20.4" rx="7.6" ry="1.4" fill="${INK}" fill-opacity="0.13"/>
+    <rect x="2.8" y="6.8" width="16.8" height="10.4" rx="3" fill="#FFF9EE" stroke="${INK}" stroke-width="2"/>
+    <rect x="20.1" y="9.8" width="1.9" height="4.4" rx="0.95" fill="${INK}"/>
+    <rect x="4.8" y="8.8" width="12.8" height="6.4" rx="1.6" fill="#D5ECC3"/>
+    <path d="M8.4 13.7 C8.4 10.6 10.8 9.2 14.2 9.5 C14 12.6 11.7 14.4 8.4 13.7 Z" fill="#82B66A" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M8.6 13.6 L12.4 10.9" stroke="#FFFDF7" stroke-width="1.2" stroke-linecap="round"/>
+  `,
+
+  bellNotify: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M12 4.2 C8.5 4.2 6.2 6.7 6.2 10.4 L6.2 14.2 L4.4 16.4 L19.6 16.4 L17.8 14.2 L17.8 10.4 C17.8 6.7 15.5 4.2 12 4.2 Z" fill="#FCE08B" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="12" cy="18.2" r="2.1" fill="#E8A962" stroke="${INK}" stroke-width="1.7"/>
+    <path d="M10.4 4.4 C10.4 3.4 11.1 2.7 12 2.7 C12.9 2.7 13.6 3.4 13.6 4.4" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="17.6" cy="6.2" r="2.8" fill="#E87A88" stroke="${INK}" stroke-width="1.6"/>
+  `,
+
+  shareIos: `
+    <ellipse cx="12" cy="21.2" rx="6.8" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M8.2 10.4 L6.4 10.4 C5.4 10.4 4.6 11.2 4.6 12.2 L4.6 17.8 C4.6 18.8 5.4 19.6 6.4 19.6 L17.6 19.6 C18.6 19.6 19.4 18.8 19.4 17.8 L19.4 12.2 C19.4 11.2 18.6 10.4 17.6 10.4 L15.8 10.4" fill="#FFF5DF" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 14.2 L12 4.2" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M8.6 7.4 L12 3.9 L15.4 7.4" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  `,
 };
 
 export function renderIcon(name, size = 20, extraClass = '') {

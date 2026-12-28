@@ -8,7 +8,71 @@ import pathlib
 import socketserver
 
 
+import json
+
+
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    def _send_json(self, payload, status=200):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        route = self.path.split("?", 1)[0]
+        if route in ("/ios", "/ios/"):
+            self.path = "/ios-download.html"
+            return super().do_GET()
+        if route == "/api/ios/release":
+            return self._send_json({
+                "ok": True,
+                "version": "5.2.0",
+                "minIosVersion": "17.0",
+                "bundleId": "com.honeycrumb.secondhome",
+                "appStoreUrl": os.environ.get("IOS_APP_STORE_URL", ""),
+                "testFlightUrl": os.environ.get("IOS_TESTFLIGHT_URL", ""),
+                "ipaUrl": os.environ.get("IOS_IPA_URL", ""),
+                "altStoreFeedUrl": "https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json",
+                "releasesPageUrl": "https://github.com/Ryan000319/honeycrumb-nook/releases",
+                "iosPageUrl": "https://honeycrumb-nook.honeycrumb.workers.dev/ios",
+            })
+        if route == "/.well-known/apple-app-site-association":
+            team_id = os.environ.get("APPLE_TEAM_ID", "TEAMID")
+            bundle_id = os.environ.get("APNS_BUNDLE_ID", "com.honeycrumb.secondhome")
+            return self._send_json({
+                "applinks": {
+                    "details": [
+                        {
+                            "appIDs": [f"{team_id}.{bundle_id}"],
+                            "components": [
+                                {"/": "/", "?": {"room": "?*"}},
+                                {"/": "/ios"},
+                                {"/": "/"},
+                            ],
+                        }
+                    ]
+                }
+            })
+        if route == "/ios/altstore.json":
+            return self._send_json({
+                "name": "Second Home",
+                "subtitle": "Our cozy place for two",
+                "apps": [
+                    {
+                        "name": "Second Home",
+                        "bundleIdentifier": os.environ.get("APNS_BUNDLE_ID", "com.honeycrumb.secondhome"),
+                        "developerName": "Honeycrumb Nook",
+                        "localizedDescription": "Cozy live 2-player home for couples with Dynamic Island, widgets, Core Haptics, and 12 mini-games.",
+                        "iconURL": "https://honeycrumb-nook.honeycrumb.workers.dev/assets/icons/icon-512.png",
+                        "tintColor": "E87A88",
+                        "versions": [],
+                    }
+                ],
+            })
+        return super().do_GET()
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, must-revalidate")
         super().end_headers()

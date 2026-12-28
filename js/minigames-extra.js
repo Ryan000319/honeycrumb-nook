@@ -671,10 +671,13 @@ function createSeededRng(seedInput) {
 }
 
 function setupHighDpiCanvas(canvas) {
-  const dpr = Math.min(
-    typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1,
-    2
-  );
+  const dpr =
+    typeof window !== 'undefined' && typeof window.__shPower?.getCanvasDpr === 'function'
+      ? window.__shPower.getCanvasDpr()
+      : Math.min(
+          typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1,
+          2
+        );
   const targetW = Math.round(LOGICAL_W * dpr);
   const targetH = Math.round(LOGICAL_H * dpr);
   if (canvas.width !== targetW) canvas.width = targetW;
@@ -2794,13 +2797,18 @@ export function startTeaMergeGame(canvas, options = {}) {
 
   function loop(ts) {
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) {
+    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    if ((typeof document !== 'undefined' && document.hidden) || power?.getProfile?.().mode === 'paused') {
       lastTime = 0;
       rafId = requestAnimationFrame(loop);
       return;
     }
+    if (lastTime && power && !power.shouldRenderFrame(ts, lastTime)) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     if (!lastTime) lastTime = ts;
-    const dt = Math.min((ts - lastTime) / 1000, 0.04);
+    const dt = Math.min((ts - lastTime) / 1000, 0.055);
     lastTime = ts;
 
     update(dt);
@@ -4468,13 +4476,18 @@ export function startPlushieClawGame(canvas, options = {}) {
 
   function loop(ts) {
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) {
+    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    if ((typeof document !== 'undefined' && document.hidden) || power?.getProfile?.().mode === 'paused') {
       lastTime = 0;
       rafId = requestAnimationFrame(loop);
       return;
     }
+    if (lastTime && power && !power.shouldRenderFrame(ts, lastTime)) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     if (!lastTime) lastTime = ts;
-    const dt = Math.min((ts - lastTime) / 1000, 0.04);
+    const dt = Math.min((ts - lastTime) / 1000, 0.055);
     lastTime = ts;
 
     update(dt);

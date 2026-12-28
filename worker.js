@@ -3,12 +3,78 @@ import { DurableObject } from "cloudflare:workers";
 const PROTOCOL_VERSION = 1;
 const ROOM_WS_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/ws$/;
 const ROOM_STATE_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/state$/;
+const ROOM_IOS_REG_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/ios\/(register|unregister)$/;
+const ROOM_NUDGE_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/nudge$/;
 const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/(?:ws|state)$/;
+const HEX_TOKEN_RE = /^[0-9a-fA-F]{32,256}$/;
 const MAX_CHAT_HISTORY = 40;
 const MAX_MESSAGE_BYTES = 262144;
 const MAX_STATE_BYTES = 204800;
+const MAX_IOS_DEVICES_PER_ROOM = 6;
 const DOUBLE_PET_WINDOW_MS = 3500;
 const DOUBLE_PET_COOLDOWN_MS = 2000;
+
+let cachedApnsJwt = { token: "", issuedAt: 0, keyId: "" };
+
+function base64UrlEncode(input) {
+  const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(String(input));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function pemToArrayBuffer(pem) {
+  const clean = String(pem || "")
+    .replace(/-----BEGIN [A-Z ]+-----/g, "")
+    .replace(/-----END [A-Z ]+-----/g, "")
+    .replace(/\s+/g, "");
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+async function buildApnsJwt(env) {
+  const keyId = env?.APNS_KEY_ID || "";
+  const teamId = env?.APNS_TEAM_ID || env?.APPLE_TEAM_ID || "";
+  const pem = env?.APNS_PRIVATE_KEY_P8 || "";
+  if (!keyId || !teamId || !pem) return "";
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    cachedApnsJwt.token &&
+    cachedApnsJwt.keyId === keyId &&
+    nowSec - cachedApnsJwt.issuedAt < 2700
+  ) {
+    return cachedApnsJwt.token;
+  }
+
+  const header = base64UrlEncode(JSON.stringify({ alg: "ES256", kid: keyId, typ: "JWT" }));
+  const claims = base64UrlEncode(JSON.stringify({ iss: teamId, iat: nowSec }));
+  const signingInput = `${header}.${claims}`;
+
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemToArrayBuffer(pem),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"]
+  );
+  const sig = new Uint8Array(
+    await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      new TextEncoder().encode(signingInput)
+    )
+  );
+  const jwt = `${signingInput}.${base64UrlEncode(sig)}`;
+  cachedApnsJwt = { token: jwt, issuedAt: nowSec, keyId };
+  return jwt;
+}
 
 const CORS_NO_STORE_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -439,6 +505,110 @@ export default {
       });
     }
 
+    const bundleId = env?.APNS_BUNDLE_ID || "com.honeycrumb.secondhome";
+    const teamId = env?.APPLE_TEAM_ID || env?.APNS_TEAM_ID || "TEAMID";
+
+    if (url.pathname === "/.well-known/apple-app-site-association") {
+      return Response.json(
+        {
+          applinks: {
+            details: [
+              {
+                appIDs: [`${teamId}.${bundleId}`],
+                components: [
+                  { "/": "/", "?": { room: "?*" } },
+                  { "/": "/ios" },
+                  { "/": "/" },
+                ],
+              },
+            ],
+          },
+        },
+        {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=3600",
+          },
+        }
+      );
+    }
+
+    if ((url.pathname === "/ios" || url.pathname === "/ios/") && env.ASSETS) {
+      const targetUrl = new URL("/ios-download.html", request.url);
+      return env.ASSETS.fetch(new Request(targetUrl.toString(), request));
+    }
+
+    if (url.pathname === "/api/ios/release") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      return Response.json(
+        {
+          ok: true,
+          version: env?.IOS_VERSION || "5.2.0",
+          minIosVersion: "17.0",
+          bundleId,
+          appStoreUrl: env?.IOS_APP_STORE_URL || "",
+          testFlightUrl: env?.IOS_TESTFLIGHT_URL || "",
+          ipaUrl: env?.IOS_IPA_URL || "",
+          altStoreFeedUrl: "https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json",
+          releasesPageUrl: "https://github.com/Ryan000319/honeycrumb-nook/releases",
+          iosPageUrl: "https://honeycrumb-nook.honeycrumb.workers.dev/ios",
+        },
+        { status: 200, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    if (url.pathname === "/ios/altstore.json") {
+      const version = env?.IOS_VERSION || "5.2.0";
+      const ipaUrl = env?.IOS_IPA_URL || "";
+      const versions = ipaUrl
+        ? [
+            {
+              version,
+              date: env?.IOS_RELEASE_DATE || "2026-12-28",
+              localizedDescription: "Second Home native iOS release with Dynamic Island, widgets, Core Haptics, Siri Shortcuts, and thermal cooling.",
+              downloadURL: ipaUrl,
+              size: Number(env?.IOS_IPA_SIZE || 0) || 12000000,
+              minOSVersion: "17.0",
+            },
+          ]
+        : [];
+      return Response.json(
+        {
+          name: "Second Home",
+          subtitle: "Our cozy place for two",
+          description: "Live 2-player cozy home for couples with Dynamic Island, Home and Lock Screen widgets, Core Haptics, and 12 mini-games.",
+          iconURL: "https://honeycrumb-nook.honeycrumb.workers.dev/assets/icons/icon-512.png",
+          apps: [
+            {
+              name: "Second Home",
+              bundleIdentifier: bundleId,
+              developerName: "Honeycrumb Nook",
+              subtitle: "Cozy 2-player web home for couples",
+              localizedDescription: "Walk around together, send funny faces, raise chill pets, decorate three rooms, and play 12 cozy mini-games.",
+              iconURL: "https://honeycrumb-nook.honeycrumb.workers.dev/assets/icons/icon-512.png",
+              tintColor: "E87A88",
+              category: "games",
+              versions,
+            },
+          ],
+        },
+        {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "public, max-age=300",
+            "Access-Control-Allow-Origin": "*",
+          },
+        }
+      );
+    }
+
     if (url.pathname === "/api/health") {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return Response.json(
@@ -458,6 +628,34 @@ export default {
           headers: CORS_NO_STORE_HEADERS,
         }
       );
+    }
+
+    const iosRegMatch = url.pathname.match(ROOM_IOS_REG_ROUTE_RE);
+    if (iosRegMatch) {
+      if (request.method !== "POST") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const roomCode = iosRegMatch[1].toUpperCase();
+      const id = env.COUPLE_ROOMS.idFromName(roomCode);
+      const stub = env.COUPLE_ROOMS.get(id);
+      return stub.fetch(request);
+    }
+
+    const nudgeMatch = url.pathname.match(ROOM_NUDGE_ROUTE_RE);
+    if (nudgeMatch) {
+      if (request.method !== "POST") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const roomCode = nudgeMatch[1].toUpperCase();
+      const id = env.COUPLE_ROOMS.idFromName(roomCode);
+      const stub = env.COUPLE_ROOMS.get(id);
+      return stub.fetch(request);
     }
 
     const stateMatch = url.pathname.match(ROOM_STATE_ROUTE_RE);
@@ -540,6 +738,16 @@ export class CoupleRoomDO extends DurableObject {
           who TEXT,
           text TEXT,
           ts INTEGER
+        );
+        CREATE TABLE IF NOT EXISTS ios_devices (
+          device_key TEXT PRIMARY KEY,
+          role TEXT NOT NULL,
+          client_id TEXT,
+          apns_token TEXT,
+          live_activity_token TEXT,
+          bundle_id TEXT,
+          sandbox INTEGER DEFAULT 0,
+          updated_at INTEGER NOT NULL
         );
       `);
 
@@ -837,8 +1045,237 @@ export class CoupleRoomDO extends DurableObject {
     return youCount <= herCount ? "you" : "her";
   }
 
+  isRoleOnline(role) {
+    for (const sess of this.sessions.values()) {
+      if (sess.role === role) return true;
+    }
+    return false;
+  }
+
+  async handleIosRegister(request, roomCode) {
+    let body = null;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400, headers: CORS_NO_STORE_HEADERS });
+    }
+    if (!isPlainObject(body)) {
+      return Response.json({ ok: false, error: "Invalid payload" }, { status: 400, headers: CORS_NO_STORE_HEADERS });
+    }
+
+    const role = sanitizeRole(body.role) || "you";
+    const clientId = sanitizeString(body.clientId, 64) || role;
+    const rawApns = typeof body.apnsToken === "string" ? body.apnsToken.trim() : "";
+    const rawLa = typeof body.liveActivityToken === "string" ? body.liveActivityToken.trim() : "";
+    const apnsToken = rawApns && HEX_TOKEN_RE.test(rawApns) ? rawApns.toLowerCase() : "";
+    const liveActivityToken = rawLa && HEX_TOKEN_RE.test(rawLa) ? rawLa.toLowerCase() : "";
+    const bundleId = sanitizeString(body.bundleId, 80) || this.env?.APNS_BUNDLE_ID || "com.honeycrumb.secondhome";
+    const sandbox = body.sandbox ? 1 : 0;
+
+    if (!apnsToken && !liveActivityToken) {
+      return Response.json({ ok: false, error: "No valid token provided" }, { status: 400, headers: CORS_NO_STORE_HEADERS });
+    }
+
+    const deviceKey = `${role}:${clientId}`;
+    const now = Date.now();
+    this.ctx.storage.sql.exec(
+      `INSERT INTO ios_devices (device_key, role, client_id, apns_token, live_activity_token, bundle_id, sandbox, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(device_key) DO UPDATE SET
+         role = excluded.role,
+         client_id = excluded.client_id,
+         apns_token = CASE WHEN excluded.apns_token != '' THEN excluded.apns_token ELSE ios_devices.apns_token END,
+         live_activity_token = CASE WHEN excluded.live_activity_token != '' THEN excluded.live_activity_token ELSE ios_devices.live_activity_token END,
+         bundle_id = excluded.bundle_id,
+         sandbox = excluded.sandbox,
+         updated_at = excluded.updated_at`,
+      deviceKey,
+      role,
+      clientId,
+      apnsToken,
+      liveActivityToken,
+      bundleId,
+      sandbox,
+      now
+    );
+
+    // Keep room device registry bounded
+    this.ctx.storage.sql.exec(
+      `DELETE FROM ios_devices WHERE device_key NOT IN (
+         SELECT device_key FROM ios_devices ORDER BY updated_at DESC LIMIT ?
+       )`,
+      MAX_IOS_DEVICES_PER_ROOM
+    );
+
+    return Response.json({ ok: true, roomCode, role }, { status: 200, headers: CORS_NO_STORE_HEADERS });
+  }
+
+  async handleIosUnregister(request) {
+    let body = null;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400, headers: CORS_NO_STORE_HEADERS });
+    }
+    const role = sanitizeRole(body?.role) || "you";
+    const clientId = sanitizeString(body?.clientId, 64) || role;
+    const deviceKey = `${role}:${clientId}`;
+    this.ctx.storage.sql.exec("DELETE FROM ios_devices WHERE device_key = ?", deviceKey);
+    return Response.json({ ok: true }, { status: 200, headers: CORS_NO_STORE_HEADERS });
+  }
+
+  async handleHttpNudge(request, roomCode) {
+    let body = {};
+    try {
+      const parsed = await request.json();
+      if (isPlainObject(parsed)) body = parsed;
+    } catch {
+      // Allow empty POST body
+    }
+    const senderRole = sanitizeRole(body.role) || "you";
+    const targetRole = senderRole === "you" ? "her" : "you";
+    const fromName = sanitizeString(body.fromName, 24) || (senderRole === "you" ? "Partner" : "Maya");
+    const now = Date.now();
+
+    this.syncSessions();
+    const envelope = this.makeEnvelope(
+      "nudge",
+      sanitizeString(body.clientId, 64) || `ios_${senderRole}`,
+      senderRole,
+      { fromName, source: "ios-intent" },
+      { ts: now }
+    );
+    this.broadcastToAll(envelope);
+
+    this.ctx.waitUntil(
+      this.dispatchApnsForRoomEvent(targetRole, {
+        kind: "nudge",
+        title: "Thinking of You",
+        body: `${fromName} sent a cozy nudge from Second Home!`,
+        fromName,
+        roomCode,
+      })
+    );
+
+    return Response.json(
+      { ok: true, roomCode, deliveredLive: this.isRoleOnline(targetRole) },
+      { status: 200, headers: CORS_NO_STORE_HEADERS }
+    );
+  }
+
+  async dispatchApnsForRoomEvent(targetRole, event = {}) {
+    try {
+      if (!this.env?.APNS_KEY_ID || !this.env?.APNS_PRIVATE_KEY_P8 || !(this.env?.APNS_TEAM_ID || this.env?.APPLE_TEAM_ID)) {
+        return;
+      }
+      const rows = this.ctx.storage.sql
+        .exec("SELECT apns_token, live_activity_token, bundle_id, sandbox FROM ios_devices WHERE role = ?", targetRole)
+        .toArray();
+      if (!rows.length) return;
+
+      const jwt = await buildApnsJwt(this.env);
+      if (!jwt) return;
+
+      const roomCode = event.roomCode || this.roomCode || "COZY";
+      const nowSec = Math.floor(Date.now() / 1000);
+
+      for (const row of rows) {
+        const host = row.sandbox ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
+        const bundleId = row.bundle_id || this.env?.APNS_BUNDLE_ID || "com.honeycrumb.secondhome";
+
+        if (event.liveActivityUpdate && row.live_activity_token) {
+          const rs = this.getRoomState() || {};
+          const activeRoom = rs.activeRoomId || "bakery";
+          const roomLabel = activeRoom === "garden" ? "Garden" : activeRoom === "loft" ? "Loft" : "Bakery";
+          const jarObj = isPlainObject(rs.dreamJar) ? rs.dreamJar : {};
+          const jarCost = Math.max(1, Number(jarObj.coinCost || 60));
+          const jarCur = Math.min(jarCost, Math.max(0, Number(jarObj.totalCoins || 0)));
+          const activePetId = rs.pets?.activeId || rs.activePetId || "pet_cat";
+          const activePetName = sanitizeString(rs.pets?.names?.[activePetId] || rs.petNames?.[activePetId] || "Miso", 20) || "Miso";
+          const fullState = {
+            partnerOnline: this.isRoleOnline(targetRole === "you" ? "her" : "you"),
+            activeRoomLabel: roomLabel,
+            statusText: `Cozy in ${roomLabel}`,
+            activityKind: "cozy",
+            cozyDays: Math.max(1, Math.floor(Number(rs.cozyDays || 1))),
+            dreamJarCurrent: Math.floor(jarCur),
+            dreamJarCost: Math.floor(jarCost),
+            dreamJarPercent: Math.round((jarCur / jarCost) * 100),
+            activePetName,
+            ...event.liveActivityUpdate,
+          };
+          await fetch(`${host}/3/device/${row.live_activity_token}`, {
+            method: "POST",
+            headers: {
+              authorization: `bearer ${jwt}`,
+              "apns-topic": `${bundleId}.push-type.liveactivity`,
+              "apns-push-type": "liveactivity",
+              "apns-priority": "5",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              aps: {
+                timestamp: nowSec,
+                event: "update",
+                "content-state": fullState,
+              },
+            }),
+          }).catch(() => undefined);
+        }
+
+        if (event.title && event.body && row.apns_token) {
+          await fetch(`${host}/3/device/${row.apns_token}`, {
+            method: "POST",
+            headers: {
+              authorization: `bearer ${jwt}`,
+              "apns-topic": bundleId,
+              "apns-push-type": "alert",
+              "apns-priority": "10",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              aps: {
+                alert: { title: event.title, body: event.body },
+                sound: "default",
+                category: event.kind === "nudge" ? "PARTNER_NUDGE" : "PARTNER_EVENT",
+              },
+              roomCode,
+              action: event.kind || "nudge",
+            }),
+          }).catch(() => undefined);
+        }
+      }
+    } catch {
+      // Never break room execution on optional APNs failures
+    }
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
+
+    const iosRegMatch = url.pathname.match(ROOM_IOS_REG_ROUTE_RE);
+    if (iosRegMatch) {
+      const roomCode = iosRegMatch[1].toUpperCase();
+      if (!this.roomCode) {
+        this.roomCode = roomCode;
+        this.setKV("room_code", roomCode);
+      }
+      if (iosRegMatch[2] === "unregister") {
+        return this.handleIosUnregister(request);
+      }
+      return this.handleIosRegister(request, roomCode);
+    }
+
+    const nudgeMatch = url.pathname.match(ROOM_NUDGE_ROUTE_RE);
+    if (nudgeMatch) {
+      const roomCode = nudgeMatch[1].toUpperCase();
+      if (!this.roomCode) {
+        this.roomCode = roomCode;
+        this.setKV("room_code", roomCode);
+      }
+      return this.handleHttpNudge(request, roomCode);
+    }
+
     const stateMatch = url.pathname.match(ROOM_STATE_ROUTE_RE);
     if (stateMatch) {
       const roomCode = stateMatch[1].toUpperCase();
@@ -1118,6 +1555,19 @@ export class CoupleRoomDO extends DurableObject {
             { ts: inboundTs, msgId: inboundMsgId }
           )
         );
+        const targetRole = session.role === "you" ? "her" : "you";
+        const fromName = session.name || "Your partner";
+        this.ctx.waitUntil(
+          this.dispatchApnsForRoomEvent(targetRole, {
+            kind: "coop_action",
+            roomCode: this.roomCode,
+            liveActivityUpdate: {
+              partnerOnline: true,
+              statusText: `${fromName} shared a cozy moment!`,
+              activityKind: sanitizeString(data.action || data.duetId, 20) || "cuddle",
+            },
+          })
+        );
         return;
       }
 
@@ -1142,6 +1592,19 @@ export class CoupleRoomDO extends DurableObject {
             { ts: inboundTs, msgId: inboundMsgId }
           )
         );
+        if (data.action === "invite") {
+          const targetRole = session.role === "you" ? "her" : "you";
+          const fromName = sanitizeString(data.fromName, 24) || session.name || "Your partner";
+          const gameName = sanitizeString(data.gameName, 32) || "a cozy mini-game";
+          this.ctx.waitUntil(
+            this.dispatchApnsForRoomEvent(targetRole, {
+              kind: "play",
+              title: "Mini-Game Invite",
+              body: `${fromName} invited you to play ${gameName}!`,
+              roomCode: this.roomCode,
+            })
+          );
+        }
         return;
       }
 
@@ -1174,6 +1637,23 @@ export class CoupleRoomDO extends DurableObject {
             { ts: inboundTs, msgId: inboundMsgId }
           )
         );
+        if (msg.type === "nudge") {
+          const targetRole = session.role === "you" ? "her" : "you";
+          const fromName = sanitizeString(data.fromName, 24) || session.name || "Your partner";
+          this.ctx.waitUntil(
+            this.dispatchApnsForRoomEvent(targetRole, {
+              kind: "nudge",
+              title: "Thinking of You",
+              body: `${fromName} sent a cozy nudge from Second Home!`,
+              roomCode: this.roomCode,
+              liveActivityUpdate: {
+                partnerOnline: true,
+                statusText: `${fromName} sent a cozy nudge!`,
+                activityKind: "nudge",
+              },
+            })
+          );
+        }
         return;
       }
 
@@ -1450,6 +1930,19 @@ export class CoupleRoomDO extends DurableObject {
         { ts: msgTs, msgId }
       )
     );
+
+    const targetRole = who === "you" ? "her" : "you";
+    if (!this.isRoleOnline(targetRole)) {
+      const fromName = session.name || "Your partner";
+      this.ctx.waitUntil(
+        this.dispatchApnsForRoomEvent(targetRole, {
+          kind: "chat",
+          title: fromName,
+          body: text.slice(0, 120),
+          roomCode: this.roomCode,
+        })
+      );
+    }
   }
 
   handlePetAction(ws, session, data, inboundMsgId, now) {

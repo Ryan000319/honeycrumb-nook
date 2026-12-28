@@ -1767,6 +1767,51 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
         <span class="qol-sub" style="font-weight:700;">Reduced Motion</span>
         <input type="checkbox" ${reduced ? 'checked' : ''} data-action="toggle-reduced-motion">
       </label>
+      <div class="power-mode-box" aria-label="Power and Cooling Controls">
+        <div class="qol-row-between">
+          <span class="qol-sub" style="font-weight:800; display:inline-flex; align-items:center; gap:5px;">
+            ${safeIcon('batteryLeaf', 14)}
+            <span>Power &amp; Cooling</span>
+          </span>
+          <span class="power-mode-badge">${escapeHtml(opts?.powerLabel || 'Auto 60fps')}</span>
+        </div>
+        <div class="power-mode-row" role="group" aria-label="Frame Rate Mode">
+          ${[
+            { id: 'auto', label: 'Auto' },
+            { id: 'balanced', label: '60fps' },
+            { id: 'saver', label: 'Saver' },
+          ].map((m) => `
+            <button
+              type="button"
+              class="power-mode-pill ${(state.settings.powerMode || 'auto') === m.id ? 'is-active' : ''}"
+              data-action="set-power-mode"
+              data-power-mode="${m.id}"
+              aria-pressed="${(state.settings.powerMode || 'auto') === m.id}"
+            >${m.label}</button>
+          `).join('')}
+        </div>
+      </div>
+      ${opts?.isNativeIos ? `
+        <div class="ios-native-settings" aria-label="iPhone Ecosystem Settings">
+          <label class="qol-row-between" style="cursor:pointer;">
+            <span class="qol-sub" style="font-weight:700;">Core Haptics</span>
+            <input type="checkbox" ${state.settings.hapticsEnabled !== false ? 'checked' : ''} data-action="toggle-haptics">
+          </label>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--sky" data-action="toggle-live-activity">
+            ${safeIcon('dynamicIsland', 15)}
+            <span>${opts?.liveActivityActive ? 'End Dynamic Island' : 'Start Dynamic Island'}</span>
+          </button>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--butter" data-action="enable-ios-notifications">
+            ${safeIcon('bellNotify', 15)}
+            <span>Partner Notifications</span>
+          </button>
+        </div>
+      ` : `
+        <button type="button" class="qol-pebble-btn qol-pebble-btn--sky" data-action="open-ios-download">
+          ${safeIcon('appleApp', 15)}
+          <span>Get iOS App</span>
+        </button>
+      `}
       <div style="display:flex; flex-direction:column; gap:6px;">
         <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" data-action="export-save-json">
           ${safeIcon('exportSave', 15)}

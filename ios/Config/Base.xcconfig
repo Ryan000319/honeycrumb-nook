@@ -1,0 +1,15 @@
+// Shared non-secret build settings for Second Home iOS
+// Override signing locally via Config/Signing.xcconfig (gitignored).
+
+SECOND_HOME_BUNDLE_ID = com.honeycrumb.secondhome
+SECOND_HOME_WIDGET_BUNDLE_ID = com.honeycrumb.secondhome.widgets
+SECOND_HOME_APP_GROUP = group.com.honeycrumb.secondhome
+SECOND_HOME_ASSOCIATED_DOMAIN = applinks:honeycrumb-nook.honeycrumb.workers.dev
+SECOND_HOME_API_ORIGIN = https:/$()/honeycrumb-nook.honeycrumb.workers.dev
+
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+SWIFT_STRICT_CONCURRENCY = minimal
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
+
+#include? "Signing.xcconfig"

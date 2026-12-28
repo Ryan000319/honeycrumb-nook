@@ -1,7 +1,7 @@
 # Second Home (Project Rules for Agents)
 
 ## Overview
-- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v5.1**.
+- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v5.2**.
 - **Repository:** `https://github.com/Ryan000319/honeycrumb-nook` (`main` branch).
 - **Live URL:** `https://honeycrumb-nook.honeycrumb.workers.dev` (Cloudflare Workers + Durable Objects SQLite persistence).
 - **Local Preview:** Run `python3 -u scripts/dev-server.py` (serves `http://127.0.0.1:8766` with `Cache-Control: no-store, must-revalidate`).
@@ -16,7 +16,7 @@
 - **Crystal-clear vibrant cozy pastel cel-art** across all 3 rooms (`bakery`, `garden`, `loft`) with clean architectural gradients, layered depth, and bright sunlit lighting.
 - **NO smudgy raster overlays:** Do NOT re-add `*-backdrop.webp`, `assets/skies/*` full-bleed `<image>` layers, `.paper-grain-overlay` speckles, or muddy `sepia` / dimming viewport filters.
 - **Cute Cozy Comic UI:** Preserve `#3B2820` warm espresso comic outlines (`2px` buttons/pills, `2.5px` cards/drawers/modals), crisp solid offset ink shadows (`2px 3px 0 #3B2820`, `4px 5px 0 #3B2820`), lightweight CSS Ben-Day halftone accents, tilted sticker badges, tactile `:active` press squish, manga headers, comic speech bubbles, and comic pop-word bursts.
-- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js` and `index.html` in sync (currently `second-home-v8` / `?v=8`).
+- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v9` / `?v=9`).
 
 ## Z-Order & Animation Invariants
 - **Strict actors-on-top z-order:** In `js/art-room.js` (Bakery) and `js/art-room-scenes.js` (Garden, Loft), ALWAYS render `#room-furniture-stage` immediately **before** `#room-depth-stage`.
@@ -27,10 +27,11 @@
 ## Performance & Zero-Leak Invariants
 - **100% GPU-composited `@keyframes`:** Animate only `transform`, `opacity`, and `scale`. Do NOT animate `width`, `height`, `top`, `left`, `margin`, `padding`, `box-shadow`, or `filter`.
 - **No heavy blurs or animated drop-shadows:** ZERO `backdrop-filter: blur` and ZERO `filter: drop-shadow` on moving or hovered elements. Keep `contain: layout style` (not `paint`) on drawers, cards, and overlays so comic shadows and badges never clip.
-- **Co-op engine (`js/coop.js`):** Preserve `projectionCache`, `modalDomCache`, visible `#diorama-viewport` clamping for speech bubbles/typing/emotes, in-place `syncStateActorsMirror()`, idle gating, rAF-coalesced resize, and full listener/timer cleanup in `destroy()`.
-- **Multi-pet loop (`js/art-pets.js`):** Preserve the unified demand-driven `ensureMotionLoop()` (halts when all pets are idle/napping or `document.hidden`), `actorElCache`, `cachedRoomSvg`, capped `managedFxTimers`, and `visibilitychange` cleanup.
-- **Mini-games (`js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`):** Keep canvas DPR capped at `2`, `canvas.width = 0; canvas.height = 0;` release on `destroy()`/`cleanup()`, and `document.hidden` pause guards in all 12 loops.
-- **App & audio (`js/app.js`, `js/audio.js`, `js/net.js`):** Keep shared `stepCoinFlights` RAF loop, capped FX node pools, `clearWheelTimers()`, debounced `persist()` with `pagehide`/`beforeunload`/`visibilitychange` flush, Web Audio voice limiter (`MAX_CONCURRENT_SFX_VOICES = 16`) with `AudioContext.suspend()` when hidden, and bounded `_lastRemoteTs` map.
+- **iOS Thermal & Power Governor (`js/ios-bridge.js`):** Caps 120Hz ProMotion displays at 60fps (`15.5ms`), drops to 30fps on Low Power Mode or `fair` heat, 20fps Cool Mode on `serious`/`critical` heat, scales canvas DPR (`2 -> 1.5 -> 1.25`), and pauses ambient animations when occluded or backgrounded.
+- **Co-op engine (`js/coop.js`):** Preserve `projectionCache`, `modalDomCache`, visible `#diorama-viewport` clamping for speech bubbles/typing/emotes, in-place `syncStateActorsMirror()`, idle gating, rAF-coalesced resize, `setPaused()`, `visibilitychange` RAF stop/restart, and full listener/timer cleanup in `destroy()`.
+- **Multi-pet loop (`js/art-pets.js`):** Preserve the unified demand-driven `ensureMotionLoop()` (halts when all pets are idle/napping, critical heat, or `document.hidden`), `actorElCache`, `cachedRoomSvg`, capped `managedFxTimers`, and `visibilitychange` cleanup.
+- **Mini-games (`js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`):** Keep dynamic canvas DPR via `powerGovernor.getCanvasDpr()` (max `2`), `canvas.width = 0; canvas.height = 0;` release on `destroy()`/`cleanup()`, ProMotion/thermal frame pacing, and `document.hidden` pause guards in all 12 loops.
+- **App & audio (`js/app.js`, `js/audio.js`, `js/net.js`):** Keep shared `stepCoinFlights` RAF loop, capped FX node pools, `clearWheelTimers()`, debounced `persist()` with `pagehide`/`beforeunload`/`visibilitychange` flush, Web Audio voice limiter (`MAX_CONCURRENT_SFX_VOICES = 16`) with 15s idle `AudioContext.suspend()` and hidden suspend, Core Haptics bridge calls, paused ping/BC timers when hidden, and bounded `_lastRemoteTs` map.
 
 ## Responsive & QA Matrix
 Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-box clipping (including comic shadows and wrapped drawer tablists) across all 6 viewports:
@@ -42,17 +43,19 @@ Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-
 - `1440x900` (Wide Desktop)
 
 ## Key File Map
-- `index.html`, `styles.css`, `sw.js`, `manifest.webmanifest`: shell, comic UI system, responsive layout, service worker.
+- `index.html`, `ios-download.html`, `styles.css`, `sw.js`, `manifest.webmanifest`: shell, `/ios` download page, comic UI system, responsive layout, service worker.
 - `js/app.js`: main app state wiring, drawers, modals, celebrations, pop-word bursts, debounced persistence.
+- `js/ios-bridge.js`: native iOS WKWebView bridge, thermal/battery/frame-rate governor, download dialog & install pill UI.
 - `js/art-room.js`, `js/art-room-scenes.js`: Bakery, Garden, and Loft SVG scenes, furniture stage, atmosphere FX.
 - `js/art-avatars.js`, `js/art-pets.js`: chibi avatars, tucked seated pose, funny faces, 5 pets, demand-driven RAF loop.
 - `js/coop.js`: 60fps walking, sitting slots, duets, companion bot, speech bubbles, viewport clamping.
 - `js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`, `js/minigames-juice.js`: 12 canvas mini-games.
 - `js/audio.js`, `js/net.js`, `js/state.js`, `js/catalog.js`, `js/rewards.js`, `js/couple-qol.js`, `js/v3-ui.js`, `js/icons.js`.
-- `worker.js`, `wrangler.jsonc`, `.assetsignore`: Cloudflare Worker + `CoupleRoomDO` SQLite Durable Object.
+- `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app, `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
+- `worker.js`, `wrangler.jsonc`, `.assetsignore`: Cloudflare Worker + `CoupleRoomDO` SQLite Durable Object + iOS AASA/AltStore/APNs endpoints.
 
 ## Checks Before Pushing or Deploying
 1. Syntax check all JS files: `for f in js/*.js worker.js sw.js; do node --check "$f" || agy-node --check "$f" || exit 1; done`
 2. Scan for forbidden characters: zero literal Unicode `U+2014`/`U+2013`, zero HTML em-dash or en-dash entities, and zero raw Unicode emojis.
-3. Cloudflare Workers deploy (`honeycrumb-nook`, account `2d6d3f3e20d65bb56776dc40beb79b39`): preserve the `COUPLE_ROOMS` Durable Object binding (`CoupleRoomDO`), `ASSETS` binding, `run_worker_first: ["/api/*"]`, and `not_found_handling: "single-page-application"`.
-4. Smoke-test `/`, `/sw.js`, `/api/health`, and `/api/room/TEST/state` after deploy (expect `HTTP 200` and matching `CACHE_NAME` / `?v=N`).
+3. Cloudflare Workers deploy (`honeycrumb-nook`, account `2d6d3f3e20d65bb56776dc40beb79b39`): preserve the `COUPLE_ROOMS` Durable Object binding (`CoupleRoomDO`), `ASSETS` binding, `run_worker_first` routes (`/api/*`, AASA, `/ios/altstore.json`, `/ios`), and `not_found_handling: "single-page-application"`.
+4. Smoke-test `/`, `/ios`, `/sw.js`, `/api/health`, `/api/ios/release`, `/.well-known/apple-app-site-association`, `/ios/altstore.json`, and `/api/room/TEST/state` after deploy (expect `HTTP 200` and matching `CACHE_NAME` / `?v=N`).

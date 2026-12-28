@@ -150,6 +150,8 @@ export function createDefaultState() {
       sfxVol: 0.85,
       musicVol: 0.7,
       reducedMotion: false,
+      powerMode: 'auto',
+      hapticsEnabled: true,
     },
     cozyDays: 1,
     restedBonusGames: 0,
@@ -398,6 +400,8 @@ function sanitizeLoadedState(raw) {
         ? Math.max(0, Math.min(1, raw.settings.musicVolume ?? raw.settings.musicVol))
         : base.settings.musicVol,
       reducedMotion: typeof raw.settings?.reducedMotion === 'boolean' ? raw.settings.reducedMotion : base.settings.reducedMotion,
+      powerMode: ['auto', 'balanced', 'saver'].includes(raw.settings?.powerMode) ? raw.settings.powerMode : base.settings.powerMode,
+      hapticsEnabled: typeof raw.settings?.hapticsEnabled === 'boolean' ? raw.settings.hapticsEnabled : base.settings.hapticsEnabled,
     },
     cozyDays: Number.isFinite(raw.cozyDays) && raw.cozyDays >= 1 ? Math.floor(raw.cozyDays) : base.cozyDays,
     restedBonusGames: Number.isFinite(raw.restedBonusGames) && raw.restedBonusGames >= 0 ? Math.floor(raw.restedBonusGames) : base.restedBonusGames,

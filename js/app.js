@@ -93,6 +93,23 @@ import {
   renderTourOverlayHtml,
 } from './v3-ui.js';
 import {
+  CLOUD_API_ORIGIN,
+  IOS_PILL_DISMISS_KEY,
+  powerGovernor,
+  isNativeIosApp,
+  isIosDevice,
+  isStandalonePwa,
+  isIosPillDismissed,
+  initIosBridge,
+  syncNativeSnapshot,
+  setNativeLiveActivity,
+  requestNativeNotifications,
+  syncNativeAnniversaries,
+  fetchIosReleaseInfo,
+  renderIosDownloadModalHtml,
+  renderIosInstallPillHtml,
+} from './ios-bridge.js';
+import {
   ensureRewardsState,
   ensureRewardsStyles,
   unlockJukeboxTrack,
@@ -332,6 +349,10 @@ let lastDoublePetPopAt = 0;
 let wheelSpinning = false;
 let wheelTickTimer = null;
 let wheelSpinTimer = null;
+let iosPillDismissed = isIosPillDismissed();
+let liveActivityActive = false;
+let iosDialogBound = false;
+let lastPushTokenPayload = null;
 
 function clearWheelTimers() {
   if (wheelTickTimer) {
@@ -422,6 +443,8 @@ const dom = {
   tourOverlay: document.getElementById('tour-overlay'),
   guidebookOverlay: document.getElementById('guidebook-overlay'),
   celebrationOverlay: document.getElementById('celebration-overlay'),
+  iosInstallPill: document.getElementById('ios-install-pill'),
+  iosDownloadDialog: document.getElementById('ios-download-dialog'),
   fxOverlay: document.getElementById('fx-overlay'),
   cameraFlash: document.getElementById('camera-flash'),
 };
@@ -500,6 +523,7 @@ function persist({ sync = false, immediate = false } = {}) {
   if (sync) {
     broadcastStateSync();
   }
+  syncNativeSnapshot(state, { jar: getDreamJarStatus(state) });
 }
 
 function broadcastStateSync() {
@@ -583,6 +607,8 @@ function destroyActiveGame() {
     activeGameHandle = null;
   }
   state.ui.activeGameCoop = null;
+  syncScenePauseState();
+  renderIosInstallPill();
 }
 
 function isPlayingMinigameNow() {
@@ -658,6 +684,7 @@ function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
     renderMobileSocialFab();
     renderMobileSocialTray();
     renderBottomDock();
+    renderIosInstallPill();
     if (!isPlayingMinigameNow()) {
       renderDrawerSheet();
       renderPlayOverlay();
@@ -925,6 +952,17 @@ function renderStudioHeader() {
       <span class="icon-wrap">${renderIcon('sparkle', 13)}</span>
       <span>Studio</span>
     </button>
+    ${!isNativeIosApp() ? `
+      <button
+        type="button"
+        class="studio-pill-btn studio-pill-btn--sky studio-ios-btn"
+        data-action="open-ios-download"
+        title="Download Second Home for iOS (Dynamic Island, Widgets &amp; Cool Mode)"
+      >
+        <span class="icon-wrap">${renderIcon('appleApp', 13)}</span>
+        <span>iOS App</span>
+      </button>
+    ` : ''}
     ${studioExtrasOpen ? `
       <div class="studio-extra-popover" role="group" aria-label="Format and Playtest Controls">
         <div class="segmented-switch format-switcher-group" role="group" aria-label="Viewport Format Switcher">
@@ -1298,7 +1336,118 @@ function renderSettingsPopover() {
     return;
   }
   dom.settingsPopover.hidden = false;
-  dom.settingsPopover.innerHTML = renderSettingsPopoverHtml(state, { isMuted: sound.isMuted() });
+  dom.settingsPopover.innerHTML = renderSettingsPopoverHtml(state, {
+    isMuted: sound.isMuted(),
+    isNativeIos: isNativeIosApp(),
+    powerLabel: powerGovernor.getStatusLabel(),
+    liveActivityActive,
+  });
+}
+
+function syncScenePauseState() {
+  const iosOpen = Boolean(dom.iosDownloadDialog && dom.iosDownloadDialog.open);
+  const occluded = Boolean(
+    isPlayingMinigameNow() ||
+    !state.onboarding?.completed ||
+    state.ui.guidebookOpen ||
+    Boolean(activeQolModal) ||
+    Boolean(state.ui.polaroidModal) ||
+    iosOpen
+  );
+  powerGovernor.setSceneOccluded(occluded);
+}
+
+function renderIosInstallPill() {
+  if (!dom.iosInstallPill) return;
+  const view = document.documentElement.dataset.view;
+  const blocked = Boolean(
+    isNativeIosApp() ||
+    isStandalonePwa() ||
+    iosPillDismissed ||
+    view !== 'iphone' ||
+    !state.onboarding?.completed ||
+    state.ui.activeDrawer ||
+    state.ui.settingsOpen ||
+    state.ui.jarPopoverOpen ||
+    state.ui.guidebookOpen ||
+    state.ui.roomUnlockModal ||
+    state.ui.expressionFanOpen ||
+    mobileRoomMenuOpen ||
+    Boolean(activeQolModal) ||
+    Boolean(state.ui.polaroidModal) ||
+    isPlayingMinigameNow() ||
+    Boolean(state.ui.tourStep)
+  );
+  if (blocked) {
+    dom.iosInstallPill.hidden = true;
+    dom.iosInstallPill.innerHTML = '';
+    return;
+  }
+  dom.iosInstallPill.hidden = false;
+  dom.iosInstallPill.innerHTML = renderIosInstallPillHtml();
+}
+
+function ensureIosDialogBindings() {
+  const dialog = dom.iosDownloadDialog;
+  if (!dialog || iosDialogBound) return;
+  iosDialogBound = true;
+
+  dialog.addEventListener('close', () => {
+    dialog.returnValue = '';
+    syncScenePauseState();
+    renderIosInstallPill();
+  });
+
+  // Safari fallback for <dialog closedby="any"> light-dismiss
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const outside = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = outside(e);
+    });
+    dialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && outside(e) && dialog.open) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    });
+  }
+}
+
+async function openIosDownloadDialog() {
+  const dialog = dom.iosDownloadDialog;
+  if (!dialog) return;
+  ensureIosDialogBindings();
+  state.ui.settingsOpen = false;
+  renderSettingsPopover();
+  dialog.innerHTML = renderIosDownloadModalHtml(null, { isIos: isIosDevice() });
+  if (!dialog.open && typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
+  syncScenePauseState();
+  renderIosInstallPill();
+
+  const info = await fetchIosReleaseInfo();
+  if (dialog.open) {
+    dialog.innerHTML = renderIosDownloadModalHtml(info, { isIos: isIosDevice() });
+  }
+}
+
+function closeIosDownloadDialog() {
+  const dialog = dom.iosDownloadDialog;
+  if (!dialog) return;
+  if (dialog.open && typeof dialog.close === 'function') {
+    dialog.close();
+  } else {
+    dialog.removeAttribute('open');
+  }
+  syncScenePauseState();
+  renderIosInstallPill();
 }
 
 function renderExpressionDock() {
@@ -2994,6 +3143,8 @@ function renderAll({ skipRoom = false, skipPlay = false, skipSocial = false } = 
   renderTourOverlay();
   renderGuidebookOverlay();
   renderCelebrationOverlay();
+  renderIosInstallPill();
+  syncScenePauseState();
 }
 
 /* ==========================================================================
@@ -3525,11 +3676,14 @@ function startMinigameEngine(id, coopMeta) {
 
   try {
     activeGameHandle = starters[id](canvas, callbacks, coopOption || {});
+    syncScenePauseState();
+    renderIosInstallPill();
   } catch (err) {
     console.error('Mini-game launch error:', err);
     showToast('Warming up the counter, try again!', { icon: getGameCatalogItem(id).icon });
     state.ui.playPhase = 'menu';
     renderPlayOverlay();
+    syncScenePauseState();
   }
 }
 
@@ -3564,6 +3718,8 @@ function launchMinigame(gameId, coopMeta = null) {
   renderAll({ skipPlay: true });
   renderPlayOverlay();
   startMinigameEngine(id, coopMeta);
+  syncScenePauseState();
+  renderIosInstallPill();
 }
 
 function collectGiftBasket(sourceBtn) {
@@ -5275,6 +5431,74 @@ async function handleAction(action, target) {
       renderMutePlaque();
       renderSettingsPopover();
       renderTourOverlay();
+      renderIosInstallPill();
+      break;
+    }
+
+    case 'open-ios-download': {
+      sound.paper();
+      openIosDownloadDialog();
+      break;
+    }
+
+    case 'close-ios-download': {
+      sound.woodClick();
+      closeIosDownloadDialog();
+      break;
+    }
+
+    case 'dismiss-ios-pill': {
+      sound.woodClick();
+      iosPillDismissed = true;
+      try {
+        window.localStorage.setItem(IOS_PILL_DISMISS_KEY, '1');
+      } catch {
+        // Ignore storage errors
+      }
+      renderIosInstallPill();
+      break;
+    }
+
+    case 'copy-ios-page-link': {
+      sound.bell();
+      const iosUrl = `${CLOUD_API_ORIGIN}/ios`;
+      try {
+        await navigator.clipboard.writeText(iosUrl);
+        showToast('Copied iOS download link!', { icon: 'link', tone: 'sky', duration: 2400 });
+      } catch {
+        showToast(`Share ${iosUrl}`, { icon: 'link', tone: 'sky', duration: 3000 });
+      }
+      break;
+    }
+
+    case 'set-power-mode': {
+      const mode = target.dataset.powerMode || 'auto';
+      sound.woodClick();
+      state.settings.powerMode = ['auto', 'balanced', 'saver'].includes(mode) ? mode : 'auto';
+      powerGovernor.setUserMode(state.settings.powerMode);
+      persist();
+      renderSettingsPopover();
+      showToast(`Power mode: ${powerGovernor.getStatusLabel()}`, { icon: 'batteryLeaf', tone: 'matcha', duration: 2000 });
+      break;
+    }
+
+    case 'toggle-live-activity': {
+      sound.pop();
+      liveActivityActive = !liveActivityActive;
+      setNativeLiveActivity(liveActivityActive, state, { jar: getDreamJarStatus(state) });
+      renderSettingsPopover();
+      showToast(
+        liveActivityActive ? 'Dynamic Island Live Activity started!' : 'Dynamic Island Live Activity ended.',
+        { icon: 'dynamicIsland', tone: 'sky', duration: 2200 }
+      );
+      break;
+    }
+
+    case 'enable-ios-notifications': {
+      sound.bell();
+      requestNativeNotifications();
+      syncNativeAnniversaries(state);
+      showToast('Notification permission requested!', { icon: 'bellNotify', tone: 'butter', duration: 2400 });
       break;
     }
 
@@ -5285,6 +5509,8 @@ async function handleAction(action, target) {
       renderSettingsPopover();
       renderGuidebookOverlay();
       renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
       break;
     }
 
@@ -5293,6 +5519,8 @@ async function handleAction(action, target) {
       state.ui.guidebookOpen = false;
       renderGuidebookOverlay();
       renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
       break;
     }
 
@@ -5761,6 +5989,11 @@ async function handleAction(action, target) {
       const myName = getPartnerDisplayName(state, state.activePov);
       net?.sendNudge?.({ fromName: myName });
       coopCtrl?.triggerNudgeWave?.(myName);
+      syncNativeSnapshot(state, {
+        jar: getDreamJarStatus(state),
+        nudgeText: `Sent a cozy nudge to ${state.partnerName || 'Maya'}!`,
+        force: true,
+      });
       spawnPetalConfetti(10);
       showToast('Thinking of You nudge sent!', { icon: 'nudge', tone: 'rose', duration: 2400 });
       break;
@@ -5893,6 +6126,7 @@ document.addEventListener('click', (e) => {
       action === 'set-sfx-volume' ||
       action === 'set-music-volume' ||
       action === 'toggle-reduced-motion' ||
+      action === 'toggle-haptics' ||
       action === 'set-calendar-start-date'
     ) {
       return;
@@ -6008,11 +6242,17 @@ document.addEventListener('change', (e) => {
   if (act === 'toggle-reduced-motion') {
     state.settings.reducedMotion = Boolean(e.target.checked);
     document.documentElement.classList.toggle('is-reduced-motion', state.settings.reducedMotion);
+    powerGovernor.setReducedMotion(state.settings.reducedMotion);
+    persist();
+  } else if (act === 'toggle-haptics') {
+    state.settings.hapticsEnabled = Boolean(e.target.checked);
+    powerGovernor.setHapticsEnabled(state.settings.hapticsEnabled);
     persist();
   } else if (act === 'set-calendar-start-date') {
     state.calendar.startDate = e.target.value;
     state.calendar.anniversaryDate = e.target.value;
     persist({ sync: true });
+    syncNativeAnniversaries(state);
     renderQolModal();
     renderRoom();
   }
@@ -6238,10 +6478,10 @@ window.addEventListener('keydown', (e) => {
    ========================================================================== */
 
 function resolveLiveServerOptions() {
-  // Static hosts (GitHub Pages, local file servers on other ports) use the shared Cloudflare room server
+  // Static hosts (GitHub Pages, native iOS shell) use the shared Cloudflare room server
   const CLOUD_ORIGIN = 'honeycrumb-nook.honeycrumb.workers.dev';
   const host = typeof window !== 'undefined' ? window.location.hostname : '';
-  if (host.endsWith('github.io')) {
+  if (isNativeIosApp() || window.location?.protocol === 'secondhome-app:' || host.endsWith('github.io')) {
     return { wsBase: `wss://${CLOUD_ORIGIN}`, healthPath: `https://${CLOUD_ORIGIN}/api/health` };
   }
   return {};
@@ -6271,6 +6511,7 @@ function bootControllers() {
 
   net.on('status', (st) => {
     const prevOnline = state.ui.netStatus.partnerOnline;
+    const prevRoom = state.ui.netStatus.roomCode;
     state.ui.netStatus = {
       mode: st.transportMode || 'local-tabs',
       partnerOnline: Boolean(st.partnerOnline),
@@ -6280,6 +6521,10 @@ function bootControllers() {
     coopCtrl?.setPeerConnected?.(Boolean(st.partnerOnline));
     renderStudioHeader();
     if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+    syncNativeSnapshot(state, { jar: getDreamJarStatus(state) });
+    if (lastPushTokenPayload && st.roomCode && st.roomCode !== prevRoom) {
+      net.registerIosDevice?.(lastPushTokenPayload);
+    }
 
     if (!prevOnline && st.partnerOnline) {
       sound.bell();
@@ -6473,10 +6718,68 @@ function bootControllers() {
   });
 
   net.connect();
+
+  initIosBridge({
+    onDeepLink(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      if (payload.roomCode && typeof payload.roomCode === 'string') {
+        const cleanCode = payload.roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+        if (cleanCode.length >= 4 && cleanCode !== state.roomCode) {
+          const switched = net.switchRoomCode(cleanCode);
+          state.roomCode = switched;
+          persist({ sync: true });
+          renderAll();
+          showToast(`Joined Room ${switched}!`, { icon: 'users', tone: 'matcha', duration: 2400 });
+        }
+      }
+      if (payload.roomId && ['bakery', 'garden', 'loft'].includes(payload.roomId) && isRoomUnlocked(state, payload.roomId)) {
+        state.activeRoomId = payload.roomId;
+        coopCtrl?.setRoom?.(payload.roomId);
+        renderAll();
+      }
+      if (payload.action === 'nudge') {
+        handleAction('send-love-nudge', document.body);
+      } else if (payload.action === 'play') {
+        state.ui.activeDrawer = 'play';
+        state.ui.sketchbookCollapsed = false;
+        renderAll();
+      } else if (payload.action === 'cuddle') {
+        coopCtrl?.comeHereAndHug?.();
+      }
+    },
+    onPushToken(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      lastPushTokenPayload = { ...(lastPushTokenPayload || {}), ...payload };
+      net?.registerIosDevice?.(lastPushTokenPayload);
+    },
+    onNotificationAction(payload) {
+      if (payload?.actionId === 'SEND_HEART_BACK') {
+        handleAction('send-love-nudge', document.body);
+      }
+    },
+    onLifecycle(payload) {
+      const isBg = payload?.phase === 'background';
+      coopCtrl?.setPaused?.(isBg);
+      syncScenePauseState();
+    },
+    onPowerChange() {
+      if (state.ui.settingsOpen) renderSettingsPopover();
+    },
+    onLiveActivityState(payload) {
+      liveActivityActive = Boolean(payload?.active);
+      if (state.ui.settingsOpen) renderSettingsPopover();
+    },
+  });
+
+  syncNativeSnapshot(state, { jar: getDreamJarStatus(state), force: true });
+  syncNativeAnniversaries(state);
 }
 
 sound.setSfxVolume?.(state.settings?.sfxVolume ?? 0.85);
 sound.setMusicVolume?.(state.settings?.musicVolume ?? 0.7);
+powerGovernor.setUserMode(state.settings?.powerMode || 'auto');
+powerGovernor.setReducedMotion(Boolean(state.settings?.reducedMotion));
+powerGovernor.setHapticsEnabled(state.settings?.hapticsEnabled !== false);
 setupViewportListeners();
 bootControllers();
 applyResponsiveFormat({ fromUserSwitch: false });

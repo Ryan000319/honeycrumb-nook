@@ -7843,3 +7843,416 @@ textarea:focus-visible {
   outline: 2.5px solid var(--terracotta);
   outline-offset: 2px;
 }
+
+/* ==========================================================================
+   SECOND HOME v5.2: iOS Ecosystem UI, Thermal Pause & Download Experience
+   Zero backdrop-filter blurs, zero drop-shadow filters, GPU-only keyframes.
+   ========================================================================== */
+
+/* 1. Thermal, Saver & Occlusion Animation Pause */
+#game-screen[data-scene-paused="true"] .room-diorama-svg *,
+#game-screen[data-scene-paused="true"] .wax-pip,
+#game-screen[data-scene-paused="true"] .dream-jar-medallion.is-ready,
+#game-screen[data-scene-paused="true"] .expression-stamp-btn.is-near,
+html[data-power-mode="saver"] .hcr-mote-a,
+html[data-power-mode="saver"] .hcr-mote-b,
+html[data-power-mode="saver"] .hcr-mote-c,
+html[data-power-mode="saver"] .hcr-cloud-a,
+html[data-power-mode="saver"] .hcr-cloud-b,
+html[data-power-mode="saver"] .hcr-steam,
+html[data-power-mode="saver"] .hcr-steam-b,
+html[data-power-mode="saver"] .wax-pip,
+html[data-power-mode="saver"] .dream-jar-medallion.is-ready,
+html[data-power-mode="saver"] .expression-stamp-btn.is-near,
+html[data-power-mode="cool"] .room-diorama-svg *,
+html[data-power-mode="cool"] .wax-pip,
+html[data-power-mode="cool"] .dream-jar-medallion.is-ready,
+html[data-power-mode="cool"] .expression-stamp-btn.is-near {
+  animation-play-state: paused !important;
+}
+
+/* 2. Pastel Sky Comic Button Variant */
+.studio-header .studio-pill-btn--sky {
+  background: #DDF0FB !important;
+  color: var(--ink) !important;
+}
+
+.cozy-btn--sky,
+.qol-pebble-btn--sky {
+  background: #DDF0FB !important;
+  color: var(--ink) !important;
+  border: 2px solid var(--ink) !important;
+  box-shadow: 2px 3px 0 var(--ink) !important;
+}
+
+.cozy-btn--sky:active,
+.qol-pebble-btn--sky:active {
+  transform: translate(1px, 2px);
+  box-shadow: 1px 1px 0 var(--ink) !important;
+}
+
+.welcome-ios-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: #DDF0FB;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 2px 2.5px 0 var(--ink);
+  cursor: pointer;
+}
+
+.welcome-ios-link:active {
+  transform: translate(1px, 1.5px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+/* 3. Settings Power & Cooling Controls */
+.power-mode-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 14px;
+  border: 2px solid var(--ink);
+  background: #F4FAEF;
+  box-shadow: 2px 2.5px 0 var(--ink);
+}
+
+.power-mode-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #FFFDF7;
+  border: 1.6px solid var(--ink);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.power-mode-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.power-mode-pill {
+  border: 1.8px solid var(--ink);
+  border-radius: 999px;
+  background: #FFFDF7;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 4px;
+  cursor: pointer;
+}
+
+.power-mode-pill.is-active {
+  background: #C9E3B6;
+  box-shadow: 1.5px 2px 0 var(--ink);
+}
+
+.ios-native-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 14px;
+  border: 2px solid var(--ink);
+  background: #EEF7FD;
+  box-shadow: 2px 2.5px 0 var(--ink);
+}
+
+/* 4. Compact Mobile Web iOS Install Pill */
+.ios-install-pill {
+  position: fixed;
+  top: calc(60px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 44;
+  pointer-events: auto;
+}
+
+.ios-install-pill[hidden] {
+  display: none !important;
+}
+
+.ios-install-pill__inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #DDF0FB;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 2px 4px 2px 2px;
+  box-shadow: 2px 3px 0 var(--ink);
+  white-space: nowrap;
+}
+
+.ios-install-pill__main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.ios-install-pill__close {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1.6px solid var(--ink);
+  background: #FFFDF7;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* 5. Native <dialog> Download Second Home for iOS Modal */
+.ios-download-dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: min(560px, calc(100vw - 24px));
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 28px);
+  overflow: visible;
+  color: var(--ink);
+  margin: auto;
+}
+
+.ios-download-dialog[open] {
+  display: block;
+}
+
+.ios-download-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.ios-download-dialog::backdrop {
+  background: rgba(59, 40, 32, 0.44);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.ios-dl-card {
+  background: #FFFBF2;
+  border: 2.5px solid var(--ink);
+  border-radius: 24px;
+  box-shadow: 4px 5px 0 var(--ink);
+  padding: 16px 16px 15px;
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  contain: layout style;
+}
+
+.ios-dl-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 17px;
+  border: 2px solid var(--ink);
+  background-color: #DDF0FB;
+  background-image: radial-gradient(rgba(59, 40, 32, 0.08) 1.3px, transparent 1.3px);
+  background-size: 9px 9px;
+}
+
+.ios-dl-banner__left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.ios-dl-appicon {
+  border-radius: 14px;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2.5px 0 var(--ink);
+  flex-shrink: 0;
+  background: #FFFBF2;
+}
+
+.ios-dl-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #FCE08B;
+  border: 1.6px solid var(--ink);
+  margin-bottom: 3px;
+}
+
+.ios-dl-title {
+  margin: 0;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 20px;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.ios-dl-close {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+}
+
+.ios-dl-lead {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.ios-dl-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ios-dl-feat {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 2px solid var(--ink);
+  background: #FFFDF7;
+  box-shadow: 2px 2.5px 0 var(--ink);
+  min-width: 0;
+}
+
+.ios-dl-feat__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1.6px solid var(--ink);
+  background: #FFF4DC;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ios-dl-feat strong {
+  display: block;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.ios-dl-feat span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.ios-dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ios-dl-cta {
+  text-decoration: none;
+  flex: 1 1 150px;
+  justify-content: center;
+  min-height: 40px;
+  font-size: 12.5px;
+  padding: 8px 12px;
+}
+
+.ios-dl-safari-box {
+  background: #FFF5E4;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  padding: 10px 12px;
+  box-shadow: 2px 2.5px 0 var(--ink);
+}
+
+.ios-dl-safari-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 13.5px;
+  margin-bottom: 5px;
+  color: var(--ink);
+}
+
+.ios-dl-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+@media (max-width: 539px) {
+  .ios-dl-features {
+    grid-template-columns: 1fr;
+  }
+  .ios-dl-title {
+    font-size: 18px;
+  }
+  .ios-dl-card {
+    padding: 13px 12px 12px;
+  }
+}
+
+/* 6. Landscape iPhone Dynamic Island horizontal safe-area clearance */
+@media (orientation: landscape) and (max-height: 520px) {
+  .top-awning {
+    padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+  }
+  .expression-dock {
+    left: max(10px, env(safe-area-inset-left, 0px)) !important;
+  }
+  .bottom-dock {
+    padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+  }
+}
+
+/* Keep iPad Portrait header strictly single-row clear of room tabs with iOS App pill */
+html[data-view="ipad-portrait"] .studio-header .studio-ios-btn {
+  padding: 3px 7px !important;
+  font-size: 10.5px !important;
+}
+html[data-view="ipad-portrait"] .studio-header {
+  gap: 4px !important;
+  padding: 4px 8px !important;
+}

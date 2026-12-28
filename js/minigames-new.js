@@ -269,7 +269,11 @@ function drawPartnerCursor(ctx, cursor, partnerName = 'Partner') {
 
 function setupGameCanvas(canvas) {
   const ctx = canvas.getContext('2d');
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const readDpr = () =>
+    typeof window !== 'undefined' && typeof window.__shPower?.getCanvasDpr === 'function'
+      ? window.__shPower.getCanvasDpr()
+      : Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = readDpr();
   const prevTouchAction = canvas.style.touchAction;
   const prevUserSelect = canvas.style.userSelect;
   canvas.style.touchAction = 'none';
@@ -278,7 +282,7 @@ function setupGameCanvas(canvas) {
   let resizeRafId = 0;
 
   function applyResize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = readDpr();
     const targetW = Math.round(LOGICAL_W * dpr);
     const targetH = Math.round(LOGICAL_H * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -1055,12 +1059,17 @@ export function startBlockBakeGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) {
+    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    if ((typeof document !== 'undefined' && document.hidden) || power?.getProfile?.().mode === 'paused') {
       lastTs = ts;
       rafId = requestAnimationFrame(loop);
       return;
     }
-    const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    if (lastTs && power && !power.shouldRenderFrame(ts, lastTs)) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
+    const rawDt = Math.min(0.055, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
 
@@ -1774,12 +1783,17 @@ export function startBobaPopGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) {
+    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    if ((typeof document !== 'undefined' && document.hidden) || power?.getProfile?.().mode === 'paused') {
       lastTs = ts;
       rafId = requestAnimationFrame(loop);
       return;
     }
-    const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    if (lastTs && power && !power.shouldRenderFrame(ts, lastTs)) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
+    const rawDt = Math.min(0.055, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
 
@@ -2475,12 +2489,17 @@ export function startBentoPackGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) {
+    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    if ((typeof document !== 'undefined' && document.hidden) || power?.getProfile?.().mode === 'paused') {
       lastTs = ts;
       rafId = requestAnimationFrame(loop);
       return;
     }
-    const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    if (lastTs && power && !power.shouldRenderFrame(ts, lastTs)) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
+    const rawDt = Math.min(0.055, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
 
@@ -2980,12 +2999,17 @@ export function startKayaToastGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) {
+    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    if ((typeof document !== 'undefined' && document.hidden) || power?.getProfile?.().mode === 'paused') {
       lastTs = ts;
       rafId = requestAnimationFrame(loop);
       return;
     }
-    const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    if (lastTs && power && !power.shouldRenderFrame(ts, lastTs)) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
+    const rawDt = Math.min(0.055, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
 
@@ -3518,12 +3542,17 @@ export function startMatchaPourGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) {
+    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    if ((typeof document !== 'undefined' && document.hidden) || power?.getProfile?.().mode === 'paused') {
       lastTs = ts;
       rafId = requestAnimationFrame(loop);
       return;
     }
-    const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    if (lastTs && power && !power.shouldRenderFrame(ts, lastTs)) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
+    const rawDt = Math.min(0.055, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
 
@@ -4196,12 +4225,17 @@ export function startLanternFishGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) {
+    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    if ((typeof document !== 'undefined' && document.hidden) || power?.getProfile?.().mode === 'paused') {
       lastTs = ts;
       rafId = requestAnimationFrame(loop);
       return;
     }
-    const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    if (lastTs && power && !power.shouldRenderFrame(ts, lastTs)) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
+    const rawDt = Math.min(0.055, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
 

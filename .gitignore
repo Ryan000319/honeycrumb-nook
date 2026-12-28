@@ -5,3 +5,9 @@ node_modules/
 *.log
 .env
 .env.*
+ios/SecondHome/WebBundle/
+ios/*.xcodeproj/
+ios/*.xcworkspace/
+ios/build/
+ios/DerivedData/
+ios/Config/Signing.xcconfig

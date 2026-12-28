@@ -1,0 +1,92 @@
+name: Build Second Home iOS
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "ios/**"
+      - "js/**"
+      - "assets/**"
+      - "index.html"
+      - "styles.css"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional version tag to attach signed .ipa to GitHub Releases"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  simulator-build:
+    name: Build iOS App & Widgets (Simulator)
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Stage web bundle
+        run: |
+          chmod +x ios/scripts/sync-web-bundle.sh
+          bash ios/scripts/sync-web-bundle.sh
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build SecondHome and SecondHomeWidgets (unsigned simulator)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project SecondHome.xcodeproj \
+            -scheme SecondHome \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+  signed-release:
+    name: Sign, Export .ipa & Upload TestFlight (Optional Secrets)
+    needs: simulator-build
+    runs-on: macos-15
+    if: ${{ github.event_name == 'workflow_dispatch' && secrets.APPLE_TEAM_ID != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Stage web bundle
+        run: |
+          chmod +x ios/scripts/sync-web-bundle.sh
+          bash ios/scripts/sync-web-bundle.sh
+
+      - name: Write signing config
+        working-directory: ios
+        run: |
+          cat <<EOF > Config/Signing.xcconfig
+          DEVELOPMENT_TEAM = ${{ secrets.APPLE_TEAM_ID }}
+          CODE_SIGN_STYLE = Automatic
+          EOF
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Archive SecondHome
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project SecondHome.xcodeproj \
+            -scheme SecondHome \
+            -configuration Release \
+            -archivePath build/SecondHome.xcarchive \
+            -destination 'generic/platform=iOS' \
+            -allowProvisioningUpdates \
+            archive

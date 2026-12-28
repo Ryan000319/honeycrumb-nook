@@ -192,11 +192,32 @@ export function generateRoomCode() {
   return code;
 }
 
+const NATIVE_CLOUD_ORIGIN = 'https://honeycrumb-nook.honeycrumb.workers.dev';
+
+function isNativeIosShell() {
+  if (typeof window === 'undefined') return false;
+  if (window.SecondHomeNative && window.SecondHomeNative.isNative) return true;
+  return window.location?.protocol === 'secondhome-app:';
+}
+
+function getNativeApiOrigin() {
+  if (typeof window !== 'undefined') {
+    const custom = window.SecondHomeNative?.apiOrigin;
+    if (typeof custom === 'string' && /^https?:\/\//i.test(custom)) {
+      return custom.replace(/\/+$/, '');
+    }
+  }
+  return NATIVE_CLOUD_ORIGIN;
+}
+
 export function buildPartnerInviteUrl(roomCode, myRole = 'you') {
   const partnerRole = getOppositeRole(normalizeRole(myRole) || 'you');
   const safeCode = normalizeRoomCode(roomCode) || String(roomCode || '').trim().toUpperCase();
   if (typeof window === 'undefined' || !window.location) {
     return `?room=${encodeURIComponent(safeCode)}&role=${partnerRole}`;
+  }
+  if (isNativeIosShell() || window.location.protocol === 'file:') {
+    return `${getNativeApiOrigin()}/?room=${encodeURIComponent(safeCode)}&role=${partnerRole}`;
   }
   const hasOrigin = window.location.origin && window.location.origin !== 'null';
   const origin = hasOrigin
@@ -218,10 +239,12 @@ export async function fetchRoomState(roomCode, options = {}) {
     }
   } else if (typeof options.baseUrl === 'string' && options.baseUrl) {
     baseUrl = options.baseUrl.replace(/\/+$/, '');
+  } else if (isNativeIosShell()) {
+    baseUrl = getNativeApiOrigin();
   } else if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
     const host = window.location.hostname || '';
     if (host.endsWith('github.io')) {
-      baseUrl = 'https://honeycrumb-nook.honeycrumb.workers.dev';
+      baseUrl = NATIVE_CLOUD_ORIGIN;
     } else if (host === '127.0.0.1' || host === 'localhost') {
       return null;
     }
@@ -272,7 +295,9 @@ export class RoomNet {
 
     // Configuration
     this._wsBase = typeof options.wsBase === 'string' ? options.wsBase : '';
-    this._healthUrl = typeof options.healthPath === 'string' ? options.healthPath : '/api/health';
+    this._healthUrl = typeof options.healthPath === 'string'
+      ? options.healthPath
+      : (isNativeIosShell() ? `${getNativeApiOrigin()}/api/health` : '/api/health');
     this._getRoomStateSummary =
       typeof options.getRoomStateSummary === 'function' ? options.getRoomStateSummary : null;
     this._lastHelloSummary = options.initialStateSummary ?? null;
@@ -459,6 +484,9 @@ export class RoomNet {
     if (this._disconnected) return;
     if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
       this._handleAppWakeup();
+    } else if (typeof document !== 'undefined' && document.hidden) {
+      this._clearPingTimer();
+      this._clearBcHeartbeatTimer();
     }
   }
 
@@ -505,20 +533,25 @@ export class RoomNet {
   }
 
   _handleAppWakeup() {
-    // Re-announce presence on local BroadcastChannel
-    this._postBcRaw({
-      v: PROTOCOL_VERSION,
-      type: 'bc_heartbeat',
-      roomCode: this.roomCode,
-      senderId: this.senderId,
-      role: this.role,
-      ts: Date.now(),
-      payload: {
-        status: this._myStatus,
-        name: this._displayName,
-        extra: this._myExtra,
-      },
-    });
+    if (!isNativeIosShell()) {
+      // Re-announce presence on local BroadcastChannel
+      this._postBcRaw({
+        v: PROTOCOL_VERSION,
+        type: 'bc_heartbeat',
+        roomCode: this.roomCode,
+        senderId: this.senderId,
+        role: this.role,
+        ts: Date.now(),
+        payload: {
+          status: this._myStatus,
+          name: this._displayName,
+          extra: this._myExtra,
+        },
+      });
+      if (!this._bcHeartbeatTimer) {
+        this._startBcHeartbeat();
+      }
+    }
 
     if (this._cloudBackendAvailable === false) return;
 
@@ -531,6 +564,9 @@ export class RoomNet {
     }
 
     if (ws.readyState === WebSocket.OPEN) {
+      if (!this._pingTimer) {
+        this._startPingTimer();
+      }
       // iOS Safari can leave a backgrounded socket half-open; probe with raw ping
       this._probeLiveSocket();
     }
@@ -588,9 +624,11 @@ export class RoomNet {
       lastSeen: now,
     };
 
-    // Always open BroadcastChannel for instant local-tab sync
-    this._openBroadcastChannel();
-    this._startBcHeartbeat();
+    if (!isNativeIosShell()) {
+      // Open BroadcastChannel for instant local-tab sync on web
+      this._openBroadcastChannel();
+      this._startBcHeartbeat();
+    }
 
     // Emit initial role once on boot
     if (!this._roleAssignedEmitted) {
@@ -605,8 +643,10 @@ export class RoomNet {
       });
     }
 
-    // Announce ourselves to any open local tabs right away
-    this._sendBcHello();
+    if (!isNativeIosShell()) {
+      // Announce ourselves to any open local tabs right away
+      this._sendBcHello();
+    }
 
     // Determine whether WebSocket cloud transport should be attempted
     const isFileProtocol = typeof window !== 'undefined' && window.location?.protocol === 'file:';
@@ -715,6 +755,41 @@ export class RoomNet {
     return this.roomCode;
   }
 
+  async registerIosDevice(payload = {}) {
+    const code = normalizeRoomCode(this.roomCode);
+    if (!code || typeof fetch !== 'function') return { ok: false };
+    let baseUrl = '';
+    if (typeof this._healthUrl === 'string' && /^https?:\/\//i.test(this._healthUrl)) {
+      try {
+        baseUrl = new URL(this._healthUrl).origin;
+      } catch {
+        baseUrl = '';
+      }
+    } else if (isNativeIosShell()) {
+      baseUrl = getNativeApiOrigin();
+    } else if (typeof window !== 'undefined' && window.location?.hostname?.endsWith('github.io')) {
+      baseUrl = NATIVE_CLOUD_ORIGIN;
+    }
+    try {
+      const res = await fetch(`${baseUrl}/api/room/${encodeURIComponent(code)}/ios/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: payload.role || this.role,
+          clientId: payload.clientId || this.senderId,
+          apnsToken: payload.apnsToken || '',
+          liveActivityToken: payload.liveActivityToken || '',
+          bundleId: payload.bundleId || 'com.honeycrumb.secondhome',
+          sandbox: Boolean(payload.sandbox),
+        }),
+      });
+      if (!res.ok) return { ok: false, status: res.status };
+      return await res.json().catch(() => ({ ok: true }));
+    } catch {
+      return { ok: false };
+    }
+  }
+
   /* ========================================================================
      Partner Invite & Split-Tab Testing
      ======================================================================== */
@@ -724,6 +799,18 @@ export class RoomNet {
     const partnerRole = getOppositeRole(this.role);
     const url = buildPartnerInviteUrl(roomCode, this.role);
 
+    if (isNativeIosShell() && typeof window?.webkit?.messageHandlers?.secondHome?.postMessage === 'function') {
+      try {
+        window.webkit.messageHandlers.secondHome.postMessage({
+          type: 'shareInvite',
+          payload: { url, roomCode, title: 'Second Home' },
+        });
+        return { ok: true, method: 'share', url, roomCode, partnerRole };
+      } catch {
+        // Fall through to navigator.share or clipboard
+      }
+    }
+
     if (
       isTouchMobileOrIPad() &&
       typeof navigator !== 'undefined' &&
@@ -731,8 +818,8 @@ export class RoomNet {
     ) {
       try {
         await navigator.share({
-          title: 'Honeycrumb Nook',
-          text: `Join our Honeycrumb Nook room (${roomCode})!`,
+          title: 'Second Home',
+          text: `Join our Second Home room (${roomCode})!`,
           url,
         });
         return { ok: true, method: 'share', url, roomCode, partnerRole };
@@ -1352,6 +1439,10 @@ export class RoomNet {
     const path = `/api/room/${encodeURIComponent(this.roomCode)}/ws?${params.toString()}`;
     if (this._wsBase) {
       return `${this._wsBase.replace(/\/+$/, '')}${path}`;
+    }
+    if (isNativeIosShell()) {
+      const wsOrigin = getNativeApiOrigin().replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
+      return `${wsOrigin}${path}`;
     }
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     return `${proto}//${window.location.host}${path}`;

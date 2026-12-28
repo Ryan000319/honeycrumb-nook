@@ -1314,8 +1314,11 @@ export function createCoopController(config = {}) {
   // Internal timing and interaction state
   let running = false;
   let destroyed = false;
+  let externallyPaused = false;
   let rafId = null;
   let lastFrameMs = 0;
+  let lastRenderMs = 0;
+  let lastIdleCheckMs = 0;
   let currentRoomId = initialRoom;
   let lastMyWho = getMyWho();
   let lastInProximity = null;
@@ -3424,21 +3427,59 @@ export function createCoopController(config = {}) {
      ------------------------------------------------------------------------ */
 
   function stepFrame(now) {
-    if (!running || destroyed) return;
-    rafId = requestAnimationFrame(stepFrame);
-
-    const dt = lastFrameMs ? Math.min(0.05, Math.max(0.001, (now - lastFrameMs) / 1000)) : 0.016;
-    lastFrameMs = now;
-
-    if (typeof document !== 'undefined' && document.hidden) {
+    if (!running || destroyed || externallyPaused) {
+      rafId = null;
       return;
     }
+    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    const powerProfile = power?.getProfile?.();
+    if ((typeof document !== 'undefined' && document.hidden) || powerProfile?.mode === 'paused') {
+      rafId = null;
+      return;
+    }
+
+    rafId = requestAnimationFrame(stepFrame);
 
     const st = safeGetState();
     const modalOpenNow = isModalOrGameOpen();
-    if (!st.onboarding?.completed || (st.ui?.activeDrawer === 'play' && st.ui?.playPhase === 'playing')) {
+    const sceneBlocked =
+      !st.onboarding?.completed ||
+      (st.ui?.activeDrawer === 'play' && st.ui?.playPhase === 'playing') ||
+      modalOpenNow;
+    if (sceneBlocked) {
+      if (lastIdleCheckMs > 0 && now - lastIdleCheckMs < 250) {
+        return;
+      }
+      lastIdleCheckMs = now;
+      if (!st.onboarding?.completed || (st.ui?.activeDrawer === 'play' && st.ui?.playPhase === 'playing')) {
+        return;
+      }
+    }
+
+    if (power && !power.shouldRenderFrame(now, lastRenderMs)) {
       return;
     }
+
+    const isActiveMotion = Boolean(
+      pressedKeys.size > 0 ||
+      walkTarget ||
+      walkQueue.length > 0 ||
+      duetAlign ||
+      remoteTarget ||
+      bot.walkTarget ||
+      actors.you.moving ||
+      actors.her.moving ||
+      activeProjectiles.length > 0 ||
+      actorVisualDirty ||
+      pendingDuet
+    );
+    if (!isActiveMotion && lastRenderMs > 0 && now - lastRenderMs < 100) {
+      return;
+    }
+
+    const dt = lastFrameMs ? Math.min(0.055, Math.max(0.001, (now - lastFrameMs) / 1000)) : 0.016;
+    lastFrameMs = now;
+    lastRenderMs = now;
 
     // Detect room switch or POV switch from state
     const activeRoom = getActiveRoomId();
@@ -3742,6 +3783,7 @@ export function createCoopController(config = {}) {
   function handleStagePointerDown(e) {
     if (destroyed || isModalOrGameOpen()) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    lastRenderMs = 0;
 
     const svg = resolveRoomSvg();
     if (!svg) return;
@@ -3874,6 +3916,7 @@ export function createCoopController(config = {}) {
         e.preventDefault();
       }
       pressedKeys.add(dir);
+      lastRenderMs = 0;
       walkTarget = null;
       walkQueue = [];
       localStallMs = 0;
@@ -3921,6 +3964,14 @@ export function createCoopController(config = {}) {
       draggingWalk = false;
       activePointerId = null;
       pendingAvatarTap = null;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else if (running && !destroyed && !externallyPaused && rafId === null && typeof requestAnimationFrame === 'function') {
+      lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      lastRenderMs = 0;
+      rafId = requestAnimationFrame(stepFrame);
     }
   }
 
@@ -4599,6 +4650,25 @@ export function createCoopController(config = {}) {
     stop: destroy,
     destroy,
     reset,
+    setPaused(paused) {
+      const next = Boolean(paused);
+      if (externallyPaused === next) return;
+      externallyPaused = next;
+      if (externallyPaused) {
+        clearPressedKeys();
+        draggingWalk = false;
+        activePointerId = null;
+        pendingAvatarTap = null;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      } else if (running && !destroyed && rafId === null && typeof requestAnimationFrame === 'function') {
+        lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        lastRenderMs = 0;
+        rafId = requestAnimationFrame(stepFrame);
+      }
+    },
     syncRoomDom,
     onRoomRendered: syncRoomDom,
     invalidateProjection,

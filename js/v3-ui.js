@@ -272,11 +272,17 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
             >
           </div>
         ` : ''}
-        <div class="welcome-footer">
-          <button type="button" class="cozy-btn cozy-btn--terracotta" data-action="welcome-next-step">
+        <div class="welcome-footer" style="flex-direction:column; gap:8px;">
+          <button type="button" class="cozy-btn cozy-btn--terracotta" style="width:100%;" data-action="welcome-next-step">
             <span>Next: Create Your Look</span>
             ${renderIcon('chevronRight', 16)}
           </button>
+          ${!(typeof window !== 'undefined' && (window.SecondHomeNative?.isNative || window.location?.protocol === 'secondhome-app:')) ? `
+            <button type="button" class="welcome-ios-link" data-action="open-ios-download">
+              ${renderIcon('appleApp', 15)}
+              <span>Playing on iPhone? Get the iOS App</span>
+            </button>
+          ` : ''}
         </div>
       </div>
     `;

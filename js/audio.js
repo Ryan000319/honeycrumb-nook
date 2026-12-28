@@ -50,11 +50,52 @@ let musicVolume = 1;
 let gestureHooked = false;
 
 const MAX_CONCURRENT_SFX_VOICES = 16;
+const IDLE_AUDIO_SUSPEND_MS = 15000;
 let activeSfxVoices = 0;
 let suspendTimer = null;
+let idleSuspendTimer = null;
+
+function cancelIdleAudioSuspend() {
+  if (idleSuspendTimer !== null) {
+    clearTimeout(idleSuspendTimer);
+    idleSuspendTimer = null;
+  }
+}
+
+function scheduleIdleAudioSuspend() {
+  cancelIdleAudioSuspend();
+  if (activeJukeboxTrack !== 'track_none' && !muted) return;
+  idleSuspendTimer = setTimeout(() => {
+    idleSuspendTimer = null;
+    try {
+      if (
+        ctx &&
+        ctx.state === 'running' &&
+        activeSfxVoices === 0 &&
+        (activeJukeboxTrack === 'track_none' || muted) &&
+        typeof ctx.suspend === 'function'
+      ) {
+        ctx.suspend().catch(() => {});
+      }
+    } catch {
+      // Ignore suspend errors
+    }
+  }, IDLE_AUDIO_SUSPEND_MS);
+}
+
+function fireHaptic(kind) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.__shTriggerHaptic === 'function') {
+      window.__shTriggerHaptic(kind);
+    }
+  } catch {
+    // Ignore haptic bridge errors
+  }
+}
 
 function reserveSfxVoice(maxMs = 2000) {
   if (activeSfxVoices >= MAX_CONCURRENT_SFX_VOICES) return null;
+  cancelIdleAudioSuspend();
   activeSfxVoices += 1;
   let released = false;
   let safetyId = null;
@@ -66,6 +107,7 @@ function reserveSfxVoice(maxMs = 2000) {
       safetyId = null;
     }
     if (activeSfxVoices > 0) activeSfxVoices -= 1;
+    if (activeSfxVoices === 0) scheduleIdleAudioSuspend();
   };
   safetyId = setTimeout(release, Math.max(300, Math.round(maxMs)));
   return release;
@@ -1454,6 +1496,7 @@ export const sound = {
 
   // Tactile wooden keycap press
   woodClick() {
+    fireHaptic('tap');
     try {
       playSoftVoice({
         freq: 410,
@@ -1482,6 +1525,7 @@ export const sound = {
 
   // Warm marimba furniture / outfit pop (E5 -> G5)
   pop() {
+    fireHaptic('tap');
     try {
       playSoftVoice({
         freq: 640,
@@ -1552,6 +1596,7 @@ export const sound = {
 
   // Warm brass cafe door chime when partner visits
   bell() {
+    fireHaptic('tap');
     try {
       // First warm chime (G5)
       playSoftVoice({
@@ -1733,6 +1778,7 @@ export const sound = {
 
   // Joyful warm pentatonic arpeggio chord
   celebrate() {
+    fireHaptic('celebrate');
     try {
       const arpeggio = [523.25, 659.25, 783.99, 880.0, 1046.5, 1318.5];
       arpeggio.forEach((freq, i) => {
@@ -2207,6 +2253,7 @@ export const sound = {
 
   // Warm glowing three-note Thinking of You nudge chime
   nudgeChime() {
+    fireHaptic('nudge');
     try {
       const notes = [659.25, 783.99, 1046.5];
       notes.forEach((freq, i) => {
