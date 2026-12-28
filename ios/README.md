@@ -2,6 +2,16 @@
 
 Full native iOS 17+ wrapper for **Second Home** combining the crisp cel-art game engine with native Apple ecosystem features and deep thermal/battery optimization.
 
+## Install on iPhone Without a Mac (Windows / Linux / iPhone)
+GitHub Actions builds `SecondHome.ipa` automatically in the cloud on `macos-15` and publishes it to the rolling `ios-latest` GitHub Release:
+- **Direct `.ipa` download:** `https://github.com/Ryan000319/honeycrumb-nook/releases/download/ios-latest/SecondHome.ipa`
+- **AltStore / SideStore source feed:** `https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json`
+
+To install it on your iPhone using a **free Apple ID** (no Mac and no paid Apple Developer account needed):
+1. **Sideloadly (Windows PC, easiest one-time setup):** Install Sideloadly + iTunes (non-Microsoft Store version) on Windows, plug in your iPhone via USB, drag in `SecondHome.ipa`, enter your free Apple ID, and click **Start**. Then on iPhone go to **Settings -> General -> VPN & Device Management** to trust your profile.
+2. **SideStore or AltStore (wireless auto-refresh):** Add `https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json` inside SideStore or AltStore to install and refresh updates directly from your iPhone.
+3. **Instant Safari Web App (zero install):** Open `https://honeycrumb-nook.honeycrumb.workers.dev/` in iPhone Safari -> tap **Share** -> **Add to Home Screen** for full-screen play with the 60fps ProMotion cap and Battery Saver.
+
 ## Included Apple Ecosystem Features
 - **Dynamic Island & Lock Screen Live Activity** (`SecondHomeWidgets/SecondHomeLiveActivity.swift`): Partner online status, room name, Cozy Days streak, Dream Jar progress bar, and deep-link `Nudge` / `Open` actions.
 - **Home Screen & Lock Screen Widgets** (`SecondHomeWidgets/SecondHomeHomeWidget.swift`): `.systemSmall`, `.systemMedium`, `.accessoryCircular`, `.accessoryRectangular`, and `.accessoryInline`.

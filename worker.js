@@ -546,6 +546,7 @@ export default {
           { status: 405, headers: CORS_NO_STORE_HEADERS }
         );
       }
+      const defaultIpaUrl = "https://github.com/Ryan000319/honeycrumb-nook/releases/download/ios-latest/SecondHome.ipa";
       return Response.json(
         {
           ok: true,
@@ -554,7 +555,7 @@ export default {
           bundleId,
           appStoreUrl: env?.IOS_APP_STORE_URL || "",
           testFlightUrl: env?.IOS_TESTFLIGHT_URL || "",
-          ipaUrl: env?.IOS_IPA_URL || "",
+          ipaUrl: env?.IOS_IPA_URL || defaultIpaUrl,
           altStoreFeedUrl: "https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json",
           releasesPageUrl: "https://github.com/Ryan000319/honeycrumb-nook/releases",
           iosPageUrl: "https://honeycrumb-nook.honeycrumb.workers.dev/ios",
@@ -565,7 +566,7 @@ export default {
 
     if (url.pathname === "/ios/altstore.json") {
       const version = env?.IOS_VERSION || "5.2.0";
-      const ipaUrl = env?.IOS_IPA_URL || "";
+      const ipaUrl = env?.IOS_IPA_URL || "https://github.com/Ryan000319/honeycrumb-nook/releases/download/ios-latest/SecondHome.ipa";
       const versions = ipaUrl
         ? [
             {

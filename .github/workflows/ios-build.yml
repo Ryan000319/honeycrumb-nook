@@ -9,19 +9,15 @@ on:
       - "assets/**"
       - "index.html"
       - "styles.css"
+      - ".github/workflows/ios-build.yml"
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Optional version tag to attach signed .ipa to GitHub Releases"
-        required: false
-        default: ""
 
 permissions:
   contents: write
 
 jobs:
-  simulator-build:
-    name: Build iOS App & Widgets (Simulator)
+  build-ios-ipa:
+    name: Build SecondHome.ipa (ARM64 Device)
     runs-on: macos-15
     steps:
       - name: Checkout repository
@@ -39,54 +35,52 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      - name: Build SecondHome and SecondHomeWidgets (unsigned simulator)
-        working-directory: ios
-        run: |
-          xcodebuild \
-            -project SecondHome.xcodeproj \
-            -scheme SecondHome \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-
-  signed-release:
-    name: Sign, Export .ipa & Upload TestFlight (Optional Secrets)
-    needs: simulator-build
-    runs-on: macos-15
-    if: ${{ github.event_name == 'workflow_dispatch' && secrets.APPLE_TEAM_ID != '' }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Stage web bundle
-        run: |
-          chmod +x ios/scripts/sync-web-bundle.sh
-          bash ios/scripts/sync-web-bundle.sh
-
-      - name: Write signing config
-        working-directory: ios
-        run: |
-          cat <<EOF > Config/Signing.xcconfig
-          DEVELOPMENT_TEAM = ${{ secrets.APPLE_TEAM_ID }}
-          CODE_SIGN_STYLE = Automatic
-          EOF
-
-      - name: Generate Xcode project
-        working-directory: ios
-        run: xcodegen generate
-
-      - name: Archive SecondHome
+      - name: Build unsigned ARM64 iOS app and widgets
         working-directory: ios
         run: |
           xcodebuild \
             -project SecondHome.xcodeproj \
             -scheme SecondHome \
             -configuration Release \
-            -archivePath build/SecondHome.xcarchive \
-            -destination 'generic/platform=iOS' \
-            -allowProvisioningUpdates \
-            archive
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package and verify SecondHome.ipa
+        working-directory: ios
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/SecondHome.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/WebBundle/index.html"
+          test -d "$APP_PATH/PlugIns/SecondHomeWidgets.appex"
+          rm -rf build/Payload build/SecondHome.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          (cd build && zip -qry SecondHome.ipa Payload)
+          ls -lh build/SecondHome.ipa
+
+      - name: Upload SecondHome.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SecondHome-iOS-IPA
+          path: ios/build/SecondHome.ipa
+          retention-days: 90
+
+      - name: Publish rolling GitHub Release ios-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          IPA_PATH="ios/build/SecondHome.ipa"
+          IPA_SIZE="$(stat -f%z "$IPA_PATH")"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          NOTES="Latest Second Home native iOS .ipa built via Xcode on GitHub Actions (commit ${SHORT_SHA}, size ${IPA_SIZE} bytes). Install on iPhone with SideStore, AltStore, or Sideloadly using a free Apple ID (no Mac required)."
+          if gh release view ios-latest >/dev/null 2>&1; then
+            gh release upload ios-latest "$IPA_PATH" --clobber
+            gh release edit ios-latest --title "Second Home for iOS (v5.2.0)" --notes "$NOTES"
+          else
+            gh release create ios-latest "$IPA_PATH" --title "Second Home for iOS (v5.2.0)" --notes "$NOTES"
+          fi

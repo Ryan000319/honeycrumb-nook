@@ -26,6 +26,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
             self.path = "/ios-download.html"
             return super().do_GET()
         if route == "/api/ios/release":
+            default_ipa = "https://github.com/Ryan000319/honeycrumb-nook/releases/download/ios-latest/SecondHome.ipa"
             return self._send_json({
                 "ok": True,
                 "version": "5.2.0",
@@ -33,7 +34,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
                 "bundleId": "com.honeycrumb.secondhome",
                 "appStoreUrl": os.environ.get("IOS_APP_STORE_URL", ""),
                 "testFlightUrl": os.environ.get("IOS_TESTFLIGHT_URL", ""),
-                "ipaUrl": os.environ.get("IOS_IPA_URL", ""),
+                "ipaUrl": os.environ.get("IOS_IPA_URL", default_ipa),
                 "altStoreFeedUrl": "https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json",
                 "releasesPageUrl": "https://github.com/Ryan000319/honeycrumb-nook/releases",
                 "iosPageUrl": "https://honeycrumb-nook.honeycrumb.workers.dev/ios",
@@ -56,6 +57,8 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
                 }
             })
         if route == "/ios/altstore.json":
+            default_ipa = "https://github.com/Ryan000319/honeycrumb-nook/releases/download/ios-latest/SecondHome.ipa"
+            ipa_url = os.environ.get("IOS_IPA_URL", default_ipa)
             return self._send_json({
                 "name": "Second Home",
                 "subtitle": "Our cozy place for two",
@@ -67,7 +70,16 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
                         "localizedDescription": "Cozy live 2-player home for couples with Dynamic Island, widgets, Core Haptics, and 12 mini-games.",
                         "iconURL": "https://honeycrumb-nook.honeycrumb.workers.dev/assets/icons/icon-512.png",
                         "tintColor": "E87A88",
-                        "versions": [],
+                        "versions": [
+                            {
+                                "version": "5.2.0",
+                                "date": "2026-12-28",
+                                "localizedDescription": "Second Home native iOS release with Dynamic Island, widgets, Core Haptics, Siri Shortcuts, and thermal cooling.",
+                                "downloadURL": ipa_url,
+                                "size": 12000000,
+                                "minOSVersion": "17.0",
+                            }
+                        ],
                     }
                 ],
             })

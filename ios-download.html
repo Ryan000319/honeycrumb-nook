@@ -344,9 +344,9 @@
         hasDirect = true;
       }
       if (info.ipaUrl) {
-        actions.appendChild(createBtn('Direct Signed .ipa', info.ipaUrl, 'butter', 'download'));
+        actions.appendChild(createBtn('Download .ipa (SideStore/AltStore)', info.ipaUrl, 'butter', 'download'));
         const altUrl = `altstore://source?url=${encodeURIComponent(info.altStoreFeedUrl || 'https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json')}`;
-        actions.appendChild(createBtn('Add AltStore Source', altUrl, 'oat', 'widgetGrid'));
+        actions.appendChild(createBtn('Add AltStore / SideStore Source', altUrl, 'oat', 'widgetGrid'));
         hasDirect = true;
       }
 
@@ -355,8 +355,8 @@
 
       if (status) {
         status.textContent = hasDirect
-          ? 'Signed iOS build channels are ready above. You can also install instantly via Safari Add to Home Screen below.'
-          : 'Signed App Store, TestFlight, or .ipa links appear here automatically once published via Xcode / GitHub Actions. Use Safari Add to Home Screen below to play full-screen right now.';
+          ? 'Download SecondHome.ipa above and install on iPhone with SideStore, AltStore, or Sideloadly (no Mac needed), or use Safari Add to Home Screen below.'
+          : 'Signed App Store, TestFlight, or .ipa links appear here automatically once published via GitHub Actions. Use Safari Add to Home Screen below to play full-screen right now.';
       }
     }).catch(() => undefined);
   </script>

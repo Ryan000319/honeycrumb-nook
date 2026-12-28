@@ -13,7 +13,7 @@ const DEFAULT_RELEASE_INFO = {
   bundleId: 'com.honeycrumb.secondhome',
   appStoreUrl: '',
   testFlightUrl: '',
-  ipaUrl: '',
+  ipaUrl: 'https://github.com/Ryan000319/honeycrumb-nook/releases/download/ios-latest/SecondHome.ipa',
   altStoreFeedUrl: `${CLOUD_API_ORIGIN}/ios/altstore.json`,
   releasesPageUrl: 'https://github.com/Ryan000319/honeycrumb-nook/releases',
   iosPageUrl: `${CLOUD_API_ORIGIN}/ios`,
@@ -648,13 +648,13 @@ export function renderIosDownloadModalHtml(releaseInfo, opts = {}) {
     actions.push(`
       <a class="cozy-btn cozy-btn--butter ios-dl-cta" href="${esc(info.ipaUrl)}" target="_blank" rel="noopener">
         ${renderIcon('download', 17)}
-        <span>Direct Signed .ipa</span>
+        <span>Download .ipa (SideStore/AltStore)</span>
       </a>
     `);
     actions.push(`
       <a class="cozy-btn cozy-btn--oat ios-dl-cta" href="altstore://source?url=${encodeURIComponent(info.altStoreFeedUrl || DEFAULT_RELEASE_INFO.altStoreFeedUrl)}">
         ${renderIcon('widgetGrid', 16)}
-        <span>Add AltStore Source</span>
+        <span>Add AltStore / SideStore Source</span>
       </a>
     `);
   }
