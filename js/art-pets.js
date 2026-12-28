@@ -1541,48 +1541,84 @@ function applyAvatarSeparation(roomId, px, py, state) {
   return clampToWalkMesh(roomId, nx, ny, state);
 }
 
-function readActivePetInfo(state) {
+const PET_SPECIES_OFFSETS = {
+  pet_cat:   { dx: 0,   dy: 0 },
+  pet_duck:  { dx: -56, dy: -6 },
+  pet_corgi: { dx: 48,  dy: -18 },
+  pet_bunny: { dx: -102, dy: 4 },
+  pet_capy:  { dx: -26, dy: -34 },
+};
+
+function readActivePetIds(state) {
+  const pets = state?.pets && typeof state.pets === 'object' ? state.pets : {};
+  const owned = Array.isArray(pets.owned) && pets.owned.length > 0
+    ? pets.owned.map(normalizeSpeciesId)
+    : [normalizeSpeciesId(pets.activeId || state?.activePetId || 'pet_cat')];
+  const ownedSet = new Set(owned);
+  const rawActiveIds = Array.isArray(pets.activeIds) ? pets.activeIds : null;
+  let activeIds = rawActiveIds
+    ? [...new Set(rawActiveIds.map(normalizeSpeciesId).filter((id) => ownedSet.has(id)))].slice(0, 5)
+    : [];
+  if (activeIds.length === 0) {
+    activeIds = [normalizeSpeciesId(pets.activeId || pets.activePetId || owned[0] || 'pet_cat')];
+  }
+  const preview = state?.ui?.preview;
+  if (preview?.type === 'pet' && preview.petId) {
+    const pid = normalizeSpeciesId(preview.petId);
+    if (!activeIds.includes(pid)) {
+      activeIds = [...activeIds.slice(0, 4), pid];
+    }
+  }
+  return activeIds;
+}
+
+function readPetInfoForSpecies(state, speciesIdArg) {
   const pets = state?.pets && typeof state.pets === 'object' ? state.pets : {};
   const uiPet = state?.ui?.petState && typeof state.ui.petState === 'object' ? state.ui.petState : {};
+  const multiMap = state?.ui?.petStates && typeof state.ui.petStates === 'object' ? state.ui.petStates : {};
   const preview = state?.ui?.preview;
 
-  let speciesId = normalizeSpeciesId(pets.activeId || pets.activePetId || 'pet_cat');
-  if (preview?.type === 'pet' && preview.petId) speciesId = normalizeSpeciesId(preview.petId);
+  const speciesId = normalizeSpeciesId(speciesIdArg || pets.activeId || pets.activePetId || 'pet_cat');
   const meta = getSpeciesMeta(speciesId);
+  const isFocused = speciesId === normalizeSpeciesId(pets.activeId || pets.activePetId || 'pet_cat');
+  const perPet = multiMap[speciesId] && typeof multiMap[speciesId] === 'object'
+    ? multiMap[speciesId]
+    : (isFocused ? uiPet : {});
 
   const rawAcc =
     pets.accessories?.[speciesId] ??
     pets.equippedAccessories?.[speciesId] ??
     pets.equippedAccessory?.[speciesId] ??
-    pets.activeAccessoryId ??
-    pets.accessoryId ??
+    (isFocused ? (pets.activeAccessoryId ?? pets.accessoryId) : null) ??
     'pacc_none';
   let accessoryId = normalizeAccessoryId(rawAcc);
-  if (preview?.type === 'petAcc' && preview.itemId) accessoryId = normalizeAccessoryId(preview.itemId);
+  if (preview?.type === 'petAcc' && preview.itemId && isFocused) {
+    accessoryId = normalizeAccessoryId(preview.itemId);
+  }
 
   const rawName =
     pets.names?.[speciesId] ??
     pets.customNames?.[speciesId] ??
-    pets.activeName ??
+    (isFocused ? pets.activeName : null) ??
     meta.defaultName;
   const petName = sanitizePetName(rawName, speciesId);
 
-  const pose = normalizePose(uiPet.pose || pets.pose || 'awake');
-  const expr = String(uiPet.expr || pets.expr || (pose === 'nap' ? 'sleepy' : 'normal'));
-  const facing = (uiPet.facing ?? pets.facing) === -1 ? -1 : 1;
-  const doubleBliss = Boolean(uiPet.doubleBliss || pets.doubleBliss);
+  const pose = normalizePose(perPet.pose || (isFocused ? pets.pose : 'awake') || 'awake');
+  const expr = String(perPet.expr || (pose === 'nap' ? 'sleepy' : 'normal'));
+  const facing = perPet.facing === -1 ? -1 : 1;
+  const doubleBliss = Boolean(perPet.doubleBliss || (isFocused && pets.doubleBliss));
 
   const roomId = state?.activeRoomId || state?.currentRoomId || 'bakery';
   const roomCfg = getRoomConfig(roomId);
   const resolvedRoomId = roomCfg?.id || 'bakery';
   const bounds = roomCfg?.walkBounds || { minX: 46, maxX: 356, minY: 258, maxY: 404 };
   const spawn = PET_ROOM_SPAWNS[resolvedRoomId] || PET_ROOM_SPAWNS.bakery;
+  const offset = PET_SPECIES_OFFSETS[speciesId] || { dx: 0, dy: 0 };
 
-  const rawX = Number(uiPet.x ?? pets.x ?? pets.pos?.x);
-  const rawY = Number(uiPet.y ?? pets.y ?? pets.pos?.y);
-
-  const baseX = Number.isFinite(rawX) ? rawX : spawn.x;
-  const baseY = Number.isFinite(rawY) ? rawY : spawn.y;
+  const rawX = Number(perPet.x);
+  const rawY = Number(perPet.y);
+  const baseX = Number.isFinite(rawX) ? rawX : (spawn.x + offset.dx);
+  const baseY = Number.isFinite(rawY) ? rawY : (spawn.y + offset.dy);
   const clamped = clampToWalkMesh(resolvedRoomId, baseX, baseY, state);
   const x = clamp(clamped.x, bounds.minX, bounds.maxX);
   const y = clamp(clamped.y, bounds.minY, bounds.maxY);
@@ -1596,6 +1632,7 @@ function readActivePetInfo(state) {
     expr,
     facing,
     doubleBliss,
+    aiState: perPet.aiState || (pose === 'nap' ? 'nap' : 'idle'),
     roomId: resolvedRoomId,
     bounds,
     x,
@@ -1603,39 +1640,49 @@ function readActivePetInfo(state) {
   };
 }
 
+function readActivePetInfo(state) {
+  const pets = state?.pets && typeof state.pets === 'object' ? state.pets : {};
+  const preview = state?.ui?.preview;
+  let speciesId = normalizeSpeciesId(pets.activeId || pets.activePetId || 'pet_cat');
+  if (preview?.type === 'pet' && preview.petId) speciesId = normalizeSpeciesId(preview.petId);
+  return readPetInfoForSpecies(state, speciesId);
+}
+
 // ============================================================================
 // EXPORT 4: renderPetStageInRoom(state, options = {})
-// Embeddable <g id="room-pet-stage"> inside the 400x440 room SVG
+// Embeddable multi-pet <g id="room-pet-stage"> inside the 400x440 room SVG
 // ============================================================================
 
 export function renderPetStageInRoom(state, options = {}) {
   ensurePetMotionStyles();
-  const info = readActivePetInfo(state);
-  const uiPet = state?.ui?.petState && typeof state.ui.petState === 'object' ? state.ui.petState : null;
+  const activeIds = readActivePetIds(state);
   const s = PET_STAGE_SCALE;
   const offsetX = (-42 * s).toFixed(2);
   const offsetY = (-63 * s).toFixed(2);
-  const aiClass =
-    info.pose === 'nap'
-      ? 'hc-pet-nap'
-      : info.doubleBliss || uiPet?.aiState === 'happy'
-        ? 'hc-pet-happy'
-        : uiPet?.aiState === 'walk'
-          ? 'hc-pet-walking'
-          : 'hc-pet-idle';
 
-  const petGroup = renderPetSVG(info.speciesId, {
-    accessoryId: info.accessoryId,
-    pose: info.pose,
-    expr: info.expr,
-    facing: info.facing,
-    doubleBliss: info.doubleBliss,
-    standalone: false,
-    petName: info.petName,
-  });
+  const actorMarkups = activeIds.map((speciesId) => {
+    const info = readPetInfoForSpecies(state, speciesId);
+    const aiClass =
+      info.pose === 'nap'
+        ? 'hc-pet-nap'
+        : info.doubleBliss || info.aiState === 'happy'
+          ? 'hc-pet-happy'
+          : info.aiState === 'walk'
+            ? 'hc-pet-walking'
+            : 'hc-pet-idle';
 
-  const ariaLabel = `Pet ${info.petName} the ${info.meta.species}`;
-  const actorMarkup = `<g id="room-pet-actor"
+    const petGroup = renderPetSVG(info.speciesId, {
+      accessoryId: info.accessoryId,
+      pose: info.pose,
+      expr: info.expr,
+      facing: info.facing,
+      doubleBliss: info.doubleBliss,
+      standalone: false,
+      petName: info.petName,
+    });
+
+    const ariaLabel = `Pet ${info.petName} the ${info.meta.species}`;
+    return `<g id="room-pet-actor-${info.speciesId}"
          class="room-pet-actor ${aiClass} hc-pet-species-${info.speciesId}"
          data-depth-y="${Math.round(info.y)}"
          transform="translate(${info.x.toFixed(1)} ${info.y.toFixed(1)})"
@@ -1657,14 +1704,16 @@ export function renderPetStageInRoom(state, options = {}) {
                 data-pet-id="${info.speciesId}" />
         </g>
       </g>`;
+  }).join('\n');
 
   if (options.unwrap === true) {
-    return actorMarkup;
+    return actorMarkups;
   }
 
+  const focused = readActivePetInfo(state);
   return `
-    <g id="room-pet-stage" class="room-pet-stage" data-pet-id="${info.speciesId}" data-pet-pose="${info.pose}">
-      ${actorMarkup}
+    <g id="room-pet-stage" class="room-pet-stage" data-pet-id="${focused.speciesId}" data-pet-count="${activeIds.length}" data-pet-pose="${focused.pose}">
+      ${actorMarkups}
     </g>
   `;
 }
@@ -1907,12 +1956,133 @@ export function createPetController({
     }
   }
 
-  function getActorEl() {
+  function getActorEl(speciesIdArg = null) {
     if (typeof document === 'undefined') return null;
-    return document.getElementById('room-pet-actor');
+    const sid = speciesIdArg || readActivePetInfo(safeGetState()).speciesId;
+    return (
+      document.getElementById(`room-pet-actor-${sid}`) ||
+      document.getElementById('room-pet-actor')
+    );
   }
 
   let lastDepthY = null;
+  const secondaryPets = new Map();
+  let lastPlaydateAt = 0;
+
+  function ensureSecondaryPetRuntime(speciesId, state) {
+    let rt = secondaryPets.get(speciesId);
+    if (!rt) {
+      const info = readPetInfoForSpecies(state, speciesId);
+      rt = {
+        speciesId,
+        x: info.x,
+        y: info.y,
+        facing: info.facing,
+        pose: info.pose,
+        expr: info.expr,
+        aiState: 'idle',
+        target: null,
+        nextSwitchAt: Date.now() + randRange(2400, 6200),
+        lastDepthY: Math.round(info.y),
+        lastAccessoryId: info.accessoryId,
+      };
+      secondaryPets.set(speciesId, rt);
+    }
+    return rt;
+  }
+
+  function stepSecondaryPets(curState, dt, nowMs, nowWall, activeIds, primaryId) {
+    const roomId = curState?.activeRoomId || curState?.currentRoomId || 'bakery';
+    const svg = typeof document !== 'undefined' ? document.querySelector('.room-diorama-svg') : null;
+    let depthDirty = false;
+    if (!curState.ui.petStates || typeof curState.ui.petStates !== 'object') {
+      curState.ui.petStates = {};
+    }
+
+    for (const sid of activeIds) {
+      if (sid === primaryId) continue;
+      const rt = ensureSecondaryPetRuntime(sid, curState);
+      const actor = getActorEl(sid);
+      if (!actor) continue;
+
+      if (nowWall >= rt.nextSwitchAt) {
+        if (rt.aiState === 'walk') {
+          rt.aiState = 'idle';
+          rt.target = null;
+          rt.nextSwitchAt = nowWall + randRange(3200, 6800);
+          actor.classList.remove('hc-pet-walking');
+          actor.classList.add('hc-pet-idle');
+        } else {
+          const wps = computeRoomWaypoints(curState);
+          const pick = pickRandom(wps);
+          rt.target = { x: pick.x, y: pick.y };
+          rt.facing = pick.x < rt.x ? -1 : 1;
+          rt.aiState = 'walk';
+          rt.nextSwitchAt = nowWall + randRange(2600, 5600);
+          actor.classList.remove('hc-pet-idle', 'hc-pet-nap');
+          actor.classList.add('hc-pet-walking');
+        }
+      }
+
+      if (rt.aiState === 'walk' && rt.target) {
+        const dx = rt.target.x - rt.x;
+        const dy = rt.target.y - rt.y;
+        const dist = Math.hypot(dx, dy);
+        const sp = SPECIES_WALK_SPEED[sid] || 34;
+        if (dist <= sp * dt + 1.5) {
+          rt.x = rt.target.x;
+          rt.y = rt.target.y;
+          rt.aiState = 'idle';
+          rt.target = null;
+          rt.nextSwitchAt = nowWall + randRange(3200, 6800);
+          actor.classList.remove('hc-pet-walking');
+          actor.classList.add('hc-pet-idle');
+        } else {
+          let nx = rt.x + (dx / dist) * sp * dt;
+          let ny = rt.y + (dy / dist) * sp * dt;
+          // Soft pet-to-pet separation from primary pet & siblings
+          const dpx = nx - x;
+          const dpy = ny - y;
+          const pd = Math.hypot(dpx, dpy);
+          if (pd < 34 && pd > 0.01) {
+            nx += (dpx / pd) * (34 - pd) * 0.45;
+            ny += (dpy / pd) * (34 - pd) * 0.45;
+          }
+          const safe = applyAvatarSeparation(roomId, nx, ny, curState);
+          rt.x = safe.x;
+          rt.y = safe.y;
+        }
+        actor.setAttribute('transform', `translate(${rt.x.toFixed(1)} ${rt.y.toFixed(1)})`);
+        const ry = Math.round(rt.y);
+        if (ry !== rt.lastDepthY) {
+          rt.lastDepthY = ry;
+          actor.setAttribute('data-depth-y', String(ry));
+          depthDirty = true;
+        }
+      }
+
+      // Cute pet-to-pet playdate greeting when meeting primary pet
+      if (nowWall - lastPlaydateAt > 9500 && Math.hypot(rt.x - x, rt.y - y) < 46) {
+        lastPlaydateAt = nowWall;
+        spawnFxParticles('pet', sid);
+        spawnFxParticles('pet', primaryId);
+      }
+
+      curState.ui.petStates[sid] = {
+        aiState: rt.aiState,
+        pose: rt.pose,
+        expr: rt.expr,
+        facing: rt.facing,
+        doubleBliss: false,
+        x: Math.round(rt.x * 10) / 10,
+        y: Math.round(rt.y * 10) / 10,
+      };
+    }
+
+    if (depthDirty && svg && typeof sortDepthStage === 'function') {
+      sortDepthStage(svg);
+    }
+  }
 
   function applyActorTransformOnly() {
     const actor = getActorEl();
@@ -1999,8 +2169,8 @@ export function createPetController({
     }, 520);
   }
 
-  function spawnFxParticles(kind) {
-    const actor = getActorEl();
+  function spawnFxParticles(kind, targetSpeciesId = null) {
+    const actor = getActorEl(targetSpeciesId);
     if (!actor) return;
     const fxLayer = actor.querySelector('.hc-pet-fx-layer');
     if (!fxLayer) return;
@@ -2196,6 +2366,10 @@ export function createPetController({
       lastFrameMs = nowMs;
 
       const curInfo = readActivePetInfo(curState);
+      const activeIds = readActivePetIds(curState);
+      if (activeIds.length > 1) {
+        stepSecondaryPets(curState, dt, nowMs, Date.now(), activeIds, curInfo.speciesId);
+      }
       const dx = walkTarget.x - x;
       const dy = walkTarget.y - y;
       const dist = Math.hypot(dx, dy);
@@ -2595,8 +2769,27 @@ export function createPetController({
 
     writeUiPetSnapshot(state);
 
-    const actor = getActorEl();
+    const actor = getActorEl(info.speciesId);
     if (!actor) return;
+
+    for (const sid of readActivePetIds(state)) {
+      if (sid === info.speciesId) continue;
+      const rt = ensureSecondaryPetRuntime(sid, state);
+      const secEl = getActorEl(sid);
+      if (secEl) {
+        if (roomChanged) {
+          const sp = PET_ROOM_SPAWNS[info.roomId] || PET_ROOM_SPAWNS.bakery;
+          const off = PET_SPECIES_OFFSETS[sid] || { dx: -48, dy: -8 };
+          const cl = clampToWalkMesh(info.roomId, sp.x + off.dx, sp.y + off.dy, state);
+          rt.x = cl.x;
+          rt.y = cl.y;
+          rt.target = null;
+          rt.aiState = 'idle';
+        }
+        secEl.setAttribute('transform', `translate(${rt.x.toFixed(1)} ${rt.y.toFixed(1)})`);
+        secEl.setAttribute('data-depth-y', String(Math.round(rt.y)));
+      }
+    }
 
     if (visualMismatch) {
       rerenderActorVisualInPlace();

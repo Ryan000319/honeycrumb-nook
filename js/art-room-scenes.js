@@ -352,7 +352,7 @@ function classifyActorGroup(openTag) {
   const dataWho = parseSvgAttr(openTag, 'data-who') || '';
   const cls = parseSvgAttr(openTag, 'class') || '';
 
-  if (id === 'room-pet-actor') return 'pet';
+  if (id === 'room-pet-actor' || id.startsWith('room-pet-actor-') || /\broom-pet-actor\b/.test(cls)) return 'pet';
   if (id === 'coop-actor-you' || dataActor === 'you') return 'you';
   if (id === 'coop-actor-her' || dataActor === 'her') return 'her';
   if (/\bcoop-actor\b/.test(cls) && (dataWho === 'you' || dataWho === 'her')) {
@@ -2073,7 +2073,42 @@ export function renderGardenDioramaBody({
   }
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
-  const depthItems = [...actors];
+  const activeTrack = state?.activeTrackId || state?.jukebox?.activeTrackId || 'track_none';
+  const isPlayingMusic = Boolean(activeTrack && activeTrack !== 'track_none');
+  const gardenGramophone = `
+    <g class="room-jukebox-prop garden-gramophone" data-action="tap-jukebox" data-depth-y="358" transform="translate(36, 358)" role="button" tabindex="0" aria-label="Garden Gramophone" style="cursor:pointer">
+      <rect x="-24" y="-64" width="48" height="72" fill="transparent"/>
+      <ellipse cx="0" cy="4" rx="22" ry="6.5" fill="${SHADOW}"/>
+      <!-- Turned oak garden pedestal -->
+      <path d="M-16 3 L-12 -32 L12 -32 L16 3 Z" fill="#C98F59" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="-15" y="-34" width="30" height="7" rx="2.5" fill="#DFAA74" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="-18" y="-3" width="36" height="7" rx="3" fill="#B57A48" stroke="${INK}" stroke-width="1.8"/>
+      <!-- Spinning vinyl platter & brass horn -->
+      <ellipse cx="0" cy="-35" rx="14" ry="4.6" fill="#322B30" stroke="${INK}" stroke-width="1.5"/>
+      <ellipse cx="0" cy="-35" rx="5" ry="1.8" fill="${isPlayingMusic ? '#F29AA6' : '#E5B25D'}"/>
+      <path d="M8 -35 C12 -46 8 -57 -4 -60 C-14 -63 -21 -54 -15 -45 C-9 -42 0 -44 6 -41" fill="#E8B85C" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <ellipse cx="-14" cy="-52" rx="5.5" ry="9.5" transform="rotate(-18 -14 -52)" fill="#F7D586" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="0" cy="-42" r="${isPlayingMusic ? 16 : 9}" fill="#FFE494" fill-opacity="${isPlayingMusic ? '0.26' : '0.1'}" style="pointer-events:none"/>
+      ${
+        isPlayingMusic
+          ? `<g class="hcr-music-a" transform="translate(-8, -74)" pointer-events="none">
+               <path d="M0 9 L0 -2 L8 -4 L8 7" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+               <circle cx="-2" cy="9.5" r="2.2" fill="#F295A3" stroke="${INK}" stroke-width="1.1"/>
+               <circle cx="6" cy="7.5" r="2.2" fill="#FFE27A" stroke="${INK}" stroke-width="1.1"/>
+             </g>
+             <g class="hcr-music-b" transform="translate(8, -66)" pointer-events="none">
+               <path d="M0 8 L0 -1 Q5 0 6 3" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+               <circle cx="-1.8" cy="8.4" r="2" fill="#98C379" stroke="${INK}" stroke-width="1.1"/>
+             </g>`
+          : ''
+      }
+    </g>
+  `;
+  const showInteractiveOverlays = state?.ui?.activeDrawer !== 'decor';
+  const depthItems = [
+    { depthY: 358, markup: gardenGramophone },
+    ...actors,
+  ];
 
   if (tiers.patio_picnic === 0) {
     const giftOnCloth = embedCounterGiftParcel(state?.counterGift, 130, 344, 0.42, 340);
@@ -2101,7 +2136,8 @@ export function renderGardenDioramaBody({
 
     <!-- 1. Full-bleed open-air garden sky backdrop + focal animated sky view -->
     <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="500" fill="url(#${gSkyGradId})"/>
-    <image href="./assets/skies/${skyFile}.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="500" preserveAspectRatio="xMidYMid slice" opacity="0.75" style="pointer-events:none"/>
+    <image href="./assets/skies/${skyFile}.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="500" preserveAspectRatio="xMidYMid slice" opacity="0.78" style="pointer-events:none"/>
+    <image href="./assets/rooms/garden-backdrop.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.22" style="pointer-events:none"/>
     ${renderSkyViewScene(skyId, mode, { x: 0, y: 0, w: 400, h: 185 }, { transparentBg: true, imageOpacity: 0 })}
 
     <!-- 2. Repeating lush cottage garden hedge peeking over the low terrace wall -->
@@ -2111,14 +2147,51 @@ export function renderGardenDioramaBody({
 
     <!-- 3. Full-bleed low cottage garden terrace wall styled by active wallpaper + coping stone -->
     ${renderWallSurface(wallId, { x: WORLD_BLEED.x, y: 164, w: WORLD_BLEED.w, h: 74 })}
-    <rect x="${WORLD_BLEED.x}" y="158" width="${WORLD_BLEED.w}" height="9" fill="#EFE4D2" stroke="${INK}" stroke-width="2.2"/>
-    <line x1="${WORLD_BLEED.x}" y1="238" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="238" stroke="${INK}" stroke-width="2.5"/>
+    <rect x="${WORLD_BLEED.x}" y="158" width="${WORLD_BLEED.w}" height="9" fill="#EFE4D2" stroke="${INK}" stroke-width="2.1"/>
+    <rect x="${WORLD_BLEED.x}" y="226" width="${WORLD_BLEED.w}" height="12" fill="${INK}" fill-opacity="0.09" style="pointer-events:none"/>
+    <line x1="${WORLD_BLEED.x}" y1="238" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="238" stroke="${INK}" stroke-width="2.3"/>
 
     <!-- 4. Full-bleed patio terrace ground styled by active flooring (1:1 tile density) -->
     ${renderOverscanFloorSurface(floorId)}
+    <rect x="${WORLD_BLEED.x}" y="238" width="${WORLD_BLEED.w}" height="24" fill="${INK}" fill-opacity="0.07" style="pointer-events:none"/>
 
-    <!-- 4b. Subtle painterly paper grain wash -->
-    <image href="./assets/rooms/garden-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.09" style="pointer-events:none"/>
+    <!-- 4b. Wide-screen garden patio side wings grounded in front of wall/floor -->
+    <g class="garden-side-wings" pointer-events="none" opacity="0.98">
+      <!-- Left wing terracotta citrus tree -->
+      <ellipse cx="-24" cy="284" rx="34" ry="8" fill="${SHADOW}"/>
+      <path d="M-44 236 L-38 282 L-10 282 L-4 236 Z" fill="#D58262" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="-48" y="230" width="48" height="10" rx="4" fill="#E39576" stroke="${INK}" stroke-width="2"/>
+      <path d="M-24 230 L-24 190" stroke="#855A3E" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="-36" cy="178" r="24" fill="#7FB264" stroke="${INK}" stroke-width="2"/>
+      <circle cx="-12" cy="174" r="22" fill="#90C273" stroke="${INK}" stroke-width="2"/>
+      <circle cx="-24" cy="158" r="24" fill="#9AD07A" stroke="${INK}" stroke-width="2"/>
+      <circle cx="-32" cy="170" r="4.8" fill="#F6B948" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="-14" cy="166" r="4.5" fill="#F6B948" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="-22" cy="184" r="4.4" fill="#F6B948" stroke="${INK}" stroke-width="1.2"/>
+      <!-- Right wing blooming rose trellis -->
+      <g stroke="#DFC7A8" stroke-width="4" stroke-linecap="round">
+        <line x1="420" y1="126" x2="420" y2="268"/>
+        <line x1="476" y1="126" x2="476" y2="268"/>
+        <line x1="414" y1="152" x2="482" y2="152"/>
+        <line x1="414" y1="190" x2="482" y2="190"/>
+        <line x1="414" y1="228" x2="482" y2="228"/>
+      </g>
+      <circle cx="430" cy="158" r="14" fill="#78AB5E" stroke="${INK}" stroke-width="1.6"/>
+      <circle cx="464" cy="174" r="16" fill="#88BA6D" stroke="${INK}" stroke-width="1.6"/>
+      <circle cx="438" cy="198" r="14" fill="#78AB5E" stroke="${INK}" stroke-width="1.6"/>
+      <circle cx="434" cy="156" r="5.5" fill="#F69EA9" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="466" cy="170" r="6" fill="#FFD1D8" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="450" cy="192" r="5.5" fill="#F69EA9" stroke="${INK}" stroke-width="1.2"/>
+      <!-- Fluttering sunlit butterflies -->
+      <g class="hcr-mote-a" transform="translate(-76, 128)">
+        <ellipse cx="-3" cy="0" rx="4" ry="3" fill="#FFE68C" stroke="${INK}" stroke-width="1"/>
+        <ellipse cx="3" cy="0" rx="4" ry="3" fill="#FFE68C" stroke="${INK}" stroke-width="1"/>
+      </g>
+      <g class="hcr-mote-b" transform="translate(446, 110)">
+        <ellipse cx="-3" cy="0" rx="4" ry="2.8" fill="#F9C1CE" stroke="${INK}" stroke-width="1"/>
+        <ellipse cx="3" cy="0" rx="4" ry="2.8" fill="#F9C1CE" stroke="${INK}" stroke-width="1"/>
+      </g>
+    </g>
 
     <!-- 5. Back & mid-plane garden spots (flat T0 picnic blanket stays on floor layer) -->
     ${wrapSpot('patio_pergola', renderGardenSpotArt('patio_pergola', tiers.patio_pergola, mode, uid))}
@@ -2127,12 +2200,24 @@ export function renderGardenDioramaBody({
     ${renderQuestionJarProp(state, 222, 152, { shelf: false, scale: 0.88 })}
     ${tiers.patio_picnic === 0 ? wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', 0, mode, uid)) : ''}
 
+    <!-- 5a. Interactive Garden props & Sit Together seat zones (active outside Decor mode) -->
+    ${showInteractiveOverlays ? `
+      <g class="room-interactive-zones">
+        <rect x="74" y="18" width="256" height="84" rx="18" fill="transparent" data-action="room-prop" data-prop-id="garden_pergola" role="button" tabindex="0" aria-label="Shake Pergola Petals" style="cursor:pointer"/>
+        <ellipse cx="318" cy="288" rx="64" ry="30" fill="transparent" data-action="room-prop" data-prop-id="garden_pond" role="button" tabindex="0" aria-label="Toss Pebble in Duckling Pond" style="cursor:pointer"/>
+        <rect x="58" y="186" width="114" height="68" rx="18" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_swing" role="button" tabindex="0" aria-label="Sit on Garden Swing" style="cursor:pointer"/>
+      </g>
+    ` : ''}
+
     <!-- 5b. Chalk anchors below #room-depth-stage so avatars always win clicks -->
     ${chalkAnchorsMarkup}
     ${petStageShell}
 
-    <!-- 6. Unified dynamic Y-depth stage (picnic T1-3, avatars, pet) -->
+    <!-- 6. Unified dynamic Y-depth stage (gramophone, picnic T1-3, avatars, pets) -->
     ${buildSortedDepthStage(depthItems)}
+    ${showInteractiveOverlays ? `
+      <ellipse cx="158" cy="368" rx="82" ry="34" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_picnic" role="button" tabindex="0" aria-label="Sit on Picnic Spot" style="cursor:pointer"/>
+    ` : ''}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
   `;
 }
@@ -2705,6 +2790,7 @@ export function renderLoftDioramaBody({
   const loftState = state ? { ...state, _previewSkyId: skyId } : { _previewSkyId: skyId };
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
+  const showInteractiveOverlays = state?.ui?.activeDrawer !== 'decor';
   const bedDepthY = tiers.loft_bed === 0 ? 350 : 394;
   const depthItems = [
     {
@@ -2759,9 +2845,34 @@ export function renderLoftDioramaBody({
 
     <!-- 4. Full-bleed attic floorboards styled by active flooring (1:1 tile density) -->
     ${renderOverscanFloorSurface(floorId)}
+    <rect x="${WORLD_BLEED.x}" y="238" width="${WORLD_BLEED.w}" height="24" fill="${INK}" fill-opacity="0.1" style="pointer-events:none"/>
 
-    <!-- 4b. Subtle painterly paper wash overlay -->
-    <image href="./assets/rooms/loft-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.09" style="pointer-events:none"/>
+    <!-- 4b. Painterly attic backdrop wash (upgraded when loft-backdrop.webp loads) -->
+    <image href="./assets/rooms/loft-backdrop.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.24" style="pointer-events:none"/>
+
+    <!-- 4c. Wide-screen attic side-wings (vintage trunks, star lanterns, stacked books) -->
+    <g class="loft-side-wings" pointer-events="none" opacity="0.94">
+      <ellipse cx="-80" cy="276" rx="44" ry="8" fill="${SHADOW}"/>
+      <rect x="-118" y="236" width="76" height="38" rx="6" fill="#9E6A46" stroke="${INK}" stroke-width="2"/>
+      <rect x="-108" y="210" width="56" height="28" rx="5" fill="#C98D57" stroke="${INK}" stroke-width="1.9"/>
+      <line x1="-102" y1="236" x2="-102" y2="274" stroke="#E5B25D" stroke-width="3"/>
+      <line x1="-58" y1="236" x2="-58" y2="274" stroke="#E5B25D" stroke-width="3"/>
+      <!-- Hanging amber paper star lanterns -->
+      <line x1="-68" y1="-20" x2="-68" y2="92" stroke="${INK}" stroke-width="1.3" opacity="0.6"/>
+      <circle cx="-68" cy="100" r="20" fill="#FFE494" fill-opacity="0.22"/>
+      <path d="M-68 86 L-63 96 L-52 98 L-60 105 L-58 116 L-68 110 L-78 116 L-76 105 L-84 98 L-73 96 Z" fill="#FFE8A3" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+      <line x1="472" y1="-20" x2="472" y2="86" stroke="${INK}" stroke-width="1.3" opacity="0.6"/>
+      <circle cx="472" cy="96" r="22" fill="#FFE494" fill-opacity="0.22"/>
+      <path d="M472 80 L477 92 L490 94 L481 102 L483 114 L472 108 L461 114 L463 102 L454 94 L467 92 Z" fill="#F8D2D8" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+      <!-- Right wing dormer bookshelf -->
+      <rect x="448" y="156" width="84" height="106" rx="5" fill="#8C593D" stroke="${INK}" stroke-width="2"/>
+      <rect x="456" y="164" width="68" height="24" rx="2" fill="#5D3A28"/>
+      <rect x="456" y="196" width="68" height="24" rx="2" fill="#5D3A28"/>
+      <rect x="462" y="168" width="9" height="20" rx="1.5" fill="#F29EA8"/>
+      <rect x="473" y="170" width="8" height="18" rx="1.5" fill="#FFE285"/>
+      <rect x="483" y="166" width="9" height="22" rx="1.5" fill="#A5CC8F"/>
+      <rect x="498" y="200" width="10" height="20" rx="1.5" fill="#9BB9D6"/>
+    </g>
 
     <!-- 5. Back & mid-plane loft spots + skylight-sill gift parcel + compact Question Jar -->
     ${wrapSpot('loft_skylight', renderLoftSpotArt('loft_skylight', tiers.loft_skylight, mode, uid, loftState))}
@@ -2770,12 +2881,25 @@ export function renderLoftDioramaBody({
     ${renderQuestionJarProp(state, 102, 100, { shelf: true, scale: 0.84 })}
     ${embedCounterGiftParcel(state?.counterGift, 174, 114, 0.38)}
 
+    <!-- 5a. Interactive Loft props & Sit Together seat zones (active outside Decor mode) -->
+    ${showInteractiveOverlays ? `
+      <g class="room-interactive-zones">
+        <rect x="142" y="38" width="124" height="96" rx="12" fill="transparent" data-action="room-prop" data-prop-id="loft_skylight" role="button" tabindex="0" aria-label="Wish on a Shooting Star" style="cursor:pointer"/>
+        <rect x="134" y="138" width="140" height="32" rx="8" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_window" role="button" tabindex="0" aria-label="Sit by Skylight Window" style="cursor:pointer"/>
+        <rect x="18" y="126" width="104" height="118" rx="10" fill="transparent" data-action="room-prop" data-prop-id="loft_shelf" role="button" tabindex="0" aria-label="Squeak a Plushie" style="cursor:pointer"/>
+        <rect x="282" y="154" width="96" height="98" rx="12" fill="transparent" data-action="tap-jukebox" role="button" tabindex="0" aria-label="Play Vinyl Jukebox" style="cursor:pointer"/>
+      </g>
+    ` : ''}
+
     <!-- 5b. Chalk anchors below #room-depth-stage so avatars always win clicks -->
     ${chalkAnchorsMarkup}
     ${petStageShell}
 
-    <!-- 6. Unified dynamic Y-depth stage (loft bed, avatars, pet) -->
+    <!-- 6. Unified dynamic Y-depth stage (loft bed, avatars, pets) -->
     ${buildSortedDepthStage(depthItems)}
+    ${showInteractiveOverlays ? `
+      <rect x="156" y="330" width="176" height="62" rx="16" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_bed" role="button" tabindex="0" aria-label="Sit on Loft Bed" style="cursor:pointer"/>
+    ` : ''}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
   `;
 }

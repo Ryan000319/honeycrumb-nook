@@ -1695,12 +1695,24 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
             <span>${isMuted ? 'Muted' : 'Sound On'}</span>
           </button>
         </div>
-        <div class="qol-quick-row qol-room-quick">
-          <span class="qol-ticket qol-ticket--sky tabular" style="flex:1; justify-content:center;">Room: ${escapeHtml(roomCode)}</span>
-          <button type="button" class="qol-pebble-btn qol-pebble-btn--rose" style="min-height:34px; padding:5px 12px;" data-action="invite-partner">
-            ${safeIcon('link', 14)}
-            <span>Invite</span>
-          </button>
+        <div class="qol-quick-row qol-room-quick" style="flex-direction:column; gap:6px;">
+          <div style="display:flex; gap:6px; width:100%;">
+            <span class="qol-ticket qol-ticket--sky tabular" style="flex:1; justify-content:center;">Cloud Room: ${escapeHtml(roomCode)}</span>
+            <button type="button" class="qol-pebble-btn qol-pebble-btn--rose" style="min-height:34px; padding:5px 11px;" data-action="invite-partner">
+              ${safeIcon('link', 14)}
+              <span>Invite</span>
+            </button>
+          </div>
+          <div style="display:flex; gap:6px; width:100%;">
+            <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" style="flex:1; min-height:32px; padding:4px 10px; font-size:12px;" data-action="create-new-room">
+              ${safeIcon('sparkles', 13)}
+              <span>New Room</span>
+            </button>
+          </div>
+          <form id="settings-join-room-form" style="display:flex; gap:5px; width:100%;">
+            <input id="settings-join-room-input" class="qol-input" type="text" maxlength="8" placeholder="Join code..." autocomplete="off" style="flex:1; min-width:0; min-height:32px; padding:4px 8px; font-size:12px; text-transform:uppercase;">
+            <button type="submit" class="qol-pebble-btn qol-pebble-btn--butter" style="min-height:32px; padding:4px 10px; font-size:12px;">Join</button>
+          </form>
         </div>
       </div>
       <label class="qol-slider-row">

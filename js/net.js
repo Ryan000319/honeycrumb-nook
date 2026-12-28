@@ -144,7 +144,9 @@ function buildCrossTransportKey(type, role, raw, payload) {
     case 'typing':
       return `${type}|${role}|${Boolean(payload.active ?? payload.isTyping ?? payload.typing ?? raw.active ?? raw.typing)}`;
     case 'move':
-      return `${type}|${role}|${Math.round(Number(payload.x ?? raw.x ?? 0))}|${Math.round(Number(payload.y ?? raw.y ?? 0))}|${String(payload.roomId ?? payload.spotId ?? raw.roomId ?? raw.spotId ?? '')}|${Boolean(payload.moving ?? raw.moving)}`;
+      return `${type}|${role}|${Math.round(Number(payload.x ?? raw.x ?? 0))}|${Math.round(Number(payload.y ?? raw.y ?? 0))}|${String(payload.roomId ?? payload.spotId ?? raw.roomId ?? raw.spotId ?? '')}|${String(payload.seatId ?? raw.seatId ?? '')}|${Boolean(payload.moving ?? raw.moving)}`;
+    case 'room_interact':
+      return `${type}|${role}|${String(payload.propId ?? raw.propId ?? '')}|${String(payload.roomId ?? raw.roomId ?? '')}`;
     case 'pet_action':
       return `${type}|${role}|${String(payload.action ?? payload.kind ?? raw.action ?? '')}|${String(payload.petId ?? raw.petId ?? '')}`;
     case 'pet_double':
@@ -202,6 +204,47 @@ export function buildPartnerInviteUrl(roomCode, myRole = 'you') {
     : `${window.location.protocol}//${window.location.host || ''}`;
   const pathname = window.location.pathname || '/';
   return `${origin}${pathname}?room=${encodeURIComponent(safeCode)}&role=${partnerRole}`;
+}
+
+export async function fetchRoomState(roomCode, options = {}) {
+  const code = normalizeRoomCode(roomCode);
+  if (!code || typeof fetch !== 'function') return null;
+  let baseUrl = '';
+  if (typeof options.healthPath === 'string' && /^https?:\/\//i.test(options.healthPath)) {
+    try {
+      baseUrl = new URL(options.healthPath).origin;
+    } catch {
+      baseUrl = '';
+    }
+  } else if (typeof options.baseUrl === 'string' && options.baseUrl) {
+    baseUrl = options.baseUrl.replace(/\/+$/, '');
+  } else if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+    const host = window.location.hostname || '';
+    if (host.endsWith('github.io')) {
+      baseUrl = 'https://honeycrumb-nook.honeycrumb.workers.dev';
+    } else if (host === '127.0.0.1' || host === 'localhost') {
+      return null;
+    }
+  } else {
+    return null;
+  }
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+  try {
+    const res = await fetch(`${baseUrl}/api/room/${encodeURIComponent(code)}/state`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && data.ok ? data : null;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export class RoomNet {
@@ -990,6 +1033,17 @@ export class RoomNet {
     const msg = this._makeEnvelope('coop_action', {
       ...data,
       action,
+    });
+    this._sendDual(msg);
+    return msg;
+  }
+
+  sendRoomInteract(payload) {
+    const data = isPlainObject(payload) ? { ...payload } : { propId: String(payload ?? '') };
+    const msg = this._makeEnvelope('room_interact', {
+      ...data,
+      propId: String(data.propId ?? data.id ?? '').slice(0, 48),
+      roomId: String(data.roomId ?? 'bakery').slice(0, 24),
     });
     this._sendDual(msg);
     return msg;
@@ -1947,6 +2001,7 @@ export class RoomNet {
       case 'emote':
       case 'chat':
       case 'coop_action':
+      case 'room_interact':
       case 'face_react':
       case 'nudge':
       case 'mood_update':

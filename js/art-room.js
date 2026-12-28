@@ -1255,6 +1255,11 @@ function renderRoomShell(uid, roomStyle) {
     <!-- Full-bleed upper wall surface -->
     <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="476" fill="url(#${uid}-wall)"/>
     ${renderWallSurface(wallId, { x: WORLD_BLEED.x, y: WORLD_BLEED.topY, w: WORLD_BLEED.w, h: 476 })}
+    <!-- Painterly dappled sunlight & plaster warmth plate -->
+    <image href="./assets/rooms/bakery-backdrop.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.24" style="pointer-events:none"/>
+    <!-- Ambient occlusion shadows beneath ceiling beam & chair rail -->
+    <rect x="${WORLD_BLEED.x}" y="10" width="${WORLD_BLEED.w}" height="28" fill="url(#${uid}-ao-down)" style="pointer-events:none"/>
+    <rect x="${WORLD_BLEED.x}" y="148" width="${WORLD_BLEED.w}" height="23" fill="url(#${uid}-ao-up)" style="pointer-events:none"/>
     <!-- Upper overscan cozy ceiling pendants, fairy-string arcs & eucalyptus for tall viewports -->
     <g class="bakery-upper-overscan" pointer-events="none" opacity="0.92">
       <!-- Draped warm fairy-light arcs above eave beam -->
@@ -1298,43 +1303,180 @@ function renderRoomShell(uid, roomStyle) {
     <line x1="${WORLD_BLEED.x}" y1="238" x2="${WORLD_BLEED.x + WORLD_BLEED.w}" y2="238" stroke="${INK}" stroke-width="2.5"/>
     <!-- Full-bleed floor surface (1:1 tile density) -->
     ${renderOverscanFloorSurface(floorId)}
-    <!-- Subtle painterly paper grain ambient texture -->
-    <image href="./assets/rooms/bakery-paper.webp" x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" preserveAspectRatio="xMidYMid slice" opacity="0.09" style="pointer-events:none"/>
+    <!-- Soft baseboard ambient occlusion onto floor -->
+    <rect x="${WORLD_BLEED.x}" y="238" width="${WORLD_BLEED.w}" height="28" fill="url(#${uid}-ao-down)" style="pointer-events:none"/>
+    <!-- Wide-screen Bakery side wings grounded cleanly in front of wall/baseboard -->
+    <g class="bakery-side-wings" pointer-events="none" opacity="0.98">
+      <!-- Left wing Cottage Pantry Hutch -->
+      <ellipse cx="-82" cy="264" rx="54" ry="8" fill="${SHADOW}"/>
+      <rect x="-132" y="108" width="100" height="154" rx="7" fill="#D59A64" stroke="${INK}" stroke-width="2.1"/>
+      <rect x="-124" y="118" width="84" height="32" rx="4" fill="#8C5D38" stroke="${INK}" stroke-width="1.6"/>
+      <rect x="-124" y="158" width="84" height="32" rx="4" fill="#8C5D38" stroke="${INK}" stroke-width="1.6"/>
+      <rect x="-114" y="128" width="16" height="20" rx="4" fill="#FFF7EB" stroke="${INK}" stroke-width="1.5"/>
+      <rect x="-92" y="132" width="14" height="16" rx="3.5" fill="#F6C3CA" stroke="${INK}" stroke-width="1.5"/>
+      <rect x="-72" y="126" width="18" height="22" rx="4" fill="#B5D3A8" stroke="${INK}" stroke-width="1.5"/>
+      <rect x="-114" y="176" width="32" height="10" rx="2" fill="#E87A88" stroke="${INK}" stroke-width="1.4"/>
+      <rect x="-110" y="167" width="28" height="9" rx="2" fill="#FFE285" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="-62" cy="176" r="10" fill="#E5B076" stroke="${INK}" stroke-width="1.5"/>
+      <rect x="-124" y="200" width="39" height="52" rx="4" fill="#E6B885" stroke="${INK}" stroke-width="1.6"/>
+      <rect x="-79" y="200" width="39" height="52" rx="4" fill="#E6B885" stroke="${INK}" stroke-width="1.6"/>
+      <circle cx="-90" cy="226" r="2.2" fill="#E5B25D" stroke="${INK}" stroke-width="1"/>
+      <circle cx="-74" cy="226" r="2.2" fill="#E5B25D" stroke="${INK}" stroke-width="1"/>
+      <!-- Right wing Framed Botanical Print & Brass Floor Reading Lamp -->
+      <rect x="444" y="72" width="56" height="72" rx="5" fill="#FFF7EA" stroke="${INK}" stroke-width="2"/>
+      <rect x="451" y="79" width="42" height="58" rx="2" fill="#EAF2E2" stroke="#D59A64" stroke-width="1.5"/>
+      <path d="M472 128 C472 108 462 96 462 88 M472 118 C482 108 486 98 484 90" fill="none" stroke="#6E995B" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="462" cy="94" rx="7" ry="4" transform="rotate(-24 462 94)" fill="#8BBC6E"/>
+      <ellipse cx="481" cy="100" rx="7" ry="4" transform="rotate(24 481 100)" fill="#98C87A"/>
+      <ellipse cx="526" cy="272" rx="20" ry="6" fill="${SHADOW}"/>
+      <ellipse cx="526" cy="270" rx="15" ry="4.5" fill="#C9964B" stroke="${INK}" stroke-width="1.6"/>
+      <line x1="526" y1="268" x2="526" y2="146" stroke="#C9964B" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M506 146 L546 146 L538 118 L514 118 Z" fill="#FFF3D6" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="526" cy="154" r="34" fill="url(#${uid}-lamp-halo)" opacity="0.52"/>
+    </g>
   `;
 }
 
 // ============================================================================
-// BAKERY TABLETOP JUKEBOX PROP & COUNTER SURPRISE GIFT LAYER
+// BAKERY FLOOR-STANDING VINTAGE JUKEBOX & INTERACTIVE WALL/CORNER PROPS
 // ============================================================================
 
-function renderBakeryJukeboxProp(activeTrackId) {
-  if (!activeTrackId || activeTrackId === 'track_none') return '';
+function renderBakeryJukeboxProp(activeTrackId, uid = 'hcr') {
+  const isPlaying = Boolean(activeTrackId && activeTrackId !== 'track_none');
+  const neonOpacity = isPlaying ? '0.92' : '0.32';
+  const glowRadius = isPlaying ? '44' : '24';
+
   return `
-    <g class="room-jukebox-prop" data-action="open-drawer" data-drawer="rewards" transform="translate(292, 214)" style="cursor:pointer">
-      <!-- Generous tap area for opening Jukebox & Rewards -->
-      <rect x="-18" y="-20" width="36" height="34" fill="transparent"/>
-      <!-- Soft shelf contact shadow -->
-      <ellipse cx="0" cy="10" rx="14" ry="3.5" fill="${SHADOW}"/>
-      <!-- Mini tabletop cathedral-arch wooden music-box jukebox -->
-      <path d="M-11 9 L-11 -2 C-11 -11 11 -11 11 -2 L11 9 Z" fill="#C98856" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
-      <path d="M-8 3 L-8 -2 C-8 -8 8 -8 8 -2 L8 3 Z" fill="#FFF4DC" stroke="${INK}" stroke-width="1.5"/>
-      <!-- Brass speaker arch slats -->
-      <path d="M-4 -6.5 L-4 2.5 M0 -7.5 L0 2.5 M4 -6.5 L4 2.5" stroke="#DDA54B" stroke-width="1.3" stroke-linecap="round"/>
-      <!-- Warm honey-lit tuning strip & twin brass dials -->
-      <rect x="-8" y="4.5" width="16" height="3.2" rx="1.4" fill="#FFE494" stroke="${INK}" stroke-width="1.1"/>
-      <circle cx="-6" cy="6.1" r="1.2" fill="${INK}"/>
-      <circle cx="6" cy="6.1" r="1.2" fill="${INK}"/>
-      <!-- Top brass handle loop -->
-      <path d="M-4 -9.5 Q0 -13.5 4 -9.5" fill="none" stroke="#DFA649" stroke-width="1.8" stroke-linecap="round"/>
-      <!-- Floating gouache music notes -->
-      <g class="hcr-music-a" pointer-events="none">
-        <path d="M-6 -16 L-6 -25 L2 -27 L2 -18" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        <ellipse cx="-8" cy="-15.5" rx="2.6" ry="1.9" transform="rotate(-18 -8 -15.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.3"/>
-        <ellipse cx="0" cy="-17.5" rx="2.6" ry="1.9" transform="rotate(-18 0 -17.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.3"/>
+    <g id="bakery-jukebox-prop"
+       class="room-jukebox-prop ${isPlaying ? 'is-playing' : 'is-standby'}"
+       data-action="tap-jukebox"
+       data-depth-y="392"
+       transform="translate(39, 392)"
+       role="button"
+       tabindex="0"
+       aria-label="${isPlaying ? 'Vintage Jukebox playing music' : 'Tap Vintage Jukebox to play music'}"
+       style="cursor:pointer">
+      <!-- Generous tap area -->
+      <rect x="-28" y="-82" width="56" height="90" fill="transparent"/>
+      <!-- Grounded floor contact shadow -->
+      <ellipse cx="0" cy="4" rx="28" ry="8" fill="${SHADOW}"/>
+      <!-- Subtle pulsing floor glow halo when playing -->
+      <circle cx="0" cy="-38" r="${glowRadius}" fill="url(#${uid}-lamp-halo)" opacity="${isPlaying ? '0.78' : '0.28'}" style="pointer-events:none"/>
+      <!-- Turned brass feet -->
+      <rect x="-20" y="-2" width="8" height="6" rx="2" fill="#C9964B" stroke="${INK}" stroke-width="1.6"/>
+      <rect x="12" y="-2" width="8" height="6" rx="2" fill="#C9964B" stroke="${INK}" stroke-width="1.6"/>
+      <!-- Vintage mahogany cathedral cabinet -->
+      <path d="M-23 0 L-23 -48 C-23 -76 23 -76 23 -48 L23 0 Z"
+            fill="url(#${uid}-juke-wood)" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- Inner warm glowing neon arch tubes -->
+      <path class="${isPlaying ? 'hcr-juke-glow' : ''}"
+            d="M-19 -2 L-19 -47 C-19 -70 19 -70 19 -47 L19 -2"
+            fill="none" stroke="url(#${uid}-juke-neon)" stroke-width="5.2" stroke-linecap="round" opacity="${neonOpacity}"/>
+      <path d="M-16 -2 L-16 -46 C-16 -66 16 -66 16 -46 L16 -2 Z"
+            fill="#FFF3D8" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+      <!-- Record showcase arch window with spinning 45rpm vinyl -->
+      <path d="M-13 -38 L-13 -48 C-13 -61 13 -61 13 -48 L13 -38 Z"
+            fill="#2E262E" stroke="${INK}" stroke-width="1.5"/>
+      <g class="${isPlaying ? 'hcr-vinyl-spin' : ''}" style="transform-origin:0px -48px; transform-box:view-box;">
+        <circle cx="0" cy="-48" r="8.8" fill="#1F1B22" stroke="#D9A34E" stroke-width="1.2"/>
+        <circle cx="0" cy="-48" r="6.2" fill="none" stroke="#4D4350" stroke-width="0.9"/>
+        <circle cx="0" cy="-48" r="3.4" fill="${isPlaying ? '#F28594' : '#E5B25D'}"/>
+        <circle cx="0" cy="-48" r="1.1" fill="#FFFDF7"/>
       </g>
-      <g class="hcr-music-b" pointer-events="none">
-        <path d="M10 -12 L10 -21 C13 -21 15 -19 15 -16.5" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
-        <ellipse cx="8" cy="-11.5" rx="2.4" ry="1.8" transform="rotate(-18 8 -11.5)" fill="#F295A3" stroke="${INK}" stroke-width="1.3"/>
+      <!-- Tonearm resting or on vinyl -->
+      <path d="M11 -54 L${isPlaying ? '5 -47' : '11 -42'}" stroke="#E5B25D" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Selector buttons & backlit title strip -->
+      <rect x="-13" y="-35" width="26" height="8" rx="2" fill="#FFE79E" stroke="${INK}" stroke-width="1.2"/>
+      <line x1="-10" y1="-32" x2="10" y2="-32" stroke="#C97E4B" stroke-width="1.1" stroke-linecap="round"/>
+      <circle cx="-8" cy="-29" r="1.2" fill="#E87A88"/>
+      <circle cx="-3" cy="-29" r="1.2" fill="#98C379"/>
+      <circle cx="3" cy="-29" r="1.2" fill="#9BB9D6"/>
+      <circle cx="8" cy="-29" r="1.2" fill="#E5B25D"/>
+      <!-- Brass cathedral speaker grille -->
+      <rect x="-13" y="-23" width="26" height="19" rx="4" fill="#8C593D" stroke="${INK}" stroke-width="1.5"/>
+      <path d="M-9 -21 L-9 -6 M-4.5 -22 L-4.5 -6 M0 -22.5 L0 -6 M4.5 -22 L4.5 -6 M9 -21 L9 -6"
+            stroke="#E9BD6A" stroke-width="1.9" stroke-linecap="round"/>
+      <path d="M-13 -13.5 L13 -13.5" stroke="#FFF4D8" stroke-width="1.2" opacity="0.65"/>
+      <!-- Gloss highlight on cabinet shoulder -->
+      <path d="M-19 -54 C-17 -62 -10 -67 -4 -68" fill="none" stroke="${CREAM_HI}" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>
+      <!-- Rising musical notes when playing -->
+      ${
+        isPlaying
+          ? `<g class="hcr-music-a" transform="translate(-8, -82)" pointer-events="none">
+               <path d="M0 9 L0 -2 L8 -4 L8 7" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+               <ellipse cx="-2" cy="9.5" rx="2.6" ry="1.9" transform="rotate(-18 -2 9.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.2"/>
+               <ellipse cx="6" cy="7.5" rx="2.6" ry="1.9" transform="rotate(-18 6 7.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.2"/>
+             </g>
+             <g class="hcr-music-b" transform="translate(10, -76)" pointer-events="none">
+               <path d="M0 8 L0 -2 Q5 -1 6 3" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+               <ellipse cx="-1.8" cy="8.4" rx="2.3" ry="1.7" transform="rotate(-18 -1.8 8.4)" fill="#F295A3" stroke="${INK}" stroke-width="1.2"/>
+             </g>`
+          : ''
+      }
+    </g>
+  `;
+}
+
+function renderBakeryDecorProps() {
+  return `
+    <!-- Hanging trailing pothos basket (top-left, interactive sway) -->
+    <g class="room-prop bakery-hanging-plant" data-action="room-prop" data-prop-id="bakery_plant" transform="translate(26, 26)" role="button" tabindex="0" aria-label="Rustle Hanging Plant" style="cursor:pointer">
+      <g class="hcr-prop-sway">
+        <line x1="0" y1="-26" x2="0" y2="8" stroke="${INK}" stroke-width="1.5"/>
+        <path d="M-12 8 L12 8 L9 22 C8 25 -8 25 -9 22 Z" fill="#D9986A" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+        <ellipse cx="-10" cy="10" rx="6" ry="3.5" transform="rotate(-28 -10 10)" fill="#7EB163" stroke="${INK}" stroke-width="1.2"/>
+        <ellipse cx="10" cy="11" rx="6" ry="3.5" transform="rotate(24 10 11)" fill="#92C475" stroke="${INK}" stroke-width="1.2"/>
+        <ellipse cx="-4" cy="6" rx="5.5" ry="3.2" fill="#8CC06E" stroke="${INK}" stroke-width="1.2"/>
+        <ellipse cx="5" cy="7" rx="5.5" ry="3.2" fill="#A0CE82" stroke="${INK}" stroke-width="1.2"/>
+        <path d="M-8 14 C-14 26 -10 38 -15 48 M6 14 C12 24 8 34 12 42" fill="none" stroke="#62944B" stroke-width="1.6" stroke-linecap="round"/>
+        <ellipse cx="-13" cy="28" rx="4.5" ry="2.8" transform="rotate(-30 -13 28)" fill="#88BA6A" stroke="${INK}" stroke-width="1.1"/>
+        <ellipse cx="-14" cy="44" rx="4" ry="2.5" transform="rotate(-15 -14 44)" fill="#9DCD7E" stroke="${INK}" stroke-width="1.1"/>
+        <ellipse cx="10" cy="31" rx="4.2" ry="2.6" transform="rotate(25 10 31)" fill="#88BA6A" stroke="${INK}" stroke-width="1.1"/>
+      </g>
+    </g>
+
+    <!-- Vintage brass pendulum wall clock (interactive chime) -->
+    <g class="room-prop bakery-wall-clock" data-action="room-prop" data-prop-id="bakery_clock" transform="translate(128, 60)" role="button" tabindex="0" aria-label="Chime Wall Clock" style="cursor:pointer">
+      <rect x="-18" y="-18" width="36" height="58" fill="transparent"/>
+      <!-- Swinging brass pendulum -->
+      <g class="hcr-pendulum" style="transform-origin:0px 10px; transform-box:view-box;">
+        <line x1="0" y1="10" x2="0" y2="30" stroke="#C9964B" stroke-width="2"/>
+        <circle cx="0" cy="31" r="4.8" fill="#F2C864" stroke="${INK}" stroke-width="1.4"/>
+      </g>
+      <!-- Clock case -->
+      <circle cx="0" cy="0" r="14" fill="#C98F59" stroke="${INK}" stroke-width="2"/>
+      <circle cx="0" cy="0" r="10.5" fill="#FFF9EE" stroke="${INK}" stroke-width="1.4"/>
+      <line x1="0" y1="0" x2="0" y2="-6.5" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="0" y1="0" x2="4.5" y2="2" stroke="#E87A88" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="0" cy="0" r="1.5" fill="${INK}"/>
+      <circle cx="0" cy="-16.5" r="2.2" fill="#E5B25D" stroke="${INK}" stroke-width="1.2"/>
+    </g>
+
+    <!-- Brass counter service bell on left corner of counter (clear of note & treat) -->
+    <g class="room-prop bakery-service-bell" data-action="room-prop" data-prop-id="bakery_bell" transform="translate(46, 238)" role="button" tabindex="0" aria-label="Ring Counter Bell" style="cursor:pointer">
+      <rect x="-13" y="-14" width="26" height="20" fill="transparent"/>
+      <ellipse cx="0" cy="2" rx="9" ry="3" fill="#4A352A" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M-7.5 1.5 C-7.5 -7 7.5 -7 7.5 1.5 Z" fill="#F4C75C" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M-3.8 -2.8 A4 3 0 0 1 1 -4.6" fill="none" stroke="${CREAM_HI}" stroke-width="1.4" stroke-linecap="round" opacity="0.8"/>
+      <circle cx="0" cy="-5.8" r="1.8" fill="#E5A242" stroke="${INK}" stroke-width="1.1"/>
+    </g>
+  `;
+}
+
+function renderBakeryFloorFig() {
+  return `
+    <g class="room-prop bakery-floor-fig" data-action="room-prop" data-prop-id="bakery_fig" data-depth-y="278" transform="translate(382, 278)" role="button" tabindex="0" aria-label="Rustle Potted Plant" style="cursor:pointer">
+      <ellipse cx="0" cy="2" rx="16" ry="5" fill="${SHADOW}"/>
+      <!-- Woven seagrass planter -->
+      <path d="M-12 -22 L-10 0 C-10 3 10 3 10 0 L12 -22 Z" fill="#D5A068" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M-11 -14 L11 -14 M-10.5 -7 L10.5 -7" stroke="${GRAIN}" stroke-width="1.2"/>
+      <!-- Fiddle-leaf fig stem & lush painted leaves -->
+      <g class="hcr-prop-sway" style="transform-origin:0px -22px; transform-box:view-box;">
+        <path d="M0 -22 L0 -54" stroke="#6E5041" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="-10" cy="-34" rx="9" ry="5.2" transform="rotate(-28 -10 -34)" fill="#7EB163" stroke="${INK}" stroke-width="1.5"/>
+        <ellipse cx="10" cy="-40" rx="9.5" ry="5.4" transform="rotate(24 10 -40)" fill="#92C475" stroke="${INK}" stroke-width="1.5"/>
+        <ellipse cx="-8" cy="-50" rx="8.5" ry="5" transform="rotate(-20 -8 -50)" fill="#8BBC6E" stroke="${INK}" stroke-width="1.5"/>
+        <ellipse cx="5" cy="-56" rx="8" ry="4.8" transform="rotate(14 5 -56)" fill="#A1CF84" stroke="${INK}" stroke-width="1.5"/>
       </g>
     </g>
   `;
@@ -1559,6 +1701,23 @@ const DIORAMA_STYLE = `
     .room-diorama-svg .hcr-steam-b { animation: hcr-steam 3.2s ease-in-out 1.5s infinite; }
     .room-diorama-svg .hcr-music-a { animation: hcr-mote 4.5s ease-in-out infinite; }
     .room-diorama-svg .hcr-music-b { animation: hcr-mote 5.2s ease-in-out 1.6s infinite; }
+    .room-diorama-svg .hcr-pendulum { animation: hcr-pendulum 2.4s ease-in-out infinite; }
+    .room-diorama-svg .hcr-vinyl-spin { animation: hcr-spin 3.8s linear infinite; }
+    .room-diorama-svg .hcr-juke-glow { animation: hcr-twinkle 2.2s ease-in-out infinite; }
+    .room-diorama-svg .hcr-prop-sway { transform-box: fill-box; transform-origin: center top; animation: hcr-sway 5.2s ease-in-out infinite; }
+    .room-diorama-svg .is-prop-bounced { transform-box: fill-box; transform-origin: center; animation: hcr-upgrade-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+    @keyframes hcr-pendulum {
+      0%, 100% { transform: rotate(-11deg); }
+      50%      { transform: rotate(11deg); }
+    }
+    @keyframes hcr-spin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    @keyframes hcr-sway {
+      0%, 100% { transform: rotate(-1.5deg); }
+      50%      { transform: rotate(1.8deg); }
+    }
     .room-diorama-svg .counter-note.is-unread .hcr-note-pad {
       transform-box: fill-box;
       transform-origin: center;
@@ -1676,6 +1835,25 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         <stop offset="55%" stop-color="#FFE494" stop-opacity="0.18"/>
         <stop offset="100%" stop-color="#FFE494" stop-opacity="0"/>
       </radialGradient>
+      <linearGradient id="${uid}-ao-down" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#4A352A" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="#4A352A" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="${uid}-ao-up" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="#4A352A" stop-opacity="0.11"/>
+        <stop offset="100%" stop-color="#4A352A" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="${uid}-juke-wood" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#9B5E3F"/>
+        <stop offset="32%" stop-color="#C97F52"/>
+        <stop offset="68%" stop-color="#B86D45"/>
+        <stop offset="100%" stop-color="#7D4930"/>
+      </linearGradient>
+      <linearGradient id="${uid}-juke-neon" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFE89C"/>
+        <stop offset="50%" stop-color="#F7A078"/>
+        <stop offset="100%" stop-color="#E87A88"/>
+      </linearGradient>
   `;
 
   if (activeRoomId === 'garden') {
@@ -1738,10 +1916,19 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     isUnread,
   })}${renderCounterGiftLayer(state?.counterGift)}`;
 
+  const showInteractiveOverlays = activeDrawer !== 'decor';
   const depthItems = [
+    {
+      depthY: 278,
+      markup: renderBakeryFloorFig(),
+    },
     {
       depthY: 321,
       markup: spotGroup('spot_counter', counterAndGift, 'data-depth-y="321"'),
+    },
+    {
+      depthY: 392,
+      markup: renderBakeryJukeboxProp(activeTrackId, uid),
     },
     ...actors,
   ];
@@ -1767,7 +1954,7 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
       </clipPath>
     </defs>
 
-    <!-- 1. Cozy cottage room architecture with dynamic wallpaper & flooring -->
+    <!-- 1. Cozy cottage room architecture with dynamic wallpaper, painterly backdrop & flooring -->
     ${renderRoomShell(uid, roomStyle)}
 
     <!-- 2. Back-wall & flat floor furniture layers -->
@@ -1776,15 +1963,28 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     ${spotGroup('spot_hearth', renderSpotHearthArt(tiers.spot_hearth, lighting))}
     ${renderWallCalendarProp(state, 318, 52, { scale: 0.96 })}
     ${renderQuestionJarProp(state, 366, 56, { shelf: true, scale: 0.94 })}
-    ${renderBakeryJukeboxProp(activeTrackId)}
+    ${renderBakeryDecorProps()}
     ${tiers.spot_lounge === 0 ? spotGroup('spot_lounge', renderSpotLoungeArt(0, lighting)) : ''}
+
+    <!-- 2a. Interactive Bakery prop & Sit Together zones (active outside Decor mode) -->
+    ${showInteractiveOverlays ? `
+      <g class="room-interactive-zones">
+        <rect x="44" y="68" width="76" height="72" rx="12" fill="transparent" data-action="room-prop" data-prop-id="bakery_wall" role="button" tabindex="0" aria-label="Sway Memory Wall Photos" style="cursor:pointer"/>
+        <rect x="156" y="46" width="116" height="122" rx="12" fill="transparent" data-action="room-prop" data-prop-id="bakery_window" role="button" tabindex="0" aria-label="Breeze Window Curtains" style="cursor:pointer"/>
+        <rect x="148" y="176" width="132" height="58" rx="14" fill="transparent" data-action="sit-seat" data-seat-id="seat_bakery_window" role="button" tabindex="0" aria-label="Sit on Window Bench" style="cursor:pointer"/>
+        <rect x="292" y="150" width="90" height="114" rx="14" fill="transparent" data-action="room-prop" data-prop-id="bakery_hearth" role="button" tabindex="0" aria-label="Warm Kettle and Oven" style="cursor:pointer"/>
+      </g>
+    ` : ''}
 
     <!-- 2b. Chalk anchor badges before #room-depth-stage so avatars always win clicks -->
     ${bakeryChalk}
     ${petStageShell}
 
-    <!-- 3. Unified dynamic Y-depth stage (counter+gift, lounge T1-3, avatars, pet) -->
+    <!-- 3. Unified dynamic Y-depth stage (fig, counter+gift, lounge T1-3, floor jukebox, avatars, pets) -->
     ${buildSortedDepthStage(depthItems)}
+    ${showInteractiveOverlays ? `
+      <ellipse cx="258" cy="358" rx="88" ry="38" fill="transparent" data-action="sit-seat" data-seat-id="seat_bakery_lounge" role="button" tabindex="0" aria-label="Sit Together in Lounge" style="cursor:pointer"/>
+    ` : ''}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
 
     <!-- 4. Atmospheric lighting overlay (sunbeams / golden wash / dusk lamp halos) -->

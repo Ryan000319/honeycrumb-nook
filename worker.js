@@ -2,7 +2,8 @@ import { DurableObject } from "cloudflare:workers";
 
 const PROTOCOL_VERSION = 1;
 const ROOM_WS_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/ws$/;
-const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/ws$/;
+const ROOM_STATE_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/state$/;
+const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/(?:ws|state)$/;
 const MAX_CHAT_HISTORY = 40;
 const MAX_MESSAGE_BYTES = 262144;
 const MAX_STATE_BYTES = 204800;
@@ -323,6 +324,85 @@ function mergeRoomState(existing, incoming, options = {}) {
     };
   }
 
+  if (isPlainObject(existing.pets) || isPlainObject(cleanIncoming.pets)) {
+    const prevPets = isPlainObject(existing.pets) ? existing.pets : {};
+    const nextPets = isPlainObject(cleanIncoming.pets) ? cleanIncoming.pets : {};
+    const ownedSet = new Set([
+      ...(Array.isArray(prevPets.owned) ? prevPets.owned : []),
+      ...(Array.isArray(nextPets.owned) ? nextPets.owned : []),
+      ...(Array.isArray(merged.ownedPets) ? merged.ownedPets : []),
+    ].filter((id) => typeof id === "string" && id));
+    const owned = Array.from(ownedSet);
+    const rawActiveIds = Array.isArray(nextPets.activeIds)
+      ? nextPets.activeIds
+      : (Array.isArray(prevPets.activeIds) ? prevPets.activeIds : []);
+    const activeIds = Array.from(new Set(
+      rawActiveIds.filter((id) => typeof id === "string" && ownedSet.has(id))
+    )).slice(0, 5);
+    const activeId = typeof nextPets.activeId === "string" && ownedSet.has(nextPets.activeId)
+      ? nextPets.activeId
+      : (activeIds[0] || (typeof prevPets.activeId === "string" && ownedSet.has(prevPets.activeId) ? prevPets.activeId : "pet_cat"));
+    if (activeIds.length === 0 && owned.length > 0) {
+      activeIds.push(activeId);
+    }
+    merged.pets = {
+      ...prevPets,
+      ...nextPets,
+      owned,
+      activeId,
+      activeIds,
+      names: {
+        ...(isPlainObject(prevPets.names) ? prevPets.names : {}),
+        ...(isPlainObject(nextPets.names) ? nextPets.names : {}),
+      },
+      accessories: {
+        ...(isPlainObject(prevPets.accessories) ? prevPets.accessories : {}),
+        ...(isPlainObject(nextPets.accessories) ? nextPets.accessories : {}),
+      },
+    };
+    merged.ownedPets = owned;
+    merged.activePetId = activeId;
+  }
+
+  if (isPlainObject(existing.jukebox) || isPlainObject(cleanIncoming.jukebox)) {
+    const prevJb = isPlainObject(existing.jukebox) ? existing.jukebox : {};
+    const nextJb = isPlainObject(cleanIncoming.jukebox) ? cleanIncoming.jukebox : {};
+    const unlockedTracks = Array.from(new Set([
+      ...(Array.isArray(prevJb.unlockedTracks) ? prevJb.unlockedTracks : []),
+      ...(Array.isArray(nextJb.unlockedTracks) ? nextJb.unlockedTracks : []),
+      ...(Array.isArray(merged.ownedTracks) ? merged.ownedTracks : []),
+    ].filter((id) => typeof id === "string" && id)));
+    merged.jukebox = {
+      ...prevJb,
+      ...nextJb,
+      unlockedTracks,
+    };
+    merged.ownedTracks = unlockedTracks;
+  }
+
+  if (Number.isFinite(existing.cozyDays) || Number.isFinite(cleanIncoming.cozyDays)) {
+    merged.cozyDays = Math.max(
+      Number.isFinite(existing.cozyDays) ? Math.floor(existing.cozyDays) : 1,
+      Number.isFinite(cleanIncoming.cozyDays) ? Math.floor(cleanIncoming.cozyDays) : 1
+    );
+  }
+
+  if (Array.isArray(cleanIncoming.vouchers)) {
+    const seenV = new Set();
+    const nextV = [];
+    for (const v of cleanIncoming.vouchers) {
+      if (!isPlainObject(v)) continue;
+      const vid = typeof v.id === "string" && v.id ? v.id : null;
+      if (vid) {
+        if (seenV.has(vid)) continue;
+        seenV.add(vid);
+      }
+      nextV.push(v);
+      if (nextV.length >= 40) break;
+    }
+    merged.vouchers = nextV;
+  }
+
   const shallowNestedKeys = [
     "materials",
     "minigames",
@@ -337,6 +417,7 @@ function mergeRoomState(existing, incoming, options = {}) {
     "questionJar",
     "calendar",
     "spinner",
+    "spinnerWheel",
   ];
   for (const key of shallowNestedKeys) {
     if (isPlainObject(existing[key]) && isPlainObject(cleanIncoming[key])) {
@@ -377,6 +458,20 @@ export default {
           headers: CORS_NO_STORE_HEADERS,
         }
       );
+    }
+
+    const stateMatch = url.pathname.match(ROOM_STATE_ROUTE_RE);
+    if (stateMatch) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const roomCode = stateMatch[1].toUpperCase();
+      const id = env.COUPLE_ROOMS.idFromName(roomCode);
+      const stub = env.COUPLE_ROOMS.get(id);
+      return stub.fetch(request);
     }
 
     const wsMatch = url.pathname.match(ROOM_WS_ROUTE_RE);
@@ -601,6 +696,9 @@ export class CoupleRoomDO extends DurableObject {
       roomId: session.roomId || "bakery",
       spotId: session.spotId ?? null,
       facing: session.facing || "right",
+      pose: session.pose || "idle",
+      seatId: session.seatId ?? null,
+      seatSlot: Number.isInteger(session.seatSlot) ? session.seatSlot : null,
       connectedAt: session.connectedAt,
       lastSeen: session.lastSeen,
     };
@@ -740,6 +838,31 @@ export class CoupleRoomDO extends DurableObject {
   }
 
   async fetch(request) {
+    const url = new URL(request.url);
+    const stateMatch = url.pathname.match(ROOM_STATE_ROUTE_RE);
+    if (stateMatch) {
+      const roomCode = stateMatch[1].toUpperCase();
+      if (!this.roomCode) {
+        this.roomCode = roomCode;
+      }
+      this.syncSessions();
+      const roomState = this.getRoomState();
+      const recentChat = this.getRecentChat(MAX_CHAT_HISTORY);
+      const rev = roomState && Number.isInteger(roomState.rev) ? roomState.rev : 0;
+      return Response.json(
+        {
+          ok: true,
+          roomCode,
+          exists: roomState !== null,
+          roomState,
+          recentChat,
+          onlineCount: this.sessions.size,
+          rev,
+        },
+        { status: 200, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
     const upgradeHeader = request.headers.get("Upgrade");
     if (!upgradeHeader || upgradeHeader.toLowerCase() !== "websocket") {
       return Response.json(
@@ -748,7 +871,6 @@ export class CoupleRoomDO extends DurableObject {
       );
     }
 
-    const url = new URL(request.url);
     const match = url.pathname.match(ROOM_WS_ROUTE_RE);
     if (!match) {
       return Response.json(
@@ -1040,7 +1162,8 @@ export class CoupleRoomDO extends DurableObject {
       case "nudge":
       case "face_react":
       case "mood_update":
-      case "spinner_spin": {
+      case "spinner_spin":
+      case "room_interact": {
         this.broadcastToPeers(
           ws,
           this.makeEnvelope(
@@ -1205,6 +1328,20 @@ export class CoupleRoomDO extends DurableObject {
     if (nextFacing) {
       session.facing = nextFacing;
     }
+    const nextPose = sanitizeString(data.pose ?? poseObj.pose, 24);
+    if (nextPose) {
+      session.pose = nextPose;
+    }
+    const nextSeatId = data.seatId !== undefined ? data.seatId : poseObj.seatId;
+    if (typeof nextSeatId === "string" || nextSeatId === null) {
+      session.seatId = nextSeatId ? sanitizeString(nextSeatId, 40) : null;
+    }
+    const rawSeatSlot = data.seatSlot !== undefined ? data.seatSlot : poseObj.seatSlot;
+    if (rawSeatSlot === null) {
+      session.seatSlot = null;
+    } else if (Number.isInteger(rawSeatSlot) && rawSeatSlot >= 0 && rawSeatSlot <= 3) {
+      session.seatSlot = rawSeatSlot;
+    }
     this.saveAttachment(ws, session);
 
     this.broadcastToPeers(
@@ -1220,6 +1357,9 @@ export class CoupleRoomDO extends DurableObject {
           roomId: session.roomId || "bakery",
           spotId: session.spotId,
           facing: session.facing,
+          pose: session.pose || "idle",
+          seatId: session.seatId ?? null,
+          seatSlot: Number.isInteger(session.seatSlot) ? session.seatSlot : null,
           role: session.role,
         },
         { ts: inboundTs, msgId: inboundMsgId }

@@ -254,6 +254,7 @@ export function createDefaultState() {
     },
     pets: {
       activeId: 'pet_cat',
+      activeIds: ['pet_cat'],
       owned: [...new Set(ALL_FREE_PET_IDS)],
       names: { ...petNames },
       accessories: { ...petAccessories },
@@ -638,15 +639,25 @@ function sanitizeLoadedState(raw) {
     };
   }
 
-  // Pets & Accessories (syncs both state.pets and flat aliases)
+  // Pets & Accessories (syncs both state.pets and flat aliases, including multi-pet activeIds)
   const rawOwnedPets = Array.isArray(raw.pets?.owned) ? raw.pets.owned : raw.ownedPets;
   merged.ownedPets = Array.isArray(rawOwnedPets)
     ? [...new Set([...ALL_FREE_PET_IDS, ...rawOwnedPets.filter((id) => validPetIds.has(id))])]
     : base.ownedPets;
+  const rawActiveIds = Array.isArray(raw.pets?.activeIds) ? raw.pets.activeIds : null;
+  let activeIds = rawActiveIds
+    ? [...new Set(rawActiveIds.filter((id) => validPetIds.has(id) && merged.ownedPets.includes(id)))].slice(0, 5)
+    : [];
   const rawActivePet = raw.pets?.activeId || raw.activePetId;
+  if (activeIds.length === 0) {
+    const fallbackId = validPetIds.has(rawActivePet) && merged.ownedPets.includes(rawActivePet)
+      ? rawActivePet
+      : (merged.ownedPets[0] || 'pet_cat');
+    activeIds = [fallbackId];
+  }
   merged.activePetId = validPetIds.has(rawActivePet) && merged.ownedPets.includes(rawActivePet)
     ? rawActivePet
-    : merged.ownedPets[0] || 'pet_cat';
+    : activeIds[0];
   const rawNames = raw.pets?.names || raw.petNames;
   if (rawNames && typeof rawNames === 'object') {
     for (const pet of PETS_CATALOG) {
@@ -669,6 +680,7 @@ function sanitizeLoadedState(raw) {
   }
   merged.pets = {
     activeId: merged.activePetId,
+    activeIds: [...activeIds],
     owned: [...merged.ownedPets],
     names: { ...merged.petNames },
     accessories: { ...merged.petAccessories },
@@ -775,11 +787,61 @@ export function saveState(state) {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const { ui: _ignoredUi, ...persistable } = state;
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
+      const encoded = JSON.stringify(persistable);
+      window.localStorage.setItem(STORAGE_KEY, encoded);
+      const code = typeof state.roomCode === 'string' ? state.roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+      if (code.length >= 4) {
+        window.localStorage.setItem(`second_home_room_${code}`, encoded);
+      }
     }
   } catch {
     // Ignore quota or sandboxed iframe storage errors
   }
+}
+
+export function loadRoomStateForCode(roomCode) {
+  try {
+    const code = typeof roomCode === 'string' ? roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+    if (code.length >= 4 && typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(`second_home_room_${code}`);
+      if (raw) {
+        const parsed = sanitizeLoadedState(JSON.parse(raw));
+        parsed.roomCode = code;
+        return parsed;
+      }
+    }
+  } catch {
+    // Fallback to null
+  }
+  return null;
+}
+
+export function createFreshRoomState(prevState, newRoomCode) {
+  const fresh = createDefaultState();
+  const code = typeof newRoomCode === 'string' ? newRoomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) : '';
+  fresh.roomCode = code || fresh.roomCode;
+  if (prevState && typeof prevState === 'object') {
+    fresh.activePov = prevState.activePov === 'her' ? 'her' : 'you';
+    fresh.playerName = prevState.playerName || '';
+    fresh.partnerName = prevState.partnerName || 'Maya';
+    if (prevState.avatars) {
+      fresh.avatars = JSON.parse(JSON.stringify(prevState.avatars));
+    }
+    fresh.onboarding = {
+      ...(prevState.onboarding || {}),
+      completed: true,
+      tourCompleted: Boolean(prevState.onboarding?.tourCompleted),
+      seenGameGuides: { ...(prevState.onboarding?.seenGameGuides || {}) },
+    };
+    if (prevState.settings) {
+      fresh.settings = { ...prevState.settings };
+    }
+    fresh.formatPref = prevState.formatPref || 'auto';
+    fresh.botEnabled = prevState.botEnabled !== false;
+    fresh.partnerBotEnabled = prevState.partnerBotEnabled !== false;
+    fresh.ui.closetWho = fresh.activePov;
+  }
+  return fresh;
 }
 
 export function clearSavedState() {

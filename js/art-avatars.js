@@ -230,6 +230,44 @@ export function ensureAvatarMotionStyles() {
       transform-origin: center;
       animation: hc-duet-pop 1.35s ease-in-out infinite;
     }
+    @keyframes hc-idle-breathe {
+      0%, 100% { transform: translateY(0px) scaleY(1); }
+      50% { transform: translateY(-1.2px) scaleY(1.016); }
+    }
+    @keyframes hc-seated-swing {
+      0%, 100% { transform: rotate(-3deg); }
+      50% { transform: rotate(4deg); }
+    }
+    @keyframes hc-cuddle-sway-l {
+      0%, 100% { transform: rotate(2.5deg) translateX(1.5px); }
+      50% { transform: rotate(5.2deg) translateX(3px); }
+    }
+    @keyframes hc-cuddle-sway-r {
+      0%, 100% { transform: rotate(-2.5deg) translateX(-1.5px); }
+      50% { transform: rotate(-5.2deg) translateX(-3px); }
+    }
+    .coop-actor:not(.is-walking):not(.is-seated) .chibi-walk-rig {
+      animation: hc-idle-breathe 3.6s ease-in-out infinite;
+    }
+    .partner-her:not(.is-walking):not(.is-seated) .chibi-walk-rig {
+      animation-delay: 1.4s;
+    }
+    .coop-actor.is-seated .chibi-legs-seated .chibi-leg-left {
+      transform-box: fill-box;
+      transform-origin: 50% 10%;
+      animation: hc-seated-swing 2.8s ease-in-out infinite;
+    }
+    .coop-actor.is-seated .chibi-legs-seated .chibi-leg-right {
+      transform-box: fill-box;
+      transform-origin: 50% 10%;
+      animation: hc-seated-swing 2.8s ease-in-out 1.4s infinite;
+    }
+    .coop-actor.is-cuddling-left .coop-actor-motion {
+      animation: hc-cuddle-sway-l 2.8s ease-in-out infinite;
+    }
+    .coop-actor.is-cuddling-right .coop-actor-motion {
+      animation: hc-cuddle-sway-r 2.8s ease-in-out infinite;
+    }
     @media (prefers-reduced-motion: reduce) {
       .eye-blink,
       .steam-wisp,
@@ -2958,6 +2996,18 @@ export function renderChibiAvatar(look, options = {}) {
   const hc = getHairColor(resolved.hairColor);
   const hasProp = resolved.prop && resolved.prop !== 'prop_none';
   const propMarkup = hasProp ? renderProp(resolved.prop) : '';
+  const avGradId = nextUid(`av_${who}`);
+  const painterlyDefs = `<defs>
+    <radialGradient id="${avGradId}_sheen" cx="42%" cy="28%" r="65%">
+      <stop offset="0%" stop-color="#FFFDF7" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FFF8E8" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#4A352A" stop-opacity="0.09"/>
+    </radialGradient>
+    <radialGradient id="${avGradId}_blush" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF9EB2" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FF9EB2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>`;
   const arms = renderArmsAndPaws(resolved.outfit, skin, {
     hasProp,
     expression: cleanExpr === 'normal' ? resolved.face : cleanExpr,
@@ -2967,6 +3017,7 @@ export function renderChibiAvatar(look, options = {}) {
   const walkCls = moving && !seated ? ' is-walking' : '';
 
   const characterLayers = `
+    ${painterlyDefs}
     <g class="chibi-body-layers"${flipX ? ' transform="translate(120 0) scale(-1 1)"' : ''}>
       ${renderGroundShadow(seated)}
       <g class="chibi-walk-rig${walkCls}">
@@ -2976,6 +3027,9 @@ export function renderChibiAvatar(look, options = {}) {
         ${renderOutfitTorso(resolved.outfit, resolved.style)}
         ${arms.rightArm}
         ${renderMochiHead(skin, resolved.style)}
+        <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
+        <ellipse cx="38" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
+        <ellipse cx="82" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
         <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
         ${renderHairFront(resolved.hair, hc, resolved.hat)}
         ${renderHat(resolved.hat)}

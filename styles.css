@@ -6029,7 +6029,7 @@ html[data-view="desktop"] .top-awning,
 html[data-view="ipad-landscape"] .top-awning,
 html[data-view="desktop"] .stage-controls-row,
 html[data-view="ipad-landscape"] .stage-controls-row {
-  right: calc(var(--sketchbook-w) + 78px);
+  right: calc(var(--sketchbook-w) + 94px);
 }
 
 html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .top-awning,
@@ -6043,7 +6043,7 @@ html[data-view="desktop"] .jar-popover,
 html[data-view="desktop"] .settings-popover,
 html[data-view="ipad-landscape"] .jar-popover,
 html[data-view="ipad-landscape"] .settings-popover {
-  right: calc(var(--sketchbook-w) + 78px);
+  right: calc(var(--sketchbook-w) + 94px);
   top: 112px;
 }
 
@@ -6284,4 +6284,42 @@ html[data-view="iphone"] .expression-stamp-btn.is-near {
   .expression-stamp-btn.is-near {
     animation: none !important;
   }
+}
+
+/* v4 Multi-Pet focus ring & interactive room prop feedback */
+.pet-card.is-focused {
+  border-color: var(--rose, #E87A88);
+  box-shadow: 0 3px 0 rgba(232, 122, 136, 0.22);
+}
+.room-diorama-svg .room-jukebox-prop:hover,
+.room-diorama-svg .room-prop:hover {
+  filter: brightness(1.04);
+}
+.room-diorama-svg [data-action]:focus:not(:focus-visible),
+.room-diorama-svg .room-interactive-zones [data-action] {
+  outline: none;
+}
+html[data-view="desktop"] .notebook-column.is-collapsed,
+html[data-view="ipad-landscape"] .notebook-column.is-collapsed {
+  pointer-events: none;
+}
+html[data-view="desktop"] .notebook-column.is-collapsed .bottom-dock,
+html[data-view="ipad-landscape"] .notebook-column.is-collapsed .bottom-dock {
+  visibility: visible;
+  pointer-events: auto;
+}
+html[data-view="desktop"] .notebook-column.is-collapsed .drawer-sheet,
+html[data-view="desktop"] .notebook-column.is-collapsed .play-overlay,
+html[data-view="ipad-landscape"] .notebook-column.is-collapsed .drawer-sheet,
+html[data-view="ipad-landscape"] .notebook-column.is-collapsed .play-overlay {
+  visibility: hidden;
+  pointer-events: none;
+}
+.qol-room-quick .qol-input {
+  background: #FFFDF8;
+  border: 2px solid #D9C4AA;
+  border-radius: 10px;
+  color: #4A352A;
+  font-family: inherit;
+  font-weight: 700;
 }
