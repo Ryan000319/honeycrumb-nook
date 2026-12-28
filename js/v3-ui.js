@@ -74,10 +74,11 @@ export function renderRoomPennantsHtml(state, isRoomUnlocked) {
     return `
       <button
         type="button"
+        role="tab"
+        aria-selected="${active}"
         class="room-pennant ${active ? 'is-active' : ''} ${unlocked ? '' : 'is-locked'}"
         data-action="tap-room-tab"
         data-room-id="${room.id}"
-        aria-pressed="${active}"
         title="${esc(room.name)}"
       >
         ${renderIcon(unlocked ? room.icon : 'lock', 15)}
@@ -97,6 +98,8 @@ export function renderExpressionFanHtml(state, activeLook, activeTab = 'emotes')
   ].map((t) => `
     <button
       type="button"
+      role="tab"
+      aria-selected="${safeTab === t.id}"
       class="fan-tab ${safeTab === t.id ? 'is-active' : ''}"
       data-action="set-expression-fan-tab"
       data-fan-tab="${t.id}"
@@ -161,12 +164,13 @@ export function renderExpressionFanHtml(state, activeLook, activeTab = 'emotes')
   }
 
   return `
-    <div class="expression-fan__tabs" role="tablist" aria-label="Expression categories">
-      ${tabsHtml}
+    <div class="expression-fan__tabs" style="align-items:center;">
+      <div role="tablist" aria-label="Expression categories" style="display:flex; gap:4px; flex:1; min-width:0; flex-wrap:wrap;">
+        ${tabsHtml}
+      </div>
       <button
         type="button"
         class="fan-tab"
-        style="margin-left:auto;"
         data-action="close-expression-fan"
         aria-label="Close expressions"
       >${renderIcon('close', 13)}</button>
@@ -193,7 +197,7 @@ export function renderProximityDuetCloudHtml(expanded = false) {
           <span>${esc(act.label)}</span>
         </button>
       `).join('')}
-      <button type="button" class="fan-duet-petal" style="background:rgba(255,253,249,0.9);" data-action="toggle-duet-arc" aria-label="Hide duets">
+      <button type="button" class="fan-duet-petal fan-duet-petal--close" data-action="toggle-duet-arc" aria-label="Hide duets">
         ${renderIcon('close', 13)}
       </button>
     </div>
@@ -235,6 +239,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
             <span>Joining Room ${esc(invitedRoom)}! Add your name and pick your look.</span>
           </div>
         ` : ''}
+        <form id="welcome-step1-form" style="display:flex; flex-direction:column; gap:10px;">
         <div class="welcome-field">
           <label class="welcome-label" for="onboard-player-name">What should we call you?</label>
           <input
@@ -273,7 +278,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
           </div>
         ` : ''}
         <div class="welcome-footer" style="flex-direction:column; gap:8px;">
-          <button type="button" class="cozy-btn cozy-btn--terracotta" style="width:100%;" data-action="welcome-next-step">
+          <button type="submit" class="cozy-btn cozy-btn--terracotta" style="width:100%;">
             <span>Next: Create Your Look</span>
             ${renderIcon('chevronRight', 16)}
           </button>
@@ -284,6 +289,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
             </button>
           ` : ''}
         </div>
+        </form>
       </div>
     `;
   }
@@ -473,10 +479,11 @@ const TOUR_STEPS = [
   },
 ];
 
-export function renderTourOverlayHtml(step) {
+export function renderTourOverlayHtml(step, opts = {}) {
   const idx = Math.max(0, Math.min(TOUR_STEPS.length - 1, Number(step || 1) - 1));
   const cur = TOUR_STEPS[idx];
   const isLast = idx === TOUR_STEPS.length - 1;
+  const rewardClaimed = Boolean(opts?.rewardClaimed);
 
   return `
     <div class="tour-card">
@@ -494,7 +501,7 @@ export function renderTourOverlayHtml(step) {
           ${TOUR_STEPS.map((_, i) => `<span class="welcome-paw-dot ${i === idx ? 'is-active' : i < idx ? 'is-done' : ''}" style="width:9px; height:9px;"></span>`).join('')}
         </div>
         <button type="button" class="cozy-btn cozy-btn--sm ${isLast ? 'cozy-btn--matcha' : 'cozy-btn--terracotta'}" data-action="${isLast ? 'tour-finish' : 'tour-next'}">
-          <span>${isLast ? 'Claim +25 Coins!' : 'Next'}</span>
+          <span>${isLast ? (rewardClaimed ? 'Got It!' : 'Claim +25 Coins!') : 'Next'}</span>
         </button>
       </div>
     </div>

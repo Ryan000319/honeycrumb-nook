@@ -3808,6 +3808,11 @@ export function createCoopController(config = {}) {
       return;
     }
 
+    // In Decor mode, let clicks on room spots select them instead of walking
+    if (actionName === 'tap-spot' && safeGetState()?.ui?.activeDrawer === 'decor' && !isAnyAvatar) {
+      return;
+    }
+
     // Ignore clicks on [data-action] props/anchors unless tapping floor (y >= 244) or an avatar
     if (actionEl && rawPt.y < FLOOR_CLICK_MIN_Y && !isAnyAvatar) {
       return;
@@ -3924,8 +3929,12 @@ export function createCoopController(config = {}) {
       return;
     }
 
-    // 2. Global Desktop Hotkey: Enter focuses #chat-input
+    // 2. Global Desktop Hotkey: Enter focuses #chat-input (unless activating a button/link)
     if (e.key === 'Enter' && !e.repeat) {
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      if (activeEl && typeof activeEl.matches === 'function' && activeEl.matches('button, a, [role="button"], input, textarea, select')) {
+        return;
+      }
       const chatInput = typeof document !== 'undefined' ? document.getElementById('chat-input') : null;
       if (chatInput && !chatInput.disabled && !chatInput.hidden && chatInput.getClientRects().length > 0) {
         e.preventDefault();

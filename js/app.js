@@ -75,6 +75,7 @@ import {
   setCoupleMood,
   recordMinigameCompletion,
   claimDailyQuestParcel,
+  claimStarMilestone,
   computeWheelSpinAngle,
   renderQuestionJarSection,
   renderMoodAndNudgeSection,
@@ -628,9 +629,11 @@ function isPlayingMinigameNow() {
 
 function computeResolvedView(formatPref) {
   const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const h = typeof window !== 'undefined' ? window.innerHeight : 800;
   if (formatPref === 'desktop') return 'desktop';
   if (formatPref === 'ipad') return 'ipad-landscape';
   if (formatPref === 'iphone') return 'iphone';
+  if (Math.min(w, h) <= 500) return 'iphone';
   if (w >= 1180) return 'desktop';
   if (w >= 901) return 'ipad-landscape';
   if (w >= 768) return 'ipad-portrait';
@@ -659,7 +662,7 @@ function updatePreviewScale(formatPref) {
   }
   const rect = dom.viewportHost.getBoundingClientRect();
   const availW = Math.max(240, rect.width - 20);
-  const availH = Math.max(240, rect.height - 24);
+  const availH = Math.max(240, rect.height - 76);
   const scale = Math.min(1, availW / target.w, availH / target.h);
   root.style.setProperty('--preview-scale', scale.toFixed(4));
 }
@@ -730,6 +733,7 @@ function setupViewportListeners() {
         if (kbHeight !== lastKbHeight) {
           lastKbHeight = kbHeight;
           document.documentElement.style.setProperty('--kb-offset', `${kbHeight}px`);
+          document.documentElement.dataset.kbOpen = kbHeight > 80 ? 'true' : 'false';
           coopCtrl?.invalidateProjection?.();
         }
       });
@@ -1075,6 +1079,7 @@ function renderTopAwning() {
         >
           ${renderIcon(activeRoom.icon, 15)}
           <span>${escapeHtml(activeRoom.shortLabel)}</span>
+          ${renderIcon('chevronDown', 13)}
         </button>
 
         <div class="top-hud-right">
@@ -1395,11 +1400,54 @@ async function openHomeScreenCoach() {
   renderIosInstallPill();
 }
 
+function closeTransientOverlays({ except = null, render = true } = {}) {
+  if (except !== 'settings') state.ui.settingsOpen = false;
+  if (except !== 'jar') state.ui.jarPopoverOpen = false;
+  if (except !== 'roomUnlock') state.ui.roomUnlockModal = null;
+  if (except !== 'mobileRoom') mobileRoomMenuOpen = false;
+  if (except !== 'expressionFan') state.ui.expressionFanOpen = false;
+  if (except !== 'studioExtras') studioExtrasOpen = false;
+  if (except !== 'mobileStudio') state.ui.mobileStudioOpen = false;
+  if (except !== 'qol' && activeQolModal) {
+    clearWheelTimers();
+    activeQolModal = null;
+  }
+  if (except !== 'guidebook') state.ui.guidebookOpen = false;
+  if (except !== 'polaroid') state.ui.polaroidModal = null;
+  if (except !== 'coach' && homeScreenCoachOpen) {
+    homeScreenCoachOpen = false;
+    if (dom.iosHomeScreenCoach) {
+      dom.iosHomeScreenCoach.hidden = true;
+      dom.iosHomeScreenCoach.innerHTML = '';
+    }
+  }
+  if (except !== 'iosDialog' && dom.iosDownloadDialog && dom.iosDownloadDialog.open && typeof dom.iosDownloadDialog.close === 'function') {
+    dom.iosDownloadDialog.close();
+  }
+  if (render) {
+    renderStudioHeader();
+    renderTopAwning();
+    renderMutePlaque();
+    renderSettingsPopover();
+    renderJarPopover();
+    renderRoomUnlockPopover();
+    renderMobileRoomMenu();
+    renderExpressionDock();
+    renderQolModal();
+    renderGuidebookOverlay();
+    renderCelebrationOverlay();
+    renderTourOverlay();
+    renderIosInstallPill();
+    syncScenePauseState();
+  }
+}
+
 function syncScenePauseState() {
   const iosOpen = Boolean(dom.iosDownloadDialog && dom.iosDownloadDialog.open);
   const occluded = Boolean(
     isPlayingMinigameNow() ||
     !state.onboarding?.completed ||
+    Boolean(welcomeDraft.editing) ||
     state.ui.guidebookOpen ||
     Boolean(activeQolModal) ||
     Boolean(state.ui.polaroidModal) ||
@@ -1419,12 +1467,16 @@ function renderIosInstallPill() {
     homeScreenCoachOpen ||
     view !== 'iphone' ||
     !state.onboarding?.completed ||
+    Boolean(welcomeDraft.editing) ||
     state.ui.activeDrawer ||
     state.ui.settingsOpen ||
     state.ui.jarPopoverOpen ||
     state.ui.guidebookOpen ||
     state.ui.roomUnlockModal ||
     state.ui.expressionFanOpen ||
+    state.ui.mobileStudioOpen ||
+    Boolean(state.ui.pendingInvite) ||
+    Boolean(state.ui.waitingInvite) ||
     mobileRoomMenuOpen ||
     Boolean(activeQolModal) ||
     Boolean(state.ui.polaroidModal) ||
@@ -1552,10 +1604,12 @@ function renderWelcomeOverlay() {
   if (!welcomeDraft.look) {
     welcomeDraft.look = { ...state.avatars[state.activePov || 'you'] };
   }
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !welcomeDraft.editing) {
     const urlParams = new URLSearchParams(window.location.search);
     const urlRoom = urlParams.get('room');
     welcomeDraft.invitedRoom = urlRoom ? urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) : '';
+  } else if (welcomeDraft.editing) {
+    welcomeDraft.invitedRoom = '';
   }
   dom.welcomeOverlay.hidden = false;
   dom.welcomeOverlay.innerHTML = renderWelcomeOverlayHtml(state, welcomeDraft);
@@ -1573,6 +1627,8 @@ function renderTourOverlay() {
     Boolean(state.ui.settingsOpen) ||
     Boolean(state.ui.jarPopoverOpen) ||
     Boolean(state.ui.roomUnlockModal) ||
+    Boolean(state.ui.expressionFanOpen) ||
+    mobileRoomMenuOpen ||
     Boolean(activeQolModal) ||
     Boolean(state.ui.polaroidModal) ||
     isPlayingMinigameNow() ||
@@ -1583,7 +1639,7 @@ function renderTourOverlay() {
     return;
   }
   dom.tourOverlay.hidden = false;
-  dom.tourOverlay.innerHTML = renderTourOverlayHtml(step);
+  dom.tourOverlay.innerHTML = renderTourOverlayHtml(step, { rewardClaimed: Boolean(state.onboarding?.tourRewardClaimed) });
 }
 
 function renderGuidebookOverlay() {
@@ -2221,6 +2277,7 @@ function renderDecorDrawer() {
         filterBarHtml = `
           <div class="closet-tryon-bar">
             <span class="closet-tryon-bar__text">Trying: ${escapeHtml(prevItem.name)}</span>
+            <div style="display:flex; gap:5px; align-items:center;">
             ${canBuy ? `
               <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--matcha" data-action="buy-bg-swatch" data-bg-kind="${configByTab.previewType}" data-item-id="${prevItem.id}">
                 ${renderIcon('coin', 14)}
@@ -2232,6 +2289,8 @@ function renderDecorDrawer() {
                 <span>Play for Coins</span>
               </button>
             `}
+              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--oat" data-action="clear-preview" aria-label="Cancel preview">Cancel</button>
+            </div>
           </div>
         `;
       }
@@ -2330,6 +2389,7 @@ function renderClosetDrawer() {
       tryOnBarHtml = `
         <div class="closet-tryon-bar">
           <span class="closet-tryon-bar__text">Trying: ${escapeHtml(prevItem.name)}</span>
+          <div style="display:flex; gap:5px; align-items:center;">
           ${canBuy ? `
             <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--blueberry" data-action="buy-closet-item" data-category="${prev.category}" data-item-id="${prevItem.id}">
               ${renderIcon('coin', 14)}
@@ -2341,6 +2401,8 @@ function renderClosetDrawer() {
               <span>Play for Coins</span>
             </button>
           `}
+            <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--oat" data-action="clear-preview" aria-label="Cancel preview">Cancel</button>
+          </div>
         </div>
       `;
     }
@@ -2485,13 +2547,13 @@ function renderPetsDrawer() {
 
     return `
       <article class="pet-card ${inRoom ? 'is-active' : ''} ${isFocused ? 'is-focused' : ''}">
-        <div class="pet-card__head" ${owned ? `data-action="focus-pet" data-pet-id="${pet.id}" style="cursor:pointer;" title="Focus ${escapeHtml(displayName)} for care &amp; accessories"` : ''}>
+        <button type="button" class="pet-card__head" ${owned ? `data-action="focus-pet" data-pet-id="${pet.id}" title="Focus ${escapeHtml(displayName)} for care &amp; accessories"` : 'disabled'}>
           <span class="pet-card__art">${renderPetThumbnail(pet.id, accForPet)}</span>
           <div style="min-width:0; flex:1;">
             <div class="pet-card__name">${escapeHtml(displayName)}</div>
             <div class="pet-card__species">${escapeHtml(pet.species)}</div>
           </div>
-        </div>
+        </button>
         <p class="pet-card__desc">${escapeHtml(pet.desc)}</p>
         <div style="margin-top:auto; display:flex; gap:4px; align-items:center;">${btnHtml}</div>
       </article>
@@ -2816,7 +2878,7 @@ function renderCoopDrawer() {
                 <span>Split</span>
               </button>
               <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="create-new-room">
-                ${renderIcon('sparkles', 12)}
+                ${renderIcon('sparkle', 12)}
                 <span>New Room</span>
               </button>
             </div>
@@ -2854,7 +2916,10 @@ function renderCoopDrawer() {
             <h3 class="qol-section__title">${renderIcon('chat', 15)} Keepsake Chat Log</h3>
           </div>
           <div id="coop-chat-log" class="chat-log">${chatItemsHtml}</div>
-          <p style="margin:0; font-size:11px; color:var(--ink-muted); text-align:center;">Use the cozy speech bubble on the bottom-left to send live messages!</p>
+          <form id="drawer-chat-form" class="drawer-chat-form">
+            <input id="drawer-chat-input" class="pet-rename-input" type="text" maxlength="96" placeholder="Send a cozy note..." autocomplete="off" value="${escapeHtml(state.ui.draftChat || '')}">
+            <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--matcha">Send</button>
+          </form>
         </div>
       </div>
     </div>
@@ -2949,7 +3014,7 @@ function renderPlayOverlay() {
     }).join('');
 
     dom.playOverlay.innerHTML = `
-      <div class="clipboard-board" style="overflow-y:auto; height:100%;">
+      <div class="clipboard-board" style="height:100%;">
         <div class="clipboard-paper">
           <div class="clipboard-head">
             <h2 class="clipboard-title">12 Cafe Mini-Games</h2>
@@ -3126,7 +3191,7 @@ function renderBottomDock() {
       class="dock-key dock-key--${k.id} ${active === k.id && !state.ui.sketchbookCollapsed ? 'is-active' : ''}"
       data-action="toggle-drawer"
       data-drawer="${k.id}"
-      aria-pressed="${active === k.id}"
+      aria-pressed="${active === k.id && !state.ui.sketchbookCollapsed}"
       title="${k.label}"
     >
       ${k.badge ? '<span class="wax-pip" aria-label="New notification"></span>' : ''}
@@ -3682,9 +3747,6 @@ function startMinigameEngine(id, coopMeta) {
         normalized.coins = Math.round(normalized.coins * 2);
         normalized.headline = `2x Spotlight! ${normalized.headline}`;
       }
-      if (metaRes?.restedBonusCoins > 0) {
-        normalized.coins += metaRes.restedBonusCoins;
-      }
 
       state.ui.pendingReward = normalized;
       state.ui.playPhase = 'reward';
@@ -4122,9 +4184,8 @@ function openDrawer(drawerId) {
     gameHowToOpen = false;
     pendingGameLaunch = null;
   }
-  state.ui.jarPopoverOpen = false;
-  state.ui.settingsOpen = false;
-  state.ui.roomUnlockModal = null;
+  closeTransientOverlays({ render: false });
+  duetArcOpen = false;
   state.ui.preview = null;
   state.ui.sketchbookCollapsed = false;
   state.ui.activeDrawer = drawerId;
@@ -4170,14 +4231,19 @@ async function handleAction(action, target) {
 
     case 'toggle-mobile-room-menu': {
       sound.woodClick();
-      state.ui.mobileStudioOpen = false;
-      mobileSocialTrayOpen = false;
-      state.ui.jarPopoverOpen = false;
-      mobileRoomMenuOpen = !mobileRoomMenuOpen;
+      const nextOpen = !mobileRoomMenuOpen;
+      closeTransientOverlays({ except: 'mobileRoom', render: false });
+      mobileRoomMenuOpen = nextOpen;
+      renderTopAwning();
       renderStudioHeader();
+      renderSettingsPopover();
       renderJarPopover();
+      renderRoomUnlockPopover();
       renderMobileRoomMenu();
-      renderMobileSocialTray();
+      renderExpressionDock();
+      renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
       break;
     }
 
@@ -4487,12 +4553,18 @@ async function handleAction(action, target) {
 
     case 'toggle-jar-popover': {
       sound.paper();
-      state.ui.roomUnlockModal = null;
-      state.ui.jarPopoverOpen = !state.ui.jarPopoverOpen;
+      const nextOpen = !state.ui.jarPopoverOpen;
+      closeTransientOverlays({ except: 'jar', render: false });
+      state.ui.jarPopoverOpen = nextOpen;
       renderTopAwning();
+      renderMutePlaque();
+      renderSettingsPopover();
       renderJarPopover();
       renderRoomUnlockPopover();
+      renderMobileRoomMenu();
       renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
       break;
     }
 
@@ -4527,14 +4599,8 @@ async function handleAction(action, target) {
     case 'toggle-drawer': {
       const drawer = target.dataset.drawer;
       sound.woodClick();
-      const split = isSplitStageView(document.documentElement.dataset.view);
       if (state.ui.activeDrawer === drawer && !state.ui.sketchbookCollapsed) {
-        if (split) {
-          state.ui.sketchbookCollapsed = true;
-          renderAll();
-        } else {
-          closeDrawer();
-        }
+        closeDrawer();
       } else {
         openDrawer(drawer);
       }
@@ -4578,20 +4644,26 @@ async function handleAction(action, target) {
 
     case 'create-new-room': {
       sound.celebrate();
+      closeTransientOverlays({ render: false });
+      destroyActiveGame();
+      clearWheelTimers();
       const newCode = generateRoomCode();
       saveState(state);
       const fresh = createFreshRoomState(state, newCode);
       Object.assign(state, fresh);
+      ensureRewardsState(state);
+      ensureCoupleQolState(state);
       state.ui.settingsOpen = false;
       state.ui.roomCodeEditing = false;
       if (net) {
         net.switchRoomCode(newCode);
       }
+      sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
       persist({ sync: true });
       coopCtrl?.reset?.();
       petCtrl?.reset?.();
       renderAll();
-      showToast(`Created persistent Room ${newCode}!`, { icon: 'sparkles', tone: 'matcha', duration: 3000 });
+      showToast(`Created persistent Room ${newCode}!`, { icon: 'sparkle', tone: 'matcha', duration: 3000 });
       break;
     }
 
@@ -5219,6 +5291,8 @@ async function handleAction(action, target) {
         );
         break;
       }
+      sound.unlock?.();
+      if (sound.isMuted()) sound.setMuted(false);
       sound.setJukeboxTrack?.(res.track.id);
       sound.chime(5);
       persist({ sync: true });
@@ -5233,6 +5307,10 @@ async function handleAction(action, target) {
       const tid = action === 'jukebox-quiet' ? 'track_none' : target.dataset.trackId;
       const res = selectJukeboxTrack(state, tid);
       if (!res?.ok) break;
+      if (res.track.id !== 'track_none') {
+        sound.unlock?.();
+        if (sound.isMuted()) sound.setMuted(false);
+      }
       sound.setJukeboxTrack?.(res.track.id);
       sound.pop();
       persist({ sync: true });
@@ -5485,9 +5563,13 @@ async function handleAction(action, target) {
     case 'back-to-menu': {
       sound.woodClick();
       destroyActiveGame();
+      gameHowToOpen = false;
+      pendingGameLaunch = null;
       state.ui.playPhase = 'menu';
       state.ui.activeGameId = null;
       renderPlayOverlay();
+      renderTourOverlay();
+      syncScenePauseState();
       break;
     }
 
@@ -5514,15 +5596,18 @@ async function handleAction(action, target) {
 
     case 'toggle-settings': {
       sound.woodClick();
-      state.ui.settingsOpen = !state.ui.settingsOpen;
-      if (state.ui.settingsOpen) {
-        state.ui.jarPopoverOpen = false;
-        state.ui.roomUnlockModal = null;
-      }
+      const nextOpen = !state.ui.settingsOpen;
+      closeTransientOverlays({ except: 'settings', render: false });
+      state.ui.settingsOpen = nextOpen;
+      renderTopAwning();
       renderMutePlaque();
       renderSettingsPopover();
       renderJarPopover();
+      renderRoomUnlockPopover();
+      renderMobileRoomMenu();
       renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
       break;
     }
 
@@ -5644,8 +5729,9 @@ async function handleAction(action, target) {
 
     case 'open-guidebook': {
       sound.paper();
+      closeTransientOverlays({ except: 'guidebook', render: false });
       state.ui.guidebookOpen = true;
-      state.ui.settingsOpen = false;
+      renderMutePlaque();
       renderSettingsPopover();
       renderGuidebookOverlay();
       renderTourOverlay();
@@ -5673,12 +5759,13 @@ async function handleAction(action, target) {
 
     case 'open-move-in-profile': {
       sound.paper();
-      state.ui.settingsOpen = false;
-      state.ui.guidebookOpen = false;
+      closeTransientOverlays({ render: false });
       welcomeDraft.editing = true;
       welcomeDraft.step = 1;
       welcomeDraft.playerName = state.playerName || '';
       welcomeDraft.partnerName = state.partnerName || '';
+      welcomeDraft.roomCode = '';
+      welcomeDraft.invitedRoom = '';
       welcomeDraft.look = { ...state.avatars[state.activePov || 'you'] };
       renderAll();
       break;
@@ -5742,6 +5829,9 @@ async function handleAction(action, target) {
 
     case 'reset-local-save': {
       if (!window.confirm('Reset your local Second Home save back to Day 1?')) break;
+      closeTransientOverlays({ render: false });
+      destroyActiveGame();
+      clearWheelTimers();
       clearSavedState();
       const urlRoomParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('room') : null;
       state = createDefaultState();
@@ -5756,6 +5846,9 @@ async function handleAction(action, target) {
       welcomeDraft.step = 1;
       welcomeDraft.editing = false;
       welcomeDraft.look = null;
+      coopCtrl?.reset?.();
+      petCtrl?.reset?.();
+      sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
       sound.bell();
       renderAll();
       showToast('Fresh start ready!', { icon: 'keybowl', tone: 'butter' });
@@ -5767,6 +5860,8 @@ async function handleAction(action, target) {
       welcomeDraft.editing = false;
       renderWelcomeOverlay();
       renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
       break;
     }
 
@@ -5894,12 +5989,13 @@ async function handleAction(action, target) {
 
     case 'welcome-finish': {
       const who = state.activePov || 'you';
+      const wasFirstMoveIn = !state.onboarding.completed;
       state.playerName = welcomeDraft.playerName || state.playerName || 'Alex';
       if (welcomeDraft.partnerName) state.partnerName = welcomeDraft.partnerName;
       if (welcomeDraft.look) {
         state.avatars[who] = { ...state.avatars[who], ...welcomeDraft.look };
-        // Keep solo partner looking distinct if user picked Boy/Girl
-        if (!state.ui.netStatus.partnerOnline && who === 'you') {
+        // Keep solo partner looking distinct only on initial move-in while offline
+        if (wasFirstMoveIn && !state.ui.netStatus.partnerOnline && who === 'you') {
           if (welcomeDraft.look.style === 'masculine') {
             state.avatars.her.style = 'feminine';
           } else if (welcomeDraft.look.style === 'feminine') {
@@ -5909,17 +6005,33 @@ async function handleAction(action, target) {
           }
         }
       }
-      if (welcomeDraft.roomCode && welcomeDraft.roomCode.length >= 4 && net) {
-        const joined = net.switchRoomCode(welcomeDraft.roomCode);
-        if (joined) state.roomCode = joined;
+      const joiningCode = (welcomeDraft.roomCode && welcomeDraft.roomCode.length >= 4) ? welcomeDraft.roomCode : '';
+      if (joiningCode && net) {
+        const joined = net.switchRoomCode(joiningCode);
+        if (joined) {
+          state.roomCode = joined;
+          fetchRoomState(joined).then((data) => {
+            if (data?.exists && data.roomState && state.roomCode === joined) {
+              const mySavedLook = { ...state.avatars[who] };
+              const mySavedName = state.playerName;
+              applySyncSnapshot(state, data.roomState);
+              state.avatars[who] = mySavedLook;
+              state.playerName = mySavedName;
+              ensureRewardsState(state);
+              ensureCoupleQolState(state);
+              sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
+              saveState(state);
+              renderAll({ skipPlay: isPlayingMinigameNow() });
+            }
+          });
+        }
       }
-      const wasFirstMoveIn = !state.onboarding.completed;
       state.onboarding.completed = true;
       welcomeDraft.editing = false;
       if (wasFirstMoveIn && !state.onboarding.tourCompleted) {
         state.ui.tourStep = 1;
       }
-      persist({ sync: true, immediate: true });
+      persist({ sync: !joiningCode, immediate: true });
       sound.celebrate();
       spawnPetalConfetti(18);
       renderAll();
@@ -5941,6 +6053,7 @@ async function handleAction(action, target) {
       state.onboarding.tourCompleted = true;
       persist();
       renderTourOverlay();
+      renderIosInstallPill();
       break;
     }
 
@@ -5948,20 +6061,28 @@ async function handleAction(action, target) {
       sound.celebrate();
       state.ui.tourStep = 0;
       state.onboarding.tourCompleted = true;
-      state.coins += 25;
+      const firstReward = !state.onboarding.tourRewardClaimed;
+      if (firstReward) {
+        state.onboarding.tourRewardClaimed = true;
+        state.coins += 25;
+      }
       persist({ sync: true });
       renderAll();
-      bumpElement('#coin-pill');
+      if (firstReward) bumpElement('#coin-pill');
       spawnPetalConfetti(14);
-      showToast('+25 Welcome Coins! Have fun together!', { icon: 'coin', tone: 'butter' });
+      showToast(firstReward ? '+25 Welcome Coins! Have fun together!' : 'Tour complete! Have fun together!', { icon: 'coin', tone: 'butter' });
       break;
     }
 
     /* --- Expression Stamp Fan, Funny Faces & Duet Cloud --- */
     case 'toggle-expression-fan': {
       sound.pop();
-      state.ui.expressionFanOpen = !state.ui.expressionFanOpen;
+      const nextOpen = !state.ui.expressionFanOpen;
+      if (nextOpen) closeTransientOverlays({ except: 'expressionFan', render: false });
+      state.ui.expressionFanOpen = nextOpen;
       renderExpressionDock();
+      renderTourOverlay();
+      renderIosInstallPill();
       break;
     }
 
@@ -5969,6 +6090,8 @@ async function handleAction(action, target) {
       sound.woodClick();
       state.ui.expressionFanOpen = false;
       renderExpressionDock();
+      renderTourOverlay();
+      renderIosInstallPill();
       break;
     }
 
@@ -6036,9 +6159,14 @@ async function handleAction(action, target) {
       }
       gameHowToOpen = false;
       pendingGameLaunch = null;
-      renderPlayOverlay();
-      if (launch?.id && !activeGameHandle) {
-        startMinigameEngine(launch.id, launch.coopMeta);
+      if (activeGameHandle) {
+        const existing = document.querySelector('.minigame-canvas-wrap .mg-howto-backdrop, .minigame-canvas-wrap .minigame-howto-overlay');
+        if (existing) existing.remove();
+      } else {
+        renderPlayOverlay();
+        if (launch?.id) {
+          startMinigameEngine(launch.id, launch.coopMeta);
+        }
       }
       break;
     }
@@ -6063,25 +6191,34 @@ async function handleAction(action, target) {
     /* --- Couple QoL Modals & Interactive Actions --- */
     case 'open-question-jar': {
       sound.paper();
+      closeTransientOverlays({ except: 'qol', render: false });
       activeQolModal = 'questionJar';
       renderQolModal();
       renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
       break;
     }
 
     case 'open-calendar': {
       sound.paper();
+      closeTransientOverlays({ except: 'qol', render: false });
       activeQolModal = 'calendar';
       renderQolModal();
       renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
       break;
     }
 
     case 'open-spinner': {
       sound.paper();
+      closeTransientOverlays({ except: 'qol', render: false });
       activeQolModal = 'spinner';
       renderQolModal();
       renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
       break;
     }
 
@@ -6091,6 +6228,22 @@ async function handleAction(action, target) {
       activeQolModal = null;
       renderQolModal();
       renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
+      break;
+    }
+
+    case 'claim-star-milestone': {
+      const stars = Number(target.dataset.stars);
+      const res = claimStarMilestone(state, stars);
+      if (res?.ok) {
+        sound.celebrate();
+        spawnPetalConfetti(18);
+        persist({ sync: true });
+        renderAll();
+        bumpElement('#coin-pill');
+        showToast(`Milestone ${stars} Stars! +${res.coins} Honey Coins!`, { icon: 'star', tone: 'butter', duration: 3000 });
+      }
       break;
     }
 
@@ -6110,8 +6263,10 @@ async function handleAction(action, target) {
     case 'set-couple-mood': {
       const moodId = target.dataset.moodId;
       if (!moodId) break;
+      const unsavedNoteEl = document.querySelector('[data-form-action="save-mood-note"] input');
+      const keepNote = unsavedNoteEl ? unsavedNoteEl.value : undefined;
       sound.pop();
-      setCoupleMood(state, moodId);
+      setCoupleMood(state, moodId, keepNote);
       persist({ sync: true });
       net?.sendMoodUpdate?.({ mood: state.moods[state.activePov] });
       renderDrawerSheet();
@@ -6140,6 +6295,7 @@ async function handleAction(action, target) {
     }
 
     case 'set-wheel-preset': {
+      if (wheelSpinning) break;
       const pid = target.dataset.presetId;
       const preset = WHEEL_PRESETS?.[pid];
       if (!preset) break;
@@ -6153,6 +6309,7 @@ async function handleAction(action, target) {
     }
 
     case 'remove-wheel-slice': {
+      if (wheelSpinning) break;
       const idx = Number(target.dataset.sliceIndex);
       if (!Number.isInteger(idx) || state.spinnerWheel.slices.length <= 2) break;
       sound.woodClick();
@@ -6309,12 +6466,16 @@ document.addEventListener('click', (e) => {
     activeQolModal = null;
     renderQolModal();
     renderTourOverlay();
+    renderIosInstallPill();
+    syncScenePauseState();
   }
 
   if (state.ui.guidebookOpen && e.target === dom.guidebookOverlay) {
     state.ui.guidebookOpen = false;
     renderGuidebookOverlay();
     renderTourOverlay();
+    renderIosInstallPill();
+    syncScenePauseState();
   }
 
   if (homeScreenCoachOpen && e.target === dom.iosHomeScreenCoach) {
@@ -6324,16 +6485,23 @@ document.addEventListener('click', (e) => {
   if (state.ui.polaroidModal && e.target === dom.celebrationOverlay) {
     state.ui.polaroidModal = null;
     renderCelebrationOverlay();
+    renderTourOverlay();
+    renderIosInstallPill();
+    syncScenePauseState();
   }
 
   if (state.ui.mobileStudioOpen && !e.target.closest('#studio-header') && !e.target.closest('#mobile-studio-btn') && !e.target.closest('.mobile-menu-trigger')) {
     state.ui.mobileStudioOpen = false;
     renderStudioHeader();
+    renderIosInstallPill();
   }
 
   if (mobileRoomMenuOpen && !e.target.closest('#mobile-room-menu') && !e.target.closest('.mobile-room-trigger')) {
     mobileRoomMenuOpen = false;
+    renderTopAwning();
     renderMobileRoomMenu();
+    renderTourOverlay();
+    renderIosInstallPill();
   }
 });
 
@@ -6351,8 +6519,7 @@ document.addEventListener('input', (e) => {
       const muteBtn = document.querySelector('#settings-popover [data-action="toggle-mute"]');
       if (muteBtn) {
         muteBtn.setAttribute('aria-pressed', 'false');
-        const label = muteBtn.querySelector('span');
-        if (label) label.textContent = 'Sound On';
+        muteBtn.innerHTML = `${renderIcon('soundOn', 15)}<span>Sound On</span>`;
       }
     }
     const pctEl = document.querySelector('[data-role="sfx-vol-pct"]');
@@ -6377,8 +6544,7 @@ document.addEventListener('input', (e) => {
       const muteBtn = document.querySelector('#settings-popover [data-action="toggle-mute"]');
       if (muteBtn) {
         muteBtn.setAttribute('aria-pressed', 'false');
-        const label = muteBtn.querySelector('span');
-        if (label) label.textContent = 'Sound On';
+        muteBtn.innerHTML = `${renderIcon('soundOn', 15)}<span>Sound On</span>`;
       }
     }
     if (v > 0 && state.jukebox?.activeTrackId && state.jukebox.activeTrackId !== 'track_none') {
@@ -6436,12 +6602,36 @@ document.addEventListener('change', (e) => {
 
 document.addEventListener('submit', (e) => {
   const formId = e.target.id;
-  const formAct = e.target.dataset?.action;
+  const formAct = e.target.dataset?.formAction || e.target.dataset?.action;
+
+  if (formId === 'welcome-step1-form') {
+    e.preventDefault();
+    handleAction('welcome-next-step', e.target);
+    return;
+  }
+
+  if (formId === 'mystery-gift-form') {
+    e.preventDefault();
+    handleAction('wrap-mystery-box', e.target);
+    return;
+  }
+
+  if (formId === 'counter-gift-form') {
+    e.preventDefault();
+    const submitBtn = e.target.querySelector('button[type="submit"]') || e.target;
+    handleAction('wrap-counter-gift', submitBtn);
+    return;
+  }
 
   if (formAct === 'submit-question-jar' || formAct === 'submit-question-answer') {
     e.preventDefault();
     const inp = e.target.querySelector('input, textarea');
     const res = submitQuestionAnswer(state, inp ? inp.value : '');
+    if (!res?.ok) {
+      sound.woodClick();
+      showToast('Write a short answer first!', { icon: 'questionJar', tone: 'butter', duration: 2000 });
+      return;
+    }
     if (res?.revealed) {
       sound.celebrate();
       spawnPetalConfetti(14);
@@ -6472,18 +6662,33 @@ document.addEventListener('submit', (e) => {
     e.preventDefault();
     const title = e.target.querySelector('[name="title"]')?.value?.trim().slice(0, 44);
     const date = e.target.querySelector('[name="date"]')?.value || '';
-    if (!title || !date) return;
+    if (!title || !date) {
+      sound.woodClick();
+      showToast('Add both a title and date!', { icon: 'calendar', tone: 'butter', duration: 2000 });
+      return;
+    }
     state.calendar.milestones.push({ id: `ms_${Date.now()}`, title, date, recurring: false });
     sound.bell();
     persist({ sync: true });
+    syncNativeAnniversaries(state);
     renderQolModal();
     return;
   }
 
   if (formAct === 'add-wheel-slice') {
     e.preventDefault();
+    if (wheelSpinning) return;
     const label = e.target.querySelector('[name="sliceLabel"]')?.value?.trim().slice(0, 24);
-    if (!label) return;
+    if (!label) {
+      sound.woodClick();
+      showToast('Type a slice idea first!', { icon: 'spinnerWheel', tone: 'butter', duration: 2000 });
+      return;
+    }
+    if (state.spinnerWheel.slices.length >= 12) {
+      sound.woodClick();
+      showToast('Wheel fits up to 12 ideas!', { icon: 'spinnerWheel', tone: 'butter', duration: 2200 });
+      return;
+    }
     state.spinnerWheel.slices.push(label);
     sound.pop();
     persist({ sync: true });
@@ -6499,8 +6704,13 @@ document.addEventListener('submit', (e) => {
         ? document.getElementById('settings-join-room-input')
         : document.getElementById('coop-join-room-input');
     const nextCode = String(inp?.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (nextCode.length < 4) {
+      sound.woodClick();
+      showToast('Room code needs 4 to 8 letters or numbers!', { icon: 'link', tone: 'butter', duration: 2200 });
+      return;
+    }
     state.ui.roomCodeEditing = false;
-    if (nextCode.length >= 4 && net) {
+    if (net) {
       saveState(state);
       const cached = loadRoomStateForCode(nextCode);
       const switched = net.switchRoomCode(nextCode);
@@ -6509,6 +6719,8 @@ document.addEventListener('submit', (e) => {
           const keepUi = state.ui;
           Object.assign(state, cached);
           state.ui = keepUi;
+          ensureRewardsState(state);
+          ensureCoupleQolState(state);
         }
         state.roomCode = switched;
         state.ui.settingsOpen = false;
@@ -6516,12 +6728,14 @@ document.addEventListener('submit', (e) => {
         sound.bell();
         coopCtrl?.reset?.();
         petCtrl?.reset?.();
+        sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
         renderAll();
         showToast(`Joined persistent Room ${switched}!`, { icon: 'link', tone: 'matcha' });
         fetchRoomState(switched).then((data) => {
           if (data?.exists && data.roomState && state.roomCode === switched) {
             applySyncSnapshot(state, data.roomState);
             ensureRewardsState(state);
+            ensureCoupleQolState(state);
             sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
             saveState(state);
             renderAll({ skipPlay: isPlayingMinigameNow() });
@@ -6546,7 +6760,12 @@ document.addEventListener('submit', (e) => {
     e.preventDefault();
     const inp = document.getElementById('pet-name-input');
     const rawName = String(inp?.value || '').trim().slice(0, 16);
-    if (rawName && state.pets.owned.includes(state.pets.activeId)) {
+    if (!rawName) {
+      sound.woodClick();
+      showToast('Type a cute pet name first!', { icon: 'paw', tone: 'butter', duration: 2000 });
+      return;
+    }
+    if (state.pets.owned.includes(state.pets.activeId)) {
       const sanitized = petCtrl?.renameCompanion?.(rawName, state.activePov) || rawName;
       state.pets.names[state.pets.activeId] = typeof sanitized === 'string' ? sanitized : rawName;
       persist({ sync: true });
@@ -6608,6 +6827,14 @@ document.addEventListener('submit', (e) => {
 window.addEventListener('keydown', (e) => {
   const tag = (e.target?.tagName || '').toLowerCase();
   const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
+  if (!isTyping && (e.key === 'Enter' || e.key === ' ')) {
+    const roleBtn = e.target?.closest?.('[data-action][role="button"]');
+    if (roleBtn) {
+      e.preventDefault();
+      handleAction(roleBtn.dataset.action, roleBtn);
+      return;
+    }
+  }
   if (!isTyping && (e.key === 'e' || e.key === 'E') && state.onboarding?.completed && !isPlayingMinigameNow()) {
     state.ui.expressionFanOpen = !state.ui.expressionFanOpen;
     renderExpressionDock();
@@ -6616,36 +6843,72 @@ window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (homeScreenCoachOpen) {
     closeHomeScreenCoach();
+  } else if (welcomeDraft.editing) {
+    welcomeDraft.editing = false;
+    renderWelcomeOverlay();
+    renderTourOverlay();
+    renderIosInstallPill();
+    syncScenePauseState();
+  } else if (mobileRoomMenuOpen) {
+    mobileRoomMenuOpen = false;
+    renderTopAwning();
+    renderMobileRoomMenu();
+    renderTourOverlay();
+    renderIosInstallPill();
   } else if (state.ui.expressionFanOpen) {
     state.ui.expressionFanOpen = false;
     renderExpressionDock();
+    renderTourOverlay();
+    renderIosInstallPill();
   } else if (activeQolModal) {
     clearWheelTimers();
     activeQolModal = null;
     renderQolModal();
+    renderTourOverlay();
+    renderIosInstallPill();
+    syncScenePauseState();
   } else if (state.ui.guidebookOpen) {
     state.ui.guidebookOpen = false;
     renderGuidebookOverlay();
+    renderTourOverlay();
+    renderIosInstallPill();
+    syncScenePauseState();
   } else if (state.ui.settingsOpen) {
     state.ui.settingsOpen = false;
     renderMutePlaque();
     renderSettingsPopover();
+    renderTourOverlay();
+    renderIosInstallPill();
   } else if (studioExtrasOpen) {
     studioExtrasOpen = false;
     renderStudioHeader();
   } else if (state.ui.polaroidModal) {
     state.ui.polaroidModal = null;
     renderCelebrationOverlay();
+    renderTourOverlay();
+    renderIosInstallPill();
+    syncScenePauseState();
   } else if (state.ui.roomUnlockModal) {
     state.ui.roomUnlockModal = null;
     renderRoomUnlockPopover();
+    renderTourOverlay();
+    renderIosInstallPill();
   } else if (state.ui.jarPopoverOpen) {
     state.ui.jarPopoverOpen = false;
     renderTopAwning();
     renderJarPopover();
+    renderTourOverlay();
+    renderIosInstallPill();
   } else if (state.ui.mobileStudioOpen) {
     state.ui.mobileStudioOpen = false;
     renderStudioHeader();
+    renderIosInstallPill();
+  } else if (state.ui.tourStep > 0) {
+    state.ui.tourStep = 0;
+    state.onboarding.tourCompleted = true;
+    persist();
+    renderTourOverlay();
+    renderIosInstallPill();
   } else if (state.ui.activeDrawer && !state.ui.sketchbookCollapsed) {
     closeDrawer();
   }

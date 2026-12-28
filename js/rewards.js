@@ -1351,7 +1351,7 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
         return `
           <article
             class="hc-voucher-ticket ${v.redeemed ? 'is-redeemed' : ''}"
-            style="background: linear-gradient(180deg, ${tone.paperHi} 0%, ${tone.paper} 100%);"
+            style="background-color: ${tone.paper};"
             data-voucher-card="${escapeHtml(v.id)}"
           >
             <span class="hc-voucher-magnet" style="background:${tone.magnet};" aria-hidden="true"></span>
@@ -1435,7 +1435,7 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
           </div>
           <span class="hc-pill tabular">${customCost} Coins</span>
         </div>
-        <form id="custom-voucher-form" class="hc-field-stack" data-action="submit-custom-voucher">
+        <form id="custom-voucher-form" class="hc-field-stack">
           <input
             id="custom-voucher-title"
             class="compose-input"
@@ -1461,7 +1461,6 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
             <button
               type="submit"
               class="cozy-btn cozy-btn--sm ${canCreateCustom ? 'cozy-btn--butter' : 'cozy-btn--oat'}"
-              data-action="create-custom-voucher"
             >
               ${safeIcon(renderIcon, 'coin', 14)}
               <span class="tabular">Print (${customCost})</span>
@@ -2159,7 +2158,7 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
         </div>
         <span class="hc-pill hc-pill--butter tabular">${mysteryCost} Coins</span>
       </div>
-      <div class="hc-field-stack">
+      <form id="mystery-gift-form" class="hc-field-stack">
         <input
           id="mystery-gift-tag"
           class="compose-input"
@@ -2170,16 +2169,15 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
           aria-label="Mystery Care Box gift tag note"
         >
         <button
-          type="button"
+          type="submit"
           class="cozy-btn cozy-btn--sm ${canWrapMystery ? 'cozy-btn--terracotta' : 'cozy-btn--oat'} hc-btn-full"
-          data-action="wrap-mystery-box"
         >
           ${safeIcon(renderIcon, 'gift', 15)}
           <span class="tabular">
             ${hasUnopenedGift ? 'Open Current Counter Gift First' : `Wrap Mystery Care Box (${mysteryCost} Coins)`}
           </span>
         </button>
-      </div>
+      </form>
     </div>
   `;
 
@@ -2187,6 +2185,8 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
   const tabsHtml = GIFT_CATEGORY_TABS.map((tab) => `
     <button
       type="button"
+      role="tab"
+      aria-selected="${activeCategory === tab.id}"
       class="filter-pill ${activeCategory === tab.id ? 'is-active' : ''}"
       data-action="set-gift-category"
       data-category="${tab.id}"
@@ -2279,7 +2279,7 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
         ${itemsGridHtml}
       </div>
 
-      <div class="hc-field-stack">
+      <form id="counter-gift-form" class="hc-field-stack">
         <div class="hc-inline-row" style="justify-content:space-between;">
           <span class="hc-section-sub" style="margin:0;">Ribbon Silk:</span>
           <div class="hc-swatch-row" role="group" aria-label="Choose ribbon silk color">
@@ -2302,9 +2302,8 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
         >
 
         <button
-          type="button"
+          type="submit"
           class="cozy-btn cozy-btn--sm ${canWrapSelected ? 'cozy-btn--matcha' : 'cozy-btn--oat'} hc-btn-full"
-          data-action="wrap-counter-gift"
           data-gift-kind="${escapeHtml(selectedItem?.kind || '')}"
           data-gift-category="${escapeHtml(selectedItem?.category || '')}"
           data-gift-item-id="${escapeHtml(selectedItem?.id || '')}"
@@ -2316,7 +2315,7 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
               : `Wrap ${escapeHtml(selectedItem?.name || 'Gift')} (${totalWrapCoins} Coins)`}
           </span>
         </button>
-      </div>
+      </form>
     </div>
   `;
 

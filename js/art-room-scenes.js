@@ -3478,7 +3478,6 @@ export function renderLoftDioramaBody({
     ${wrapSpot('loft_shelf', renderLoftSpotArt('loft_shelf', tiers.loft_shelf, mode, uid, loftState))}
     ${wrapSpot('loft_vinyl', renderLoftSpotArt('loft_vinyl', tiers.loft_vinyl, mode, uid, loftState))}
     ${renderQuestionJarProp(state, 102, 100, { shelf: true, scale: 0.84 })}
-    ${embedCounterGiftParcel(state?.counterGift, 174, 114, 0.38)}
 
     <!-- 5a. Interactive Loft back-plane props & skylight seat zones (active outside Decor mode) -->
     ${showInteractiveOverlays ? `
@@ -3489,6 +3488,7 @@ export function renderLoftDioramaBody({
         <rect x="282" y="154" width="96" height="98" rx="12" fill="transparent" data-action="tap-jukebox" role="button" tabindex="0" aria-label="Play Vinyl Jukebox" style="cursor:pointer"/>
       </g>
     ` : ''}
+    ${embedCounterGiftParcel(state?.counterGift, 174, 114, 0.38)}
 
     ${petStageShell}
 

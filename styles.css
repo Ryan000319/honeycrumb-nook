@@ -6303,7 +6303,7 @@ html[data-view="iphone"] .expression-stamp-btn.is-near {
 }
 .room-diorama-svg .room-jukebox-prop:hover,
 .room-diorama-svg .room-prop:hover {
-  filter: brightness(1.04);
+  opacity: 0.94;
 }
 .room-diorama-svg [data-action]:focus:not(:focus-visible),
 .room-diorama-svg .room-interactive-zones [data-action] {
@@ -6996,6 +6996,8 @@ html[data-view="ipad-landscape"] .clipboard-head {
 .coop-invite-banner { background-color: var(--rose-soft) !important; }
 .gacha-card { background-color: var(--rose-soft) !important; }
 .wrapped-gift-banner { background-color: var(--butter-soft) !important; }
+.hc-card--butter { background-color: var(--butter-soft) !important; }
+.hc-card--rose { background-color: var(--rose-soft) !important; }
 
 .special-card {
   background-image: var(--halftone-dots) !important;
@@ -7008,6 +7010,12 @@ html[data-view="ipad-landscape"] .clipboard-head {
 .special-card--teaMerge { background-color: var(--blueberry-soft) !important; }
 .special-card--plushieClaw { background-color: var(--lavender-soft) !important; }
 .special-card--pancake { background-color: var(--rose-soft) !important; }
+.special-card--blockBake { background-color: #FDECE0 !important; }
+.special-card--bobaPop { background-color: #EFE8FC !important; }
+.special-card--bentoPack { background-color: #EBF5E1 !important; }
+.special-card--kayaToast { background-color: #FFF4D6 !important; }
+.special-card--matchaPour { background-color: #E4F4E5 !important; }
+.special-card--lanternFish { background-color: #E2F1FA !important; }
 
 .special-card__badge {
   border: 2px solid var(--ink) !important;
@@ -7444,9 +7452,10 @@ html[data-view="iphone"] .bottom-dock,
 html[data-view="ipad-portrait"] .bottom-dock {
   left: 10px !important;
   right: 12px !important;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
   width: auto !important;
   max-width: min(440px, calc(100% - 22px)) !important;
+  min-height: 0 !important;
   height: 60px !important;
   padding: 5px 8px !important;
   border: 2.5px solid var(--ink) !important;
@@ -8403,4 +8412,371 @@ html[data-view="ipad-portrait"] .studio-header {
 html.is-reduced-motion .ios-a2hs-pointer,
 html[data-power-mode="cool"] .ios-a2hs-pointer {
   animation: none;
+}
+
+/* ==========================================================================
+   SECOND HOME v12: Airtight Safe-Area, Z-Index, Framing & UI Polish Fixes
+   Zero backdrop-filter blurs, zero drop-shadow filters, GPU-only keyframes.
+   ========================================================================== */
+
+/* 1. Standardized Z-Index Ladder (modals & toasts never buried behind headers) */
+.ios-install-pill {
+  position: absolute !important;
+  z-index: 44 !important;
+}
+.tour-overlay {
+  z-index: 50 !important;
+}
+.coop-invite-banner {
+  z-index: 58 !important;
+}
+.mobile-room-menu,
+.jar-popover,
+.room-unlock-popover,
+.settings-popover {
+  z-index: 68 !important;
+}
+.studio-header,
+html[data-format="auto"] .studio-header {
+  z-index: 72 !important;
+}
+.studio-extra-popover {
+  z-index: 74 !important;
+}
+.celebration-overlay,
+.qol-modal-overlay,
+.welcome-overlay,
+.guidebook-overlay {
+  z-index: 90 !important;
+}
+.fx-overlay {
+  z-index: 96 !important;
+}
+.camera-flash {
+  z-index: 98 !important;
+}
+.toast-ribbon {
+  z-index: 105 !important;
+}
+.ios-a2hs-coach {
+  z-index: 120 !important;
+}
+
+/* 2. Top HUD vertical alignment & dock notification badge snug placement */
+.dream-jar-medallion {
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html[data-view="iphone"] .wax-pip,
+html[data-view="ipad-portrait"] .wax-pip {
+  top: 4px !important;
+  right: calc(50% - 17px) !important;
+}
+
+/* 3. Expression Dock & Chat Capsule: crisp width, clean layering, hide behind open drawers */
+.expression-dock {
+  z-index: 43 !important;
+}
+
+html[data-view="iphone"] .expression-dock,
+html[data-view="ipad-portrait"] .expression-dock {
+  left: 10px !important;
+  right: 12px !important;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px)) !important;
+  max-width: calc(100% - 22px) !important;
+}
+
+html[data-view="iphone"][data-drawer-open="true"] .expression-dock,
+html[data-view="ipad-portrait"][data-drawer-open="true"] .expression-dock {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.expression-dock__row {
+  width: 100% !important;
+  max-width: 100% !important;
+  pointer-events: none;
+}
+
+/* Virtual Keyboard Open: hide bottom capsule so chat & drawers sit flush above keyboard */
+html[data-kb-open="true"][data-view="iphone"] .bottom-dock,
+html[data-kb-open="true"][data-view="ipad-portrait"] .bottom-dock {
+  display: none !important;
+}
+
+html[data-kb-open="true"][data-view="iphone"] .expression-dock,
+html[data-kb-open="true"][data-view="ipad-portrait"] .expression-dock,
+html[data-kb-open="true"][data-view="iphone"] .drawer-sheet,
+html[data-kb-open="true"][data-view="ipad-portrait"] .drawer-sheet {
+  bottom: calc(10px + var(--kb-offset, 0px)) !important;
+}
+
+html[data-kb-open="true"][data-view="iphone"] .drawer-sheet,
+html[data-kb-open="true"][data-view="ipad-portrait"] .drawer-sheet {
+  max-height: calc(100% - 76px - env(safe-area-inset-top, 0px) - var(--kb-offset, 0px)) !important;
+  height: min(410px, calc(100% - 76px - env(safe-area-inset-top, 0px) - var(--kb-offset, 0px))) !important;
+}
+
+/* 4. Tall iPhone Room Framing: anchor room right below top awning (no huge ceiling band!) */
+html[data-view="iphone"] .diorama-stage {
+  position: absolute !important;
+  top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 400 / 440;
+}
+
+html[data-view="iphone"] .game-screen[data-camera="room"] .diorama-camera {
+  transform: none !important;
+}
+
+html[data-view="iphone"] .game-screen[data-camera="closet"] .diorama-camera,
+html[data-view="iphone"] .game-screen[data-camera="closet-lower"] .diorama-camera {
+  transform: translateY(-14%) scale(1.06) !important;
+}
+
+/* 5. Safe-Area-Aware Modal Sizing (never clips under Dynamic Island or Home Indicator) */
+.welcome-postcard,
+.guidebook-card,
+.qol-modal-card,
+.polaroid-modal,
+.celebration-card {
+  max-width: 100% !important;
+  max-height: 100% !important;
+}
+
+.ios-download-dialog {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) !important;
+}
+
+.ios-dl-card {
+  max-height: calc(100dvh - 36px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.ios-a2hs-card {
+  max-height: calc(100dvh - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.welcome-title {
+  padding-left: 38px;
+  padding-right: 38px;
+}
+
+/* 6. Toast, Popovers, Invite Banner & iPad/Desktop Safe-Area Offsets */
+html[data-view="iphone"] .toast-ribbon {
+  top: calc(60px + env(safe-area-inset-top, 0px)) !important;
+}
+
+html[data-view="ipad-portrait"] .toast-ribbon {
+  top: calc(116px + env(safe-area-inset-top, 0px)) !important;
+}
+
+html[data-view="desktop"] .toast-ribbon,
+html[data-view="ipad-landscape"] .toast-ribbon {
+  top: calc(114px + env(safe-area-inset-top, 0px)) !important;
+  left: calc((100% - var(--sketchbook-w) - 82px) / 2);
+}
+
+html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .toast-ribbon,
+html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .toast-ribbon {
+  left: 50%;
+}
+
+html[data-view="desktop"] .top-awning,
+html[data-view="ipad-landscape"] .top-awning,
+html[data-view="ipad-portrait"] .top-awning {
+  top: calc(62px + env(safe-area-inset-top, 0px)) !important;
+}
+
+html[data-view="desktop"] .stage-controls-row,
+html[data-view="ipad-landscape"] .stage-controls-row,
+html[data-view="ipad-portrait"] .stage-controls-row {
+  top: calc(118px + env(safe-area-inset-top, 0px)) !important;
+}
+
+html[data-view="desktop"] .notebook-column,
+html[data-view="ipad-landscape"] .notebook-column {
+  top: calc(62px + env(safe-area-inset-top, 0px)) !important;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+html[data-view="desktop"] .expression-dock,
+html[data-view="ipad-landscape"] .expression-dock {
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+html[data-view="desktop"] .jar-popover,
+html[data-view="desktop"] .settings-popover,
+html[data-view="desktop"] .room-unlock-popover,
+html[data-view="desktop"] .coop-invite-banner,
+html[data-view="desktop"] .tour-card,
+html[data-view="ipad-landscape"] .jar-popover,
+html[data-view="ipad-landscape"] .settings-popover,
+html[data-view="ipad-landscape"] .room-unlock-popover,
+html[data-view="ipad-landscape"] .coop-invite-banner,
+html[data-view="ipad-landscape"] .tour-card,
+html[data-view="ipad-portrait"] .jar-popover,
+html[data-view="ipad-portrait"] .settings-popover,
+html[data-view="ipad-portrait"] .room-unlock-popover,
+html[data-view="ipad-portrait"] .coop-invite-banner,
+html[data-view="ipad-portrait"] .tour-card {
+  top: calc(162px + env(safe-area-inset-top, 0px)) !important;
+  max-height: calc(100% - 182px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  overflow-y: auto;
+}
+
+html[data-view="ipad-portrait"] .play-overlay {
+  top: calc(118px + env(safe-area-inset-top, 0px)) !important;
+}
+
+html[data-view="ipad-portrait"] .drawer-sheet {
+  height: min(500px, calc(100% - 210px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--kb-offset, 0px))) !important;
+}
+
+html[data-view="iphone"] .mobile-room-menu,
+html[data-view="iphone"] .tour-card {
+  max-height: calc(100% - 150px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+}
+
+html[data-view="iphone"] .drawer-sheet > .washi-tape,
+html[data-view="ipad-portrait"] .drawer-sheet > .washi-tape {
+  display: none !important;
+}
+
+/* Fix landscape phone safe-area padding ONLY on phone view (never crushes 54px iPad rail) */
+@media (orientation: landscape) and (max-height: 520px) {
+  html:not([data-view="iphone"]) .bottom-dock {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+}
+
+/* 7. Comic Track Rows, Duet Close Button, Special Grid Spacing, Narrow Quest Grid & Anti-Zoom */
+.hc-track-row {
+  border: 2px solid var(--ink) !important;
+  box-shadow: 2px 3px 0 var(--ink) !important;
+}
+
+.fan-duet-petal--close {
+  background: var(--cream-hi) !important;
+}
+
+.specials-grid {
+  padding-top: 10px !important;
+}
+
+.hc-gift-item {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.hc-gacha-stage,
+.hc-gift-stage-row {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1120px) {
+  .hc-gacha-globe-btn,
+  .hc-gift-parcel-btn {
+    width: 86px !important;
+  }
+}
+
+html[data-view="desktop"] .qol-quest-grid,
+html[data-view="ipad-landscape"] .qol-quest-grid {
+  grid-template-columns: 1fr !important;
+}
+
+.drawer-chat-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.drawer-chat-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.qol-milestone-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.pet-card__head {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  input[type="text"],
+  input[type="date"],
+  textarea,
+  .compose-input,
+  .pet-rename-input,
+  .room-code-input,
+  .qol-input {
+    font-size: 16px !important;
+  }
+}
+
+/* 8. Pause all new Ghibli & jukebox ambient SVG loops under Saver / Mobile / Occluded */
+html[data-view="iphone"] .ghibli-mote-1,
+html[data-view="iphone"] .ghibli-mote-2,
+html[data-view="iphone"] .ghibli-mote-3,
+html[data-view="iphone"] .ghibli-steam-1,
+html[data-view="iphone"] .ghibli-steam-2,
+html[data-view="iphone"] .ghibli-petal-1,
+html[data-view="iphone"] .ghibli-petal-2,
+html[data-view="iphone"] .ghibli-petal-3,
+html[data-view="iphone"] .ghibli-firefly-1,
+html[data-view="iphone"] .ghibli-firefly-2,
+html[data-view="iphone"] .ghibli-star-1,
+html[data-view="iphone"] .ghibli-star-2,
+html[data-view="iphone"] .hcr-star-a,
+html[data-view="iphone"] .hcr-star-b,
+html[data-view="iphone"] .hcr-star-c,
+html[data-view="iphone"] .hcr-firefly-a,
+html[data-view="iphone"] .hcr-firefly-b,
+html[data-view="iphone"] .hcr-firefly-c,
+html[data-view="iphone"] .hcr-pendulum,
+html[data-view="iphone"] .hcr-prop-sway,
+html[data-power-mode="saver"] .ghibli-mote-1,
+html[data-power-mode="saver"] .ghibli-mote-2,
+html[data-power-mode="saver"] .ghibli-mote-3,
+html[data-power-mode="saver"] .ghibli-steam-1,
+html[data-power-mode="saver"] .ghibli-steam-2,
+html[data-power-mode="saver"] .ghibli-petal-1,
+html[data-power-mode="saver"] .ghibli-petal-2,
+html[data-power-mode="saver"] .ghibli-petal-3,
+html[data-power-mode="saver"] .ghibli-firefly-1,
+html[data-power-mode="saver"] .ghibli-firefly-2,
+html[data-power-mode="saver"] .ghibli-star-1,
+html[data-power-mode="saver"] .ghibli-star-2,
+html[data-power-mode="saver"] .hcr-star-a,
+html[data-power-mode="saver"] .hcr-star-b,
+html[data-power-mode="saver"] .hcr-star-c,
+html[data-power-mode="saver"] .hcr-firefly-a,
+html[data-power-mode="saver"] .hcr-firefly-b,
+html[data-power-mode="saver"] .hcr-firefly-c,
+html[data-power-mode="saver"] .hcr-pendulum,
+html[data-power-mode="saver"] .hcr-prop-sway,
+html[data-power-mode="saver"] .hc-jukebox-spin,
+html[data-power-mode="cool"] .hc-jukebox-spin,
+#game-screen[data-scene-paused="true"] .hc-jukebox-spin {
+  animation-play-state: paused !important;
 }

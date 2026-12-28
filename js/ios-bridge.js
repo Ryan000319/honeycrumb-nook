@@ -922,7 +922,7 @@ export function renderIosDownloadModalHtml(releaseInfo, opts = {}) {
           <img src="./assets/icons/apple-touch-icon-180.png" alt="Second Home iOS icon" width="52" height="52" class="ios-dl-appicon">
           <div>
             <span class="ios-dl-badge">iOS ${esc(info.minIosVersion)}+ | v${esc(info.version)}</span>
-            <h1 id="ios-dl-title" class="ios-dl-title">Second Home for iOS</h1>
+            <h2 id="ios-dl-title" class="ios-dl-title">Second Home for iOS</h2>
           </div>
         </div>
         <button type="button" class="pebble-tool-btn ios-dl-close" data-action="close-ios-download" aria-label="Close iOS download dialog">
