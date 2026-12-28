@@ -5,9 +5,13 @@ import {
   EMOTES,
   COOP_ACTIONS,
   ROOMS_CATALOG,
+  TRAVEL_DESTINATIONS,
+  FURNITURE_GAME_LINKS,
   HUMAN_GREETINGS,
   ECONOMY_CONFIG,
   getRoomConfig,
+  getDestinationConfig,
+  isDestinationId,
 } from './catalog.js';
 import { renderAvatarFaceInner, renderChibiAvatar } from './art-avatars.js';
 
@@ -24,7 +28,7 @@ const DEFAULT_WALK_BOUNDS = {
   minX: 46,
   maxX: 356,
   minY: 256,
-  maxY: 404,
+  maxY: 426,
 };
 
 // Wall-safe rectangular and tier-aware elliptical obstacles per room
@@ -59,10 +63,62 @@ const ROOM_OBSTACLES = {
     // Foreground bed
     { type: 'rect', x1: 150, y1: 336, x2: 340, y2: 406 },
   ],
+  dest_paris: [
+    { type: 'rect', x1: 24, y1: 242, x2: 146, y2: 326 },
+    { type: 'rect', x1: 204, y1: 300, x2: 352, y2: 358 },
+  ],
+  dest_beach: [
+    { type: 'rect', x1: 24, y1: 242, x2: 146, y2: 326 },
+    { type: 'rect', x1: 204, y1: 300, x2: 352, y2: 358 },
+  ],
+  dest_kyoto: [
+    { type: 'rect', x1: 24, y1: 242, x2: 146, y2: 326 },
+    { type: 'rect', x1: 204, y1: 300, x2: 352, y2: 358 },
+  ],
+  dest_alps: [
+    { type: 'rect', x1: 248, y1: 242, x2: 368, y2: 326 },
+    { type: 'rect', x1: 54, y1: 300, x2: 196, y2: 358 },
+  ],
 };
 
 export function getRoomSeats(roomId, state) {
   const tier = (spotId) => Number(state?.spots?.[spotId]?.activeTier ?? state?.spots?.[spotId]?.tier ?? 0);
+  if (roomId === 'dest_paris') {
+    return {
+      seat_paris_bistro: {
+        id: 'seat_paris_bistro', label: 'Paris Bistro Loveseat', roomId: 'dest_paris', depthY: 364, scale: 0.6,
+        approach: { x: 236, y: 394 },
+        slots: [{ x: 250, y: 332, facing: 1 }, { x: 306, y: 332, facing: -1 }],
+      },
+    };
+  }
+  if (roomId === 'dest_beach') {
+    return {
+      seat_beach_cabana: {
+        id: 'seat_beach_cabana', label: 'Beach Cabana Lounger', roomId: 'dest_beach', depthY: 364, scale: 0.6,
+        approach: { x: 236, y: 394 },
+        slots: [{ x: 250, y: 332, facing: 1 }, { x: 306, y: 332, facing: -1 }],
+      },
+    };
+  }
+  if (roomId === 'dest_kyoto') {
+    return {
+      seat_kyoto_teahouse: {
+        id: 'seat_kyoto_teahouse', label: 'Kyoto Tea Bench', roomId: 'dest_kyoto', depthY: 364, scale: 0.6,
+        approach: { x: 236, y: 394 },
+        slots: [{ x: 250, y: 332, facing: 1 }, { x: 306, y: 332, facing: -1 }],
+      },
+    };
+  }
+  if (roomId === 'dest_alps') {
+    return {
+      seat_alps_hearth: {
+        id: 'seat_alps_hearth', label: 'Alps Hearth Bench', roomId: 'dest_alps', depthY: 364, scale: 0.6,
+        approach: { x: 164, y: 394 },
+        slots: [{ x: 96, y: 332, facing: 1 }, { x: 152, y: 332, facing: -1 }],
+      },
+    };
+  }
   if (roomId === 'garden') {
     const picTier = tier('patio_picnic');
     return {
@@ -163,6 +219,22 @@ const ROOM_SPAWNS = {
     you: { x: 76, y: 324, facing: 1 },
     her: { x: 120, y: 374, facing: -1 },
   },
+  dest_paris: {
+    you: { x: 148, y: 382, facing: 1 },
+    her: { x: 204, y: 386, facing: -1 },
+  },
+  dest_beach: {
+    you: { x: 148, y: 382, facing: 1 },
+    her: { x: 204, y: 386, facing: -1 },
+  },
+  dest_kyoto: {
+    you: { x: 148, y: 382, facing: 1 },
+    her: { x: 204, y: 386, facing: -1 },
+  },
+  dest_alps: {
+    you: { x: 214, y: 382, facing: -1 },
+    her: { x: 270, y: 386, facing: -1 },
+  },
 };
 
 // Gentle stroll waypoints per room for the solo Partner Companion Bot
@@ -194,6 +266,10 @@ const BOT_WAYPOINTS = {
     { x: 286, y: 296 },
     { x: 344, y: 308 },
   ],
+  dest_paris: [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
+  dest_beach: [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
+  dest_kyoto: [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
+  dest_alps:  [{ x: 218, y: 368 }, { x: 266, y: 392 }, { x: 196, y: 404 }, { x: 152, y: 396 }],
 };
 
 const EMOTE_META = {
@@ -208,11 +284,17 @@ const EMOTE_META = {
 };
 
 const DUET_CONFIG = {
-  hug:         { spacing: 42, duration: 2400, expression: 'blush',     burst: 'hearts' },
-  boop:        { spacing: 44, duration: 2100, expression: 'happy',     burst: 'sparkles' },
-  high_five:   { spacing: 48, duration: 2000, expression: 'celebrate', burst: 'sparkles' },
-  happy_dance: { spacing: 58, duration: 2600, expression: 'celebrate', burst: 'music' },
-  share_tea:   { spacing: 54, duration: 2500, expression: 'happy',     burst: 'tea' },
+  hug:           { spacing: 42, duration: 2400, expression: 'blush',     burst: 'hearts' },
+  hold_hands:    { spacing: 36, duration: 1600, expression: 'blush',     burst: 'hearts' },
+  cheek_kiss:    { spacing: 38, duration: 2500, expression: 'blush',     burst: 'hearts' },
+  forehead_boop: { spacing: 36, duration: 2400, expression: 'blush',     burst: 'sparkles' },
+  cuddle_sit:    { spacing: 40, duration: 2800, expression: 'blush',     burst: 'hearts' },
+  slow_dance:    { spacing: 46, duration: 3200, expression: 'happy',     burst: 'music' },
+  couple_selfie: { spacing: 44, duration: 2200, expression: 'celebrate', burst: 'sparkles' },
+  boop:          { spacing: 44, duration: 2100, expression: 'happy',     burst: 'sparkles' },
+  high_five:     { spacing: 48, duration: 2000, expression: 'celebrate', burst: 'sparkles' },
+  happy_dance:   { spacing: 58, duration: 2600, expression: 'celebrate', burst: 'music' },
+  share_tea:     { spacing: 54, duration: 2500, expression: 'happy',     burst: 'tea' },
 };
 
 const SELF_STROLL_QUIPS = [
@@ -320,6 +402,7 @@ const NON_WALK_FLOOR_ACTIONS = new Set([
   'tap-jukebox',
   'open-question-jar',
   'open-calendar',
+  'furniture-game',
 ]);
 
 const MOVE_KEY_MAP = {
@@ -338,7 +421,8 @@ const MOVE_KEY_MAP = {
    ========================================================================== */
 
 function getClampedRoomBounds(roomId) {
-  const room = getRoomConfig(roomId);
+  const dest = isDestinationId(roomId) ? getDestinationConfig(roomId) : null;
+  const room = dest || getRoomConfig(roomId);
   const b = room?.walkBounds || DEFAULT_WALK_BOUNDS;
   return {
     minX: Math.max(DEFAULT_WALK_BOUNDS.minX, Number.isFinite(b.minX) ? b.minX : DEFAULT_WALK_BOUNDS.minX),
@@ -370,7 +454,7 @@ function isObstacleActive(obs, stateOrTiers) {
 }
 
 export function clampToWalkMesh(roomId, x, y, stateOrTiers = null) {
-  const validRoomId = ROOMS_CATALOG.some((r) => r.id === roomId) ? roomId : 'bakery';
+  const validRoomId = (ROOMS_CATALOG.some((r) => r.id === roomId) || isDestinationId(roomId)) ? roomId : 'bakery';
   const bounds = getClampedRoomBounds(validRoomId);
   const obstacles = ROOM_OBSTACLES[validRoomId] || ROOM_OBSTACLES.bakery;
 
@@ -1248,6 +1332,8 @@ export function createCoopController(config = {}) {
     onToast = null,
     onRequestRoomRender = null,
     onProximityChange = null,
+    onCoupleSelfie = null,
+    onHoldHandsChange = null,
   } = config || {};
 
   ensureCoopStyles();
@@ -1262,6 +1348,8 @@ export function createCoopController(config = {}) {
 
   function getActiveRoomId() {
     const st = safeGetState();
+    const destId = st?.travel?.activeDestId;
+    if (destId && isDestinationId(destId)) return destId;
     const id = st.activeRoomId || 'bakery';
     return ROOMS_CATALOG.some((r) => r.id === id) ? id : 'bakery';
   }
@@ -1357,10 +1445,16 @@ export function createCoopController(config = {}) {
     her: { bubbleUntil: 0, emoteUntil: 0, poseUntil: 0, exprUntil: 0, typingUntil: 0 },
   };
 
-  // Co-op duets & alignment
+  // Co-op duets, alignment, hold hands & voice speaking indicators
   let lastCoopCoinAwardAt = 0;
   let pendingDuet = null; // { actionId, targetX, targetY, startedAt }
   let duetAlign = null;   // { you: {x,y,facing}, her: {x,y,facing}, until }
+  let holdingHands = false;
+  let handLeader = null;
+  let handLinkEl = null;
+  const voiceSpeaking = { you: false, her: false };
+  const voiceBadgeEls = { you: null, her: null };
+  let furnitureWalkTimer = null;
 
   // Active Bezier blow-kiss projectiles
   const activeProjectiles = [];
@@ -2703,6 +2797,20 @@ export function createCoopController(config = {}) {
   }
 
   function triggerCoopAction(actionId, opts = {}) {
+    if (actionId === 'hold_hands') {
+      return toggleHoldHands({ fromRemote: opts.fromRemote });
+    }
+    if (actionId === 'cuddle_sit') {
+      sitTogetherNearest({ immediateBotJoin: true });
+      const now = performance.now();
+      const coinReady = now - lastCoopCoinAwardAt >= COOP_COIN_COOLDOWN_MS;
+      if (coinReady && !opts.fromRemote) {
+        lastCoopCoinAwardAt = now;
+        onAwardCoins?.(5, { reason: 'coop_action', actionId: 'cuddle_sit' });
+      }
+      onToast?.('Cuddled up together on the comfiest spot!', { icon: 'cuddle', tone: 'rose' });
+      return true;
+    }
     const action = COOP_ACTIONS.find((a) => a.id === actionId) || COOP_ACTIONS[0];
     if (!action) return false;
 
@@ -2758,6 +2866,12 @@ export function createCoopController(config = {}) {
 
     playSoundCue(action.id);
     spawnBurstAtRoomPoint(mid.x, mid.y - 68, duet.burst);
+    if (action.id === 'couple_selfie' && !opts.fromRemote) {
+      onCoupleSelfie?.({ roomId, x: mid.x, y: mid.y });
+    }
+    if (action.id === 'cheek_kiss') {
+      showSpeechBubble(getPartnerWho(), 'Mwah! Now I am blushing.', 2200);
+    }
 
     if (!opts.fromRemote) {
       emitNetCoopAction(action.id, getMyWho(), Math.round(mid.x), Math.round(mid.y));
@@ -3420,6 +3534,60 @@ export function createCoopController(config = {}) {
       overlayDom.pill.hidden = true;
       overlayDom.pillVisible = false;
     }
+
+    // Hold Hands pastel heart-ribbon link between clasped partners
+    if (!handLinkEl || !handLinkEl.isConnected) {
+      const existingLink = document.getElementById('coop-hand-link');
+      if (existingLink) {
+        handLinkEl = existingLink;
+      } else {
+        const el = document.createElement('div');
+        el.id = 'coop-hand-link';
+        el.className = 'coop-hand-link';
+        el.hidden = true;
+        el.innerHTML = buildHeartSvg(16, '#F48FA3');
+        layer.appendChild(el);
+        handLinkEl = el;
+      }
+    }
+    const showHandLink = holdingHands && !modalOpen && !actors.you.seatId && !actors.her.seatId;
+    if (showHandLink) {
+      const midPt = projectRoomPointCached(svg, layer, (actors.you.x + actors.her.x) * 0.5, (actors.you.y + actors.her.y) * 0.5 - 26);
+      if (midPt) {
+        handLinkEl.hidden = false;
+        handLinkEl.style.transform = `translate3d(${midPt.x.toFixed(1)}px, ${midPt.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      } else {
+        handLinkEl.hidden = true;
+      }
+    } else if (handLinkEl && !handLinkEl.hidden) {
+      handLinkEl.hidden = true;
+    }
+
+    // Room Voice live speaking wave badge above active talkers
+    for (const who of ['you', 'her']) {
+      if (!voiceBadgeEls[who] || !voiceBadgeEls[who].isConnected) {
+        const el = document.createElement('div');
+        el.className = `coop-voice-badge coop-voice-badge--${who}`;
+        el.hidden = true;
+        el.innerHTML = `<span class="voice-eq"><i></i><i></i><i></i></span>`;
+        layer.appendChild(el);
+        voiceBadgeEls[who] = el;
+      }
+      const badge = voiceBadgeEls[who];
+      const showVoice = Boolean(voiceSpeaking[who]) && !modalOpen;
+      if (showVoice) {
+        const anchor = getActorBubbleAnchor(who);
+        const pt = projectRoomPointCached(svg, layer, anchor.x + (who === 'you' ? -22 : 22), anchor.y - 6);
+        if (pt) {
+          badge.hidden = false;
+          badge.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+        } else {
+          badge.hidden = true;
+        }
+      } else if (!badge.hidden) {
+        badge.hidden = true;
+      }
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -3630,8 +3798,31 @@ export function createCoopController(config = {}) {
         emitNetMove(myWho, true);
       }
 
-      // 3. Remote Partner Exponential Interpolation OR Solo Companion Bot
-      if (isLiveHumanPeerConnected()) {
+      // 3. Remote Partner Exponential Interpolation, Hold Hands Follow, OR Solo Companion Bot
+      if (holdingHands && !actors.you.seatId && !actors.her.seatId) {
+        const leaderWho = handLeader === 'you' || handLeader === 'her' ? handLeader : myWho;
+        const followerWho = leaderWho === 'you' ? 'her' : 'you';
+        const leaderActor = actors[leaderWho];
+        const followerActor = actors[followerWho];
+        if (!isLiveHumanPeerConnected() || leaderWho === myWho) {
+          const side = leaderActor.facing >= 0 ? -34 : 34;
+          const desired = clampToWalkMesh(activeRoom, leaderActor.x + side, leaderActor.y + 2, st);
+          const fdx = desired.x - followerActor.x;
+          const fdy = desired.y - followerActor.y;
+          const fdist = Math.hypot(fdx, fdy);
+          if (fdist > 2.5) {
+            const followAlpha = 1 - Math.exp(-9 * dt);
+            followerActor.x += fdx * followAlpha;
+            followerActor.y += fdy * followAlpha;
+            followerActor.moving = leaderActor.moving || fdist > 5;
+            followerActor.facing = leaderActor.facing;
+          } else {
+            followerActor.moving = false;
+            followerActor.facing = leaderActor.facing;
+          }
+          actorVisualDirty = true;
+        }
+      } else if (isLiveHumanPeerConnected()) {
         if (bot.walkTarget) pauseBotImmediately();
         if (remoteTarget) {
           partnerActor.roomId = remoteTarget.roomId || activeRoom;
@@ -3715,7 +3906,7 @@ export function createCoopController(config = {}) {
      ------------------------------------------------------------------------ */
 
   function applyRoomTransition(nextRoomId) {
-    const valid = ROOMS_CATALOG.some((r) => r.id === nextRoomId) ? nextRoomId : 'bakery';
+    const valid = (ROOMS_CATALOG.some((r) => r.id === nextRoomId) || isDestinationId(nextRoomId)) ? nextRoomId : 'bakery';
     const st = safeGetState();
     currentRoomId = valid;
     walkTarget = null;
@@ -4019,7 +4210,7 @@ export function createCoopController(config = {}) {
       const rawY = msg.y ?? msg.pose?.y;
       if (!Number.isFinite(Number(rawX)) || !Number.isFinite(Number(rawY))) return;
       const rawRoom = msg.roomId ?? msg.pose?.roomId;
-      const targetRoom = ROOMS_CATALOG.some((r) => r.id === rawRoom) ? rawRoom : getActiveRoomId();
+      const targetRoom = (ROOMS_CATALOG.some((r) => r.id === rawRoom) || isDestinationId(rawRoom)) ? rawRoom : getActiveRoomId();
       const clamped = clampToWalkMesh(targetRoom, rawX, rawY, safeGetState());
       const prevRoom = remoteTarget?.roomId;
       const rawFacing = msg.facing ?? msg.pose?.facing;
@@ -4079,6 +4270,12 @@ export function createCoopController(config = {}) {
         ? msg
         : (msg?.actionId || msg?.action || msg?.id || msg?.payload?.actionId || msg?.payload?.action);
       if (!actionId) return;
+      if (actionId === 'hold_hands') {
+        const active = Boolean(msg?.active ?? msg?.payload?.active);
+        const leader = msg?.leader || msg?.payload?.leader || getPartnerWho();
+        setHoldingHands(active, { leader, fromRemote: true });
+        return;
+      }
       triggerCoopAction(actionId, {
         fromRemote: true,
         x: msg?.x ?? msg?.payload?.x,
@@ -4540,14 +4737,15 @@ export function createCoopController(config = {}) {
     }
 
     // Solo Partner Companion Bot happily joins you in the unoccupied opposite slot!
-    if (isBotActive() && !opts.noBotJoin) {
+    if ((isBotActive() && !opts.noBotJoin) || holdingHands || opts.immediateBotJoin) {
+      const joinDelay = holdingHands || opts.immediateBotJoin ? 120 : 650;
       scheduleTimeout(() => {
         if (destroyed || actors[myWho].seatId !== seatId) return;
         if (actors[partnerWho]?.seatId === seatId) return;
         const myCurrentSlot = resolveOccupiedSeatSlot(actors[myWho], seat);
         const otherSlot = myCurrentSlot === 0 ? 1 : 0;
         applySeatPoseInPlace(partnerWho, seatId, otherSlot);
-        showSpeechBubble(partnerWho, 'Saving the best seat next to you!');
+        showSpeechBubble(partnerWho, holdingHands ? 'Sitting right beside you!' : 'Saving the best seat next to you!');
         spawnBurstAtRoomPoint((actors.you.x + actors.her.x) / 2, actors[myWho].y - 46, 'hearts');
         playSoundCue('heart');
         const now = Date.now();
@@ -4556,7 +4754,7 @@ export function createCoopController(config = {}) {
           onAwardCoins?.(5);
           spawnCoinPop((actors.you.x + actors.her.x) / 2, actors[myWho].y - 54, 5);
         }
-      }, 650);
+      }, joinDelay);
     }
     return true;
   }
@@ -4581,9 +4779,9 @@ export function createCoopController(config = {}) {
     return true;
   }
 
-  function sitTogetherNearest() {
+  function sitTogetherNearest(opts = {}) {
     const myWho = getMyWho();
-    if (actors[myWho]?.seatId) {
+    if (actors[myWho]?.seatId && !opts.immediateBotJoin) {
       return standUp(myWho);
     }
     const st = safeGetState();
@@ -4594,7 +4792,79 @@ export function createCoopController(config = {}) {
       const db = Math.hypot(b.approach.x - actors[myWho].x, b.approach.y - actors[myWho].y);
       return da - db;
     });
-    return sitOnSeat(seats[0].id);
+    return sitOnSeat(seats[0].id, opts);
+  }
+
+  function setHoldingHands(active, opts = {}) {
+    const next = Boolean(active);
+    const myWho = getMyWho();
+    if (next) {
+      if (actors.you?.seatId) clearSeatPoseInPlace('you');
+      if (actors.her?.seatId) clearSeatPoseInPlace('her');
+      holdingHands = true;
+      handLeader = opts.leader === 'you' || opts.leader === 'her' ? opts.leader : myWho;
+      actors.you.expression = 'blush';
+      actors.her.expression = 'blush';
+      actorTimers.you.exprUntil = performance.now() + 2600;
+      actorTimers.her.exprUntil = performance.now() + 2600;
+      playSoundCue('heart');
+      spawnBurstAtRoomPoint((actors.you.x + actors.her.x) * 0.5, (actors.you.y + actors.her.y) * 0.5 - 32, 'hearts');
+      if (!opts.fromRemote) {
+        try {
+          net?.sendCoopAction?.({ action: 'hold_hands', active: true, leader: handLeader });
+        } catch {
+          // Ignore offline errors
+        }
+        onToast?.('Holding hands! Tap anywhere to stroll together.', { icon: 'holdHands', tone: 'rose', duration: 2400 });
+      }
+    } else {
+      holdingHands = false;
+      handLeader = null;
+      if (!opts.fromRemote) {
+        try {
+          net?.sendCoopAction?.({ action: 'hold_hands', active: false });
+        } catch {
+          // Ignore offline errors
+        }
+        playSoundCue('wave');
+        onToast?.('Let go of hands.', { icon: 'wave', tone: 'oat', duration: 1600 });
+      }
+    }
+    onHoldHandsChange?.(holdingHands);
+    actorVisualDirty = true;
+    return holdingHands;
+  }
+
+  function toggleHoldHands(opts = {}) {
+    return setHoldingHands(!holdingHands, opts);
+  }
+
+  function setVoiceSpeaking(who, active) {
+    if (who !== 'you' && who !== 'her') return;
+    voiceSpeaking[who] = Boolean(active);
+    actorVisualDirty = true;
+  }
+
+  function walkToFurnitureAndPlay(propId, gameId, onArrive) {
+    const link = FURNITURE_GAME_LINKS?.[propId];
+    const targetGameId = gameId || link?.gameId;
+    if (!targetGameId) return false;
+    const myWho = getMyWho();
+    if (actors[myWho]?.seatId) standUp(myWho, { silent: true });
+    if (link) {
+      walkTo(link.walkX, link.walkY, myWho);
+      showSpeechBubble(myWho, link.quip, 2200);
+      spawnBurstAtRoomPoint(link.walkX, link.walkY - 26, 'sparkles');
+    }
+    playSoundCue('curious');
+    if (furnitureWalkTimer) clearTimeout(furnitureWalkTimer);
+    furnitureWalkTimer = setTimeout(() => {
+      furnitureWalkTimer = null;
+      if (!destroyed && typeof onArrive === 'function') {
+        onArrive(targetGameId);
+      }
+    }, 460);
+    return true;
   }
 
   const PROP_REACTIONS = {
@@ -4609,6 +4879,10 @@ export function createCoopController(config = {}) {
     garden_pond:    { x: 318, y: 282, burst: 'sparkles', sound: 'share_tea', line: 'Plop! Ripples danced past the sleepy ducklings.', sel: '.spot-patio_pond' },
     loft_skylight:  { x: 204, y: 76,  burst: 'sparkles', sound: 'yay',     line: 'A shooting star blinked overhead! Make a quiet wish.', sel: '.spot-loft_skylight' },
     loft_shelf:     { x: 70,  y: 176, burst: 'hearts',   sound: 'giggle',  line: 'Squeak! The plushie squad says hello.', sel: '.spot-loft_shelf' },
+    paris_eiffel:   { x: 200, y: 120, burst: 'sparkles', sound: 'yay',     line: 'The Eiffel lights twinkled just for us!', sel: '.paris-eiffel-prop' },
+    beach_sandcastle:{ x: 200, y: 266, burst: 'sparkles', sound: 'share_tea', line: 'A tiny wave splashed our sandcastle moat!', sel: '.beach-sandcastle-prop' },
+    kyoto_shrine:   { x: 200, y: 162, burst: 'hearts',   sound: 'high_five', line: 'Ding! Our wish echoed gently over the cherry trees.', sel: '.kyoto-shrine-prop' },
+    alps_snowman:   { x: 200, y: 256, burst: 'sparkles', sound: 'giggle',  line: 'Poof! A soft snowball shimmer drifted past.', sel: '.alps-snowman-prop' },
   };
 
   function triggerRoomProp(propId, opts = {}) {
@@ -4691,6 +4965,11 @@ export function createCoopController(config = {}) {
     standUp,
     sitTogetherNearest,
     triggerRoomProp,
+    toggleHoldHands,
+    setHoldingHands,
+    isHoldingHands: () => holdingHands,
+    setVoiceSpeaking,
+    walkToFurnitureAndPlay,
     getRoomSeats(roomId) {
       return getRoomSeats(roomId || getActiveRoomId(), safeGetState());
     },

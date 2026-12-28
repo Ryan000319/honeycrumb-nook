@@ -16,6 +16,9 @@ import {
   getRoomConfig,
   getSpotConfig,
   getSpotTierConfig,
+  TRAVEL_DESTINATIONS,
+  getDestinationConfig,
+  isDestinationId,
 } from './catalog.js';
 
 export const STORAGE_KEY = 'second_home_v3';
@@ -104,6 +107,8 @@ export function createInitialUI() {
     questionJarOpen: false,
     calendarOpen: false,
     spinnerOpen: false,
+    travelModalOpen: false,
+    travelTab: 'trips',
   };
 }
 
@@ -164,6 +169,14 @@ export function createDefaultState() {
     },
     activeRoomId: 'bakery',
     unlockedRooms: ['bakery'],
+    travel: {
+      activeDestId: null,
+      expiresAt: 0,
+      startedAt: 0,
+      startedBy: 'you',
+      stamps: [],
+      tripCount: 0,
+    },
     roomStyles,
     ownedWalls: [...new Set(ALL_FREE_WALL_IDS)],
     ownedFloors: [...new Set(ALL_FREE_FLOOR_IDS)],
@@ -770,6 +783,24 @@ function sanitizeLoadedState(raw) {
 
   merged.ui = createInitialUI();
   merged.ui.closetWho = merged.activePov;
+
+  // Sanitize couple travel state & auto-clear expired trips
+  const validDestIds = new Set(TRAVEL_DESTINATIONS.map((d) => d.id));
+  const rawTravel = raw.travel && typeof raw.travel === 'object' ? raw.travel : {};
+  const expiresAt = Number.isFinite(rawTravel.expiresAt) ? Math.max(0, Math.floor(rawTravel.expiresAt)) : 0;
+  const isExpired = expiresAt > 0 && expiresAt <= Date.now();
+  const activeDestId = !isExpired && validDestIds.has(rawTravel.activeDestId) ? rawTravel.activeDestId : null;
+  merged.travel = {
+    activeDestId,
+    expiresAt: activeDestId ? expiresAt : 0,
+    startedAt: activeDestId && Number.isFinite(rawTravel.startedAt) ? Math.max(0, Math.floor(rawTravel.startedAt)) : 0,
+    startedBy: rawTravel.startedBy === 'her' ? 'her' : 'you',
+    stamps: Array.isArray(rawTravel.stamps)
+      ? [...new Set(rawTravel.stamps.filter((id) => validDestIds.has(id)))]
+      : [],
+    tripCount: Number.isFinite(rawTravel.tripCount) && rawTravel.tripCount >= 0 ? Math.floor(rawTravel.tripCount) : 0,
+  };
+
   return merged;
 }
 
@@ -906,6 +937,14 @@ export function extractSyncSnapshot(state) {
     materials: { ...state.materials },
     activeRoomId: state.activeRoomId,
     unlockedRooms: [...state.unlockedRooms],
+    travel: state.travel ? JSON.parse(JSON.stringify(state.travel)) : {
+      activeDestId: null,
+      expiresAt: 0,
+      startedAt: 0,
+      startedBy: 'you',
+      stamps: [],
+      tripCount: 0,
+    },
     roomStyles: JSON.parse(JSON.stringify(state.roomStyles)),
     ownedWalls: [...state.ownedWalls],
     ownedFloors: [...state.ownedFloors],
@@ -1014,6 +1053,17 @@ export function applySyncSnapshot(state, incoming) {
   const merged = sanitizeLoadedState({
     ...state,
     ...incoming,
+    travel: incoming.travel && typeof incoming.travel === 'object'
+      ? {
+          ...state.travel,
+          ...incoming.travel,
+          stamps: [...new Set([
+            ...(Array.isArray(state.travel?.stamps) ? state.travel.stamps : []),
+            ...(Array.isArray(incoming.travel?.stamps) ? incoming.travel.stamps : []),
+          ])],
+          tripCount: Math.max(Number(state.travel?.tripCount || 0), Number(incoming.travel?.tripCount || 0)),
+        }
+      : state.travel,
     version: 3,
     activePov: keepPov,
     playerName: nextPlayerName,
@@ -1535,4 +1585,79 @@ export function appendChatMessage(state, entry) {
     state.chatLog = state.chatLog.slice(-40);
   }
   return msg;
+}
+
+/* ==========================================================================
+   Couple Travel & Limited Boutique Helpers
+   ========================================================================== */
+
+export function getActiveDestination(state) {
+  const t = state?.travel;
+  if (!t || !t.activeDestId || !isDestinationId(t.activeDestId)) return null;
+  if (t.expiresAt > 0 && t.expiresAt <= Date.now()) {
+    return null;
+  }
+  return getDestinationConfig(t.activeDestId);
+}
+
+export function startTravelTrip(state, destId, who = 'you') {
+  const dest = getDestinationConfig(destId);
+  if (!dest) return { ok: false, reason: 'invalid' };
+  const cost = Number(dest.ticketCoins || 90);
+  if ((state.coins || 0) < cost) return { ok: false, reason: 'coins', missing: cost - (state.coins || 0) };
+  state.coins = Math.max(0, (state.coins || 0) - cost);
+  const now = Date.now();
+  const prevStamps = Array.isArray(state.travel?.stamps) ? state.travel.stamps : [];
+  const nextStamps = [...new Set([...prevStamps, dest.id])];
+  state.travel = {
+    activeDestId: dest.id,
+    startedAt: now,
+    expiresAt: now + Number(dest.durationMs || 20 * 60 * 1000),
+    startedBy: who === 'her' ? 'her' : 'you',
+    stamps: nextStamps,
+    tripCount: Number(state.travel?.tripCount || 0) + 1,
+  };
+  const photoNum = (state.scrapbook?.length || 0) + 1;
+  const polaroid = {
+    id: `pol_travel_${dest.id}_${now}`,
+    roomId: dest.id,
+    spotId: 'spot_window',
+    tier: 0,
+    title: dest.name,
+    caption: `Getaway stamp: ${dest.stampLabel}!`,
+    dateLabel: `Trip #${state.travel.tripCount} (#${photoNum})`,
+    lighting: state.lighting,
+  };
+  if (Array.isArray(state.scrapbook)) {
+    state.scrapbook.unshift(polaroid);
+    if (state.scrapbook.length > 36) state.scrapbook = state.scrapbook.slice(0, 36);
+  }
+  return { ok: true, destination: dest, polaroid, isNewStamp: !prevStamps.includes(dest.id) };
+}
+
+export function extendTravelTrip(state, destId) {
+  const dest = getDestinationConfig(destId || state?.travel?.activeDestId);
+  if (!dest || state?.travel?.activeDestId !== dest.id) return { ok: false, reason: 'not_here' };
+  const cost = Number(dest.extendCoins || 45);
+  if ((state.coins || 0) < cost) return { ok: false, reason: 'coins', missing: cost - (state.coins || 0) };
+  state.coins = Math.max(0, (state.coins || 0) - cost);
+  const base = Math.max(Date.now(), Number(state.travel.expiresAt || Date.now()));
+  state.travel.expiresAt = base + 15 * 60 * 1000;
+  return { ok: true, destination: dest, expiresAt: state.travel.expiresAt };
+}
+
+export function returnHomeFromTravel(state) {
+  const prev = getActiveDestination(state);
+  if (!state.travel) state.travel = { activeDestId: null, expiresAt: 0, startedAt: 0, startedBy: 'you', stamps: [], tripCount: 0 };
+  state.travel.activeDestId = null;
+  state.travel.expiresAt = 0;
+  state.travel.startedAt = 0;
+  return prev;
+}
+
+export function canBuyItemHere(state, item) {
+  if (!item || !item.destinationId) return { allowed: true };
+  const active = getActiveDestination(state);
+  if (active && active.id === item.destinationId) return { allowed: true, destination: active };
+  return { allowed: false, destination: getDestinationConfig(item.destinationId) };
 }

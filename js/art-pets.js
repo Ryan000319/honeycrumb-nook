@@ -566,6 +566,48 @@ const PET_ANCHORS = {
       bliss: { x: 48, y: 20 },
     },
   },
+  pet_shiba: {
+    awake: {
+      neck: { x: 49, y: 44, scale: 0.96, rot: 5 },
+      head: { x: 50.0, y: 19.5, scale: 0.88, rot: 2 },
+      z: { x: 62, y: 20 },
+      bliss: { x: 48, y: 14 },
+    },
+    nap: {
+      neck: { x: 51, y: 54, scale: 0.86, rot: 8 },
+      head: { x: 53, y: 34, scale: 0.86, rot: 6 },
+      z: { x: 62, y: 31 },
+      bliss: { x: 50, y: 20 },
+    },
+  },
+  pet_redpanda: {
+    awake: {
+      neck: { x: 49, y: 45, scale: 0.95, rot: 4 },
+      head: { x: 49.5, y: 19.5, scale: 0.88, rot: 2 },
+      z: { x: 61, y: 20 },
+      bliss: { x: 48, y: 14 },
+    },
+    nap: {
+      neck: { x: 50, y: 54.5, scale: 0.85, rot: 7 },
+      head: { x: 52, y: 34.5, scale: 0.86, rot: 5 },
+      z: { x: 61, y: 31 },
+      bliss: { x: 49, y: 20 },
+    },
+  },
+  pet_otter: {
+    awake: {
+      neck: { x: 48, y: 45, scale: 0.92, rot: 4 },
+      head: { x: 48.5, y: 21.0, scale: 0.86, rot: 2 },
+      z: { x: 60, y: 20 },
+      bliss: { x: 47, y: 14 },
+    },
+    nap: {
+      neck: { x: 49.5, y: 55, scale: 0.84, rot: 6 },
+      head: { x: 51.5, y: 34, scale: 0.85, rot: 4 },
+      z: { x: 60, y: 31 },
+      bliss: { x: 48, y: 20 },
+    },
+  },
 };
 
 // ============================================================================
@@ -703,6 +745,63 @@ function renderAccessoryArt(accessoryId) {
           <circle cx="4.8" cy="-5.2" r="0.85" fill="#E39B24" opacity="0.7" />
           <circle cx="6.2" cy="-2.4" r="0.75" fill="#E39B24" opacity="0.7" />
           <circle cx="-5.8" cy="-1.6" r="0.75" fill="#E39B24" opacity="0.65" />
+        </g>
+      `;
+
+    case 'pacc_sailor_kerchief':
+      return `
+        <g class="hc-pacc hc-pacc-sailor-kerchief">
+          <path d="M -13.5 -2.2 L 0 11 L 13.5 -2.2 L 10.5 3.6 Q 0 12 -10.5 3.6 Z" fill="#6DAAD6" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M -8.6 0.4 L 0 8.2 L 8.6 0.4" fill="none" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="0" cy="3.2" r="2.6" fill="#FFE680" stroke="${INK}" stroke-width="1.4"/>
+        </g>
+      `;
+
+    case 'pacc_tiny_crown':
+      return `
+        <g class="hc-pacc hc-pacc-tiny-crown">
+          <path d="M -10.5 2 L -11.5 -8.5 L -5.2 -3 L 0 -10.8 L 5.2 -3 L 11.5 -8.5 L 10.5 2 Z" fill="#FFD966" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="-11.2" cy="-9.2" r="2.1" fill="#F8A4B4" stroke="${INK}" stroke-width="1.3"/>
+          <circle cx="0" cy="-11.4" r="2.4" fill="#9CE3E6" stroke="${INK}" stroke-width="1.3"/>
+          <circle cx="11.2" cy="-9.2" r="2.1" fill="#F8A4B4" stroke="${INK}" stroke-width="1.3"/>
+        </g>
+      `;
+
+    case 'pacc_paris_beret':
+      return `
+        <g class="hc-pacc hc-pacc-paris-beret">
+          <ellipse cx="0" cy="-2" rx="14.5" ry="7.4" transform="rotate(-8 0 -2)" fill="#E67A90" stroke="${INK}" stroke-width="2.1"/>
+          <path d="M -10.5 1.8 Q 0 4.6 10.5 1.8" fill="none" stroke="#BA5268" stroke-width="1.6" stroke-linecap="round"/>
+          <rect x="-1.4" y="-11.5" width="2.8" height="4.2" rx="1.2" fill="#BA5268" stroke="${INK}" stroke-width="1.3"/>
+        </g>
+      `;
+
+    case 'pacc_beach_lei':
+      return `
+        <g class="hc-pacc hc-pacc-beach-lei">
+          <circle cx="-9" cy="2" r="4.2" fill="#FF9EB0" stroke="${INK}" stroke-width="1.5"/>
+          <circle cx="-3" cy="5.2" r="4.4" fill="#FFE67A" stroke="${INK}" stroke-width="1.5"/>
+          <circle cx="3.2" cy="5.2" r="4.4" fill="#9EE6D8" stroke="${INK}" stroke-width="1.5"/>
+          <circle cx="9" cy="2" r="4.2" fill="#FF9EB0" stroke="${INK}" stroke-width="1.5"/>
+        </g>
+      `;
+
+    case 'pacc_kyoto_bell':
+      return `
+        <g class="hc-pacc hc-pacc-kyoto-bell">
+          <path d="M -13.5 -2 Q 0 4.6 13.5 -2 L 12 2.8 Q 0 9 -12 2.8 Z" fill="#EB6C6C" stroke="${INK}" stroke-width="2"/>
+          <circle cx="0" cy="8.2" r="5" fill="#F8D264" stroke="${INK}" stroke-width="1.9"/>
+          <path d="M -4 8.2 L 4 8.2" stroke="${INK}" stroke-width="1.4"/>
+          <path d="M 0 13.2 L -2.6 17 M 0 13.2 L 2.6 17" stroke="#EB6C6C" stroke-width="1.8" stroke-linecap="round"/>
+        </g>
+      `;
+
+    case 'pacc_alps_muffler':
+      return `
+        <g class="hc-pacc hc-pacc-alps-muffler">
+          <path d="M -14 -2.2 Q 0 5.4 14 -2.2 L 13.2 4.6 Q 0 11.2 -13.2 4.6 Z" fill="#89C4E8" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M 6 3.2 L 9.6 13.6 L 3.4 14.6 L 1.6 4.8 Z" fill="#89C4E8" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+          <path d="M -6.5 2.4 L -6.5 6.8 M 0 4.2 L 0 8.6 M 4.2 8.2 L 8.2 7.4 M 4.8 11.2 L 9 10.4" stroke="${CREAM_HI}" stroke-width="1.8" stroke-linecap="round"/>
         </g>
       `;
 
@@ -1315,6 +1414,108 @@ function renderCapyArt(pose, expr) {
   `;
 }
 
+function renderShibaArt(pose, expr) {
+  const blushOpacity = expr === 'blush' || expr === 'bliss' ? 0.85 : 0.45;
+  if (pose === 'nap') {
+    return `
+      <g class="hc-pet-nap-body">
+        <ellipse cx="42" cy="59" rx="28" ry="8" fill="${FLOOR_SHADOW}" />
+        <ellipse cx="42" cy="48" rx="25" ry="14" fill="#E8A866" stroke="${INK}" stroke-width="2.4" />
+        <path d="M 32 54 Q 44 58 58 51" fill="none" stroke="#FFF4E0" stroke-width="5" stroke-linecap="round" />
+        <path d="M 20 40 L 24 30 L 32 37 Z" fill="#E8A866" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+        <path d="M 54 37 L 60 28 L 63 39 Z" fill="#E8A866" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+        <circle cx="48" cy="46" r="2.2" fill="#FFF4E0" />
+        ${renderStandardEyes(44, 46, 55, 46, 'sleepy', { eyeR: 1.9 })}
+      </g>
+    `;
+  }
+  return `
+    <g class="hc-pet-breathe">
+      <ellipse cx="42" cy="61" rx="24" ry="6.6" fill="${FLOOR_SHADOW}" />
+      <g class="hc-pet-tail" style="transform-origin: 20px 42px">
+        <path d="M 20 42 C 11 36, 11 22, 22 25 C 27 27, 25 36, 21 38" fill="#E8A866" stroke="${INK}" stroke-width="2.3" stroke-linecap="round" />
+      </g>
+      <path d="M 22 50 C 21 36, 30 28, 44 28 C 58 28, 66 36, 65 50 C 64 58, 54 61, 43 61 C 30 61, 22 58, 22 50 Z" fill="#E8A866" stroke="${INK}" stroke-width="2.4" />
+      <path d="M 38 42 C 42 36, 58 36, 62 45 C 62 54, 52 58, 42 56 Z" fill="#FFF5E2" />
+      <path d="M 33 32 L 36 18 L 44 29 Z" fill="#E8A866" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
+      <path d="M 52 29 L 60 18 L 62 32 Z" fill="#E8A866" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
+      <circle cx="43" cy="36" r="1.9" fill="#FFF5E2" />
+      <circle cx="55" cy="36" r="1.9" fill="#FFF5E2" />
+      <ellipse cx="41" cy="46" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
+      <ellipse cx="59" cy="46" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
+      ${renderStandardEyes(43, 41.5, 56, 41.5, expr, { eyeR: 2.1 })}
+      <ellipse cx="50" cy="46" rx="2.4" ry="1.7" fill="${INK}" />
+      <path d="M 46 49.5 Q 50 53 54 49.5" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
+    </g>
+  `;
+}
+
+function renderRedPandaArt(pose, expr) {
+  const blushOpacity = expr === 'blush' || expr === 'bliss' ? 0.85 : 0.45;
+  if (pose === 'nap') {
+    return `
+      <g class="hc-pet-nap-body">
+        <ellipse cx="42" cy="59" rx="29" ry="8" fill="${FLOOR_SHADOW}" />
+        <path d="M 10 49 C 8 36, 20 34, 30 42 C 26 52, 16 56, 10 49 Z" fill="#C96444" stroke="${INK}" stroke-width="2.2" />
+        <ellipse cx="45" cy="48" rx="23" ry="13.5" fill="#D46D48" stroke="${INK}" stroke-width="2.4" />
+        <ellipse cx="51" cy="48" rx="11" ry="8" fill="#FFF4E4" />
+        ${renderStandardEyes(46, 46, 56, 46, 'sleepy', { eyeR: 1.9 })}
+      </g>
+    `;
+  }
+  return `
+    <g class="hc-pet-breathe">
+      <ellipse cx="42" cy="61" rx="26" ry="6.6" fill="${FLOOR_SHADOW}" />
+      <g class="hc-pet-tail" style="transform-origin: 24px 48px">
+        <path d="M 24 48 C 8 44, 6 28, 18 28 C 28 28, 28 42, 24 48 Z" fill="#D46D48" stroke="${INK}" stroke-width="2.3" />
+        <path d="M 12 36 L 23 36 M 12 42 L 24 42" stroke="#FFF4E4" stroke-width="3.2" stroke-linecap="round" />
+      </g>
+      <path d="M 23 50 C 22 36, 31 28, 45 28 C 58 28, 66 36, 65 50 C 64 58, 54 61, 44 61 C 31 61, 23 58, 23 50 Z" fill="#D46D48" stroke="${INK}" stroke-width="2.4" />
+      <circle cx="35" cy="27" r="6" fill="#FFF4E4" stroke="${INK}" stroke-width="2.1" />
+      <circle cx="58" cy="27" r="6" fill="#FFF4E4" stroke="${INK}" stroke-width="2.1" />
+      <path d="M 37 44 C 41 37, 58 37, 62 45 C 61 55, 51 58, 42 56 Z" fill="#FFF4E4" />
+      <ellipse cx="42" cy="46.5" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
+      <ellipse cx="59" cy="46.5" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
+      ${renderStandardEyes(44, 41.5, 56, 41.5, expr, { eyeR: 2.1 })}
+      <ellipse cx="50" cy="46" rx="2.3" ry="1.7" fill="${INK}" />
+      <path d="M 46.5 49 Q 50 52 53.5 49" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" />
+    </g>
+  `;
+}
+
+function renderOtterArt(pose, expr) {
+  const blushOpacity = expr === 'blush' || expr === 'bliss' ? 0.85 : 0.45;
+  if (pose === 'nap') {
+    return `
+      <g class="hc-pet-nap-body">
+        <ellipse cx="42" cy="59" rx="28" ry="8" fill="${FLOOR_SHADOW}" />
+        <ellipse cx="42" cy="49" rx="25" ry="12.5" fill="#9E7E68" stroke="${INK}" stroke-width="2.4" />
+        <ellipse cx="46" cy="50" rx="14" ry="7.5" fill="#F3E4D2" />
+        <circle cx="46" cy="54" r="4.5" fill="#F8C8D4" stroke="${INK}" stroke-width="1.4" />
+        ${renderStandardEyes(42, 46, 52, 46, 'sleepy', { eyeR: 1.85 })}
+      </g>
+    `;
+  }
+  return `
+    <g class="hc-pet-breathe">
+      <ellipse cx="42" cy="61" rx="24" ry="6.5" fill="${FLOOR_SHADOW}" />
+      <g class="hc-pet-tail" style="transform-origin: 20px 50px">
+        <ellipse cx="14" cy="51" rx="9" ry="4.5" transform="rotate(-14 14 51)" fill="#8B6C58" stroke="${INK}" stroke-width="2.2" />
+      </g>
+      <path d="M 22 50 C 22 36, 30 28, 44 28 C 57 28, 65 36, 65 50 C 64 58, 54 61, 43 61 C 30 61, 22 58, 22 50 Z" fill="#9E7E68" stroke="${INK}" stroke-width="2.4" />
+      <ellipse cx="48" cy="49" rx="12" ry="10" fill="#F3E4D2" />
+      <circle cx="34" cy="30" r="4.4" fill="#8B6C58" stroke="${INK}" stroke-width="2" />
+      <circle cx="57" cy="30" r="4.4" fill="#8B6C58" stroke="${INK}" stroke-width="2" />
+      <ellipse cx="41" cy="45" rx="2.9" ry="1.7" fill="#F2948E" opacity="${blushOpacity}" />
+      <ellipse cx="57" cy="45" rx="2.9" ry="1.7" fill="#F2948E" opacity="${blushOpacity}" />
+      ${renderStandardEyes(43, 40.5, 55, 40.5, expr, { eyeR: 2.05 })}
+      <ellipse cx="49" cy="44.5" rx="2.4" ry="1.7" fill="${INK}" />
+      <circle cx="49" cy="53.5" r="5" fill="#F8C8D4" stroke="${INK}" stroke-width="1.6" />
+      <path d="M 46 53.5 Q 49 50.5 52 53.5" fill="none" stroke="${INK}" stroke-width="1.2" />
+    </g>
+  `;
+}
+
 function renderSpeciesBody(speciesId, pose, expr) {
   switch (speciesId) {
     case 'pet_duck':
@@ -1325,6 +1526,12 @@ function renderSpeciesBody(speciesId, pose, expr) {
       return renderBunnyArt(pose, expr);
     case 'pet_capy':
       return renderCapyArt(pose, expr);
+    case 'pet_shiba':
+      return renderShibaArt(pose, expr);
+    case 'pet_redpanda':
+      return renderRedPandaArt(pose, expr);
+    case 'pet_otter':
+      return renderOtterArt(pose, expr);
     case 'pet_cat':
     default:
       return renderCatArt(pose, expr);
@@ -1518,6 +1725,12 @@ export function renderPetAccessoryThumbnail(accessoryId) {
       pacc_straw_hat: { tx: 36, ty: 42, scale: 1.38 },
       pacc_frog_hood: { tx: 36, ty: 44, scale: 1.46 },
       pacc_yuzu_fruit: { tx: 36, ty: 46, scale: 1.66 },
+      pacc_sailor_kerchief: { tx: 36, ty: 31, scale: 1.6 },
+      pacc_tiny_crown: { tx: 36, ty: 44, scale: 1.56 },
+      pacc_paris_beret: { tx: 36, ty: 40, scale: 1.52 },
+      pacc_beach_lei: { tx: 36, ty: 34, scale: 1.64 },
+      pacc_kyoto_bell: { tx: 36, ty: 29, scale: 1.56 },
+      pacc_alps_muffler: { tx: 36, ty: 30, scale: 1.56 },
     }[safeAcc] || { tx: 36, ty: 36, scale: 1.5 };
 
     artMarkup = `
@@ -1544,6 +1757,10 @@ const PET_ROOM_SPAWNS = {
   bakery: { x: 286, y: 392 },
   garden: { x: 298, y: 392 },
   loft: { x: 88, y: 392 },
+  dest_paris: { x: 214, y: 388 },
+  dest_beach: { x: 224, y: 392 },
+  dest_kyoto: { x: 218, y: 388 },
+  dest_alps: { x: 224, y: 392 },
 };
 
 const PET_ROOM_WAYPOINTS = {
@@ -1553,6 +1770,7 @@ const PET_ROOM_WAYPOINTS = {
     { kind: 'bed', x: 84, y: 364 },
     { kind: 'sunbeam', x: 216, y: 296 },
     { kind: 'bowl', x: 258, y: 302 },
+    { kind: 'front', x: 204, y: 416 },
   ],
   garden: [
     { kind: 'spawn', x: 298, y: 392 },
@@ -1560,6 +1778,7 @@ const PET_ROOM_WAYPOINTS = {
     { kind: 'pondside', x: 334, y: 368 },
     { kind: 'bed', x: 110, y: 304 },
     { kind: 'rug', x: 214, y: 312 },
+    { kind: 'front', x: 220, y: 414 },
   ],
   loft: [
     { kind: 'spawn', x: 88, y: 392 },
@@ -1567,6 +1786,32 @@ const PET_ROOM_WAYPOINTS = {
     { kind: 'bowl', x: 86, y: 292 },
     { kind: 'rug', x: 210, y: 302 },
     { kind: 'vinyl', x: 314, y: 302 },
+    { kind: 'front', x: 132, y: 414 },
+  ],
+  dest_paris: [
+    { kind: 'spawn', x: 214, y: 388 },
+    { kind: 'rug', x: 148, y: 396 },
+    { kind: 'sunbeam', x: 236, y: 306 },
+    { kind: 'bowl', x: 200, y: 356 },
+    { kind: 'front', x: 256, y: 412 },
+  ],
+  dest_beach: [
+    { kind: 'spawn', x: 224, y: 392 },
+    { kind: 'rug', x: 148, y: 398 },
+    { kind: 'sunbeam', x: 244, y: 308 },
+    { kind: 'bowl', x: 196, y: 356 },
+  ],
+  dest_kyoto: [
+    { kind: 'spawn', x: 218, y: 388 },
+    { kind: 'rug', x: 152, y: 394 },
+    { kind: 'sunbeam', x: 238, y: 308 },
+    { kind: 'bowl', x: 202, y: 354 },
+  ],
+  dest_alps: [
+    { kind: 'spawn', x: 224, y: 392 },
+    { kind: 'rug', x: 172, y: 398 },
+    { kind: 'sunbeam', x: 224, y: 308 },
+    { kind: 'bowl', x: 256, y: 358 },
   ],
 };
 
@@ -1797,6 +2042,9 @@ const SPECIES_WALK_SPEED = {
   pet_corgi: 44,
   pet_bunny: 42,
   pet_capy: 23,
+  pet_shiba: 43,
+  pet_redpanda: 39,
+  pet_otter: 34,
 };
 
 const PET_CARE_LINES = {
@@ -1884,7 +2132,7 @@ function formatCareLine(kind, speciesId, petName) {
 // ============================================================================
 
 function computeRoomWaypoints(state) {
-  const roomId = state?.activeRoomId || state?.currentRoomId || 'bakery';
+  const roomId = state?.travel?.activeDestId || state?.activeRoomId || state?.currentRoomId || 'bakery';
   const resolvedRoomId = PET_ROOM_WAYPOINTS[roomId] ? roomId : 'bakery';
   const baseSpots = PET_ROOM_WAYPOINTS[resolvedRoomId].map((pt) => ({ ...pt }));
 

@@ -8,14 +8,14 @@ export const CLOUD_API_ORIGIN = 'https://honeycrumb-nook.honeycrumb.workers.dev'
 export const IOS_PILL_DISMISS_KEY = 'sh_ios_pill_dismissed';
 
 const DEFAULT_RELEASE_INFO = {
-  version: '5.2.0',
-  minIosVersion: '17.0',
+  mode: 'pwa',
+  version: '5.3.0',
+  minIosVersion: '16.0',
   bundleId: 'com.honeycrumb.secondhome',
   appStoreUrl: '',
   testFlightUrl: '',
-  ipaUrl: 'https://github.com/Ryan000319/honeycrumb-nook/releases/download/ios-latest/SecondHome.ipa',
-  altStoreFeedUrl: `${CLOUD_API_ORIGIN}/ios/altstore.json`,
-  releasesPageUrl: 'https://github.com/Ryan000319/honeycrumb-nook/releases',
+  ipaUrl: '',
+  altStoreFeedUrl: '',
   iosPageUrl: `${CLOUD_API_ORIGIN}/ios`,
 };
 
@@ -867,132 +867,9 @@ export function renderHomeScreenCoachHtml(opts = {}) {
   `;
 }
 
-export function renderIosDownloadModalHtml(releaseInfo, opts = {}) {
-  const info = { ...DEFAULT_RELEASE_INFO, ...(releaseInfo || {}) };
-  const isIos = Boolean(opts.isIos ?? isIosDevice());
-  const actions = [];
-
-  if (info.appStoreUrl) {
-    actions.push(`
-      <a class="cozy-btn cozy-btn--terracotta ios-dl-cta" href="${esc(info.appStoreUrl)}" target="_blank" rel="noopener">
-        ${renderIcon('download', 17)}
-        <span>Download on App Store</span>
-      </a>
-    `);
-  }
-  if (info.testFlightUrl) {
-    actions.push(`
-      <a class="cozy-btn cozy-btn--sky ios-dl-cta" href="${esc(info.testFlightUrl)}" target="_blank" rel="noopener">
-        ${renderIcon('appleApp', 17)}
-        <span>Join TestFlight Beta</span>
-      </a>
-    `);
-  }
-  if (info.ipaUrl) {
-    actions.push(`
-      <a class="cozy-btn cozy-btn--butter ios-dl-cta" href="${esc(info.ipaUrl)}" target="_blank" rel="noopener">
-        ${renderIcon('download', 17)}
-        <span>Download .ipa (SideStore/AltStore)</span>
-      </a>
-    `);
-    actions.push(`
-      <a class="cozy-btn cozy-btn--oat ios-dl-cta" href="altstore://source?url=${encodeURIComponent(info.altStoreFeedUrl || DEFAULT_RELEASE_INFO.altStoreFeedUrl)}">
-        ${renderIcon('widgetGrid', 16)}
-        <span>Add AltStore / SideStore Source</span>
-      </a>
-    `);
-  }
-
-  const hasDirectBinary = actions.length > 0;
-  const fallbackLinks = `
-    <a class="cozy-btn cozy-btn--matcha ios-dl-cta" href="./ios" target="_blank" rel="noopener">
-      ${renderIcon('appleApp', 16)}
-      <span>Open Full iOS Page</span>
-    </a>
-    <a class="cozy-btn cozy-btn--oat ios-dl-cta" href="${esc(info.releasesPageUrl)}" target="_blank" rel="noopener">
-      ${renderIcon('download', 16)}
-      <span>GitHub Releases</span>
-    </a>
-  `;
-
-  return `
-    <div class="ios-dl-card">
-      <div class="ios-dl-banner">
-        <div class="ios-dl-banner__left">
-          <img src="./assets/icons/apple-touch-icon-180.png" alt="Second Home iOS icon" width="52" height="52" class="ios-dl-appicon">
-          <div>
-            <span class="ios-dl-badge">iOS ${esc(info.minIosVersion)}+ | v${esc(info.version)}</span>
-            <h2 id="ios-dl-title" class="ios-dl-title">Second Home for iOS</h2>
-          </div>
-        </div>
-        <button type="button" class="pebble-tool-btn ios-dl-close" data-action="close-ios-download" aria-label="Close iOS download dialog">
-          ${renderIcon('close', 16)}
-        </button>
-      </div>
-
-      <p class="ios-dl-lead">
-        Take our cozy home for two everywhere on iPhone and iPad with native Apple features and cool-running battery efficiency.
-      </p>
-
-      <div class="ios-dl-features">
-        <div class="ios-dl-feat">
-          <span class="ios-dl-feat__icon">${renderIcon('dynamicIsland', 22)}</span>
-          <div>
-            <strong>Dynamic Island</strong>
-            <span>Live partner status, Cozy Days streak, and Dream Jar bar.</span>
-          </div>
-        </div>
-        <div class="ios-dl-feat">
-          <span class="ios-dl-feat__icon">${renderIcon('widgetGrid', 22)}</span>
-          <div>
-            <strong>Home &amp; Lock Widgets</strong>
-            <span>Small, Medium, and Lock Screen comic ink widgets.</span>
-          </div>
-        </div>
-        <div class="ios-dl-feat">
-          <span class="ios-dl-feat__icon">${renderIcon('batteryLeaf', 22)}</span>
-          <div>
-            <strong>Cool &amp; Battery-Smart</strong>
-            <span>60fps ProMotion cap, thermal guard, and instant pause.</span>
-          </div>
-        </div>
-        <div class="ios-dl-feat">
-          <span class="ios-dl-feat__icon">${renderIcon('bellNotify', 22)}</span>
-          <div>
-            <strong>Haptics, Siri &amp; Push</strong>
-            <span>Core Haptics heartbeats, Siri nudges, and partner alerts.</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="ios-dl-actions">
-        <button type="button" class="cozy-btn cozy-btn--matcha ios-dl-cta" data-action="open-homescreen-coach">
-          ${renderIcon('shareIos', 17)}
-          <span>Add to Home Screen (No Computer)</span>
-        </button>
-        <button type="button" class="cozy-btn cozy-btn--sky ios-dl-cta" data-action="share-app-link">
-          ${renderIcon('link', 16)}
-          <span>Share Link</span>
-        </button>
-        ${hasDirectBinary ? actions.join('') : ''}
-        ${fallbackLinks}
-        <button type="button" class="cozy-btn cozy-btn--oat ios-dl-cta" data-action="copy-ios-page-link">
-          ${renderIcon('link', 15)}
-          <span>Copy Download Link</span>
-        </button>
-      </div>
-
-      <div class="ios-dl-safari-box">
-        <div class="ios-dl-safari-head">
-          ${renderIcon('shareIos', 18)}
-          <strong>${isIos ? 'Instant Install Right Now on iPhone' : 'Or Install Instantly from iPhone Safari'}</strong>
-        </div>
-        <ol class="ios-dl-steps">
-          <li>Open Second Home in <strong>Safari</strong> on your iPhone or iPad.</li>
-          <li>Tap the <strong>Share</strong> button, then tap <strong>Add to Home Screen</strong>.</li>
-          <li>Launch full-screen with offline caching, ProMotion 60fps cap, and Battery Saver.</li>
-        </ol>
-      </div>
-    </div>
-  `;
+export function renderIosDownloadModalHtml(_releaseInfo, opts = {}) {
+  return renderHomeScreenCoachHtml({
+    kind: opts.kind || getInstallBrowserKind(),
+    url: opts.url || CLOUD_API_ORIGIN,
+  });
 }

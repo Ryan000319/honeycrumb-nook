@@ -48,6 +48,7 @@ let loopNoiseBuffer = null;
 let muted = false;
 let sfxVolume = 1;
 let musicVolume = 1;
+let voiceDuckActive = false;
 let gestureHooked = false;
 let resumePromise = null;
 let lastPrimedState = '';
@@ -1547,8 +1548,9 @@ export const sound = {
       musicVolume = clampVolume(v, musicVolume);
       if (jukeboxMasterGain && ctx) {
         const now = ctx.currentTime;
+        const duckFactor = voiceDuckActive ? 0.22 : 1;
         jukeboxMasterGain.gain.cancelScheduledValues(now);
-        jukeboxMasterGain.gain.setTargetAtTime(muted ? 0 : musicVolume, now, 0.03);
+        jukeboxMasterGain.gain.setTargetAtTime(muted ? 0 : musicVolume * duckFactor, now, 0.03);
       }
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(MUSIC_VOL_STORAGE_KEY, String(musicVolume));
@@ -1557,6 +1559,21 @@ export const sound = {
       // Safe no-op
     }
     return musicVolume;
+  },
+
+  setVoiceDucking(active) {
+    try {
+      voiceDuckActive = Boolean(active);
+      if (jukeboxMasterGain && ctx) {
+        const now = ctx.currentTime;
+        const duckFactor = voiceDuckActive ? 0.22 : 1;
+        jukeboxMasterGain.gain.cancelScheduledValues(now);
+        jukeboxMasterGain.gain.setTargetAtTime(muted ? 0 : musicVolume * duckFactor, now, 0.08);
+      }
+    } catch {
+      // Safe no-op
+    }
+    return voiceDuckActive;
   },
 
   getMusicVolume() {

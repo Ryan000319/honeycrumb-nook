@@ -465,6 +465,31 @@ const SKY_PALETTES = {
     golden: ['#7B7EB0', '#C4A0C4', '#FFD2A6'],
     dusk: ['#2F3B88', '#6458B0', '#D986BC'],
   },
+  sky_aurora_glow: {
+    day: ['#5B7CD4', '#8CDCE8', '#E2FAF0'],
+    golden: ['#4F5CA8', '#9B89D4', '#F4C6DF'],
+    dusk: ['#1E2A5C', '#3E6899', '#7EDEC0'],
+  },
+  sky_paris_twilight: {
+    day: ['#88C8FA', '#FCDCE8', '#FFF2D6'],
+    golden: ['#F29894', '#FFC4A8', '#FFF0C4'],
+    dusk: ['#424C84', '#9E7CB6', '#F4B8CA'],
+  },
+  sky_coral_cove: {
+    day: ['#46C5EB', '#B8F2FA', '#FFF7D6'],
+    golden: ['#F29B7E', '#FFD2A2', '#FFF2C0'],
+    dusk: ['#38569C', '#8990C8', '#F2C0BA'],
+  },
+  sky_kyoto_lanterns: {
+    day: ['#94CEF8', '#FCE0EC', '#FFF6E8'],
+    golden: ['#EB9EA2', '#FFD0AA', '#FFF2CA'],
+    dusk: ['#3E4278', '#8B6BA6', '#F2B4C8'],
+  },
+  sky_alpine_peaks: {
+    day: ['#6ABBF2', '#C2E4FC', '#F7FCFF'],
+    golden: ['#EE9F94', '#F8D4BC', '#EEF6FC'],
+    dusk: ['#2F4278', '#6882B8', '#DCE9FA'],
+  },
 };
 
 function renderSkyCelestials(lighting, x, y, w, h, starCount = 5) {
@@ -712,6 +737,51 @@ export function renderSkyViewScene(
         </g>`
           : ''
       }
+    `;
+  } else if (safeSky === 'sky_aurora_glow') {
+    sceneBody = `
+      ${renderSkyCelestials('dusk', x, y, w, h, 7)}
+      <path d="M${px(0)} ${py(0.42)} Q${px(0.28)} ${py(0.18)} ${px(0.56)} ${py(0.38)} T${px(1)} ${py(0.24)} L${px(1)} ${py(0.44)} Q${px(0.72)} ${py(0.6)} ${px(0.42)} ${py(0.48)} T${px(0)} ${py(0.6)} Z" fill="#8CF0CE" fill-opacity="0.52"/>
+      <path d="M${px(0)} ${py(0.56)} Q${px(0.3)} ${py(0.36)} ${px(0.6)} ${py(0.52)} T${px(1)} ${py(0.38)} L${px(1)} ${py(0.58)} Q${px(0.68)} ${py(0.72)} ${px(0.36)} ${py(0.6)} T${px(0)} ${py(0.7)} Z" fill="#CDB4F8" fill-opacity="0.46"/>
+      <path d="M${px(0)} ${py(0.84)} Q${px(0.25)} ${py(0.66)} ${px(0.5)} ${py(0.78)} Q${px(0.76)} ${py(0.62)} ${px(1)} ${py(0.8)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="#394B82"/>
+    `;
+  } else if (safeSky === 'sky_paris_twilight') {
+    sceneBody = `
+      ${renderCloud(x + w * 0.24, y + h * 0.26, sc * 0.85, '#FFE8EC', '#D698AA', 'hcr-cloud-a', '#F4C6D2')}
+      ${renderCloud(x + w * 0.78, y + h * 0.22, sc * 0.78, '#FFEBD6', '#D698AA', 'hcr-cloud-b', '#F6C8B8')}
+      <path d="M${px(0)} ${py(0.82)} L${px(0.28)} ${py(0.72)} L${px(0.34)} ${py(1)} L${px(0)} ${py(1)} Z" fill="#8898BC" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0.66)} ${py(0.82)} L${px(0.88)} ${py(0.7)} L${px(1)} ${py(0.8)} L${px(1)} ${py(1)} L${px(0.66)} ${py(1)} Z" fill="#8898BC" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0.5)} ${py(0.22)} L${px(0.53)} ${py(0.58)} L${px(0.62)} ${py(0.96)} L${px(0.54)} ${py(0.96)} Q${px(0.5)} ${py(0.76)} ${px(0.46)} ${py(0.96)} L${px(0.38)} ${py(0.96)} L${px(0.47)} ${py(0.58)} Z" fill="#E8A6B8" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="${px(0.5)}" cy="${py(0.21)}" r="${f1(2.8 * sc)}" fill="#FFE67A" stroke="${INK}" stroke-width="1"/>
+    `;
+  } else if (safeSky === 'sky_coral_cove') {
+    sceneBody = `
+      <circle cx="${px(0.74)}" cy="${py(0.26)}" r="${f1(12 * sc)}" fill="#FFE67A" stroke="${INK}" stroke-width="1.5"/>
+      ${renderCloud(x + w * 0.28, y + h * 0.24, sc * 0.9, '#FFFFFF', '#76CCE4', 'hcr-cloud-a', '#CEF2FC')}
+      <rect x="${px(0)}" y="${py(0.62)}" width="${f1(w)}" height="${f1(h * 0.38)}" fill="#4CC2DA"/>
+      <path d="M${px(0)} ${py(0.74)} Q${px(0.25)} ${py(0.68)} ${px(0.5)} ${py(0.74)} T${px(1)} ${py(0.72)}" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>
+      <path d="M${px(0)} ${py(0.86)} Q${px(0.3)} ${py(0.8)} ${px(0.6)} ${py(0.86)} T${px(1)} ${py(0.84)}" fill="none" stroke="#D8F8FC" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
+    `;
+  } else if (safeSky === 'sky_kyoto_lanterns') {
+    sceneBody = `
+      <path d="M${px(0)} ${py(0.78)} Q${px(0.3)} ${py(0.54)} ${px(0.6)} ${py(0.74)} Q${px(0.82)} ${py(0.58)} ${px(1)} ${py(0.76)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="#C4C9EA"/>
+      <path d="M${px(0.56)} ${py(0.52)} L${px(0.78)} ${py(0.64)} L${px(0.34)} ${py(0.64)} Z" fill="#70728E" stroke="${INK}" stroke-width="1.2"/>
+      <rect x="${px(0.42)}" y="${py(0.64)}" width="${f1(w * 0.28)}" height="${f1(h * 0.36)}" fill="#A86854" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="${px(0.14)}" cy="${py(0.16)}" r="${f1(18 * sc)}" fill="#FFB8CE" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="${px(0.88)}" cy="${py(0.18)}" r="${f1(16 * sc)}" fill="#FFD2E0" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="${px(0.24)}" cy="${py(0.36)}" r="${f1(6.5 * sc)}" fill="#FFE488" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="${px(0.78)}" cy="${py(0.34)}" r="${f1(6.5 * sc)}" fill="#FFE488" stroke="${INK}" stroke-width="1.3"/>
+    `;
+  } else if (safeSky === 'sky_alpine_peaks') {
+    sceneBody = `
+      ${renderCloud(x + w * 0.28, y + h * 0.22, sc * 0.85, '#FFFFFF', '#8CC2EC', 'hcr-cloud-a', '#D8EEFA')}
+      <path d="M${px(0)} ${py(0.92)} L${px(0.28)} ${py(0.42)} L${px(0.58)} ${py(0.92)} Z" fill="#98C0EA" stroke="${INK}" stroke-width="1.3"/>
+      <path d="M${px(0.28)} ${py(0.42)} L${px(0.4)} ${py(0.62)} L${px(0.28)} ${py(0.58)} L${px(0.16)} ${py(0.62)} Z" fill="#FFFFFF"/>
+      <path d="M${px(0.42)} ${py(0.96)} L${px(0.72)} ${py(0.34)} L${px(1)} ${py(0.94)} Z" fill="#B2D4F4" stroke="${INK}" stroke-width="1.4"/>
+      <path d="M${px(0.72)} ${py(0.34)} L${px(0.86)} ${py(0.58)} L${px(0.72)} ${py(0.53)} L${px(0.58)} ${py(0.58)} Z" fill="#FFFFFF"/>
+      <circle cx="${px(0.2)}" cy="${py(0.32)}" r="${f1(2.2 * sc)}" fill="#FFFFFF"/>
+      <circle cx="${px(0.52)}" cy="${py(0.26)}" r="${f1(2.4 * sc)}" fill="#FFFFFF"/>
+      <circle cx="${px(0.84)}" cy="${py(0.38)}" r="${f1(2 * sc)}" fill="#FFFFFF"/>
     `;
   } else {
     // sky_rainy: Crisp Rainy Lantern Town (luminous pastel sky-blue mist & glowing butter-gold cottages)
@@ -2538,12 +2608,16 @@ export function renderGardenDioramaBody({
     ${wrapSpot('patio_pond', renderGardenSpotArt('patio_pond', tiers.patio_pond, mode, uid))}
     ${renderQuestionJarProp(state, 222, 152, { shelf: false, scale: 0.88 })}
 
-    <!-- 5a. Interactive Garden back-plane props & swing seat zones (active outside Decor mode) -->
+    <!-- 5a. Interactive Garden back-plane props & furniture mini-games (active outside Decor mode) -->
     ${showInteractiveOverlays ? `
       <g class="room-interactive-zones">
         <rect x="74" y="18" width="256" height="84" rx="18" fill="transparent" data-action="room-prop" data-prop-id="garden_pergola" role="button" tabindex="0" aria-label="Shake Pergola Petals" style="cursor:pointer"/>
-        <ellipse cx="318" cy="288" rx="64" ry="30" fill="transparent" data-action="room-prop" data-prop-id="garden_pond" role="button" tabindex="0" aria-label="Toss Pebble in Duckling Pond" style="cursor:pointer"/>
+        <ellipse cx="318" cy="288" rx="64" ry="30" fill="transparent" data-action="furniture-game" data-game-id="lanternFish" data-prop-id="garden_pond" role="button" tabindex="0" aria-label="Fish in Koi Pond: Lantern Pond Fishing" style="cursor:pointer"/>
         <rect x="58" y="186" width="114" height="68" rx="18" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_swing" role="button" tabindex="0" aria-label="Sit on Garden Swing" style="cursor:pointer"/>
+        <g transform="translate(338, 260)" pointer-events="none">
+          <circle cx="0" cy="0" r="8" fill="#A8E6F0" stroke="${INK}" stroke-width="1.5"/>
+          <path d="M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1 Z" fill="#FFFDF7"/>
+        </g>
       </g>
     ` : ''}
 
@@ -2555,7 +2629,27 @@ export function renderGardenDioramaBody({
       ${wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', tiers.patio_picnic, mode, uid))}
       ${showInteractiveOverlays ? `
         <ellipse cx="158" cy="368" rx="82" ry="34" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_picnic" role="button" tabindex="0" aria-label="Sit on Picnic Spot" style="cursor:pointer"/>
+        <g data-action="furniture-game" data-game-id="bentoPack" data-prop-id="garden_bento" role="button" tabindex="0" aria-label="Picnic Basket: Pack Bento" style="cursor:pointer">
+          <circle cx="114" cy="362" r="20" fill="transparent"/>
+          <circle cx="102" cy="348" r="7.5" fill="#FFE27A" stroke="${INK}" stroke-width="1.5" pointer-events="none"/>
+          <path d="M102 344.5 L103 347 L105.5 348 L103 349 L102 351.5 L101 349 L98.5 348 L101 347 Z" fill="#FFFDF7" pointer-events="none"/>
+        </g>
+        <g transform="translate(52, 266)" data-action="furniture-game" data-game-id="durian" data-prop-id="garden_fruit" role="button" tabindex="0" aria-label="Garden Fruit Crate: Play Durian Drop" style="cursor:pointer">
+          <rect x="-18" y="-12" width="36" height="24" rx="5" fill="#DFAA74" stroke="${INK}" stroke-width="1.8"/>
+          <circle cx="-6" cy="-12" r="6" fill="#E87A88" stroke="${INK}" stroke-width="1.4"/>
+          <circle cx="7" cy="-13" r="6.5" fill="#BCC855" stroke="${INK}" stroke-width="1.4"/>
+        </g>
       ` : ''}
+      <!-- Lower foreground garden stepping stones, watering can & flower basket -->
+      <g class="garden-lower-fg" pointer-events="none">
+        <ellipse cx="144" cy="444" rx="44" ry="13" fill="#EFE9DB" stroke="${INK}" stroke-width="1.8"/>
+        <ellipse cx="256" cy="448" rx="48" ry="14" fill="#EFE9DB" stroke="${INK}" stroke-width="1.8"/>
+        <rect x="34" y="426" width="32" height="22" rx="6" fill="#89C4B8" stroke="${INK}" stroke-width="1.8"/>
+        <path d="M66 432 L82 422" stroke="#89C4B8" stroke-width="4" stroke-linecap="round"/>
+        <rect x="316" y="426" width="44" height="24" rx="8" fill="#D9A16C" stroke="${INK}" stroke-width="1.8"/>
+        <circle cx="328" cy="422" r="7" fill="#F8A8B8" stroke="${INK}" stroke-width="1.3"/>
+        <circle cx="342" cy="419" r="8" fill="#FFE680" stroke="${INK}" stroke-width="1.3"/>
+      </g>
       ${gardenGiftParcel}
     </g>
 
@@ -3479,13 +3573,21 @@ export function renderLoftDioramaBody({
     ${wrapSpot('loft_vinyl', renderLoftSpotArt('loft_vinyl', tiers.loft_vinyl, mode, uid, loftState))}
     ${renderQuestionJarProp(state, 102, 100, { shelf: true, scale: 0.84 })}
 
-    <!-- 5a. Interactive Loft back-plane props & skylight seat zones (active outside Decor mode) -->
+    <!-- 5a. Interactive Loft back-plane props & furniture mini-games (active outside Decor mode) -->
     ${showInteractiveOverlays ? `
       <g class="room-interactive-zones">
         <rect x="142" y="38" width="124" height="96" rx="12" fill="transparent" data-action="room-prop" data-prop-id="loft_skylight" role="button" tabindex="0" aria-label="Wish on a Shooting Star" style="cursor:pointer"/>
         <rect x="134" y="138" width="140" height="32" rx="8" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_window" role="button" tabindex="0" aria-label="Sit by Skylight Window" style="cursor:pointer"/>
-        <rect x="18" y="126" width="104" height="118" rx="10" fill="transparent" data-action="room-prop" data-prop-id="loft_shelf" role="button" tabindex="0" aria-label="Squeak a Plushie" style="cursor:pointer"/>
-        <rect x="282" y="154" width="96" height="98" rx="12" fill="transparent" data-action="tap-jukebox" role="button" tabindex="0" aria-label="Play Vinyl Jukebox" style="cursor:pointer"/>
+        <rect x="18" y="126" width="104" height="118" rx="10" fill="transparent" data-action="furniture-game" data-game-id="plushieClaw" data-prop-id="loft_claw" role="button" tabindex="0" aria-label="Plushie Shelf: Play Plushie Claw" style="cursor:pointer"/>
+        <rect x="282" y="154" width="96" height="98" rx="12" fill="transparent" data-action="furniture-game" data-game-id="bobaPop" data-prop-id="loft_boba" role="button" tabindex="0" aria-label="Boba Snack Bar: Play Boba Pearl Pop" style="cursor:pointer"/>
+        <g transform="translate(110, 140)" pointer-events="none">
+          <circle cx="0" cy="0" r="7.5" fill="#FFE27A" stroke="${INK}" stroke-width="1.4"/>
+          <path d="M0 -3.5 L1 -1 L3.5 0 L1 1 L0 3.5 L-1 1 L-3.5 0 L-1 -1 Z" fill="#FFFDF7"/>
+        </g>
+        <g transform="translate(292, 166)" pointer-events="none">
+          <circle cx="0" cy="0" r="7.5" fill="#F2B8D8" stroke="${INK}" stroke-width="1.4"/>
+          <path d="M0 -3.5 L1 -1 L3.5 0 L1 1 L0 3.5 L-1 1 L-3.5 0 L-1 -1 Z" fill="#FFFDF7"/>
+        </g>
       </g>
     ` : ''}
     ${embedCounterGiftParcel(state?.counterGift, 174, 114, 0.38)}
@@ -3498,6 +3600,16 @@ export function renderLoftDioramaBody({
       ${showInteractiveOverlays ? `
         <rect x="156" y="330" width="176" height="62" rx="16" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_bed" role="button" tabindex="0" aria-label="Sit on Loft Bed" style="cursor:pointer"/>
       ` : ''}
+      <!-- Lower foreground cozy runner rug, glowing floor lantern & vinyl crate -->
+      <g class="loft-lower-fg" pointer-events="none">
+        <ellipse cx="200" cy="448" rx="116" ry="15" fill="#E8D8F2" stroke="${INK}" stroke-width="2" stroke-dasharray="6 4"/>
+        <circle cx="52" cy="438" r="15" fill="#FFE8A3" stroke="${INK}" stroke-width="1.8"/>
+        <circle cx="52" cy="438" r="24" fill="#FFE88A" fill-opacity="0.22"/>
+        <rect x="316" y="424" width="48" height="28" rx="6" fill="#B87E52" stroke="${INK}" stroke-width="1.8"/>
+        <line x1="326" y1="424" x2="326" y2="412" stroke="#F4A8B8" stroke-width="4" stroke-linecap="round"/>
+        <line x1="338" y1="424" x2="338" y2="410" stroke="#9CE3E6" stroke-width="4" stroke-linecap="round"/>
+        <line x1="350" y1="424" x2="350" y2="414" stroke="#FFE680" stroke-width="4" stroke-linecap="round"/>
+      </g>
     </g>
 
     <!-- 6a. Chalk anchors (Decor mode only, above furniture and below avatars) -->

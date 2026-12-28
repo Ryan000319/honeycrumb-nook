@@ -68,9 +68,10 @@ export function renderGlassDreamJarSvg(jar) {
 
 /* ---------- Hanging Swallowtail Wooden Room Pennants ---------- */
 export function renderRoomPennantsHtml(state, isRoomUnlocked) {
+  const activeDestId = state?.travel?.activeDestId || null;
   return `<div class="room-pennants" role="tablist" aria-label="Connected Rooms">${ROOMS_CATALOG.map((room) => {
     const unlocked = isRoomUnlocked(state, room.id);
-    const active = state.activeRoomId === room.id;
+    const active = !activeDestId && state.activeRoomId === room.id;
     return `
       <button
         type="button"
@@ -85,7 +86,17 @@ export function renderRoomPennantsHtml(state, isRoomUnlocked) {
         <span>${esc(room.shortLabel)}</span>
       </button>
     `;
-  }).join('')}</div>`;
+  }).join('')}
+  <button
+    type="button"
+    class="room-pennant room-pennant--travel ${activeDestId ? 'is-active' : ''}"
+    data-action="open-travel"
+    title="Travel Getaways &amp; Couple Passport"
+  >
+    ${renderIcon('plane', 14)}
+    <span>${activeDestId ? 'Trip' : 'Travel'}</span>
+  </button>
+  </div>`;
 }
 
 /* ---------- Curved Expression Sticker Fan (Emotes | Funny Faces | Duets) ---------- */
@@ -283,9 +294,9 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
             ${renderIcon('chevronRight', 16)}
           </button>
           ${!(typeof window !== 'undefined' && (window.SecondHomeNative?.isNative || window.location?.protocol === 'secondhome-app:')) ? `
-            <button type="button" class="welcome-ios-link" data-action="open-ios-download">
-              ${renderIcon('appleApp', 15)}
-              <span>Playing on iPhone? Get the iOS App</span>
+            <button type="button" class="welcome-ios-link" data-action="open-homescreen-coach">
+              ${renderIcon('shareIos', 15)}
+              <span>Playing on iPhone? Add to Home Screen</span>
             </button>
           ` : ''}
         </div>
@@ -462,20 +473,20 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
 /* ---------- 4-Step Interactive Room Tour Hosted by Miso ---------- */
 const TOUR_STEPS = [
   {
-    title: 'Tap the Floor to Walk & Hug',
-    body: 'Tap the open wood floor (or press WASD) to stroll around. Walk beside your partner for Hugs, Boops, and Tea!',
+    title: 'Walk, Hold Hands & Voice Chat',
+    body: 'Tap the open floor (or WASD) to walk. Use Room Voice to talk privately in this room, and Hold Hands to stroll together!',
   },
   {
-    title: 'Play 12 Cozy Mini-Games',
-    body: 'Open Play for chill puzzles like Durian Drop, Boba Pop, and Bento Pack. Every round earns Honey Coins!',
+    title: 'Tap Furniture for Mini-Games',
+    body: 'Tap the Stove, Kettle, Pond, or Plushie Shelf right in the room to jump straight into cozy mini-games and earn coins!',
   },
   {
-    title: 'Fill Your Shared Dream Jar',
-    body: 'Tap the glass Honey Jar at the top to fund room upgrades together, unlock new rooms, and snap Polaroids.',
+    title: 'Travel & Limited Boutiques',
+    body: 'Save coins for getaway tickets to Paris, Beach, Kyoto, or Alps! Collect passport stamps and limited souvenir clothes.',
   },
   {
     title: 'Funny Faces, Daily Qs & Guide',
-    body: 'Tap the pink Smile Stamp on the bottom-left for Emotes and Funny Faces, or tap the Book icon at top-right anytime for help!',
+    body: 'Tap the pink Smile Stamp for Emotes & Funny Faces, or tap the Book icon at top-right anytime for help!',
   },
 ];
 

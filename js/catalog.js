@@ -44,27 +44,37 @@ export const CLOSET_CATALOG = {
     { id: 'face_dramatic_shock', name: 'Dramatic Shock',      coins: 15, funny: true },
     { id: 'face_shy_swirl',      name: 'Shy Blushing Swirl',  coins: 20, funny: true },
     { id: 'face_cool_shades',    name: 'Cool Shades Wink',    coins: 25, funny: true },
+    { id: 'face_kissy_blush',    name: 'Kissy Blush',         coins: 20, funny: false },
+    { id: 'face_heart_eyes',     name: 'Heart Eyes',          coins: 25, funny: false },
+    { id: 'face_tiny_uwu',       name: 'Tiny Uwu',            coins: 20, funny: true },
+    { id: 'face_sun_grin',       name: 'Sunny Resort Grin',   coins: 35, funny: false, destinationId: 'dest_beach' },
   ],
   hairs: [
-    // Masculine (6)
+    // Masculine (6 + 3 new)
     { id: 'hair_curtain_flow',   name: 'Messy Curtain Flow',  coins: 0,  styleTag: 'masculine' },
     { id: 'hair_textured_quiff', name: 'Textured Quiff',      coins: 0,  styleTag: 'masculine' },
     { id: 'hair_clean_fade',     name: 'Clean Fade Crop',     coins: 0,  styleTag: 'masculine' },
     { id: 'hair_side_part_soft', name: 'Side-Part Soft Boy',  coins: 0,  styleTag: 'masculine' },
     { id: 'hair_spiky_tuft',     name: 'Spiky Cozy Tuft',     coins: 20, styleTag: 'masculine' },
     { id: 'hair_wolf_cut',       name: 'Tousled Wolf Cut',    coins: 30, styleTag: 'masculine' },
-    // Feminine (6)
+    { id: 'hair_boy_curls',      name: 'Soft Cloud Curls',    coins: 30, styleTag: 'masculine' },
+    { id: 'hair_beach_messy',    name: 'Sea Breeze Tousle',   coins: 40, styleTag: 'masculine', destinationId: 'dest_beach' },
+    { id: 'hair_winter_fluff',   name: 'Snowy Fluffy Mop',    coins: 50, styleTag: 'masculine', destinationId: 'dest_alps' },
+    // Feminine (6 + 2 new)
     { id: 'hair_wavy_bob',       name: 'Wavy Bob',            coins: 0,  styleTag: 'feminine' },
     { id: 'hair_cinnamon_bun',   name: 'Cinnamon Top Bun',    coins: 0,  styleTag: 'feminine' },
     { id: 'hair_long_waves',     name: 'Long Soft Waves',     coins: 0,  styleTag: 'feminine' },
     { id: 'hair_twin_puffs',     name: 'Cozy Twin Puffs',     coins: 0,  styleTag: 'feminine' },
     { id: 'hair_side_braid',     name: 'Honey Side Braid',    coins: 25, styleTag: 'feminine' },
     { id: 'hair_high_ponytail',  name: 'Bouncy High Ponytail',coins: 30, styleTag: 'feminine' },
-    // Cozy / Unisex (4)
+    { id: 'hair_french_wave',    name: 'Parisian Soft Wave',  coins: 45, styleTag: 'feminine', destinationId: 'dest_paris' },
+    { id: 'hair_ribbon_halfup',  name: 'Sakura Ribbon Half-Up',coins: 50, styleTag: 'feminine', destinationId: 'dest_kyoto' },
+    // Cozy / Unisex (4 + 1 new)
     { id: 'hair_fluffy_crop',    name: 'Fluffy Sprout Crop',  coins: 0,  styleTag: 'cozy' },
     { id: 'hair_curly_cloud',    name: 'Curly Cloud Halo',    coins: 0,  styleTag: 'cozy' },
     { id: 'hair_half_up_knot',   name: 'Barista Top Knot',    coins: 20, styleTag: 'cozy' },
     { id: 'hair_cozy_shag',      name: 'Indie Shag Cut',      coins: 25, styleTag: 'cozy' },
+    { id: 'hair_space_buns',     name: 'Twin Mochi Buns',     coins: 35, styleTag: 'cozy' },
   ],
   outfits: [
     { id: 'out_cream_knit',       name: 'Cream Knit Sweater', coins: 0,  color: '#FFF3DF', accent: '#D9A16C' },
@@ -78,6 +88,18 @@ export const CLOSET_CATALOG = {
     { id: 'out_raincoat_duck',    name: 'Duckling Raincoat',  coins: 50, color: '#FFE066', accent: '#F59E4C' },
     { id: 'out_sakura_kimono',    name: 'Sakura Kimono',      coins: 55, color: '#FAD4DC', accent: '#98C379' },
     { id: 'out_starry_hoodie',    name: 'Starlight Hoodie',   coins: 55, color: '#5B6799', accent: '#FFE588' },
+    { id: 'out_mint_polo',        name: 'Mint Weekend Polo',  coins: 40, color: '#9ED8C1', accent: '#FFF8EE' },
+    { id: 'out_peach_sundress',   name: 'Peach Picnic Dress', coins: 45, color: '#FFC3A6', accent: '#FFF6E8' },
+    { id: 'out_teddy_fleece',     name: 'Teddy Sherpa Fleece',coins: 50, color: '#D4A97E', accent: '#FFF2DC' },
+    { id: 'out_picnic_sweater',   name: 'Strawberry Knit',    coins: 45, color: '#F5B8C4', accent: '#89BE76' },
+    { id: 'out_paris_trench',     name: 'Paris Trench Coat',  coins: 85, color: '#E8CAA0', accent: '#B85B68', destinationId: 'dest_paris' },
+    { id: 'out_paris_stripe',     name: 'Breton Cafe Tee',    coins: 70, color: '#FFFDF7', accent: '#5D7CA6', destinationId: 'dest_paris' },
+    { id: 'out_beach_aloha',      name: 'Coral Aloha Shirt',  coins: 75, color: '#7ED6DF', accent: '#FF9E9E', destinationId: 'dest_beach' },
+    { id: 'out_beach_sundress',   name: 'Lagoon Sundress',    coins: 85, color: '#9AE0F5', accent: '#FFE27A', destinationId: 'dest_beach' },
+    { id: 'out_kyoto_yukata',     name: 'Kyoto Blossom Yukata',coins: 95, color: '#FAD0DC', accent: '#E86F7A', destinationId: 'dest_kyoto' },
+    { id: 'out_kyoto_haori',      name: 'Indigo Matcha Haori',coins: 90, color: '#556898', accent: '#9AD48E', destinationId: 'dest_kyoto' },
+    { id: 'out_alps_parka',       name: 'Snowdrop Fur Parka', coins: 105,color: '#C7E0FA', accent: '#FFFFFF', destinationId: 'dest_alps' },
+    { id: 'out_alps_fairisle',    name: 'Alpine Knit Sweater',coins: 95, color: '#E88383', accent: '#FFF9EE', destinationId: 'dest_alps' },
   ],
   hats: [
     { id: 'hat_none',            name: 'No Hat',                coins: 0 },
@@ -91,15 +113,35 @@ export const CLOSET_CATALOG = {
     { id: 'hat_chef_beret_rose', name: 'Rose Patisserie Beret', coins: 40 },
     { id: 'hat_sleepy_nightcap', name: 'Starry Sleepy Cap',     coins: 40 },
     { id: 'hat_flower_crown',    name: 'Daisy Crown',           coins: 45 },
+    { id: 'hat_straw_boater',    name: 'Straw Boater',          coins: 35 },
+    { id: 'hat_bunny_hood',      name: 'Lop Bunny Hood',        coins: 45 },
+    { id: 'hat_bucket_sage',     name: 'Sage Bucket Hat',       coins: 30 },
+    { id: 'hat_heart_headband',  name: 'Twin Heart Band',       coins: 35 },
+    { id: 'hat_sailor_cap',      name: 'Pastel Sailor Cap',     coins: 40 },
+    { id: 'hat_toast_clip',      name: 'Butter Toast Clip',     coins: 30 },
+    { id: 'hat_paris_beret',     name: 'Velvet Paris Beret',    coins: 65, destinationId: 'dest_paris' },
+    { id: 'hat_beach_sunhat',    name: 'Ribbon Sunhat',         coins: 65, destinationId: 'dest_beach' },
+    { id: 'hat_kyoto_kitsune',   name: 'Festival Fox Mask',     coins: 75, destinationId: 'dest_kyoto' },
+    { id: 'hat_alps_earmuffs',   name: 'Fluffy Snow Earmuffs',  coins: 80, destinationId: 'dest_alps' },
   ],
   props: [
-    { id: 'prop_none',        name: 'Free Hands',           coins: 0 },
-    { id: 'prop_warm_matcha', name: 'Warm Matcha',          coins: 0 },
-    { id: 'prop_croissant',   name: 'Butter Croissant',     coins: 20 },
-    { id: 'prop_boba_cup',    name: 'Brown Sugar Boba',     coins: 25 },
-    { id: 'prop_berry_whisk', name: 'Frosted Whisk',        coins: 30 },
-    { id: 'prop_love_letter', name: 'Wax-Seal Love Letter', coins: 30 },
-    { id: 'prop_plush_bee',   name: 'Honeybee Plush',       coins: 40 },
+    { id: 'prop_none',           name: 'Free Hands',            coins: 0 },
+    { id: 'prop_warm_matcha',    name: 'Warm Matcha',           coins: 0 },
+    { id: 'prop_croissant',      name: 'Butter Croissant',      coins: 20 },
+    { id: 'prop_boba_cup',       name: 'Brown Sugar Boba',      coins: 25 },
+    { id: 'prop_berry_whisk',    name: 'Frosted Whisk',         coins: 30 },
+    { id: 'prop_love_letter',    name: 'Wax-Seal Love Letter',  coins: 30 },
+    { id: 'prop_plush_bee',      name: 'Honeybee Plush',        coins: 40 },
+    { id: 'prop_bouquet',        name: 'Tiny Tulip Bouquet',    coins: 35 },
+    { id: 'prop_polaroid_cam',   name: 'Pastel Instant Cam',    coins: 45 },
+    { id: 'prop_strawberry_milk',name: 'Strawberry Milk',       coins: 30 },
+    { id: 'prop_donut_box',      name: 'Sprinkle Donut',        coins: 35 },
+    { id: 'prop_sparkler',       name: 'Golden Sparkler',       coins: 40 },
+    { id: 'prop_plush_bear',     name: 'Caramel Teddy',         coins: 45 },
+    { id: 'prop_paris_baguette', name: 'Warm Baguette Bag',     coins: 60, destinationId: 'dest_paris' },
+    { id: 'prop_beach_coconut',  name: 'Sunny Coconut Drink',   coins: 60, destinationId: 'dest_beach' },
+    { id: 'prop_kyoto_dango',    name: 'Sakura Dango Stick',    coins: 70, destinationId: 'dest_kyoto' },
+    { id: 'prop_alps_cocoa',     name: 'Marshmallow Cocoa',     coins: 75, destinationId: 'dest_alps' },
   ],
 };
 
@@ -115,7 +157,7 @@ export const ROOMS_CATALOG = [
     defaultFloorId: 'floor_warm_oak',
     defaultSkyId: 'sky_meadow',
     defaultSceneSpotId: 'spot_lounge',
-    walkBounds: { minX: 46, maxX: 356, minY: 258, maxY: 404 },
+    walkBounds: { minX: 46, maxX: 356, minY: 258, maxY: 426 },
     spots: [
       {
         id: 'spot_window',
@@ -200,7 +242,7 @@ export const ROOMS_CATALOG = [
     defaultFloorId: 'floor_mossy_cobble',
     defaultSkyId: 'sky_sakura',
     defaultSceneSpotId: 'patio_swing',
-    walkBounds: { minX: 46, maxX: 356, minY: 254, maxY: 404 },
+    walkBounds: { minX: 46, maxX: 356, minY: 254, maxY: 426 },
     spots: [
       {
         id: 'patio_pergola',
@@ -271,7 +313,7 @@ export const ROOMS_CATALOG = [
     defaultFloorId: 'floor_white_birch',
     defaultSkyId: 'sky_rainy',
     defaultSceneSpotId: 'loft_bed',
-    walkBounds: { minX: 48, maxX: 352, minY: 260, maxY: 402 },
+    walkBounds: { minX: 48, maxX: 352, minY: 260, maxY: 426 },
     spots: [
       {
         id: 'loft_skylight',
@@ -336,14 +378,20 @@ export const ROOMS_CATALOG = [
 export const ROOM_SPOTS = ROOMS_CATALOG.flatMap((room) => room.spots);
 
 export const WALLPAPERS = [
-  { id: 'wall_honey_plaster',    name: 'Honey Cottage Plaster', coins: 0,  primary: '#FFF9F0', secondary: '#C8D7BE', trim: '#D59E69', pattern: 'wainscot',  desc: 'Warm bakery plaster with sage tongue-and-groove paneling.' },
-  { id: 'wall_butter_gingham',   name: 'Buttercream Gingham',   coins: 0,  primary: '#FFFDF5', secondary: '#FFE999', trim: '#DFAA74', pattern: 'gingham',   desc: 'Soft woven picnic checks that brighten cloudy mornings.' },
-  { id: 'wall_sage_botanical',   name: 'Pressed Sage Botanical',coins: 35, primary: '#F4F8EE', secondary: '#BFD4B0', trim: '#B8895A', pattern: 'botanical', desc: 'Hand-stamped olive sprigs and chamomile buds on cream.' },
-  { id: 'wall_strawberry_cream', name: 'Strawberry Cream',      coins: 40, primary: '#FFF7F8', secondary: '#F2919E', trim: '#D99E82', pattern: 'berry',     desc: 'Wild strawberries and cream ticking stripes on blush.' },
-  { id: 'wall_cottage_brick',    name: 'Limewashed Brick',      coins: 45, primary: '#FBF1E6', secondary: '#E6B89C', trim: '#A9714B', pattern: 'brick',     desc: 'Sun-warmed clay bricks softened with chalky mortar.' },
-  { id: 'wall_matcha_stripe',    name: 'Kyoto Matcha Stripe',   coins: 50, primary: '#F7FAF0', secondary: '#CBE0B4', trim: '#B58858', pattern: 'stripe',    desc: 'Calm vertical matcha and oat patisserie ribbons.' },
-  { id: 'wall_peach_shoji',      name: 'Apricot Shoji Lattice', coins: 55, primary: '#FFF6EE', secondary: '#F5C29F', trim: '#C88355', pattern: 'shoji',     desc: 'Cedar lattice frames backed with warm mulberry paper.' },
-  { id: 'wall_starry_midnight',  name: 'Midnight Constellations',coins: 65,primary: '#2D3354', secondary: '#FFE79B', trim: '#6D5448', pattern: 'starry',    desc: 'Deep twilight indigo brushed with tiny gold-leaf stars.' },
+  { id: 'wall_honey_plaster',     name: 'Honey Cottage Plaster', coins: 0,  primary: '#FFF9F0', secondary: '#C8D7BE', trim: '#D59E69', pattern: 'wainscot',  desc: 'Warm bakery plaster with sage tongue-and-groove paneling.' },
+  { id: 'wall_butter_gingham',    name: 'Buttercream Gingham',   coins: 0,  primary: '#FFFDF5', secondary: '#FFE999', trim: '#DFAA74', pattern: 'gingham',   desc: 'Soft woven picnic checks that brighten cloudy mornings.' },
+  { id: 'wall_sage_botanical',    name: 'Pressed Sage Botanical',coins: 35, primary: '#F4F8EE', secondary: '#BFD4B0', trim: '#B8895A', pattern: 'botanical', desc: 'Hand-stamped olive sprigs and chamomile buds on cream.' },
+  { id: 'wall_strawberry_cream',  name: 'Strawberry Cream',      coins: 40, primary: '#FFF7F8', secondary: '#F2919E', trim: '#D99E82', pattern: 'berry',     desc: 'Wild strawberries and cream ticking stripes on blush.' },
+  { id: 'wall_cottage_brick',     name: 'Limewashed Brick',      coins: 45, primary: '#FBF1E6', secondary: '#E6B89C', trim: '#A9714B', pattern: 'brick',     desc: 'Sun-warmed clay bricks softened with chalky mortar.' },
+  { id: 'wall_matcha_stripe',     name: 'Kyoto Matcha Stripe',   coins: 50, primary: '#F7FAF0', secondary: '#CBE0B4', trim: '#B58858', pattern: 'stripe',    desc: 'Calm vertical matcha and oat patisserie ribbons.' },
+  { id: 'wall_peach_shoji',       name: 'Apricot Shoji Lattice', coins: 55, primary: '#FFF6EE', secondary: '#F5C29F', trim: '#C88355', pattern: 'shoji',     desc: 'Cedar lattice frames backed with warm mulberry paper.' },
+  { id: 'wall_starry_midnight',   name: 'Midnight Constellations',coins: 65,primary: '#2D3354', secondary: '#FFE79B', trim: '#6D5448', pattern: 'starry',    desc: 'Deep twilight indigo brushed with tiny gold-leaf stars.' },
+  { id: 'wall_lavender_toile',    name: 'Lavender Toile',        coins: 60, primary: '#F6F1FC', secondary: '#C9B3E8', trim: '#9B82BA', pattern: 'botanical', desc: 'Dreamy lilac blossom motifs on soft whipped cream.' },
+  { id: 'wall_sunflower_tile',    name: 'Sunflower Tile',        coins: 55, primary: '#FFFBE8', secondary: '#F7D265', trim: '#C8924C', pattern: 'gingham',   desc: 'Sunny butter-gold cottage tiles radiating warm cheer.' },
+  { id: 'wall_paris_bistro',      name: 'Parisian Bistro Wall',  coins: 65, primary: '#FDF4F6', secondary: '#F0B6C2', trim: '#C78A93', pattern: 'wainscot',  desc: 'Classic Haussmann blush paneling brought home from Paris.', destinationId: 'dest_paris' },
+  { id: 'wall_coastal_beadboard', name: 'Coral Cove Beadboard',  coins: 65, primary: '#EEFAFC', secondary: '#9BDCE3', trim: '#C8A57B', pattern: 'stripe',    desc: 'Breezy sea-glass beadboard straight from Coral Cove.', destinationId: 'dest_beach' },
+  { id: 'wall_kyoto_shoji',       name: 'Sakura Shoji Screen',   coins: 75, primary: '#FFF6F8', secondary: '#F6B8CA', trim: '#BA7860', pattern: 'shoji',     desc: 'Blossom-tinted cedar shoji screens from Kyoto.', destinationId: 'dest_kyoto' },
+  { id: 'wall_chalet_timber',     name: 'Alpine Chalet Timber',  coins: 80, primary: '#F5E7D6', secondary: '#C9966E', trim: '#8F5B3A', pattern: 'brick',     desc: 'Cozy honey-cedar cabin logs from Snowdrop Alps.', destinationId: 'dest_alps' },
 ];
 
 export const FLOORINGS = [
@@ -353,30 +401,49 @@ export const FLOORINGS = [
   { id: 'floor_mossy_cobble',     name: 'Mossy River Cobble',     coins: 45, primary: '#DFD8CA', secondary: '#88AF6E', pattern: 'cobble',     desc: 'Rounded patio stones cushioned with velvet green moss.' },
   { id: 'floor_clover_lawn',      name: 'Sunlit Clover Lawn',     coins: 50, primary: '#9EC87E', secondary: '#7CA95D', pattern: 'clover',     desc: 'Springy meadow turf dotted with three-leaf clovers.' },
   { id: 'floor_starlit_slate',    name: 'Starlit Evening Slate',  coins: 60, primary: '#535C7A', secondary: '#343A50', pattern: 'slate',      desc: 'Smooth blue-slate flagstones flecked with golden glints.' },
+  { id: 'floor_rose_terrazzo',    name: 'Rose Cream Terrazzo',    coins: 65, primary: '#FAE7EC', secondary: '#E89EB0', pattern: 'slate',      desc: 'Cream terrazzo stone speckled with rose and honey chips.' },
+  { id: 'floor_paris_parquet',    name: 'Paris Herringbone',      coins: 70, primary: '#D89E68', secondary: '#C48450', pattern: 'oak',        desc: 'Golden French parquet boards from a Parisian terrace.', destinationId: 'dest_paris' },
+  { id: 'floor_beach_deck',       name: 'Sunbleached Boardwalk',  coins: 70, primary: '#F3DFBE', secondary: '#D9BC8E', pattern: 'birch',      desc: 'Warm sandy driftwood planks from Coral Cove Beach.', destinationId: 'dest_beach' },
+  { id: 'floor_tatami_weave',     name: 'Kyoto Woven Tatami',     coins: 80, primary: '#D8DFAA', secondary: '#B6C282', pattern: 'terracotta', desc: 'Soft green rush mats framed in warm espresso trim.', destinationId: 'dest_kyoto' },
+  { id: 'floor_chalet_pine',      name: 'Snowdrop Hearth Pine',   coins: 85, primary: '#B97E56', secondary: '#96613E', pattern: 'oak',        desc: 'Rich fireside pine floorboards from the Alps chalet.', destinationId: 'dest_alps' },
 ];
 
 export const SKY_VIEWS = [
-  { id: 'sky_meadow', name: 'Rolling Clover Meadow', coins: 0,  primary: '#BCE2F8', secondary: '#9EC486', desc: 'Puffy clouds drifting over sunlit hills and wildflowers.' },
-  { id: 'sky_sakura', name: 'Sakura Blossom Park',   coins: 45, primary: '#F8E3EE', secondary: '#FFB7C5', desc: 'Pink cherry blossoms drifting gently past the glass.' },
-  { id: 'sky_harbor', name: 'Lighthouse Harbor Sea', coins: 55, primary: '#A6D7F8', secondary: '#72B5DC', desc: 'Sparkling waves, bobbing sailboat, and coastal lighthouse.' },
-  { id: 'sky_rainy',  name: 'Rainy Lantern Town',    coins: 65, primary: '#9AB0C2', secondary: '#FFE285', desc: 'Silver raindrops on glass over glowing amber rooftops.' },
+  { id: 'sky_meadow',         name: 'Rolling Clover Meadow', coins: 0,  primary: '#BCE2F8', secondary: '#9EC486', desc: 'Puffy clouds drifting over sunlit hills and wildflowers.' },
+  { id: 'sky_sakura',         name: 'Sakura Blossom Park',   coins: 45, primary: '#F8E3EE', secondary: '#FFB7C5', desc: 'Pink cherry blossoms drifting gently past the glass.' },
+  { id: 'sky_harbor',         name: 'Lighthouse Harbor Sea', coins: 55, primary: '#A6D7F8', secondary: '#72B5DC', desc: 'Sparkling waves, bobbing sailboat, and coastal lighthouse.' },
+  { id: 'sky_rainy',          name: 'Rainy Lantern Town',    coins: 65, primary: '#9AB0C2', secondary: '#FFE285', desc: 'Silver raindrops on glass over glowing amber rooftops.' },
+  { id: 'sky_aurora_glow',    name: 'Pastel Aurora Sky',     coins: 95, primary: '#7F9CE0', secondary: '#9BF0D2', desc: 'Gentle mint and lavender ribbons glowing above twilight clouds.' },
+  { id: 'sky_paris_twilight', name: 'Parisian Rose Dusk',    coins: 75, primary: '#F6C2D0', secondary: '#FFE2A8', desc: 'Soft rose sky framing the twinkling Eiffel silhouette.', destinationId: 'dest_paris' },
+  { id: 'sky_coral_cove',     name: 'Coral Cove Horizon',    coins: 75, primary: '#8CE2ED', secondary: '#FFE79A', desc: 'Sunny pastel lagoon waves and gentle sea clouds.', destinationId: 'dest_beach' },
+  { id: 'sky_kyoto_lanterns', name: 'Kyoto Lantern Evening', coins: 85, primary: '#F5C4D4', secondary: '#FFD684', desc: 'Glowing evening lanterns drifting under pink sakura boughs.', destinationId: 'dest_kyoto' },
+  { id: 'sky_alpine_peaks',   name: 'Snowdrop Peak Vista',   coins: 90, primary: '#BDDDF8', secondary: '#FFFFFF', desc: 'Crisp blue skies over sparkling snow-capped alpine peaks.', destinationId: 'dest_alps' },
 ];
 
 export const PETS_CATALOG = [
-  { id: 'pet_cat',   defaultName: 'Miso',    species: 'Calico Cat',      coins: 0,   soundCue: 'purr',  desc: 'Sunbeam loaf supervisor who claims warm cushions.' },
-  { id: 'pet_duck',  defaultName: 'Pudding', species: 'Chubby Duckling', coins: 130, soundCue: 'quack', desc: 'Round buttercup waddler with big plans and tiny feet.' },
-  { id: 'pet_corgi', defaultName: 'Brioche', species: 'Corgi Pup',       coins: 140, soundCue: 'bark',  desc: 'Wiggle-butt optimist famous for full floorboard sploots.' },
-  { id: 'pet_bunny', defaultName: 'Mochi',   species: 'Lop Bunny',       coins: 150, soundCue: 'boop',  desc: 'Velvet-eared marshmallow who does sudden happy hops.' },
-  { id: 'pet_capy',  defaultName: 'Yuzu',    species: 'Capybara',        coins: 180, soundCue: 'purr',  desc: 'Unbothered zen roommate who balances fruit on its snout.' },
+  { id: 'pet_cat',      defaultName: 'Miso',    species: 'Calico Cat',      coins: 0,   soundCue: 'purr',  desc: 'Sunbeam loaf supervisor who claims warm cushions.' },
+  { id: 'pet_duck',     defaultName: 'Pudding', species: 'Chubby Duckling', coins: 130, soundCue: 'quack', desc: 'Round buttercup waddler with big plans and tiny feet.' },
+  { id: 'pet_corgi',    defaultName: 'Brioche', species: 'Corgi Pup',       coins: 140, soundCue: 'bark',  desc: 'Wiggle-butt optimist famous for full floorboard sploots.' },
+  { id: 'pet_bunny',    defaultName: 'Mochi',   species: 'Lop Bunny',       coins: 150, soundCue: 'boop',  desc: 'Velvet-eared marshmallow who does sudden happy hops.' },
+  { id: 'pet_capy',     defaultName: 'Yuzu',    species: 'Capybara',        coins: 180, soundCue: 'purr',  desc: 'Unbothered zen roommate who balances fruit on its snout.' },
+  { id: 'pet_shiba',    defaultName: 'Kibo',    species: 'Shiba Pup',       coins: 180, soundCue: 'bark',  desc: 'Smiling toasted loaf with a curly cinnamon-roll tail.' },
+  { id: 'pet_redpanda', defaultName: 'Maple',   species: 'Red Panda',       coins: 220, soundCue: 'purr',  desc: 'Fluffy striped tail acrobat who loves warm apple slices.' },
+  { id: 'pet_otter',    defaultName: 'Pebble',  species: 'Sea Otter',       coins: 260, soundCue: 'boop',  desc: 'Hand-holding river buddy who guards a lucky pastel shell.' },
 ];
 
 export const PET_ACCESSORIES = [
-  { id: 'pacc_none',        name: 'Just Fluff',     coins: 0,  slot: 'none', desc: 'Pure brushed coat ready for chin scratches.' },
-  { id: 'pacc_bell_collar', name: 'Brass Bell',     coins: 15, slot: 'neck', desc: 'Red ribbon collar with a cheerful golden bell.' },
-  { id: 'pacc_gingham_bow', name: 'Gingham Bow',    coins: 20, slot: 'neck', desc: 'Checkered picnic ribbon tied in a neat bow.' },
-  { id: 'pacc_straw_hat',   name: 'Straw Sunhat',   coins: 25, slot: 'head', desc: 'Tiny woven garden boater with a berry band.' },
-  { id: 'pacc_frog_hood',   name: 'Frog Knit Hood', coins: 30, slot: 'head', desc: 'Hand-knit frog bonnet to match your frog berets.' },
-  { id: 'pacc_yuzu_fruit',  name: 'Balanced Yuzu',  coins: 35, slot: 'head', desc: 'A golden citrus fruit resting calmly on top.' },
+  { id: 'pacc_none',           name: 'Just Fluff',      coins: 0,  slot: 'none', desc: 'Pure brushed coat ready for chin scratches.' },
+  { id: 'pacc_bell_collar',    name: 'Brass Bell',      coins: 15, slot: 'neck', desc: 'Red ribbon collar with a cheerful golden bell.' },
+  { id: 'pacc_gingham_bow',    name: 'Gingham Bow',     coins: 20, slot: 'neck', desc: 'Checkered picnic ribbon tied in a neat bow.' },
+  { id: 'pacc_straw_hat',      name: 'Straw Sunhat',    coins: 25, slot: 'head', desc: 'Tiny woven garden boater with a berry band.' },
+  { id: 'pacc_frog_hood',      name: 'Frog Knit Hood',  coins: 30, slot: 'head', desc: 'Hand-knit frog bonnet to match your frog berets.' },
+  { id: 'pacc_yuzu_fruit',     name: 'Balanced Yuzu',   coins: 35, slot: 'head', desc: 'A golden citrus fruit resting calmly on top.' },
+  { id: 'pacc_sailor_kerchief',name: 'Sailor Kerchief', coins: 40, slot: 'neck', desc: 'Crisp sky-blue sailor scarf tied for cozy adventures.' },
+  { id: 'pacc_tiny_crown',     name: 'Tiny Gold Crown', coins: 55, slot: 'head', desc: 'Mini jeweled crown for the ruler of the living rug.' },
+  { id: 'pacc_paris_beret',    name: 'Mini Paris Beret',coins: 55, slot: 'head', desc: 'Rose velvet beret picked up in Paris Terrace.', destinationId: 'dest_paris' },
+  { id: 'pacc_beach_lei',      name: 'Hibiscus Lei',    coins: 55, slot: 'neck', desc: 'Sunny flower garland from Coral Cove Beach.', destinationId: 'dest_beach' },
+  { id: 'pacc_kyoto_bell',     name: 'Shrine Silk Bell',coins: 65, slot: 'neck', desc: 'Vermilion silk cord and charm bell from Kyoto.', destinationId: 'dest_kyoto' },
+  { id: 'pacc_alps_muffler',   name: 'Alpine Muffler',  coins: 70, slot: 'neck', desc: 'Plush striped winter scarf from Snowdrop Alps.', destinationId: 'dest_alps' },
 ];
 
 export const JUKEBOX_TRACKS = [
@@ -419,12 +486,121 @@ export const EMOTES = [
 ];
 
 export const COOP_ACTIONS = [
-  { id: 'hug',         label: 'Hug',         icon: 'hug',      poseId: 'hug',      bonusCoins: 5, toast: 'Tiny hug delivered. Extra warm!' },
-  { id: 'boop',        label: 'Nose Boop',   icon: 'boop',     poseId: 'boop',     bonusCoins: 5, toast: 'Boop! Nose officially poked.' },
-  { id: 'high_five',   label: 'High-Five',   icon: 'highFive', poseId: 'highfive', bonusCoins: 5, toast: 'Crisp high-five! Teamwork makes the jam work.' },
-  { id: 'happy_dance', label: 'Happy Dance', icon: 'dance',    poseId: 'dance',    bonusCoins: 5, toast: 'Spinning across the floorboards in wool socks!' },
-  { id: 'share_tea',   label: 'Share Tea',   icon: 'matcha',   poseId: 'tea',      bonusCoins: 5, toast: 'Ceramic mugs clinked without spilling a drop!' },
+  { id: 'hug',           label: 'Hug',          icon: 'hug',       poseId: 'hug',      bonusCoins: 5, toast: 'Tiny hug delivered. Extra warm!' },
+  { id: 'hold_hands',    label: 'Hold Hands',   icon: 'holdHands', poseId: 'idle',     bonusCoins: 0, toast: 'Holding hands! Tap anywhere to stroll together.' },
+  { id: 'cheek_kiss',    label: 'Cheek Kiss',   icon: 'cheekKiss', poseId: 'kiss',     bonusCoins: 5, toast: 'Mwah! A sweet kiss right on the cheek.' },
+  { id: 'forehead_boop', label: 'Forehead',     icon: 'sparkle',   poseId: 'boop',     bonusCoins: 5, toast: 'Gentle forehead rest. Extra cozy vibes.' },
+  { id: 'cuddle_sit',    label: 'Cuddle',       icon: 'cuddle',    poseId: 'seated',   bonusCoins: 5, toast: 'Cuddled up together on the comfiest spot!' },
+  { id: 'slow_dance',    label: 'Slow Sway',    icon: 'musicNote', poseId: 'sway',     bonusCoins: 5, toast: 'Slow dancing side by side in warm socks.' },
+  { id: 'couple_selfie', label: 'Selfie',       icon: 'selfie',    poseId: 'celebrate',bonusCoins: 5, toast: 'Say cheese! Saved a Polaroid to our Scrapbook.' },
+  { id: 'boop',          label: 'Nose Boop',    icon: 'boop',      poseId: 'boop',     bonusCoins: 5, toast: 'Boop! Nose officially poked.' },
+  { id: 'high_five',     label: 'High-Five',    icon: 'highFive',  poseId: 'highfive', bonusCoins: 5, toast: 'Crisp high-five! Teamwork makes the jam work.' },
+  { id: 'happy_dance',   label: 'Happy Dance',  icon: 'dance',     poseId: 'dance',    bonusCoins: 5, toast: 'Spinning across the floorboards in wool socks!' },
+  { id: 'share_tea',     label: 'Share Tea',    icon: 'matcha',    poseId: 'tea',      bonusCoins: 5, toast: 'Ceramic mugs clinked without spilling a drop!' },
 ];
+
+export const TRAVEL_DESTINATIONS = [
+  {
+    id: 'dest_paris',
+    shortLabel: 'Paris',
+    name: 'Paris Terrace',
+    icon: 'eiffel',
+    ticketCoins: 90,
+    extendCoins: 45,
+    durationMs: 20 * 60 * 1000,
+    stampLabel: 'Parisian Cafe',
+    themeColor: '#F7C6D0',
+    desc: 'Balcony bistro overlooking the twinkling Eiffel Tower with limited Parisian fashion.',
+    gameProp: { id: 'paris_cart', gameId: 'blockBake', label: 'Boulangerie Cart' },
+    walkBounds: { minX: 46, maxX: 356, minY: 256, maxY: 426 },
+  },
+  {
+    id: 'dest_beach',
+    shortLabel: 'Beach',
+    name: 'Coral Cove Beach',
+    icon: 'palmTree',
+    ticketCoins: 110,
+    extendCoins: 55,
+    durationMs: 20 * 60 * 1000,
+    stampLabel: 'Coral Cove',
+    themeColor: '#9CE3E6',
+    desc: 'Turquoise lagoon waves, striped cabana shade, and limited sunny beachwear.',
+    gameProp: { id: 'beach_tiki', gameId: 'bobaPop', label: 'Smoothie Boba Bar' },
+    walkBounds: { minX: 46, maxX: 356, minY: 254, maxY: 426 },
+  },
+  {
+    id: 'dest_kyoto',
+    shortLabel: 'Kyoto',
+    name: 'Kyoto Sakura Bridge',
+    icon: 'torii',
+    ticketCoins: 140,
+    extendCoins: 70,
+    durationMs: 20 * 60 * 1000,
+    stampLabel: 'Kyoto Blossoms',
+    themeColor: '#FBC2D4',
+    desc: 'Vermilion shrine bridge, drifting cherry petals, and limited yukata souvenirs.',
+    gameProp: { id: 'kyoto_tea', gameId: 'matchaPour', label: 'Riverside Tea Stand' },
+    walkBounds: { minX: 46, maxX: 356, minY: 256, maxY: 426 },
+  },
+  {
+    id: 'dest_alps',
+    shortLabel: 'Alps',
+    name: 'Snowdrop Alps Chalet',
+    icon: 'alpinePeak',
+    ticketCoins: 170,
+    extendCoins: 85,
+    durationMs: 20 * 60 * 1000,
+    stampLabel: 'Snowdrop Peak',
+    themeColor: '#C5DDF8',
+    desc: 'Fairy-lit timber chalet with snowy peaks, cocoa hearth, and cozy winter gear.',
+    gameProp: { id: 'alps_cocoa', gameId: 'kayaToast', label: 'Chalet Griddle Bar' },
+    walkBounds: { minX: 46, maxX: 356, minY: 256, maxY: 426 },
+  },
+];
+
+export const FURNITURE_GAME_LINKS = {
+  bakery_stove:   { gameId: 'kayaToast',   walkX: 316, walkY: 274, label: 'Stove',           quip: 'Firing up the stove for kaya toast!' },
+  bakery_kettle:  { gameId: 'matchaPour',  walkX: 112, walkY: 298, label: 'Tea Kettle',      quip: 'Warming the kettle for matcha latte art!' },
+  bakery_pancake: { gameId: 'pancake',     walkX: 162, walkY: 296, label: 'Pastry Counter',  quip: 'Stacking fluffy sunlit pancakes!' },
+  garden_pond:    { gameId: 'lanternFish', walkX: 248, walkY: 292, label: 'Koi Pond',        quip: 'Casting a glowing bobber in the pond!' },
+  garden_bento:   { gameId: 'bentoPack',   walkX: 146, walkY: 332, label: 'Picnic Basket',   quip: 'Packing a cute ribbon-tie bento!' },
+  garden_fruit:   { gameId: 'durian',      walkX: 88,  walkY: 288, label: 'Fruit Crate',     quip: 'Let us merge fruits up to King Durian!' },
+  loft_claw:      { gameId: 'plushieClaw', walkX: 116, walkY: 278, label: 'Plushie Shelf',   quip: 'Warming up the honest plushie claw!' },
+  loft_boba:      { gameId: 'bobaPop',     walkX: 292, walkY: 282, label: 'Boba Snack Tray', quip: 'Mixing chewy pearls for Boba Pop!' },
+  paris_cart:     { gameId: 'blockBake',   walkX: 116, walkY: 286, label: 'Boulangerie',     quip: 'Baking honeycomb biscuits in Paris!' },
+  beach_tiki:     { gameId: 'bobaPop',     walkX: 118, walkY: 286, label: 'Smoothie Bar',    quip: 'Popping tropical pearls at the cove!' },
+  kyoto_tea:      { gameId: 'matchaPour',  walkX: 116, walkY: 288, label: 'Tea Stand',       quip: 'Whisking silky matcha by the bridge!' },
+  alps_cocoa:     { gameId: 'kayaToast',   walkX: 304, walkY: 286, label: 'Chalet Griddle',  quip: 'Toasting warm chalet slices by the fire!' },
+};
+
+export function getDestinationConfig(destId) {
+  return TRAVEL_DESTINATIONS.find((d) => d.id === destId) || null;
+}
+
+export function isDestinationId(id) {
+  return Boolean(TRAVEL_DESTINATIONS.some((d) => d.id === id));
+}
+
+export function getDestinationExclusives(destId) {
+  const result = [];
+  const pushAll = (list, kind, category) => {
+    for (const item of list || []) {
+      if (item && item.destinationId === destId) {
+        result.push({ ...item, kind, category });
+      }
+    }
+  };
+  pushAll(CLOSET_CATALOG.outfits, 'closet', 'outfits');
+  pushAll(CLOSET_CATALOG.hats, 'closet', 'hats');
+  pushAll(CLOSET_CATALOG.props, 'closet', 'props');
+  pushAll(CLOSET_CATALOG.hairs, 'closet', 'hairs');
+  pushAll(CLOSET_CATALOG.faces, 'closet', 'faces');
+  pushAll(PET_ACCESSORIES, 'petAcc', 'petAcc');
+  pushAll(WALLPAPERS, 'wall', 'walls');
+  pushAll(FLOORINGS, 'floor', 'floors');
+  pushAll(SKY_VIEWS, 'sky', 'skies');
+  return result;
+}
 
 export const MINIGAMES_CATALOG = [
   { id: 'durian',      name: 'Tropical Durian Drop',    icon: 'durian',      tag: 'Her Favorite!', cta: 'Drop Fruits',   tone: 'terracotta', desc: 'Drop and merge 10 tropical fruits up to King Durian!',            starThresholds: [180, 480, 900] },

@@ -2,8 +2,9 @@
 // Aesthetic: Usagi Shima x Boba Story x Animal Crossing
 // Strict Rule: ZERO raw Unicode emojis anywhere. Warm espresso #4A352A outlines.
 
-import { ROOM_SPOTS, WALLPAPERS, FLOORINGS, SKY_VIEWS } from './catalog.js';
+import { ROOM_SPOTS, WALLPAPERS, FLOORINGS, SKY_VIEWS, isDestinationId } from './catalog.js';
 import { renderCounterGiftParcelSVG } from './rewards.js';
+import { renderTravelDioramaBody } from './art-travel.js';
 import {
   WORLD_BLEED,
   renderSkyViewScene,
@@ -2244,6 +2245,25 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
       </linearGradient>
   `;
 
+  const activeDestId = state?.travel?.activeDestId && isDestinationId(state.travel.activeDestId)
+    ? state.travel.activeDestId
+    : null;
+  if (activeDestId) {
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="${activeDestId}">
+      ${DIORAMA_STYLE}
+      <defs>${sharedDefs}</defs>
+      ${renderTravelDioramaBody({
+        destId: activeDestId,
+        state,
+        lighting,
+        uid,
+        avatarStageMarkup,
+        petStageMarkup,
+      })}
+      ${renderExtraRoomLighting(lighting, 'garden', uid)}
+    </svg>`;
+  }
+
   if (activeRoomId === 'garden') {
     const gardenChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'garden') : '';
     return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="garden">
@@ -2326,13 +2346,23 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     ${renderQuestionJarProp(state, 366, 56, { shelf: true, scale: 0.94 })}
     ${renderBakeryDecorProps()}
 
-    <!-- 2a. Interactive Bakery back-wall prop & window seat zones (active outside Decor mode) -->
+    <!-- 2a. Interactive Bakery back-wall props, window seat & furniture mini-games (active outside Decor mode) -->
     ${showInteractiveOverlays ? `
       <g class="room-interactive-zones">
         <rect x="44" y="68" width="76" height="72" rx="12" fill="transparent" data-action="room-prop" data-prop-id="bakery_wall" role="button" tabindex="0" aria-label="Sway Memory Wall Photos" style="cursor:pointer"/>
         <rect x="156" y="46" width="116" height="122" rx="12" fill="transparent" data-action="room-prop" data-prop-id="bakery_window" role="button" tabindex="0" aria-label="Breeze Window Curtains" style="cursor:pointer"/>
         <rect x="148" y="176" width="132" height="58" rx="14" fill="transparent" data-action="sit-seat" data-seat-id="seat_bakery_window" role="button" tabindex="0" aria-label="Sit on Window Bench" style="cursor:pointer"/>
-        <rect x="292" y="150" width="90" height="114" rx="14" fill="transparent" data-action="room-prop" data-prop-id="bakery_hearth" role="button" tabindex="0" aria-label="Warm Kettle and Oven" style="cursor:pointer"/>
+        <rect x="292" y="150" width="90" height="114" rx="14" fill="transparent" data-action="furniture-game" data-game-id="kayaToast" data-prop-id="bakery_stove" role="button" tabindex="0" aria-label="Cook on Stove: Kaya Toast Flip" style="cursor:pointer"/>
+        <rect x="28" y="214" width="58" height="54" rx="12" fill="transparent" data-action="furniture-game" data-game-id="matchaPour" data-prop-id="bakery_kettle" role="button" tabindex="0" aria-label="Brew Tea Kettle: Matcha Pour" style="cursor:pointer"/>
+        <rect x="118" y="246" width="46" height="44" rx="10" fill="transparent" data-action="furniture-game" data-game-id="pancake" data-prop-id="bakery_pancake" role="button" tabindex="0" aria-label="Pastry Counter: Pancake Stack" style="cursor:pointer"/>
+        <g transform="translate(368, 162)" pointer-events="none">
+          <circle cx="0" cy="0" r="8" fill="#FFE27A" stroke="${INK}" stroke-width="1.5"/>
+          <path d="M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1 Z" fill="#FFFDF7"/>
+        </g>
+        <g transform="translate(34, 218)" pointer-events="none">
+          <circle cx="0" cy="0" r="7.5" fill="#C9E3B6" stroke="${INK}" stroke-width="1.5"/>
+          <path d="M0 -3.5 L1 -1 L3.5 0 L1 1 L0 3.5 L-1 1 L-3.5 0 L-1 -1 Z" fill="#FFFDF7"/>
+        </g>
       </g>
     ` : ''}
 
@@ -2347,6 +2377,32 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
       ${showInteractiveOverlays ? `
         <ellipse cx="258" cy="358" rx="88" ry="38" fill="transparent" data-action="sit-seat" data-seat-id="seat_bakery_lounge" role="button" tabindex="0" aria-label="Sit Together in Lounge" style="cursor:pointer"/>
       ` : ''}
+      <!-- Cozy lower foreground grounding props (eliminates empty lower floor band on tall iPhones) -->
+      <g class="bakery-lower-fg">
+        <!-- Woven pastel welcome mat -->
+        <g pointer-events="none">
+          <ellipse cx="200" cy="450" rx="76" ry="18" fill="#F8E2C8" stroke="${INK}" stroke-width="2.1"/>
+          <ellipse cx="200" cy="450" rx="60" ry="12" fill="none" stroke="#E88A98" stroke-width="2" stroke-dasharray="6 4"/>
+          <path d="M196 452 C191 448 187 444 187 439.5 C187 437 189 435.5 191.5 435.5 C193.2 435.5 194.8 436.6 196 438.2 C197.2 436.6 198.8 435.5 200.5 435.5 C203 435.5 205 437 205 439.5 C205 444 201 448 196 452 Z" fill="#F295A4" stroke="${INK}" stroke-width="1.3" transform="translate(4, 2) scale(0.92)"/>
+        </g>
+        <!-- Ceramic pet bowls lower-left -->
+        <g transform="translate(62, 444)" data-action="room-prop" data-prop-id="bakery_bell" role="button" tabindex="0" aria-label="Pet Snack and Water Bowls" style="cursor:pointer">
+          <ellipse cx="0" cy="8" rx="34" ry="8" fill="${SHADOW}"/>
+          <path d="M-28 4 L-24 -6 L-6 -6 L-2 4 Z" fill="#F7C2CC" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+          <ellipse cx="-15" cy="-6" rx="9" ry="3.2" fill="#D49A62" stroke="${INK}" stroke-width="1.4"/>
+          <path d="M4 4 L8 -6 L26 -6 L30 4 Z" fill="#A8D8EE" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+          <ellipse cx="17" cy="-6" rx="9" ry="3.2" fill="#DDF4FA" stroke="${INK}" stroke-width="1.4"/>
+        </g>
+        <!-- Sunlit plush floor cushion & potted sprout lower-right -->
+        <g transform="translate(334, 442)" pointer-events="none">
+          <ellipse cx="0" cy="10" rx="30" ry="7" fill="${SHADOW}"/>
+          <ellipse cx="-6" cy="2" rx="22" ry="11" fill="#C9E3B6" stroke="${INK}" stroke-width="2"/>
+          <circle cx="-6" cy="2" r="3" fill="#FFF9EE" stroke="${INK}" stroke-width="1.3"/>
+          <path d="M18 8 L21 -8 L35 -8 L38 8 Z" fill="#E6A078" stroke="${INK}" stroke-width="1.8"/>
+          <path d="M28 -8 C22 -16 18 -18 20 -24 C25 -22 28 -16 28 -8 Z" fill="#82C96E" stroke="${INK}" stroke-width="1.4"/>
+          <path d="M28 -8 C34 -16 38 -18 36 -24 C31 -22 28 -16 28 -8 Z" fill="#9EE088" stroke="${INK}" stroke-width="1.4"/>
+        </g>
+      </g>
     </g>
 
     <!-- 3a. Chalk anchor badges (Decor mode only, above furniture and below avatars) -->

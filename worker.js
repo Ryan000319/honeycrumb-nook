@@ -351,6 +351,21 @@ function mergeRoomState(existing, incoming, options = {}) {
     };
   }
 
+  if (isPlainObject(existing.travel) || isPlainObject(cleanIncoming.travel)) {
+    const prevT = isPlainObject(existing.travel) ? existing.travel : {};
+    const nextT = isPlainObject(cleanIncoming.travel) ? cleanIncoming.travel : {};
+    const stamps = new Set([
+      ...(Array.isArray(prevT.stamps) ? prevT.stamps.filter((s) => typeof s === "string") : []),
+      ...(Array.isArray(nextT.stamps) ? nextT.stamps.filter((s) => typeof s === "string") : []),
+    ]);
+    merged.travel = {
+      ...prevT,
+      ...nextT,
+      stamps: Array.from(stamps),
+      tripCount: Math.max(Number(prevT.tripCount || 0), Number(nextT.tripCount || 0)),
+    };
+  }
+
   if (isPlainObject(existing.arcadeMeta) || isPlainObject(cleanIncoming.arcadeMeta)) {
     const prevMeta = isPlainObject(existing.arcadeMeta) ? existing.arcadeMeta : {};
     const nextMeta = isPlainObject(cleanIncoming.arcadeMeta) ? cleanIncoming.arcadeMeta : {};
@@ -546,18 +561,17 @@ export default {
           { status: 405, headers: CORS_NO_STORE_HEADERS }
         );
       }
-      const defaultIpaUrl = "https://github.com/Ryan000319/honeycrumb-nook/releases/download/ios-latest/SecondHome.ipa";
       return Response.json(
         {
           ok: true,
-          version: env?.IOS_VERSION || "5.2.0",
-          minIosVersion: "17.0",
+          mode: "pwa",
+          version: "5.3.0",
+          minIosVersion: "16.0",
           bundleId,
-          appStoreUrl: env?.IOS_APP_STORE_URL || "",
-          testFlightUrl: env?.IOS_TESTFLIGHT_URL || "",
-          ipaUrl: env?.IOS_IPA_URL || defaultIpaUrl,
-          altStoreFeedUrl: "https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json",
-          releasesPageUrl: "https://github.com/Ryan000319/honeycrumb-nook/releases",
+          appStoreUrl: "",
+          testFlightUrl: "",
+          ipaUrl: "",
+          altStoreFeedUrl: "",
           iosPageUrl: "https://honeycrumb-nook.honeycrumb.workers.dev/ios",
         },
         { status: 200, headers: CORS_NO_STORE_HEADERS }
@@ -565,37 +579,17 @@ export default {
     }
 
     if (url.pathname === "/ios/altstore.json") {
-      const version = env?.IOS_VERSION || "5.2.0";
-      const ipaUrl = env?.IOS_IPA_URL || "https://github.com/Ryan000319/honeycrumb-nook/releases/download/ios-latest/SecondHome.ipa";
-      const versions = ipaUrl
-        ? [
-            {
-              version,
-              date: env?.IOS_RELEASE_DATE || "2026-12-28",
-              localizedDescription: "Second Home native iOS release with Dynamic Island, widgets, Core Haptics, Siri Shortcuts, and thermal cooling.",
-              downloadURL: ipaUrl,
-              size: Number(env?.IOS_IPA_SIZE || 0) || 12000000,
-              minOSVersion: "17.0",
-            },
-          ]
-        : [];
       return Response.json(
         {
+          ok: true,
           name: "Second Home",
           subtitle: "Our cozy place for two",
-          description: "Live 2-player cozy home for couples with Dynamic Island, Home and Lock Screen widgets, Core Haptics, and 12 mini-games.",
-          iconURL: "https://honeycrumb-nook.honeycrumb.workers.dev/assets/icons/icon-512.png",
+          note: "Install via Safari Add to Home Screen",
           apps: [
             {
               name: "Second Home",
               bundleIdentifier: bundleId,
-              developerName: "Honeycrumb Nook",
-              subtitle: "Cozy 2-player web home for couples",
-              localizedDescription: "Walk around together, send funny faces, raise chill pets, decorate three rooms, and play 12 cozy mini-games.",
-              iconURL: "https://honeycrumb-nook.honeycrumb.workers.dev/assets/icons/icon-512.png",
-              tintColor: "E87A88",
-              category: "games",
-              versions,
+              versions: [],
             },
           ],
         },
@@ -1623,6 +1617,59 @@ export class CoupleRoomDO extends DurableObject {
         return;
       }
 
+      case "voice_signal": {
+        const allowedKinds = new Set(["join", "leave", "offer", "answer", "ice", "mute", "speaking"]);
+        const kind = sanitizeString(data.kind, 16).toLowerCase();
+        if (!allowedKinds.has(kind)) {
+          return;
+        }
+        const safePayload = {
+          kind,
+          roomCode: this.roomCode,
+          role: session.role,
+          clientId: session.clientId,
+        };
+        if (kind === "join" || kind === "mute") {
+          safePayload.muted = Boolean(data.muted);
+        }
+        if (kind === "speaking") {
+          safePayload.active = Boolean(data.active);
+        }
+        if (kind === "offer" || kind === "answer") {
+          if (isPlainObject(data.sdp) && typeof data.sdp.sdp === "string" && data.sdp.sdp.length <= 24000) {
+            safePayload.sdp = {
+              type: kind,
+              sdp: data.sdp.sdp,
+            };
+          } else {
+            return;
+          }
+        }
+        if (kind === "ice") {
+          if (isPlainObject(data.candidate) && JSON.stringify(data.candidate).length <= 2000) {
+            safePayload.candidate = data.candidate;
+          } else {
+            return;
+          }
+        }
+        if (kind === "join") {
+          session.extra = { ...(isPlainObject(session.extra) ? session.extra : {}), inVoice: true };
+          this.saveAttachment(ws, session);
+        } else if (kind === "leave") {
+          session.extra = { ...(isPlainObject(session.extra) ? session.extra : {}), inVoice: false };
+          this.saveAttachment(ws, session);
+        }
+        // Strictly relay within THIS room's Durable Object only!
+        this.broadcastToPeers(
+          ws,
+          this.makeEnvelope("voice_signal", session.clientId, session.role, safePayload, {
+            ts: inboundTs,
+            msgId: inboundMsgId,
+          })
+        );
+        return;
+      }
+
       case "nudge":
       case "face_react":
       case "mood_update":
@@ -2140,6 +2187,23 @@ export class CoupleRoomDO extends DurableObject {
     }
 
     if (!stillConnected) {
+      if (isPlainObject(trackedSession.extra) && trackedSession.extra.inVoice) {
+        this.broadcastToPeers(
+          ws,
+          this.makeEnvelope(
+            "voice_signal",
+            trackedSession.clientId,
+            trackedSession.role,
+            {
+              kind: "leave",
+              roomCode: this.roomCode,
+              role: trackedSession.role,
+              clientId: trackedSession.clientId,
+            },
+            { ts: Date.now() }
+          )
+        );
+      }
       this.broadcastPresence(trackedSession, "offline", ws);
     }
 

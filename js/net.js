@@ -165,6 +165,8 @@ function buildCrossTransportKey(type, role, raw, payload) {
       return `${type}|${role}|${String(payload.gameId ?? raw.gameId ?? '')}|${String(payload.action ?? payload.status ?? raw.action ?? '')}`;
     case 'game_sync':
       return `${type}|${role}|${String(payload.gameId ?? raw.gameId ?? '')}|${String(payload.kind ?? payload.action ?? payload.op ?? raw.kind ?? '')}|${String(payload.seq ?? payload.turn ?? payload.x ?? raw.x ?? '')}`;
+    case 'voice_signal':
+      return `${type}|${role}|${String(raw.msgId ?? payload.msgId ?? payload.kind ?? '')}|${String(raw.ts ?? '')}`;
     case 'presence':
       return `${type}|${role}|${Boolean((payload.online ?? raw.online) !== false)}|${String(payload.status ?? raw.status ?? '')}`;
     case 'state_sync': {
@@ -1174,6 +1176,17 @@ export class RoomNet {
     return msg;
   }
 
+  sendVoiceSignal(payload = {}) {
+    if (!isPlainObject(payload)) return null;
+    const msg = this._makeEnvelope('voice_signal', {
+      ...payload,
+      role: this.role,
+    });
+    // Prefer WebSocket relay directly (also fall back to dual if WS is down so two local tabs work!)
+    this._sendDual(msg);
+    return msg;
+  }
+
   sendPetAction(payload) {
     const now = Date.now();
     const data = isPlainObject(payload) ? { ...payload } : { action: String(payload ?? 'pet') };
@@ -2106,6 +2119,7 @@ export class RoomNet {
       case 'spinner_spin':
       case 'game_invite':
       case 'game_sync':
+      case 'voice_signal':
         this._emit(type, {
           ...payload,
           ...raw,

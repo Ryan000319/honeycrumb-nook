@@ -1836,10 +1836,6 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
             <span>Add to Home Screen</span>
           </button>
         ` : ''}
-        <button type="button" class="qol-pebble-btn qol-pebble-btn--sky" data-action="open-ios-download">
-          ${safeIcon('appleApp', 15)}
-          <span>Get iOS App</span>
-        </button>
       `}
       <div style="display:flex; flex-direction:column; gap:6px;">
         <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" data-action="export-save-json">

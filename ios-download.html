@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=12">
+  <link rel="stylesheet" href="./styles.css?v=13">
   <style>
     html, body {
       height: auto !important;
@@ -235,29 +235,29 @@
 
     <section class="ios-page-hero" aria-labelledby="ios-page-heading">
       <div class="ios-page-hero-top">
-        <img class="ios-page-icon" src="./assets/icons/apple-touch-icon-180.png" alt="Second Home iOS app icon">
+        <img class="ios-page-icon" src="./assets/icons/apple-touch-icon-180.png" alt="Second Home icon">
         <div style="flex:1; min-width:220px;">
-          <span id="ios-version-badge" class="ios-page-meta">iOS 17.0+ | v5.2.0</span>
-          <h1 id="ios-page-heading" class="ios-page-h1">Second Home for iOS</h1>
+          <span id="ios-version-badge" class="ios-page-meta">Safari Web App | v5.3.0</span>
+          <h1 id="ios-page-heading" class="ios-page-h1">Add Second Home to Your Home Screen</h1>
           <p class="ios-page-sub">
-            Your cozy place for two, built for iPhone and iPad with Dynamic Island, Lock and Home Screen widgets, Core Haptics, Siri Shortcuts, and cool battery-smart rendering.
+            Open Second Home right from your iPhone or iPad Home Screen with full-screen play, offline caching, and smooth cool-running battery care. No computer or extra downloads needed.
           </p>
         </div>
       </div>
 
-      <div id="ios-release-actions" class="ios-page-btns" aria-label="iOS Download Options">
+      <div id="ios-release-actions" class="ios-page-btns" aria-label="Add to Home Screen Options">
         <button type="button" class="cozy-btn cozy-btn--matcha" data-action="open-homescreen-coach">
-          <span>Add to Home Screen (Easiest)</span>
+          <span>Add to Home Screen (Guided)</span>
         </button>
         <button type="button" class="cozy-btn cozy-btn--sky" data-action="share-app-link">
           <span>Share Link</span>
         </button>
         <a class="cozy-btn cozy-btn--butter" href="./" style="text-decoration:none;">
-          <span>Launch Instant Web App</span>
+          <span>Launch Second Home</span>
         </a>
       </div>
       <p id="ios-release-status" class="ios-page-note">
-        Checking live App Store, TestFlight, and signed .ipa release channels...
+        Tap Add to Home Screen above for a guided 10-second Safari setup.
       </p>
     </section>
 
@@ -425,33 +425,12 @@
       if (!actions) return;
 
       actions.innerHTML = '';
-      let hasDirect = false;
-
-      actions.appendChild(createActionBtn('Add to Home Screen (Easiest, No Computer)', 'open-homescreen-coach', 'matcha', 'shareIos'));
+      actions.appendChild(createActionBtn('Add to Home Screen (Guided)', 'open-homescreen-coach', 'matcha', 'shareIos'));
       actions.appendChild(createActionBtn('Share Link', 'share-app-link', 'sky', 'link'));
-
-      if (info.appStoreUrl) {
-        actions.appendChild(createBtn('Download on App Store', info.appStoreUrl, 'terracotta', 'download'));
-        hasDirect = true;
-      }
-      if (info.testFlightUrl) {
-        actions.appendChild(createBtn('Join TestFlight Beta', info.testFlightUrl, 'sky', 'appleApp'));
-        hasDirect = true;
-      }
-      if (info.ipaUrl) {
-        actions.appendChild(createBtn('Download .ipa (SideStore/AltStore)', info.ipaUrl, 'butter', 'download'));
-        const altUrl = `altstore://source?url=${encodeURIComponent(info.altStoreFeedUrl || 'https://honeycrumb-nook.honeycrumb.workers.dev/ios/altstore.json')}`;
-        actions.appendChild(createBtn('Add AltStore / SideStore Source', altUrl, 'oat', 'widgetGrid'));
-        hasDirect = true;
-      }
-
-      actions.appendChild(createBtn('GitHub Releases', info.releasesPageUrl || 'https://github.com/Ryan000319/honeycrumb-nook/releases', 'oat', 'download'));
-      actions.appendChild(createBtn('Launch Web App', './', 'oat', 'keybowl'));
+      actions.appendChild(createBtn('Launch Second Home', './', 'butter', 'keybowl'));
 
       if (status) {
-        status.textContent = hasDirect
-          ? 'Tap Add to Home Screen above for a guided 10-second Safari setup (no computer needed), or use the .ipa with SideStore, AltStore, or Sideloadly.'
-          : 'Tap Add to Home Screen above for a guided 10-second Safari setup (no computer needed).';
+        status.textContent = 'Tap Add to Home Screen above for a guided 10-second Safari setup (no computer or extra downloads needed).';
       }
     }).catch(() => undefined);
   </script>

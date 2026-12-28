@@ -971,6 +971,127 @@ export const ICONS = {
     <path d="M12 14.2 L12 4.2" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
     <path d="M8.6 7.4 L12 3.9 L15.4 7.4" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
   `,
+
+  plane: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M3.2 11.4 L20.4 4.4 L16.2 19.2 L11.4 14.2 L3.2 11.4 Z" fill="#FFF5E0" stroke="${INK}" stroke-width="1.95" stroke-linejoin="round"/>
+    <path d="M20.4 4.4 L11.4 14.2 L11.6 19.2 L14.4 16.4" fill="#DDF0FB" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6.4 11.2 L16.8 6.8" stroke="#E87A88" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2.4 2.2"/>
+  `,
+
+  passport: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="5" y="3.4" width="14" height="17" rx="2.8" fill="#89B5D9" stroke="${INK}" stroke-width="2"/>
+    <path d="M8.2 3.4 L8.2 20.4" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="13.4" cy="10.8" r="3.4" fill="#FFF5DF" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M13.4 12.6 C12.4 11.8 11.7 11.2 11.7 10.4 C11.7 9.8 12.2 9.4 12.7 9.4 C13 9.4 13.3 9.6 13.4 9.9 C13.5 9.6 13.8 9.4 14.1 9.4 C14.6 9.4 15.1 9.8 15.1 10.4 C15.1 11.2 14.4 11.8 13.4 12.6 Z" fill="#E87A88"/>
+    <path d="M10.4 16.8 L16.4 16.8" stroke="#FCE08B" stroke-width="1.8" stroke-linecap="round"/>
+  `,
+
+  boutique: `
+    <ellipse cx="12" cy="21" rx="7.2" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M8.6 8.6 C8.6 5.6 10.1 4.2 12 4.2 C13.9 4.2 15.4 5.6 15.4 8.6" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M4.8 8.6 L19.2 8.6 L20.4 19.4 L3.6 19.4 Z" fill="#F9CDD6" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M9.6 8.6 L9 19.4 M14.4 8.6 L15 19.4" stroke="#FFF9EE" stroke-width="2.4"/>
+    <path d="M9.6 8.6 L9 19.4 M14.4 8.6 L15 19.4" stroke="${INK}" stroke-width="1.2" opacity="0.45"/>
+    <circle cx="12" cy="14" r="2.4" fill="#FCE08B" stroke="${INK}" stroke-width="1.5"/>
+  `,
+
+  holdHands: `
+    <ellipse cx="12" cy="21" rx="7.8" ry="1.4" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M12 8.8 C10.7 7.6 9.6 6.7 9.6 5.5 C9.6 4.7 10.3 4.1 11 4.1 C11.5 4.1 11.8 4.4 12 4.8 C12.2 4.4 12.5 4.1 13 4.1 C13.7 4.1 14.4 4.7 14.4 5.5 C14.4 6.7 13.3 7.6 12 8.8 Z" fill="#F291A3" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M2.8 14.2 L7.6 14.2 C9 12.4 11.2 12.2 12.8 13.6 L11.4 17.6 C9.6 18.4 7.8 18 6.8 17.2 L2.8 17.2 Z" fill="#FAD2B4" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M21.2 14.2 L16.4 14.2 C15 12.4 12.8 12.2 11.2 13.6 L12.6 17.6 C14.4 18.4 16.2 18 17.2 17.2 L21.2 17.2 Z" fill="#FFE8D6" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M10.4 14.4 C11.4 13.4 12.6 13.4 13.6 14.4 M10.6 16.6 C11.6 15.8 12.6 15.8 13.6 16.6" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
+  `,
+
+  cheekKiss: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.3" fill="${INK}" fill-opacity="0.13"/>
+    <circle cx="10.4" cy="12.6" r="6.4" fill="#FFE8D6" stroke="${INK}" stroke-width="1.9"/>
+    <circle cx="7.8" cy="14" r="1.6" fill="#F5A6B4" opacity="0.72"/>
+    <circle cx="12.8" cy="14" r="1.6" fill="#F5A6B4" opacity="0.72"/>
+    <path d="M7.6 11.5 Q8.6 10.6 9.6 11.5 M11.4 11.5 Q12.4 10.6 13.4 11.5" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M9.6 14.6 Q10.6 15.6 11.6 14.6" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M17.8 10.6 C16.3 9.3 15 8.1 15 6.8 C15 5.8 15.8 5.2 16.7 5.2 C17.2 5.2 17.6 5.5 17.8 6 C18 5.5 18.4 5.2 18.9 5.2 C19.8 5.2 20.6 5.8 20.6 6.8 C20.6 8.1 19.3 9.3 17.8 10.6 Z" fill="#E87A88" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+  `,
+
+  cuddle: `
+    <ellipse cx="12" cy="21" rx="7.6" ry="1.4" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M9.6 18.2 C7.2 16.2 3.8 13.6 3.8 10 C3.8 7.8 5.6 6.4 7.6 6.4 C8.8 6.4 9.5 7 9.9 7.8 C10.3 7 11.1 6.4 12.2 6.4 C14.2 6.4 15.8 7.8 15.8 10 C15.8 13.6 12.2 16.2 9.6 18.2 Z" fill="#F9B5C2" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M14.8 19 C12.8 17.4 10.2 15.3 10.2 12.4 C10.2 10.6 11.6 9.4 13.2 9.4 C14.1 9.4 14.6 9.9 14.9 10.5 C15.3 9.9 15.8 9.4 16.7 9.4 C18.3 9.4 19.8 10.6 19.8 12.4 C19.8 15.3 17 17.4 14.8 19 Z" fill="#FCE08B" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+  `,
+
+  selfie: `
+    <ellipse cx="12" cy="21" rx="7.2" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <g transform="rotate(-5 12 12)">
+      <rect x="4.6" y="4" width="14.8" height="16.2" rx="2" fill="#FFFDF7" stroke="${INK}" stroke-width="2"/>
+      <rect x="6.6" y="5.8" width="10.8" height="9.4" rx="1.2" fill="#DDF0FB" stroke="${INK}" stroke-width="1.5"/>
+      <circle cx="9.8" cy="11.2" r="2.2" fill="#FAD2B4" stroke="${INK}" stroke-width="1.3"/>
+      <circle cx="14.2" cy="11.2" r="2.2" fill="#FFE8D6" stroke="${INK}" stroke-width="1.3"/>
+      <path d="M12 9.4 C11.2 8.7 10.6 8.2 10.6 7.5 C10.6 7 11 6.7 11.4 6.7 C11.7 6.7 11.9 6.9 12 7.1 C12.1 6.9 12.3 6.7 12.6 6.7 C13 6.7 13.4 7 13.4 7.5 C13.4 8.2 12.8 8.7 12 9.4 Z" fill="#E87A88"/>
+      <path d="M8.8 17.6 L15.2 17.6" stroke="${GRAIN}" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+  `,
+
+  eiffel: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.3" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M12 3.2 L12.9 9.2 L14.4 13.6 L17.6 19.8 L14 19.8 C13.6 16.4 10.4 16.4 10 19.8 L6.4 19.8 L9.6 13.6 L11.1 9.2 Z" fill="#F6C8D2" stroke="${INK}" stroke-width="1.85" stroke-linejoin="round"/>
+    <path d="M8.4 14 L15.6 14 M9.8 9.6 L14.2 9.6" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+    <circle cx="12" cy="3.2" r="1.4" fill="#FCE08B" stroke="${INK}" stroke-width="1.2"/>
+  `,
+
+  palmTree: `
+    <ellipse cx="12" cy="21" rx="7" ry="1.4" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M6.4 19.6 Q12 16.4 17.8 19.6 Z" fill="#F7D59C" stroke="${INK}" stroke-width="1.5"/>
+    <path d="M12.2 18.8 Q11.4 13 13 8.2" fill="none" stroke="#B67B48" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M12.2 18.8 Q11.4 13 13 8.2" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M13 8.2 C9.6 6.2 6.2 7 4.4 9.6 C7.4 8.6 10.4 8.6 13 8.2 Z" fill="#88D27A" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M13 8.2 C10.4 4.4 7.2 3.6 4.8 4.8 C7.8 5.4 10.6 6.6 13 8.2 Z" fill="#9EE08A" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M13 8.2 C16.2 5.4 19 6 20.6 8.4 C17.6 8 15.2 8 13 8.2 Z" fill="#88D27A" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M13 8.2 C15.8 4 18.8 3.8 20.2 5.2 C17.4 5.8 15 6.8 13 8.2 Z" fill="#9EE08A" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+  `,
+
+  torii: `
+    <ellipse cx="12" cy="21" rx="7.8" ry="1.3" fill="${INK}" fill-opacity="0.13"/>
+    <rect x="6.8" y="8.4" width="2.4" height="11.4" rx="0.8" fill="#EB6C6C" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="14.8" y="8.4" width="2.4" height="11.4" rx="0.8" fill="#EB6C6C" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="4.6" y="10.2" width="14.8" height="2.2" rx="0.8" fill="#F28585" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M3.2 5.8 Q12 8.2 20.8 5.8 L20.4 8.6 Q12 10.2 3.6 8.6 Z" fill="#EB6C6C" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="10.6" y="7.8" width="2.8" height="3.2" rx="0.6" fill="#FCE08B" stroke="${INK}" stroke-width="1.3"/>
+  `,
+
+  alpinePeak: `
+    <ellipse cx="12" cy="21" rx="8.2" ry="1.3" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M2.8 19.2 L9.4 7.8 L15.4 19.2 Z" fill="#9CC4EB" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M9.6 19.2 L15 9.8 L21.2 19.2 Z" fill="#B6D6F4" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M9.4 7.8 L12.2 12.6 L10.2 11.4 L8.6 12.8 L7 11.8 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M15 9.8 L17.6 13.8 L15.8 12.8 L14.4 13.8 L12.8 13 Z" fill="#FFFFFF" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+  `,
+
+  micOn: `
+    <ellipse cx="12" cy="21" rx="5.2" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="8.6" y="3.6" width="6.8" height="10.2" rx="3.4" fill="#A9DB90" stroke="${INK}" stroke-width="2"/>
+    <path d="M10.4 7.2 L13.6 7.2 M10.4 10 L13.6 10" stroke="#FFFDF7" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M6.2 11.4 A5.8 5.8 0 0 0 17.8 11.4" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M12 17.2 L12 20 M9.2 20 L14.8 20" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+  `,
+
+  micOff: `
+    <ellipse cx="12" cy="21" rx="5.2" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="8.6" y="3.6" width="6.8" height="10.2" rx="3.4" fill="#E6D8CC" stroke="${INK}" stroke-width="2"/>
+    <path d="M6.2 11.4 A5.8 5.8 0 0 0 17.8 11.4" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M12 17.2 L12 20 M9.2 20 L14.8 20" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+    <path d="M4.8 4.8 L19.2 19.2" stroke="#D96B75" stroke-width="2.4" stroke-linecap="round"/>
+  `,
+
+  phoneLeave: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M4.4 14.6 C6.6 11.2 17.4 11.2 19.6 14.6 C20.4 15.8 19.2 17.2 17.8 16.8 L15.4 16 C14.6 15.8 14.2 14.8 14.2 14 C12.8 13.6 11.2 13.6 9.8 14 C9.8 14.8 9.4 15.8 8.6 16 L6.2 16.8 C4.8 17.2 3.6 15.8 4.4 14.6 Z" fill="#EC8686" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+  `,
+
+  soundWave: `
+    <path d="M4 10 L4 14 M8 7 L8 17 M12 4.5 L12 19.5 M16 7.5 L16 16.5 M20 10.5 L20 13.5" stroke="#5EA656" stroke-width="2.4" stroke-linecap="round"/>
+  `,
 };
 
 export function renderIcon(name, size = 20, extraClass = '') {
