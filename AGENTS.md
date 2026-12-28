@@ -7,8 +7,8 @@
 - **Local Preview:** Run `python3 -u scripts/dev-server.py` (serves `http://127.0.0.1:8766` with `Cache-Control: no-store, must-revalidate`).
 
 ## Hard Copy & Character Rules
-- **ZERO em-dashes** (`\u2014`, `&mdash;`) anywhere in code, comments, UI copy, docs, or replies.
-- **ZERO en-dashes** (`\u2013`, `&ndash;`) anywhere in code, comments, UI copy, docs, or replies.
+- **ZERO em-dashes** (Unicode `U+2014` or the HTML em-dash entity) anywhere in code, comments, UI copy, docs, or replies.
+- **ZERO en-dashes** (Unicode `U+2013` or the HTML en-dash entity) anywhere in code, comments, UI copy, docs, or replies.
 - **ZERO raw Unicode emojis** anywhere. Use hand-inked inline SVG icons from `js/icons.js`.
 - Keep copy warm, human, and concise. Avoid generic AI phrasing.
 
@@ -53,6 +53,6 @@ Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-
 
 ## Checks Before Pushing or Deploying
 1. Syntax check all JS files: `for f in js/*.js worker.js sw.js; do node --check "$f" || agy-node --check "$f" || exit 1; done`
-2. Scan for forbidden characters: zero literal `\u2014`, `\u2013`, `&mdash;`, `&ndash;`, and zero raw Unicode emojis.
+2. Scan for forbidden characters: zero literal Unicode `U+2014`/`U+2013`, zero HTML em-dash or en-dash entities, and zero raw Unicode emojis.
 3. Cloudflare Workers deploy (`honeycrumb-nook`, account `2d6d3f3e20d65bb56776dc40beb79b39`): preserve the `COUPLE_ROOMS` Durable Object binding (`CoupleRoomDO`), `ASSETS` binding, `run_worker_first: ["/api/*"]`, and `not_found_handling: "single-page-application"`.
 4. Smoke-test `/`, `/sw.js`, `/api/health`, and `/api/room/TEST/state` after deploy (expect `HTTP 200` and matching `CACHE_NAME` / `?v=N`).
