@@ -2271,7 +2271,6 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         avatarStageMarkup,
         petStageMarkup,
       })}
-      ${renderExtraRoomLighting(lighting, 'garden', uid)}
     </svg>`;
   }
 

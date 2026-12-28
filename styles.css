@@ -9880,3 +9880,336 @@ html.is-reduced-motion .flight-transition-overlay.is-flying .flight-transition__
 html.is-reduced-motion .flight-transition-overlay.is-flying .flight-transition__plane {
   animation: none !important;
 }
+
+/* ==========================================================================
+   SECOND HOME v16: Couple Rank, Filters, Favorites, Voice NC, RTT & Notches
+   ========================================================================== */
+.couple-rank-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  border: 2px solid #3B2820;
+  background: #FFF7DE;
+  box-shadow: 2px 3px 0 #3B2820;
+  min-width: 0;
+}
+
+.couple-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #F6CE65;
+  color: #3B2820;
+  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.couple-rank-mid {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.couple-rank-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: #3B2820;
+  min-width: 0;
+}
+
+.couple-rank-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.couple-rank-title span {
+  font-size: 10px;
+  font-weight: 700;
+  color: #6B4D3E;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.couple-rank-bar {
+  height: 7px;
+  border-radius: 999px;
+  border: 1.5px solid #3B2820;
+  background: #FFFDF7;
+  overflow: hidden;
+}
+
+.couple-rank-bar > span {
+  display: block;
+  height: 100%;
+  background: #A8CC92;
+  border-radius: 999px;
+}
+
+.couple-rank-bonus {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1.5px solid #3B2820;
+  background: #EAF4E2;
+  color: #3B2820;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.play-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0 10px;
+}
+
+.play-filter-pill {
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #FFF9EE;
+  color: #3B2820;
+  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.1s ease, background-color 0.12s ease;
+}
+
+.play-filter-pill:active {
+  transform: translate3d(1px, 1.5px, 0);
+}
+
+.play-filter-pill.is-active {
+  background: #F6CE65;
+}
+
+.special-card__head {
+  position: relative;
+  min-width: 0;
+}
+
+.special-card__head .sticker-cutout {
+  flex-shrink: 0;
+}
+
+.special-card__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.special-card__badge {
+  left: 8px;
+  right: auto;
+}
+
+.special-card__actions {
+  flex-wrap: wrap;
+}
+
+.passport-stamps {
+  gap: 12px;
+  padding: 4px 2px;
+}
+
+.play-filter-pill {
+  min-height: 36px;
+}
+
+.qol-arcade-summary {
+  min-height: 36px;
+}
+
+.fav-pin-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.8px solid #3B2820;
+  background: #FFF9EE;
+  color: #8C6A5B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  box-shadow: 1px 1.5px 0 #3B2820;
+  transition: transform 0.1s ease, background-color 0.12s ease;
+}
+
+.fav-pin-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.fav-pin-btn:active {
+  transform: translate3d(1px, 1px, 0);
+}
+
+.fav-pin-btn.is-pinned {
+  background: #F7B7C4;
+  color: #3B2820;
+}
+
+.voice-dock-nc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #FFF9EE;
+  color: #3B2820;
+  font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 2px 2.5px 0 #3B2820;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.voice-dock-nc.is-on {
+  background: #D6EDC7;
+}
+
+.voice-dock-nc:active {
+  transform: translate3d(1px, 1.5px, 0);
+}
+
+.rtt-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid #3B2820;
+  background: #EAF4E2;
+  color: #3B2820;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.passport-stamp__crest {
+  margin-top: 4px;
+  display: flex;
+  justify-content: center;
+}
+
+.crest-prog {
+  font-size: 10px;
+  font-weight: 700;
+  color: #6B4D3E;
+}
+
+.crest-done-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid #3B2820;
+  background: #D6EDC7;
+  color: #3B2820;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.special-card.is-fav {
+  border-color: #3B2820;
+  background: #FFF5F7;
+}
+
+.boarding-pass__perf {
+  position: relative;
+}
+
+.boarding-pass__perf::before,
+.boarding-pass__perf::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--cream-hi, #FFF9EE);
+  border: 2px solid #3B2820;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.boarding-pass__perf::before {
+  left: -18px;
+}
+
+.boarding-pass__perf::after {
+  right: -18px;
+}
+
+.expression-dock__row .floating-chat-capsule:focus-within {
+  width: auto !important;
+  max-width: none !important;
+}
+
+@media (min-width: 1024px) {
+  .expression-dock {
+    max-width: min(480px, calc(100% - var(--sketchbook-w, 334px) - 104px));
+  }
+}
+
+@media (max-width: 420px) {
+  .expression-dock__row {
+    gap: 5px;
+  }
+  .expression-stamp-btn {
+    width: 42px;
+    height: 42px;
+  }
+  .voice-dock-controls {
+    gap: 4px;
+  }
+  .voice-dock-nc {
+    min-height: 36px;
+    width: 36px;
+    padding: 0;
+  }
+  .voice-dock-nc span {
+    display: none;
+  }
+  .play-filter-bar {
+    gap: 4px;
+  }
+  .play-filter-pill {
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+}

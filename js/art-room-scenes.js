@@ -514,6 +514,33 @@ const SKY_PALETTES = {
     golden: ['#324A8A', '#6D76B8', '#C6DCE8'],
     dusk: ['#172348', '#294B76', '#6BE4BF'],
   },
+  sky_venice_canal: {
+    day: ['#8ECBF0', '#F8DEC4', '#B8E8E2'],
+    golden: ['#F2A486', '#FAD0A2', '#9ED6D2'],
+    dusk: ['#354A78', '#8D7CA8', '#528A96'],
+  },
+  sky_seoul_lantern: {
+    day: ['#789BD4', '#D8C8EA', '#FDE2BA'],
+    golden: ['#4D5B94', '#BA8AA4', '#F8CE90'],
+    dusk: ['#24305E', '#585890', '#E8AE74'],
+  },
+  sky_tuscany_hills: {
+    day: ['#76C2F0', '#CCEAF8', '#FCECA8'],
+    golden: ['#EE9E78', '#F8CC8E', '#FDEEB8'],
+    dusk: ['#3B4C7C', '#8C7EA6', '#E4BA90'],
+  },
+  sky_maldives_reef: {
+    day: ['#58C8F0', '#AEEBF4', '#E6FCF6'],
+    golden: ['#F4A28E', '#FCD8AE', '#8EE4DC'],
+    dusk: ['#2A4878', '#5E8CA8', '#4EA8AE'],
+  },
+};
+
+const PAINTED_SKY_FILES = {
+  sky_meadow: './assets/skies/sky-meadow.webp',
+  sky_sakura: './assets/skies/sky-sakura.webp',
+  sky_harbor: './assets/skies/sky-harbor.webp',
+  sky_rainy: './assets/skies/sky-rainy.webp',
 };
 
 function renderSkyCelestials(lighting, x, y, w, h, starCount = 5) {
@@ -840,6 +867,50 @@ export function renderSkyViewScene(
       <path d="M${px(0)} ${py(0.86)} L${px(0.22)} ${py(0.6)} L${px(0.44)} ${py(0.84)} L${px(0.68)} ${py(0.56)} L${px(0.88)} ${py(0.78)} L${px(1)} ${py(0.66)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="#233860"/>
       <rect x="${px(0)}" y="${py(0.86)}" width="${f1(w)}" height="${f1(h * 0.14)}" fill="#2B5B78"/>
     `;
+  } else if (safeSky === 'sky_venice_canal') {
+    const waterCol = mode === 'dusk' ? '#2A5E70' : '#4EABA6';
+    sceneBody = `
+      ${renderSkyCelestials(mode, x, y, w, h, 4)}
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.3, y + h * 0.22, sc * 0.85, '#FFF8EE', '#D8B49C', 'hcr-cloud-a', '#F8DFC8') : ''}
+      <rect x="${px(0)}" y="${py(0.68)}" width="${f1(w)}" height="${f1(h * 0.32)}" fill="${waterCol}"/>
+      <path d="M${px(0)} ${py(0.7)} L${px(0.2)} ${py(0.46)} L${px(0.34)} ${py(0.46)} L${px(0.34)} ${py(0.7)} Z" fill="#E8A284" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0.66)} ${py(0.7)} L${px(0.74)} ${py(0.3)} L${px(0.8)} ${py(0.18)} L${px(0.86)} ${py(0.3)} L${px(0.92)} ${py(0.7)} Z" fill="#D98A6C" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0.28)} ${py(0.74)} Q${px(0.5)} ${py(0.56)} ${px(0.72)} ${py(0.74)} L${px(0.72)} ${py(0.8)} Q${px(0.5)} ${py(0.66)} ${px(0.28)} ${py(0.8)} Z" fill="#F8EBDC" stroke="${INK}" stroke-width="1.3"/>
+      <path d="M${px(0.1)} ${py(0.86)} Q${px(0.4)} ${py(0.82)} ${px(0.7)} ${py(0.86)}" fill="none" stroke="#E8FCF8" stroke-width="1.5" opacity="0.78"/>
+    `;
+  } else if (safeSky === 'sky_seoul_lantern') {
+    const hillCol = mode === 'dusk' ? '#2A345C' : '#64769E';
+    sceneBody = `
+      ${renderSkyCelestials(mode === 'day' ? 'dusk' : mode, x, y, w, h, 6)}
+      <path d="M${px(0)} ${py(0.82)} Q${px(0.28)} ${py(0.58)} ${px(0.56)} ${py(0.76)} Q${px(0.82)} ${py(0.62)} ${px(1)} ${py(0.78)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${hillCol}"/>
+      <path d="M${px(0.1)} ${py(0.74)} L${px(0.34)} ${py(0.62)} L${px(0.58)} ${py(0.74)} Z" fill="#3B4258" stroke="${INK}" stroke-width="1.2"/>
+      <path d="M${px(0)} ${py(0.28)} Q${px(0.5)} ${py(0.44)} ${px(1)} ${py(0.26)}" fill="none" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="${px(0.24)}" cy="${py(0.37)}" r="${f1(6.5 * sc)}" fill="#FFD684" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="${px(0.52)}" cy="${py(0.41)}" r="${f1(7 * sc)}" fill="#FFA898" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="${px(0.78)}" cy="${py(0.36)}" r="${f1(6.5 * sc)}" fill="#FFE69E" stroke="${INK}" stroke-width="1.2"/>
+    `;
+  } else if (safeSky === 'sky_tuscany_hills') {
+    sceneBody = `
+      ${renderSkyCelestials(mode, x, y, w, h, 4)}
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.65, y + h * 0.24, sc * 0.85, '#FFFDF6', '#A8C8E0', 'hcr-cloud-a', '#E2F0FA') : ''}
+      <path d="M${px(0)} ${py(0.74)} Q${px(0.26)} ${py(0.52)} ${px(0.54)} ${py(0.72)} Q${px(0.8)} ${py(0.56)} ${px(1)} ${py(0.74)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${mode === 'dusk' ? '#4C6458' : '#8EB462'}"/>
+      <path d="M${px(0)} ${py(0.84)} Q${px(0.34)} ${py(0.68)} ${px(0.72)} ${py(0.84)} Q${px(0.88)} ${py(0.78)} ${px(1)} ${py(0.84)} L${px(1)} ${py(1)} L${px(0)} ${py(1)} Z" fill="${mode === 'dusk' ? '#3B5046' : '#E8C258'}"/>
+      <path d="M${px(0.22)} ${py(0.76)} L${px(0.24)} ${py(0.48)} L${px(0.26)} ${py(0.76)} Z" fill="#3B6244"/>
+      <path d="M${px(0.74)} ${py(0.74)} L${px(0.76)} ${py(0.44)} L${px(0.78)} ${py(0.74)} Z" fill="#3B6244"/>
+      <circle cx="${px(0.48)}" cy="${py(0.86)}" r="${f1(4.2 * sc)}" fill="#FFD648" stroke="${INK}" stroke-width="0.9"/>
+      <circle cx="${px(0.6)}" cy="${py(0.9)}" r="${f1(4 * sc)}" fill="#FFD648" stroke="${INK}" stroke-width="0.9"/>
+    `;
+  } else if (safeSky === 'sky_maldives_reef') {
+    const seaCol = mode === 'dusk' ? '#24667E' : '#3EC8CC';
+    sceneBody = `
+      ${renderSkyCelestials(mode, x, y, w, h, 5)}
+      ${mode !== 'dusk' ? renderCloud(x + w * 0.25, y + h * 0.24, sc * 0.9, '#FFFFFF', '#88D4E6', 'hcr-cloud-a', '#D8F6FA') : ''}
+      <rect x="${px(0)}" y="${py(0.64)}" width="${f1(w)}" height="${f1(h * 0.36)}" fill="${seaCol}"/>
+      <ellipse cx="${px(0.5)}" cy="${py(0.78)}" rx="${f1(w * 0.36)}" ry="${f1(h * 0.08)}" fill="#7EECE0" opacity="0.62"/>
+      <path d="M${px(0.72)} ${py(0.64)} L${px(0.78)} ${py(0.54)} L${px(0.88)} ${py(0.54)} L${px(0.94)} ${py(0.64)} Z" fill="#D8B686" stroke="${INK}" stroke-width="1.1"/>
+      <rect x="${px(0.76)}" y="${py(0.64)}" width="${f1(w * 0.14)}" height="${f1(h * 0.08)}" fill="#F6E6CE" stroke="${INK}" stroke-width="1"/>
+      <path d="M${px(0.14)} ${py(0.84)} Q${px(0.32)} ${py(0.8)} ${px(0.5)} ${py(0.84)}" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.82"/>
+    `;
   } else {
     // sky_rainy: Crisp Rainy Lantern Town (luminous pastel sky-blue mist & glowing butter-gold cottages)
     const cloudA = mode === 'dusk' ? '#4C5696' : mode === 'golden' ? '#B89EC2' : '#D8F0FC';
@@ -887,6 +958,13 @@ export function renderSkyViewScene(
     `;
   }
 
+  const paintedHref = !transparentBg ? PAINTED_SKY_FILES[safeSky] : null;
+  const paintedLayer = paintedHref
+    ? `<image href="${paintedHref}" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice"/>
+       ${mode === 'golden' ? `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#F6A25E" fill-opacity="0.24"/>` : ''}
+       ${mode === 'dusk' ? `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#28346B" fill-opacity="0.42"/>${renderSkyCelestials('dusk', x, y, w, h, 5)}` : ''}`
+    : '';
+
   return `
     <defs>
       <linearGradient id="${id}-grad" x1="0" y1="0" x2="0" y2="1">
@@ -900,7 +978,7 @@ export function renderSkyViewScene(
     </defs>
     <g class="sky-view-scene sky-${safeSky}" clip-path="url(#${id}-clip)">
       ${transparentBg ? '' : `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-grad)"/>`}
-      ${sceneBody}
+      ${paintedLayer || sceneBody}
     </g>
   `;
 }

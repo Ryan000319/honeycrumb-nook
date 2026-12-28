@@ -354,16 +354,74 @@ function mergeRoomState(existing, incoming, options = {}) {
   if (isPlainObject(existing.travel) || isPlainObject(cleanIncoming.travel)) {
     const prevT = isPlainObject(existing.travel) ? existing.travel : {};
     const nextT = isPlainObject(cleanIncoming.travel) ? cleanIncoming.travel : {};
+    const numSafe = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
     const stamps = new Set([
       ...(Array.isArray(prevT.stamps) ? prevT.stamps.filter((s) => typeof s === "string") : []),
       ...(Array.isArray(nextT.stamps) ? nextT.stamps.filter((s) => typeof s === "string") : []),
     ]);
+    const claimedBucket = new Set([
+      ...(Array.isArray(prevT.claimedBucket) ? prevT.claimedBucket.filter((s) => typeof s === "string") : []),
+      ...(Array.isArray(nextT.claimedBucket) ? nextT.claimedBucket.filter((s) => typeof s === "string") : []),
+    ]);
+    const claimedCitySets = new Set([
+      ...(Array.isArray(prevT.claimedCitySets) ? prevT.claimedCitySets.filter((s) => typeof s === "string") : []),
+      ...(Array.isArray(nextT.claimedCitySets) ? nextT.claimedCitySets.filter((s) => typeof s === "string") : []),
+    ]);
+    const visits = { ...(isPlainObject(prevT.visits) ? prevT.visits : {}) };
+    if (isPlainObject(nextT.visits)) {
+      for (const [k, v] of Object.entries(nextT.visits)) {
+        if (typeof v === "number" && Number.isFinite(v)) {
+          visits[k] = Math.max(numSafe(visits[k]), Math.floor(v));
+        }
+      }
+    }
+    const prevUpd = numSafe(prevT.updatedAt);
+    const nextUpd = numSafe(nextT.updatedAt);
+    const prevExp = numSafe(prevT.expiresAt);
+    const nextExp = numSafe(nextT.expiresAt);
+    const useIncomingTrip = nextUpd > prevUpd || (nextUpd === prevUpd && nextExp >= prevExp);
+    const tripWinner = useIncomingTrip ? nextT : prevT;
     merged.travel = {
       ...prevT,
       ...nextT,
+      activeDestId: tripWinner.activeDestId ?? null,
+      startedAt: tripWinner.startedAt ?? null,
+      expiresAt: tripWinner.expiresAt ?? null,
+      startedBy: tripWinner.startedBy ?? null,
+      updatedAt: Math.max(prevUpd, nextUpd),
       stamps: Array.from(stamps),
-      tripCount: Math.max(Number(prevT.tripCount || 0), Number(nextT.tripCount || 0)),
+      claimedBucket: Array.from(claimedBucket),
+      claimedCitySets: Array.from(claimedCitySets),
+      visits,
+      photoCount: Math.max(numSafe(prevT.photoCount), numSafe(nextT.photoCount)),
+      tripCount: Math.max(numSafe(prevT.tripCount), numSafe(nextT.tripCount)),
     };
+  }
+
+  if (isPlainObject(existing.coupleRank) || isPlainObject(cleanIncoming.coupleRank)) {
+    const prevR = isPlainObject(existing.coupleRank) ? existing.coupleRank : {};
+    const nextR = isPlainObject(cleanIncoming.coupleRank) ? cleanIncoming.coupleRank : {};
+    const safeLevelList = (arr) =>
+      Array.isArray(arr)
+        ? arr.filter((n) => typeof n === "number" && Number.isFinite(n) && n > 0).map((n) => Math.floor(n))
+        : [];
+    const claimedLevels = Array.from(new Set([
+      ...safeLevelList(prevR.claimedLevels),
+      ...safeLevelList(nextR.claimedLevels),
+    ]));
+    const safeXp = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, v) : 0);
+    merged.coupleRank = {
+      ...prevR,
+      ...nextR,
+      xp: Math.max(safeXp(prevR.xp), safeXp(nextR.xp)),
+      claimedLevels,
+    };
+  }
+
+  if (Array.isArray(cleanIncoming.favoriteGames)) {
+    merged.favoriteGames = Array.from(
+      new Set(cleanIncoming.favoriteGames.filter((id) => typeof id === "string" && id.trim().length > 0))
+    ).slice(0, 12);
   }
 
   if (isPlainObject(existing.arcadeMeta) || isPlainObject(cleanIncoming.arcadeMeta)) {
@@ -565,7 +623,7 @@ export default {
         {
           ok: true,
           mode: "pwa",
-          version: "5.3.0",
+          version: "5.4.0",
           minIosVersion: "16.0",
           bundleId,
           appStoreUrl: "",
@@ -713,6 +771,9 @@ export class CoupleRoomDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sessions = new Map();
+    this.lastAttachmentSaveAt = new Map();
+    this.cachedRoomState = undefined;
+    this.cachedRoomStateStr = "";
     this.roomCode = "";
     this.lastPet = null;
     this.lastPetDoubleAt = 0;
@@ -796,8 +857,27 @@ export class CoupleRoomDO extends DurableObject {
   }
 
   getRoomState() {
-    const state = this.getKV("room_state");
-    return isPlainObject(state) ? state : null;
+    if (this.cachedRoomState !== undefined) {
+      return this.cachedRoomState;
+    }
+    const rows = this.ctx.storage.sql
+      .exec("SELECT v FROM room_kv WHERE k = ?", "room_state")
+      .toArray();
+    if (!rows.length) {
+      this.cachedRoomState = null;
+      this.cachedRoomStateStr = "";
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(rows[0].v);
+      this.cachedRoomState = isPlainObject(parsed) ? parsed : null;
+      this.cachedRoomStateStr = this.cachedRoomState ? rows[0].v : "";
+      return this.cachedRoomState;
+    } catch {
+      this.cachedRoomState = null;
+      this.cachedRoomStateStr = "";
+      return null;
+    }
   }
 
   getRecentChat(limit = MAX_CHAT_HISTORY) {
@@ -876,6 +956,9 @@ export class CoupleRoomDO extends DurableObject {
         roomId: session.roomId || "bakery",
         spotId: session.spotId ?? null,
         facing: session.facing || "right",
+        pose: session.pose || "idle",
+        seatId: session.seatId ?? null,
+        seatSlot: Number.isInteger(session.seatSlot) ? session.seatSlot : null,
         status: session.status || "online",
         extra: sanitizeExtra(session.extra),
       });
@@ -1442,7 +1525,9 @@ export class CoupleRoomDO extends DurableObject {
       return;
     }
 
-    this.syncSessions();
+    if (this.sessions.size === 0) {
+      this.syncSessions();
+    }
 
     let session = this.getSession(ws);
     const now = Date.now();
@@ -1477,7 +1562,7 @@ export class CoupleRoomDO extends DurableObject {
       case "ping": {
         this.safeSendJson(
           ws,
-          this.makeEnvelope("pong", "server", session.role, { ts: now }, { ts: now })
+          this.makeEnvelope("pong", "server", session.role, { ts: now, clientTs: inboundTs }, { ts: now })
         );
         return;
       }
@@ -1773,6 +1858,8 @@ export class CoupleRoomDO extends DurableObject {
           "room_state",
           encodedSeed
         );
+        this.cachedRoomState = seeded;
+        this.cachedRoomStateStr = encodedSeed;
       }
     }
 
@@ -1841,6 +1928,8 @@ export class CoupleRoomDO extends DurableObject {
 
   handleMove(ws, session, data, inboundMsgId, inboundTs) {
     const poseObj = isPlainObject(data.pose) ? data.pose : {};
+    const prevRoomId = session.roomId;
+    const prevSeatId = session.seatId;
     session.x = sanitizeFiniteNumber(data.x ?? poseObj.x, session.x);
     session.y = sanitizeFiniteNumber(data.y ?? poseObj.y, session.y);
 
@@ -1856,7 +1945,7 @@ export class CoupleRoomDO extends DurableObject {
     if (nextFacing) {
       session.facing = nextFacing;
     }
-    const nextPose = sanitizeString(data.pose ?? poseObj.pose, 24);
+    const nextPose = sanitizeString(typeof data.pose === "string" ? data.pose : poseObj.pose, 24);
     if (nextPose) {
       session.pose = nextPose;
     }
@@ -1870,28 +1959,43 @@ export class CoupleRoomDO extends DurableObject {
     } else if (Number.isInteger(rawSeatSlot) && rawSeatSlot >= 0 && rawSeatSlot <= 3) {
       session.seatSlot = rawSeatSlot;
     }
-    this.saveAttachment(ws, session);
+
+    // Hot-path optimization: avoid Durable Object attachment writes on 30Hz movement ticks,
+    // while always persisting structural changes and the final stop position.
+    const isMoving = Boolean(data.moving ?? poseObj.moving);
+    const nowMs = Date.now();
+    const lastSavedAt = this.lastAttachmentSaveAt.get(ws) || 0;
+    const structuralChange = prevRoomId !== session.roomId || prevSeatId !== session.seatId;
+    if (structuralChange || !isMoving || nowMs - lastSavedAt >= 1500) {
+      this.saveAttachment(ws, session);
+      this.lastAttachmentSaveAt.set(ws, nowMs);
+    }
+
+    const movePayload = {
+      ...data,
+      x: session.x,
+      y: session.y,
+      roomId: session.roomId || "bakery",
+      spotId: session.spotId,
+      facing: session.facing,
+      pose: session.pose || "idle",
+      seatId: session.seatId ?? null,
+      seatSlot: Number.isInteger(session.seatSlot) ? session.seatSlot : null,
+      moving: isMoving,
+      role: session.role,
+    };
+    if (typeof data.vx === "number" && Number.isFinite(data.vx)) movePayload.vx = data.vx;
+    if (typeof data.vy === "number" && Number.isFinite(data.vy)) movePayload.vy = data.vy;
+    if (typeof data.tx === "number" && Number.isFinite(data.tx)) movePayload.tx = data.tx;
+    if (typeof data.ty === "number" && Number.isFinite(data.ty)) movePayload.ty = data.ty;
+    if (typeof data.seq === "number" && Number.isFinite(data.seq)) movePayload.seq = Math.floor(data.seq);
 
     this.broadcastToPeers(
       ws,
-      this.makeEnvelope(
-        "move",
-        session.clientId,
-        session.role,
-        {
-          ...data,
-          x: session.x,
-          y: session.y,
-          roomId: session.roomId || "bakery",
-          spotId: session.spotId,
-          facing: session.facing,
-          pose: session.pose || "idle",
-          seatId: session.seatId ?? null,
-          seatSlot: Number.isInteger(session.seatSlot) ? session.seatSlot : null,
-          role: session.role,
-        },
-        { ts: inboundTs, msgId: inboundMsgId }
-      )
+      this.makeEnvelope("move", session.clientId, session.role, movePayload, {
+        ts: inboundTs,
+        msgId: inboundMsgId,
+      })
     );
   }
 
@@ -2118,6 +2222,21 @@ export class CoupleRoomDO extends DurableObject {
     const replace = Boolean(data.reset || data.replace || data.force);
     const merged = mergeRoomState(existing, incoming, { replace });
 
+    // Skip redundant SQLite writes and broadcasts when only metadata timestamps changed
+    if (!replace && existing && this.cachedRoomStateStr) {
+      const compareMerged = { ...merged };
+      delete compareMerged.rev;
+      delete compareMerged.updatedAt;
+      delete compareMerged.updatedBy;
+      const comparePrev = { ...existing };
+      delete comparePrev.rev;
+      delete comparePrev.updatedAt;
+      delete comparePrev.updatedBy;
+      if (JSON.stringify(compareMerged) === JSON.stringify(comparePrev)) {
+        return;
+      }
+    }
+
     const prevRev = existing && Number.isInteger(existing.rev) ? existing.rev : 0;
     const nextRev = prevRev + 1;
     merged.rev = nextRev;
@@ -2144,6 +2263,8 @@ export class CoupleRoomDO extends DurableObject {
       "room_state",
       serialized
     );
+    this.cachedRoomState = merged;
+    this.cachedRoomStateStr = serialized;
 
     const broadcastData = {
       rev: nextRev,
@@ -2164,8 +2285,19 @@ export class CoupleRoomDO extends DurableObject {
   }
 
   handleDisconnect(ws, code, reason) {
-    const trackedSession = this.sessions.get(ws) || null;
+    let trackedSession = this.sessions.get(ws) || null;
+    if (!trackedSession) {
+      try {
+        const attachment = ws.deserializeAttachment();
+        if (isPlainObject(attachment) && attachment.clientId) {
+          trackedSession = { ...attachment };
+        }
+      } catch {
+        // Ignore attachment read failure on closed socket
+      }
+    }
     this.sessions.delete(ws);
+    this.lastAttachmentSaveAt.delete(ws);
 
     try {
       ws.close(sanitizeCloseCode(code), sanitizeString(reason, 120) || "Closed");

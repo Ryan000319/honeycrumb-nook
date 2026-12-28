@@ -1,17 +1,24 @@
-// Second Home v15 Service Worker: lightweight shell & asset cache.
+// Second Home v16 Service Worker: lightweight shell & asset cache.
 // Always bypasses /api/* and WebSocket upgrades so live co-op stays instant.
 
-const CACHE_NAME = 'second-home-v15';
+const CACHE_NAME = 'second-home-v16';
 const SHELL_URLS = [
   './',
   './index.html',
   './ios-download.html',
-  './styles.css?v=15',
-  './js/app.js?v=15',
+  './styles.css?v=16',
+  './js/app.js?v=16',
   './js/art-travel.js',
+  './js/minigames-arcade.js',
   './js/voice.js',
   './manifest.webmanifest',
   './assets/skies/sky-meadow.webp',
+  './assets/pets/pet-fox.webp',
+  './assets/pets/pet-seal.webp',
+  './assets/travel/dest-venice.webp',
+  './assets/travel/dest-seoul.webp',
+  './assets/travel/dest-tuscany.webp',
+  './assets/travel/dest-maldives.webp',
   './assets/icons/icon-192.png',
   './assets/icons/apple-touch-icon-180.png',
 ];

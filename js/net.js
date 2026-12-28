@@ -8,7 +8,7 @@ const STORAGE_ROOM_KEY = 'hcn_room_code';
 const SESSION_ROLE_KEY = 'hcn_tab_role';
 const BC_CHANNEL_PREFIX = 'honeycrumb_room_';
 
-const WS_PING_INTERVAL_MS = 25000;
+const WS_PING_INTERVAL_MS = 15000;
 const WS_WAKE_PONG_TIMEOUT_MS = 4500;
 const WS_RECONNECT_BASE_MS = 1000;
 const WS_RECONNECT_MAX_MS = 15000;
@@ -17,8 +17,8 @@ const HEALTH_TIMEOUT_MS = 3000;
 const BC_HEARTBEAT_INTERVAL_MS = 8000;
 const BC_PEER_STALE_MS = 24000;
 
-const MOVE_THROTTLE_MS = 66;
-const GAME_CURSOR_THROTTLE_MS = 66;
+const MOVE_THROTTLE_MS = 33;
+const GAME_CURSOR_THROTTLE_MS = 33;
 const PET_DOUBLE_WINDOW_MS = 3500;
 const PET_DOUBLE_COOLDOWN_MS = 2000;
 const DEDUPE_MSG_TTL_MS = 30000;
@@ -319,6 +319,11 @@ export class RoomNet {
     this._pingTimer = null;
     this._wakePongTimer = null;
     this._lastPongAt = 0;
+    this._lastPingSentAt = 0;
+    this.rttMs = null;
+    this._moveSeq = 0;
+    this._gameSeq = 0;
+    this._lastRemoteSeq = new Map();
     this._bcHeartbeatTimer = null;
 
     // Presence and peer tracking
@@ -430,6 +435,7 @@ export class RoomNet {
       wsConnected: this.wsConnected,
       partnerOnline: this.partnerOnline,
       transportMode: this.transportMode,
+      rttMs: this.rttMs,
       peers: this._clonePeers(),
     });
   }
@@ -695,6 +701,7 @@ export class RoomNet {
     this.partnerOnline = false;
     this.peers = { you: null, her: null };
     this._bcPeers.clear();
+    this._lastRemoteSeq.clear();
     this._recentPetActions.clear();
     this._emitStatus();
   }
@@ -736,6 +743,8 @@ export class RoomNet {
     this._seenMsgIds.clear();
     this._crossTransport.clear();
     this._lastRemoteTs.clear();
+    this._lastRemoteSeq.clear();
+    this._moveSeq = 0;
     this._recentPetActions.clear();
     this._lastPetDoubleAt = 0;
     this._reconnectAttempts = 0;
@@ -1032,7 +1041,12 @@ export class RoomNet {
     if (pose.scene !== undefined) this._lastMoveScene = pose.scene;
     if (pose.zone !== undefined) this._lastMoveZone = pose.zone;
 
-    const cleanPose = { ...pose, moving };
+    this._moveSeq += 1;
+    const cleanPose = {
+      ...pose,
+      moving,
+      seq: Number.isFinite(Number(pose.seq)) ? Math.floor(Number(pose.seq)) : this._moveSeq,
+    };
     const msg = this._makeEnvelope('move', cleanPose, now);
     this._sendDual(msg);
   }
@@ -1510,7 +1524,13 @@ export class RoomNet {
 
       // Raw keepalive frames (Cloudflare Durable Object Hibernation AutoResponse)
       if (data === 'pong') {
-        this._lastPongAt = Date.now();
+        const nowPong = Date.now();
+        this._lastPongAt = nowPong;
+        if (this._lastPingSentAt > 0) {
+          const sample = Math.max(1, nowPong - this._lastPingSentAt);
+          this.rttMs = this.rttMs === null ? sample : Math.round(this.rttMs * 0.65 + sample * 0.35);
+          this._emitStatus();
+        }
         this._clearWakePongTimer();
         return;
       }
@@ -1648,6 +1668,7 @@ export class RoomNet {
       const ws = this._ws;
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       try {
+        this._lastPingSentAt = Date.now();
         ws.send('ping');
       } catch {
         // Closed socket will reconnect via onclose
@@ -2010,16 +2031,24 @@ export class RoomNet {
     // Zero-duplicate filter across WebSocket + BroadcastChannel
     if (this._isDuplicatePacket(source, type, raw, payload, now)) return;
 
-    // Drop stale out-of-order position / cursor packets from a slower transport
+    // Drop stale out-of-order position / cursor packets using monotonic seq (fallback to ts)
     const remoteRole = normalizeRole(raw.role ?? payload.role) || getOppositeRole(this.role);
     const isStaleSensitive =
       type === 'move' || (type === 'game_sync' && isGameCursorPacket(payload));
+    const rawSeq = payload.seq ?? raw.seq;
+    const packetSeq = Number.isFinite(Number(rawSeq)) ? Math.floor(Number(rawSeq)) : null;
     const packetTs = typeof raw.ts === 'number' ? raw.ts : (typeof payload.ts === 'number' ? payload.ts : null);
-    if (isStaleSensitive && packetTs !== null) {
+    if (isStaleSensitive) {
       const orderKey = `${type}|${remoteRole}`;
-      const lastTs = this._lastRemoteTs.get(orderKey) || 0;
-      if (packetTs < lastTs) return;
-      this._lastRemoteTs.set(orderKey, packetTs);
+      if (packetSeq !== null) {
+        const lastSeq = this._lastRemoteSeq.get(orderKey);
+        if (lastSeq !== undefined && packetSeq < lastSeq) return;
+        this._lastRemoteSeq.set(orderKey, packetSeq);
+      } else if (packetTs !== null) {
+        const lastTs = this._lastRemoteTs.get(orderKey) || 0;
+        if (packetTs < lastTs) return;
+        this._lastRemoteTs.set(orderKey, packetTs);
+      }
       if (this._lastRemoteTs.size > 120) {
         for (const [k, ts] of this._lastRemoteTs.entries()) {
           if (now - ts > 60000 || this._lastRemoteTs.size > 100) {

@@ -180,9 +180,15 @@ export function createDefaultState() {
       tripCount: 0,
       visits: {},
       claimedBucket: [],
+      claimedCitySets: [],
       photoCount: 0,
       updatedAt: 0,
     },
+    coupleRank: {
+      xp: 0,
+      claimedLevels: [],
+    },
+    favoriteGames: [],
     roomStyles,
     ownedWalls: [...new Set(ALL_FREE_WALL_IDS)],
     ownedFloors: [...new Set(ALL_FREE_FLOOR_IDS)],
@@ -964,9 +970,12 @@ export function extractSyncSnapshot(state) {
       tripCount: 0,
       visits: {},
       claimedBucket: [],
+      claimedCitySets: [],
       photoCount: 0,
       updatedAt: 0,
     },
+    coupleRank: state.coupleRank ? JSON.parse(JSON.stringify(state.coupleRank)) : { xp: 0, claimedLevels: [] },
+    favoriteGames: Array.isArray(state.favoriteGames) ? [...state.favoriteGames] : [],
     roomStyles: JSON.parse(JSON.stringify(state.roomStyles)),
     ownedWalls: [...state.ownedWalls],
     ownedFloors: [...state.ownedFloors],
@@ -1099,6 +1108,10 @@ export function applySyncSnapshot(state, incoming) {
               ...(Array.isArray(prevT.claimedBucket) ? prevT.claimedBucket : []),
               ...(Array.isArray(nextT.claimedBucket) ? nextT.claimedBucket : []),
             ])],
+            claimedCitySets: [...new Set([
+              ...(Array.isArray(prevT.claimedCitySets) ? prevT.claimedCitySets : []),
+              ...(Array.isArray(nextT.claimedCitySets) ? nextT.claimedCitySets : []),
+            ])],
             visits: mergedVisits,
             tripCount: Math.max(Number(prevT.tripCount || 0), Number(nextT.tripCount || 0)),
             photoCount: Math.max(Number(prevT.photoCount || 0), Number(nextT.photoCount || 0)),
@@ -1106,6 +1119,18 @@ export function applySyncSnapshot(state, incoming) {
           };
         })()
       : state.travel,
+    coupleRank: incoming.coupleRank && typeof incoming.coupleRank === 'object'
+      ? {
+          xp: Math.max(Number(state.coupleRank?.xp || 0), Number(incoming.coupleRank.xp || 0)),
+          claimedLevels: [...new Set([
+            ...(Array.isArray(state.coupleRank?.claimedLevels) ? state.coupleRank.claimedLevels : []),
+            ...(Array.isArray(incoming.coupleRank.claimedLevels) ? incoming.coupleRank.claimedLevels : []),
+          ])],
+        }
+      : (state.coupleRank || { xp: 0, claimedLevels: [] }),
+    favoriteGames: Array.isArray(incoming.favoriteGames)
+      ? [...new Set(incoming.favoriteGames.filter((id) => typeof id === 'string' && id.trim().length > 0))].slice(0, 12)
+      : (Array.isArray(state.favoriteGames) ? state.favoriteGames : []),
     version: 3,
     activePov: keepPov,
     playerName: nextPlayerName,
@@ -1662,6 +1687,7 @@ export function startTravelTrip(state, destId, who = 'you') {
     tripCount: Number(state.travel?.tripCount || 0) + 1,
     visits: prevVisits,
     claimedBucket: Array.isArray(state.travel?.claimedBucket) ? [...state.travel.claimedBucket] : [],
+    claimedCitySets: Array.isArray(state.travel?.claimedCitySets) ? [...state.travel.claimedCitySets] : [],
     photoCount: Number(state.travel?.photoCount || 0),
     updatedAt: now,
   };
@@ -1727,7 +1753,113 @@ export function getTravelBucketProgress(state, bucket) {
   if (bucket.kind === 'stamps') return Array.isArray(state?.travel?.stamps) ? state.travel.stamps.length : 0;
   if (bucket.kind === 'photos') return Number(state?.travel?.photoCount || 0);
   if (bucket.kind === 'souvenirs') return countOwnedDestinationSouvenirs(state);
+  if (bucket.kind === 'citySets') return Array.isArray(state?.travel?.claimedCitySets) ? state.travel.claimedCitySets.length : 0;
   return 0;
+}
+
+export function getCitySetStatus(state, destId) {
+  const items = getDestinationExclusives(destId);
+  let owned = 0;
+  for (const it of items) {
+    if (it.kind === 'closet' && state?.ownedCloset?.includes(it.id)) owned += 1;
+    else if (it.kind === 'petAcc' && state?.ownedPetAccessories?.includes(it.id)) owned += 1;
+    else if (it.kind === 'wall' && state?.ownedWalls?.includes(it.id)) owned += 1;
+    else if (it.kind === 'floor' && state?.ownedFloors?.includes(it.id)) owned += 1;
+    else if (it.kind === 'sky' && state?.ownedSkies?.includes(it.id)) owned += 1;
+  }
+  const claimed = Array.isArray(state?.travel?.claimedCitySets) && state.travel.claimedCitySets.includes(destId);
+  const complete = items.length > 0 && owned >= Math.min(3, items.length);
+  return { owned, total: items.length, needed: Math.min(3, items.length), complete, claimed, rewardCoins: 50 };
+}
+
+export function claimCitySetReward(state, destId) {
+  const dest = getDestinationConfig(destId);
+  if (!dest || !state?.travel) return { ok: false, reason: 'invalid' };
+  const status = getCitySetStatus(state, destId);
+  if (status.claimed) return { ok: false, reason: 'claimed' };
+  if (!status.complete) return { ok: false, reason: 'incomplete', owned: status.owned, needed: status.needed };
+  const prev = Array.isArray(state.travel.claimedCitySets) ? state.travel.claimedCitySets : [];
+  state.travel.claimedCitySets = [...new Set([...prev, destId])];
+  state.travel.updatedAt = Date.now();
+  state.coins = Math.max(0, Number(state.coins || 0) + status.rewardCoins);
+  addCoupleXp(state, 40);
+  return { ok: true, destination: dest, coins: status.rewardCoins };
+}
+
+const RANK_TITLES = [
+  'Sunbeam Newcomers', 'Warm Toast Pals', 'Bakery Sweethearts', 'Matcha Mornings',
+  'Cozy Roommates', 'Sunlit Dreamers', 'Honey Jar Keepers', 'Garden Strollers',
+  'Lantern Watchers', 'Vinyl Slow Dancers', 'Passport Explorers', 'Postcard Poets',
+  'Picnic Champions', 'Cloud Pillow Duo', 'Tea-Table Legends', 'Starlight Builders',
+  'City Stamp Collectors', 'Gouache Keepsakes', 'Forever Home Team', 'World-Tour Soulmates',
+];
+
+export function getCoupleRankInfo(state) {
+  const xp = Math.max(0, Math.floor(Number(state?.coupleRank?.xp || 0)));
+  let level = 1;
+  let threshold = 0;
+  let nextThreshold = 100;
+  for (let lv = 1; lv <= 20; lv += 1) {
+    const need = 100 + (lv - 1) * 50;
+    if (xp >= threshold + need && lv < 20) {
+      threshold += need;
+      level = lv + 1;
+    } else {
+      nextThreshold = threshold + need;
+      break;
+    }
+  }
+  const claimed = Array.isArray(state?.coupleRank?.claimedLevels) ? state.coupleRank.claimedLevels : [];
+  const claimableLevels = [];
+  for (let lv = 2; lv <= level; lv += 1) {
+    if (!claimed.includes(lv)) claimableLevels.push(lv);
+  }
+  const coinBonusPct = Math.min(25, Math.floor((level - 1) * 1.35));
+  const curXp = Math.max(0, xp - threshold);
+  const spanXp = Math.max(1, nextThreshold - threshold);
+  return {
+    level,
+    title: RANK_TITLES[level - 1] || 'World-Tour Soulmates',
+    xp,
+    levelStartXp: threshold,
+    nextLevelXp: nextThreshold,
+    progressXp: level >= 20 ? spanXp : curXp,
+    spanXp,
+    pct: level >= 20 ? 100 : Math.min(100, Math.round((curXp / spanXp) * 100)),
+    coinBonusPct,
+    claimedLevels: claimed,
+    claimableLevels,
+  };
+}
+
+export function addCoupleXp(state, amount) {
+  if (!state) return null;
+  if (!state.coupleRank || typeof state.coupleRank !== 'object') {
+    state.coupleRank = { xp: 0, claimedLevels: [] };
+  }
+  const prevInfo = getCoupleRankInfo(state);
+  const gain = Math.max(0, Math.round(Number(amount) || 0));
+  state.coupleRank.xp = Math.max(0, Number(state.coupleRank.xp || 0) + gain);
+  const nextInfo = getCoupleRankInfo(state);
+  return { gained: gain, leveledUp: nextInfo.level > prevInfo.level, rank: nextInfo };
+}
+
+export function claimCoupleRankReward(state, level) {
+  const lv = Math.floor(Number(level));
+  if (!Number.isFinite(lv) || lv < 2 || lv > 20) return { ok: false, reason: 'invalid' };
+  const info = getCoupleRankInfo(state);
+  if (lv > info.level) return { ok: false, reason: 'locked' };
+  if (info.claimedLevels.includes(lv)) return { ok: false, reason: 'claimed' };
+  if (!state.coupleRank) state.coupleRank = { xp: 0, claimedLevels: [] };
+  state.coupleRank.claimedLevels = [...new Set([...info.claimedLevels, lv])];
+  const coins = 30 + lv * 10;
+  state.coins = Math.max(0, Number(state.coins || 0) + coins);
+  if (state.materials && lv % 2 === 0) {
+    state.materials.berries = (state.materials.berries || 0) + 1;
+    state.materials.yarn = (state.materials.yarn || 0) + 1;
+    state.materials.oak = (state.materials.oak || 0) + 1;
+  }
+  return { ok: true, level: lv, coins, gotMaterials: lv % 2 === 0 };
 }
 
 export function claimTravelBucketReward(state, bucketId) {

@@ -1,7 +1,7 @@
 # Second Home (Project Rules for Agents)
 
 ## Overview
-- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v13** (with Travel Getaways, Limited Boutiques, Room-Only Voice Chat, Hold Hands, Furniture Mini-Games, and Safari Add to Home Screen).
+- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v16 / 5.4.0** (10 painted travel destinations, 22 mini-games, 10 watercolor pets, Couple Cozy Rank, City Set Crests, noise-cancelled Room Voice, optimized co-op dead-reckoning & DO hot paths).
 - **Repository:** `https://github.com/Ryan000319/honeycrumb-nook` (`main` branch).
 - **Live URL:** `https://honeycrumb-nook.honeycrumb.workers.dev` (Cloudflare Workers + Durable Objects SQLite persistence).
 - **Local Preview:** Run `python3 -u scripts/dev-server.py` (serves `http://127.0.0.1:8766` with `Cache-Control: no-store, must-revalidate`).
@@ -16,7 +16,7 @@
 - **Crystal-clear vibrant cozy pastel cel-art** across all 3 rooms (`bakery`, `garden`, `loft`) with clean architectural gradients, layered depth, and bright sunlit lighting.
 - **NO smudgy raster overlays:** Do NOT re-add `*-backdrop.webp`, `assets/skies/*` full-bleed `<image>` layers, `.paper-grain-overlay` speckles, or muddy `sepia` / dimming viewport filters.
 - **Cute Cozy Comic UI:** Preserve `#3B2820` warm espresso comic outlines (`2px` buttons/pills, `2.5px` cards/drawers/modals), crisp solid offset ink shadows (`2px 3px 0 #3B2820`, `4px 5px 0 #3B2820`), lightweight CSS Ben-Day halftone accents, tilted sticker badges, tactile `:active` press squish, manga headers, comic speech bubbles, and comic pop-word bursts.
-- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v15` / `?v=15`).
+- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v16` / `?v=16`).
 
 ## Z-Order & Animation Invariants
 - **Strict actors-on-top z-order:** In `js/art-room.js` (Bakery) and `js/art-room-scenes.js` (Garden, Loft), ALWAYS render `#room-furniture-stage` immediately **before** `#room-depth-stage`.
@@ -49,7 +49,7 @@ Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-
 - `js/art-room.js`, `js/art-room-scenes.js`: Bakery, Garden, and Loft SVG scenes, furniture stage, atmosphere FX.
 - `js/art-avatars.js`, `js/art-pets.js`: chibi avatars, tucked seated pose, funny faces, 5 pets, demand-driven RAF loop.
 - `js/coop.js`: 60fps walking, sitting slots, duets, companion bot, speech bubbles, viewport clamping.
-- `js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`, `js/minigames-juice.js`: 12 canvas mini-games.
+- `js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`, `js/minigames-arcade.js`, `js/minigames-juice.js`: 22 canvas mini-games.
 - `js/audio.js`, `js/net.js`, `js/state.js`, `js/catalog.js`, `js/rewards.js`, `js/couple-qol.js`, `js/v3-ui.js`, `js/icons.js`.
 - `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app, `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
 - `worker.js`, `wrangler.jsonc`, `.assetsignore`: Cloudflare Worker + `CoupleRoomDO` SQLite Durable Object + iOS AASA/AltStore/APNs endpoints.

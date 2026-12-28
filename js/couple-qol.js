@@ -18,6 +18,16 @@ export const ALL_MINIGAME_IDS = [
   'kayaToast',
   'matchaPour',
   'lanternFish',
+  'candySwap',
+  'paperGlide',
+  'acornSling',
+  'citrusSlice',
+  'cloudHop',
+  'mouseBoop',
+  'memoryPair',
+  'creekHop',
+  'pegDrop',
+  'teacupChime',
 ];
 
 const FALLBACK_GAME_NAMES = {
@@ -33,6 +43,16 @@ const FALLBACK_GAME_NAMES = {
   kayaToast: 'Kaya Toast Flip',
   matchaPour: 'Matcha Latte Pour',
   lanternFish: 'Lantern Pond Fish',
+  candySwap: 'Sugarplum Candy Swap',
+  paperGlide: 'Paper Plane Breeze',
+  acornSling: 'Acorn Slingshot Picnic',
+  citrusSlice: 'Yuzu Citrus Slice',
+  cloudHop: 'Cloud Cushion Hop',
+  mouseBoop: 'Pantry Mouse Boop',
+  memoryPair: 'Postcard Memory Pair',
+  creekHop: 'Stepping-Stone Creek',
+  pegDrop: 'Honeybee Peg Drop',
+  teacupChime: 'Teacup Chime Duet',
 };
 
 const FALLBACK_DAILY_QUESTIONS = [
@@ -471,6 +491,12 @@ export function ensureCoupleQolStyles() {
         box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
         cursor: pointer;
         transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.14s ease;
+      }
+      :where(.qol-milestone-row) {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
       }
       :where(.qol-mood-pill:active) {
         transform: translate3d(1.5px, 2px, 0);
@@ -1639,7 +1665,8 @@ export function renderArcadeMetaStrip(state) {
   const spotlightId = getDailySpotlightGameId(dq.dateKey);
   const spotlightMeta = getGameMeta(spotlightId);
   const totalStars = Number(meta.totalStars || 0);
-  const starPct = Math.max(0, Math.min(100, Math.round((totalStars / 36) * 100)));
+  const maxStars = ALL_MINIGAME_IDS.length * 3;
+  const starPct = Math.max(0, Math.min(100, Math.round((totalStars / maxStars) * 100)));
 
   const completedQuests = dq.quests.filter((q) => Number(dq.counts[q.id] || 0) >= q.target).length;
   const canClaimParcel = completedQuests >= 2 && !dq.claimedParcel;
@@ -1675,10 +1702,10 @@ export function renderArcadeMetaStrip(state) {
         </span>
         <span class="qol-ticket">
           ${safeIcon('star', 13)}
-          <span class="tabular">${totalStars}/36</span>
+          <span class="tabular">${totalStars}/${maxStars}</span>
         </span>
       </div>
-      <div class="qol-star-track" aria-label="${totalStars} of 36 stars earned">
+      <div class="qol-star-track" aria-label="${totalStars} of ${maxStars} stars earned">
         <div class="qol-star-fill" style="width:${starPct}%;"></div>
       </div>
       ${canClaimParcel || readyMilestones.length > 0 ? `
@@ -1813,6 +1840,24 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
         <span class="qol-sub" style="font-weight:700;">Reduced Motion</span>
         <input type="checkbox" ${reduced ? 'checked' : ''} data-action="toggle-reduced-motion">
       </label>
+      <label class="qol-row-between" style="cursor:pointer;">
+        <span class="qol-sub" style="font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+          ${safeIcon('noiseCancel', 14)}
+          <span>Voice Noise Cancellation</span>
+        </span>
+        <input type="checkbox" ${state.settings.voiceNoiseCancel !== false ? 'checked' : ''} data-action="toggle-voice-noise-cancel">
+      </label>
+      <form id="settings-rename-form" class="qol-rename-form" style="display:flex; flex-direction:column; gap:6px; padding:9px; border-radius:14px; border:2px dashed var(--ink-soft, #644638); background:var(--butter-soft, #FEF5D8);" aria-label="Quick Rename Avatars">
+        <span class="qol-sub" style="font-weight:800; color:var(--ink, #3B2820);">Avatar Names</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <input type="text" name="youName" class="qol-input" maxlength="18" value="${escapeHtml(state.youName || state.avatars?.you?.name || 'You')}" placeholder="Your name" aria-label="Your avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
+          <input type="text" name="herName" class="qol-input" maxlength="18" value="${escapeHtml(state.partnerName || state.avatars?.her?.name || 'Partner')}" placeholder="Partner name" aria-label="Partner avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
+        </div>
+        <button type="submit" class="qol-pebble-btn qol-pebble-btn--matcha" style="min-height:36px; padding:5px 10px; font-size:12px;">
+          ${safeIcon('check', 13)}
+          <span>Save Names</span>
+        </button>
+      </form>
       <div class="power-mode-box" aria-label="Power and Cooling Controls">
         <div class="qol-row-between">
           <span class="qol-sub" style="font-weight:800; display:inline-flex; align-items:center; gap:5px;">
@@ -1901,7 +1946,7 @@ export function renderGuidebookOverlayHtml(state, activeTab = 'walk') {
     coins: [
       { icon: 'flame', title: 'Daily 2x Spotlight', text: 'One rotating mini-game pays double coins each day. Check the yellow pennant.' },
       { icon: 'quest', title: 'Cozy Parcel Quests', text: 'Finish any 2 of 3 daily quests for +55 Honey Coins and fresh materials.' },
-      { icon: 'star', title: '36-Star Milestones', text: 'Earn 1 to 3 stars in all 12 mini-games to unlock coins, materials, and vinyls.' },
+      { icon: 'star', title: '66-Star Milestones', text: 'Earn 1 to 3 stars in all 22 mini-games to unlock coins, materials, and vinyls.' },
     ],
     coop: [
       { icon: 'users', title: 'Live Room Code', text: 'Share your 6-letter room code so both partners can visit and play together.' },

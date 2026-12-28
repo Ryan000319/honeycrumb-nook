@@ -21,7 +21,7 @@ const BOT_STROLL_SPEED = 74;
 const BOT_HUG_SPEED = 104;
 const PROXIMITY_RADIUS = 78;
 const COOP_COIN_COOLDOWN_MS = 12000;
-const MOVE_SEND_INTERVAL_MS = 55;
+const MOVE_SEND_INTERVAL_MS = 33;
 const FLOOR_CLICK_MIN_Y = 244;
 
 const DEFAULT_WALK_BOUNDS = {
@@ -104,6 +104,26 @@ const ROOM_OBSTACLES = {
     { type: 'rect', x1: 54, y1: 300, x2: 196, y2: 358 },
     { cx: 200, cy: 272, rx: 24, ry: 16 },
   ],
+  dest_venice: [
+    { type: 'rect', x1: 24, y1: 242, x2: 146, y2: 326 },
+    { type: 'rect', x1: 204, y1: 300, x2: 352, y2: 358 },
+    { cx: 200, cy: 270, rx: 24, ry: 16 },
+  ],
+  dest_seoul: [
+    { type: 'rect', x1: 24, y1: 242, x2: 146, y2: 326 },
+    { type: 'rect', x1: 204, y1: 300, x2: 352, y2: 358 },
+    { cx: 200, cy: 270, rx: 24, ry: 16 },
+  ],
+  dest_tuscany: [
+    { type: 'rect', x1: 248, y1: 242, x2: 368, y2: 326 },
+    { type: 'rect', x1: 54, y1: 300, x2: 196, y2: 358 },
+    { cx: 200, cy: 272, rx: 26, ry: 16 },
+  ],
+  dest_maldives: [
+    { type: 'rect', x1: 24, y1: 242, x2: 146, y2: 326 },
+    { type: 'rect', x1: 204, y1: 300, x2: 352, y2: 358 },
+    { cx: 200, cy: 270, rx: 24, ry: 16 },
+  ],
 };
 
 export function getRoomSeats(roomId, state) {
@@ -159,6 +179,42 @@ export function getRoomSeats(roomId, state) {
         id: 'seat_aurora_igloo', label: 'Aurora Stargazer Lounger', roomId: 'dest_aurora', depthY: 364, scale: 0.6,
         approach: { x: 164, y: 394 },
         slots: [{ x: 96, y: 332, facing: 1 }, { x: 152, y: 332, facing: -1 }],
+      },
+    };
+  }
+  if (roomId === 'dest_venice') {
+    return {
+      seat_venice_pier: {
+        id: 'seat_venice_pier', label: 'Velvet Pier Bench', roomId: 'dest_venice', depthY: 364, scale: 0.6,
+        approach: { x: 236, y: 394 },
+        slots: [{ x: 250, y: 332, facing: 1 }, { x: 306, y: 332, facing: -1 }],
+      },
+    };
+  }
+  if (roomId === 'dest_seoul') {
+    return {
+      seat_seoul_pocha: {
+        id: 'seat_seoul_pocha', label: 'Wood Pocha Bench', roomId: 'dest_seoul', depthY: 364, scale: 0.6,
+        approach: { x: 236, y: 394 },
+        slots: [{ x: 250, y: 332, facing: 1 }, { x: 306, y: 332, facing: -1 }],
+      },
+    };
+  }
+  if (roomId === 'dest_tuscany') {
+    return {
+      seat_tuscany_vine: {
+        id: 'seat_tuscany_vine', label: 'Olive-Wood Settee', roomId: 'dest_tuscany', depthY: 364, scale: 0.6,
+        approach: { x: 164, y: 394 },
+        slots: [{ x: 96, y: 332, facing: 1 }, { x: 152, y: 332, facing: -1 }],
+      },
+    };
+  }
+  if (roomId === 'dest_maldives') {
+    return {
+      seat_maldives_net: {
+        id: 'seat_maldives_net', label: 'Overwater Net Daybed', roomId: 'dest_maldives', depthY: 364, scale: 0.6,
+        approach: { x: 236, y: 394 },
+        slots: [{ x: 250, y: 332, facing: 1 }, { x: 306, y: 332, facing: -1 }],
       },
     };
   }
@@ -286,6 +342,22 @@ const ROOM_SPAWNS = {
     you: { x: 214, y: 382, facing: -1 },
     her: { x: 270, y: 386, facing: -1 },
   },
+  dest_venice: {
+    you: { x: 148, y: 382, facing: 1 },
+    her: { x: 204, y: 386, facing: -1 },
+  },
+  dest_seoul: {
+    you: { x: 148, y: 382, facing: 1 },
+    her: { x: 204, y: 386, facing: -1 },
+  },
+  dest_tuscany: {
+    you: { x: 214, y: 382, facing: -1 },
+    her: { x: 270, y: 386, facing: -1 },
+  },
+  dest_maldives: {
+    you: { x: 148, y: 382, facing: 1 },
+    her: { x: 204, y: 386, facing: -1 },
+  },
 };
 
 // Gentle stroll waypoints per room for the solo Partner Companion Bot
@@ -323,6 +395,10 @@ const BOT_WAYPOINTS = {
   dest_alps:  [{ x: 218, y: 368 }, { x: 266, y: 392 }, { x: 196, y: 404 }, { x: 152, y: 396 }],
   dest_santorini: [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
   dest_aurora:    [{ x: 218, y: 368 }, { x: 266, y: 392 }, { x: 196, y: 404 }, { x: 152, y: 396 }],
+  dest_venice:    [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
+  dest_seoul:     [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
+  dest_tuscany:   [{ x: 218, y: 368 }, { x: 266, y: 392 }, { x: 196, y: 404 }, { x: 152, y: 396 }],
+  dest_maldives:  [{ x: 162, y: 368 }, { x: 206, y: 392 }, { x: 148, y: 404 }, { x: 256, y: 396 }],
 };
 
 const EMOTE_META = {
@@ -1500,7 +1576,9 @@ export function createCoopController(config = {}) {
 
   // Remote partner state & peer detection
   let livePeerFlag = false;
-  let remoteTarget = null; // { x, y, facing, moving, roomId, receivedAt }
+  let remoteTarget = null; // { x, y, vx, vy, tx, ty, seq, facing, moving, roomId, receivedAt }
+  let lastRemoteMoveSeq = -1;
+  let localMoveSeq = 0;
   let lastMoveSentMs = 0;
   let lastSentMoving = false;
   let lastSentX = actors.you.x;
@@ -2562,6 +2640,9 @@ export function createCoopController(config = {}) {
       return;
     }
 
+    const prevMs = lastMoveSentMs;
+    const prevX = lastSentX;
+    const prevY = lastSentY;
     lastMoveSentMs = now;
     lastSentMoving = Boolean(actor.moving);
     lastSentX = actor.x;
@@ -2570,6 +2651,12 @@ export function createCoopController(config = {}) {
     const rx = Math.round(actor.x * 10) / 10;
     const ry = Math.round(actor.y * 10) / 10;
     const roomId = getActiveRoomId();
+    const dtMove = prevMs > 0 ? Math.max(0.02, Math.min(0.25, (now - prevMs) / 1000)) : 0.033;
+    const vx = actor.moving ? Math.round(((rx - prevX) / dtMove) * 10) / 10 : 0;
+    const vy = actor.moving ? Math.round(((ry - prevY) / dtMove) * 10) / 10 : 0;
+    const tx = actor.moving && walkTarget ? Math.round(walkTarget.x * 10) / 10 : null;
+    const ty = actor.moving && walkTarget ? Math.round(walkTarget.y * 10) / 10 : null;
+    localMoveSeq += 1;
 
     try {
       if (net.sendMove.length >= 2) {
@@ -2579,6 +2666,11 @@ export function createCoopController(config = {}) {
           who,
           x: rx,
           y: ry,
+          vx,
+          vy,
+          tx,
+          ty,
+          seq: localMoveSeq,
           facing: actor.facing,
           moving: actor.moving,
           stopped: !actor.moving,
@@ -3921,15 +4013,40 @@ export function createCoopController(config = {}) {
         if (bot.walkTarget) pauseBotImmediately();
         if (remoteTarget) {
           partnerActor.roomId = remoteTarget.roomId || activeRoom;
-          const alpha = 1 - Math.exp(-12 * dt);
-          const dx = remoteTarget.x - partnerActor.x;
-          const dy = remoteTarget.y - partnerActor.y;
+          const ageSec = Math.max(0, (now - (remoteTarget.receivedAt || now)) / 1000);
+          const fresh = ageSec < 0.45;
+          let targetX = remoteTarget.x;
+          let targetY = remoteTarget.y;
+
+          // Velocity / target dead-reckoning (capped at 180ms to avoid overshoot)
+          if (remoteTarget.moving && fresh) {
+            const predT = Math.min(0.18, ageSec);
+            if (Number.isFinite(remoteTarget.tx) && Number.isFinite(remoteTarget.ty)) {
+              const tdx = remoteTarget.tx - remoteTarget.x;
+              const tdy = remoteTarget.ty - remoteTarget.y;
+              const tdist = Math.hypot(tdx, tdy);
+              if (tdist > 1) {
+                const travel = Math.min(tdist, WALK_SPEED * predT);
+                targetX = remoteTarget.x + (tdx / tdist) * travel;
+                targetY = remoteTarget.y + (tdy / tdist) * travel;
+              }
+            } else if (Math.abs(remoteTarget.vx || 0) > 1 || Math.abs(remoteTarget.vy || 0) > 1) {
+              targetX = remoteTarget.x + (remoteTarget.vx || 0) * predT;
+              targetY = remoteTarget.y + (remoteTarget.vy || 0) * predT;
+            }
+            const clampedPred = clampToWalkMesh(partnerActor.roomId, targetX, targetY, st);
+            targetX = clampedPred.x;
+            targetY = clampedPred.y;
+          }
+
+          const alpha = 1 - Math.exp(-18 * dt);
+          const dx = targetX - partnerActor.x;
+          const dy = targetY - partnerActor.y;
           const dist = Math.hypot(dx, dy);
-          const fresh = now - (remoteTarget.receivedAt || 0) < 450;
 
           if (dist < 0.35) {
-            partnerActor.x = remoteTarget.x;
-            partnerActor.y = remoteTarget.y;
+            partnerActor.x = targetX;
+            partnerActor.y = targetY;
             partnerActor.moving = Boolean(remoteTarget.moving) && fresh;
           } else {
             partnerActor.x += dx * alpha;
@@ -3942,6 +4059,7 @@ export function createCoopController(config = {}) {
           } else if (Math.abs(dx) > 1) {
             partnerActor.facing = dx >= 0 ? 1 : -1;
           }
+          actorVisualDirty = true;
         }
       } else {
         updateCompanionBot(dt, now);
@@ -4331,15 +4449,38 @@ export function createCoopController(config = {}) {
         return;
       }
 
+      const rawSeq = msg.seq ?? msg.pose?.seq;
+      const incomingSeq = Number.isFinite(Number(rawSeq)) ? Math.floor(Number(rawSeq)) : null;
+      if (incomingSeq !== null && incomingSeq < lastRemoteMoveSeq) {
+        return;
+      }
+      if (incomingSeq !== null) {
+        lastRemoteMoveSeq = incomingSeq;
+      }
+
       const wasMissing = !remoteTarget;
+      const rawVx = Number(msg.vx ?? msg.pose?.vx);
+      const rawVy = Number(msg.vy ?? msg.pose?.vy);
+      const rawTx = msg.tx ?? msg.pose?.tx;
+      const rawTy = msg.ty ?? msg.pose?.ty;
       remoteTarget = {
         x: clamped.x,
         y: clamped.y,
+        vx: Number.isFinite(rawVx) ? rawVx : 0,
+        vy: Number.isFinite(rawVy) ? rawVy : 0,
+        tx: Number.isFinite(Number(rawTx)) ? Number(rawTx) : null,
+        ty: Number.isFinite(Number(rawTy)) ? Number(rawTy) : null,
+        seq: incomingSeq,
         facing: rawFacing != null ? normalizeFacing(rawFacing, actors[partnerWho].facing) : null,
         moving: Boolean(msg.moving ?? msg.pose?.moving),
         roomId: targetRoom,
         receivedAt: performance.now(),
       };
+      // Wake frame loop immediately so idle throttle never slows partner motion
+      lastRenderMs = 0;
+      if (running && !destroyed && !externallyPaused && !rafId) {
+        rafId = requestAnimationFrame(stepFrame);
+      }
 
       // Snap only when idle on first sync or on cross-room change to prevent sliding
       if ((wasMissing && !remoteTarget.moving) || (prevRoom && prevRoom !== targetRoom)) {
@@ -4621,6 +4762,11 @@ export function createCoopController(config = {}) {
       cancelAnimationFrame(propBounceRaf);
       propBounceRaf = 0;
     }
+    if (furnitureWalkTimer) {
+      clearTimeout(furnitureWalkTimer);
+      furnitureWalkTimer = null;
+    }
+    lastRemoteMoveSeq = -1;
 
     pauseBotImmediately();
     clearPressedKeys();
@@ -4984,6 +5130,10 @@ export function createCoopController(config = {}) {
     alps_snowman:    { x: 200, y: 272, burst: 'sparkles', sound: 'giggle',  line: 'Poof! A soft snowball shimmer drifted past.', sel: '.alps-snowman-prop' },
     santorini_bell:  { x: 200, y: 268, burst: 'sparkles', sound: 'high_five', line: 'Bong! Our cliffside wish echoed across the Aegean sea.', sel: '.santorini-bell-prop' },
     aurora_scope:    { x: 200, y: 272, burst: 'sparkles', sound: 'yay',     line: 'Emerald light ribbons shimmered right through the lens!', sel: '.aurora-scope-prop' },
+    venice_bell:     { x: 200, y: 270, burst: 'hearts',   sound: 'wave',    line: 'Ring! A friendly gondola glided gently beneath the arch.', sel: '.venice-bell-prop' },
+    seoul_lantern:   { x: 200, y: 270, burst: 'sparkles', sound: 'yay',     line: 'Our moon-rabbit lantern glowed golden against the alley sky!', sel: '.seoul-lantern-prop' },
+    tuscany_fountain:{ x: 200, y: 272, burst: 'sparkles', sound: 'share_tea', line: 'Plish! Cool courtyard sparkles danced among the sunflowers.', sel: '.tuscany-fountain-prop' },
+    maldives_chime:  { x: 200, y: 270, burst: 'music',    sound: 'heart',   line: 'Chime! Sea-glass bells sang with the turquoise breeze.', sel: '.maldives-chime-prop' },
   };
 
   function triggerRoomProp(propId, opts = {}) {

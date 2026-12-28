@@ -1,6 +1,6 @@
-// Second Home v3: Master App Integrator
-// Full-bleed anti-rectangle world, 3 rooms, 12 mini-games with visual How-To cards,
-// Move-In creator, 16 categorized hairs, 12 resting/funny faces, Couple QoL & live co-op.
+// Second Home v16: Master App Integrator
+// Full-bleed storybook world, 3 home rooms + 10 travel destinations, 22 mini-games,
+// Move-In creator, 10 watercolor pets, Couple Cozy Rank, live co-op & noise-cancelled voice.
 // Strictly emoji-free and dash-clean (zero em-dashes or en-dashes).
 
 import {
@@ -72,6 +72,18 @@ import {
   startMatchaPourGame,
   startLanternFishGame,
 } from './minigames-new.js';
+import {
+  startCandySwapGame,
+  startPaperGlideGame,
+  startAcornSlingGame,
+  startCitrusSliceGame,
+  startCloudHopGame,
+  startMouseBoopGame,
+  startMemoryPairGame,
+  startCreekHopGame,
+  startPegDropGame,
+  startTeacupChimeGame,
+} from './minigames-arcade.js';
 import { renderHowToOverlayHtml } from './minigames-juice.js';
 import {
   WHEEL_PRESETS,
@@ -177,6 +189,11 @@ import {
   countOwnedDestinationSouvenirs,
   getTravelBucketProgress,
   claimTravelBucketReward,
+  getCitySetStatus,
+  claimCitySetReward,
+  getCoupleRankInfo,
+  addCoupleXp,
+  claimCoupleRankReward,
 } from './state.js';
 
 const AVATAR_QUIPS = {
@@ -222,6 +239,16 @@ const MINIGAME_ORDER = [
   'plushieClaw',
   'pancake',
   'lanternFish',
+  'candySwap',
+  'paperGlide',
+  'acornSling',
+  'citrusSlice',
+  'cloudHop',
+  'mouseBoop',
+  'memoryPair',
+  'creekHop',
+  'pegDrop',
+  'teacupChime',
 ];
 
 const MINIGAME_DETAILS = {
@@ -321,7 +348,89 @@ const MINIGAME_DETAILS = {
     defaultHeadline: 'Lantern Pond Basket Full!',
     defaultSummary: 'Reeled in glowing evening pond treasures!',
   },
+  candySwap: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'berries', label: 'Berries' }],
+    btnTone: 'rose',
+    defaultStatus: 'Swap neighbor treats to match 3 or more!',
+    defaultHint: 'Chain cascades multiply your pastry score.',
+    defaultHeadline: 'Sugarplum Box Packed!',
+    defaultSummary: 'Sweet cascading rows cleared with flair!',
+  },
+  paperGlide: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'oak', label: 'Oak' }],
+    btnTone: 'blueberry',
+    defaultStatus: 'Tap or press Space to gently lift your plane!',
+    defaultHint: 'Drift smoothly through the pastel breeze gates.',
+    defaultHeadline: 'Paper Plane Flight Logged!',
+    defaultSummary: 'Glided past sunny clouds and breeze hoops!',
+  },
+  acornSling: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'oak', label: 'Oak' }, { icon: 'berries', label: 'Berries' }],
+    btnTone: 'terracotta',
+    defaultStatus: 'Pull back the acorn sling and release to launch!',
+    defaultHint: 'Topple picnic stacks for bonus sparkles.',
+    defaultHeadline: 'Picnic Bullseye!',
+    defaultSummary: 'Tumbled every cozy crate cleanly!',
+  },
+  citrusSlice: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'berries', label: 'Berries' }],
+    btnTone: 'butter',
+    defaultStatus: 'Swipe across tossed yuzu and berries in mid-air!',
+    defaultHint: 'Dodge the spiky chestnuts for combo chains.',
+    defaultHeadline: 'Fresh Citrus Bowl Ready!',
+    defaultSummary: 'Sliced a sparkling citrus medley!',
+  },
+  cloudHop: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'yarn', label: 'Yarn' }],
+    btnTone: 'blueberry',
+    defaultStatus: 'Steer left and right to bounce up fluffy clouds!',
+    defaultHint: 'Gold cushions launch you even higher.',
+    defaultHeadline: 'Sky-High Bounce!',
+    defaultSummary: 'Climbed high above the sunlit cottage roof!',
+  },
+  mouseBoop: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'berries', label: 'Berries' }],
+    btnTone: 'matcha',
+    defaultStatus: 'Tap peeking pantry mice gently before they duck!',
+    defaultHint: 'Golden cookie mice pay extra points.',
+    defaultHeadline: 'Pantry Guard Shift Done!',
+    defaultSummary: 'Booped every cheeky biscuit nibbler!',
+  },
+  memoryPair: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'yarn', label: 'Yarn' }],
+    btnTone: 'rose',
+    defaultStatus: 'Flip two postcards at a time to find cozy pairs!',
+    defaultHint: 'Quick matches build a combo streak.',
+    defaultHeadline: 'Postcard Album Matched!',
+    defaultSummary: 'Paired every sweet keepsake memory!',
+  },
+  creekHop: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'oak', label: 'Oak' }],
+    btnTone: 'matcha',
+    defaultStatus: 'Tap forward or use arrows to cross creek stones!',
+    defaultHint: 'Time hops between drifting leaf boats.',
+    defaultHeadline: 'Creek Crossed!',
+    defaultSummary: 'Reached the sunny meadow bank dry-shod!',
+  },
+  pegDrop: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'berries', label: 'Berries' }],
+    btnTone: 'butter',
+    defaultStatus: 'Tap along the top rim to drop golden honey marbles!',
+    defaultHint: 'Aim for warm high-score honey cups below.',
+    defaultHeadline: 'Honeybee Drop Complete!',
+    defaultSummary: 'Chimed down every peg into golden cups!',
+  },
+  teacupChime: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'yarn', label: 'Yarn' }],
+    btnTone: 'rose',
+    defaultStatus: 'Tap glowing teacups right as the chime ring meets!',
+    defaultHint: 'Stay on the cozy kettle beat for streaks.',
+    defaultHeadline: 'Teacup Melody Encore!',
+    defaultSummary: 'Played a sweet porcelain duet together!',
+  },
 };
+
+let activePlayFilter = 'all';
 
 const FORMAT_PREVIEW_SIZES = {
   desktop: { w: 1240, h: 760 },
@@ -1380,6 +1489,7 @@ function renderVoiceDockButton() {
   }
 
   const label = vs.muted ? 'Muted' : vs.status === 'connected' ? 'Live' : 'Wait';
+  const ncOn = vs.noiseCancel !== false;
   dom.voiceDockControls.innerHTML = `
     <button
       type="button"
@@ -1391,6 +1501,17 @@ function renderVoiceDockButton() {
     >
       ${renderIcon(vs.muted ? 'micOff' : 'micOn', 16)}
       ${speaking ? `<span class="voice-eq"><i></i><i></i><i></i></span>` : `<span class="voice-dock-label">${label}</span>`}
+    </button>
+    <button
+      type="button"
+      class="voice-dock-nc${ncOn ? ' is-on' : ''}"
+      data-action="toggle-voice-nc"
+      aria-pressed="${ncOn}"
+      aria-label="Noise cancellation ${ncOn ? 'on' : 'off'}"
+      title="Studio Noise Cancellation: ${ncOn ? 'On' : 'Off'}"
+    >
+      ${renderIcon('noiseCancel', 13)}
+      <span>NC</span>
     </button>
     <button
       type="button"
@@ -1520,7 +1641,7 @@ function renderTravelDrawer() {
         <div class="travel-empty-boutique">
           ${renderIcon('boutique', 32)}
           <h3>Limited Destination Boutiques</h3>
-          <p>Grab a boarding pass to Paris, Coral Cove Beach, Kyoto, Snowdrop Alps, Santorini Sunset, or Aurora Fjords to shop exclusive clothes, hats, props, pet gear, and decor you keep forever!</p>
+          <p>Grab a boarding pass to any of our 10 destinations to shop exclusive clothes, hats, props, pet gear, and decor you keep forever!</p>
           <button type="button" class="cozy-btn cozy-btn--terracotta" data-action="set-travel-tab" data-tab="trips">
             ${renderIcon('plane', 15)} <span>Pick a Destination</span>
           </button>
@@ -1579,12 +1700,20 @@ function renderTravelDrawer() {
           ${TRAVEL_DESTINATIONS.map((d, idx) => {
             const has = stamps.includes(d.id);
             const visitCount = Number(visits[d.id] || (has ? 1 : 0));
-            const tilt = idx % 2 === 0 ? '-3.5deg' : '3.2deg';
+            const tilt = idx % 2 === 0 ? '-1.8deg' : '1.8deg';
+            const crest = getCitySetStatus(state, d.id);
             return `
               <div class="passport-stamp ${has ? 'is-stamped' : ''}" style="--stamp-tilt:${tilt}; --dest-tint:${escapeHtml(d.themeColor || '#FFE6B0')}">
                 ${renderIcon(d.icon, 24)}
                 <strong>${escapeHtml(d.stampLabel)}</strong>
                 <span>${has ? `Visited ${visitCount}x` : 'Unvisited'}</span>
+                <div class="passport-stamp__crest tabular">
+                  ${crest.claimed
+                    ? `<span class="crest-done-pill">${renderIcon('check', 10)} Crest</span>`
+                    : crest.complete
+                      ? `<button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="claim-city-set" data-dest-id="${d.id}">${renderIcon('rankCrown', 11)} +${crest.rewardCoins}</button>`
+                      : `<span class="crest-prog">${crest.owned}/${crest.needed} set</span>`}
+                </div>
               </div>
             `;
           }).join('')}
@@ -2300,6 +2429,26 @@ function syncDioramaViewportPalette(renderState) {
         day: ['#34548C', '#CCF0E8', '#DAE8F4', '#ACC4DC'],
         golden: ['#2A3E78', '#C6DCE8', '#D0E0EE', '#A0BAD2'],
         dusk: ['#162244', '#58CCA8', '#C4D8EA', '#94B0C8'],
+      },
+      dest_venice: {
+        day: ['#8AC8EC', '#F6DEC8', '#D89674', '#B47458'],
+        golden: ['#F0A88E', '#F8D4B2', '#C88668', '#A2644B'],
+        dusk: ['#344B76', '#7E82A8', '#9F6D5B', '#785043'],
+      },
+      dest_seoul: {
+        day: ['#7090C8', '#DEC8E6', '#7A7E8C', '#585D6E'],
+        golden: ['#4C5890', '#D09FA8', '#6B6E7D', '#4C4F5C'],
+        dusk: ['#24305C', '#9E7CA6', '#565A68', '#3B3F4C'],
+      },
+      dest_tuscany: {
+        day: ['#72C2F0', '#F8E8B4', '#DF956B', '#B8724F'],
+        golden: ['#EB9E78', '#FAD298', '#CE845C', '#A66442'],
+        dusk: ['#3B4C7A', '#C8A692', '#A66E54', '#7C503C'],
+      },
+      dest_maldives: {
+        day: ['#58C8F0', '#BFF6F0', '#DEC09A', '#BA9870'],
+        golden: ['#F2A48E', '#FBE0B4', '#CCA884', '#A68462'],
+        dusk: ['#2A4878', '#5EA8B2', '#9C8A76', '#766658'],
       },
     }[activeDest.id]?.[mode];
     if (destPal) {
@@ -3392,7 +3541,10 @@ function renderCoopDrawer() {
         <div class="coop-pairing-stub perforated-ticket">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
             <div>
-              <div style="font-family:var(--font-display); font-weight:700; font-size:14px;">Cloud Room ${escapeHtml(state.roomCode)}</div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span style="font-family:var(--font-display); font-weight:700; font-size:14px;">Cloud Room ${escapeHtml(state.roomCode)}</span>
+                ${net?.rttMs > 0 ? `<span class="rtt-chip tabular" title="Live connection latency">${Math.round(net.rttMs)} ms</span>` : ''}
+              </div>
               <div style="font-size:11px; color:var(--ink-soft);">Auto-saved on Cloudflare SQLite for both partners</div>
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
@@ -3498,19 +3650,45 @@ function renderPlayOverlay() {
 
   if (phase === 'menu') {
     const spotlightId = getDailySpotlightGameId(getTodayKey());
-    const cardsHtml = MINIGAME_ORDER.map((gameId) => {
+    const favSet = new Set(Array.isArray(state.favoriteGames) ? state.favoriteGames : []);
+    const rank = getCoupleRankInfo(state);
+    const nextRankLv = rank.claimableLevels[0] || 0;
+    const filterDefs = [
+      { id: 'all', label: `All ${MINIGAME_ORDER.length}` },
+      { id: 'puzzle', label: 'Puzzle' },
+      { id: 'arcade', label: 'Arcade' },
+      { id: 'kitchen', label: 'Kitchen' },
+      { id: 'cozy', label: 'Cozy' },
+    ];
+    const filteredIds = MINIGAME_ORDER.filter((gid) => {
+      if (activePlayFilter === 'all') return true;
+      const cat = getGameCatalogItem(gid);
+      return (cat.category || 'cozy') === activePlayFilter;
+    }).sort((a, b) => Number(favSet.has(b)) - Number(favSet.has(a)));
+
+    const cardsHtml = filteredIds.map((gameId) => {
       const cat = getGameCatalogItem(gameId);
-      const det = MINIGAME_DETAILS[gameId];
+      const det = MINIGAME_DETAILS[gameId] || MINIGAME_DETAILS.durian;
       const isSpotlight = gameId === spotlightId;
+      const isFav = favSet.has(gameId);
       const earnedStars = Math.min(3, Math.max(0, Number(state.arcadeMeta?.stars?.[gameId] || 0)));
       const starsHtml = [0, 1, 2].map((i) => renderIcon(i < earnedStars ? 'star' : 'starEmpty', 12)).join('');
 
       return `
-        <article class="special-card special-card--${gameId}">
+        <article class="special-card special-card--${gameId}${isFav ? ' is-fav' : ''}">
           ${isSpotlight ? `<span class="special-card__badge">2x Today!</span>` : ''}
           <div class="special-card__head">
             <div class="sticker-cutout">${renderIcon(cat.icon, 26)}</div>
             <h3 class="special-card__name">${escapeHtml(cat.name)}</h3>
+            <button
+              type="button"
+              class="fav-pin-btn${isFav ? ' is-pinned' : ''}"
+              data-action="toggle-fav-game"
+              data-game-id="${gameId}"
+              aria-pressed="${isFav}"
+              aria-label="${isFav ? 'Unpin favorite' : 'Pin favorite'}"
+              title="${isFav ? 'Remove from favorites' : 'Pin to top'}"
+            >${renderIcon('pinHeart', 13)}</button>
           </div>
           <p class="special-card__desc">${escapeHtml(cat.desc)}</p>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
@@ -3542,17 +3720,47 @@ function renderPlayOverlay() {
       `;
     }).join('');
 
+    const filterHtml = filterDefs.map((f) => `
+      <button
+        type="button"
+        class="play-filter-pill${activePlayFilter === f.id ? ' is-active' : ''}"
+        data-action="set-play-filter"
+        data-filter="${f.id}"
+        aria-pressed="${activePlayFilter === f.id}"
+      >${escapeHtml(f.label)}</button>
+    `).join('');
+
+    const rankBannerHtml = `
+      <div class="couple-rank-banner" aria-label="Couple Cozy Rank">
+        <span class="couple-rank-badge tabular">${renderIcon('rankCrown', 14)} Lv.${rank.level}</span>
+        <div class="couple-rank-mid">
+          <div class="couple-rank-title">
+            <strong>${escapeHtml(rank.title)}</strong>
+            <span class="tabular">${rank.progressXp}/${rank.spanXp} XP</span>
+          </div>
+          <div class="couple-rank-bar"><span style="width:${rank.pct}%"></span></div>
+        </div>
+        ${nextRankLv ? `
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter tabular" data-action="claim-rank-reward" data-rank-level="${nextRankLv}">
+            ${renderIcon('gift', 12)} +${30 + nextRankLv * 10}
+          </button>
+        ` : `<span class="couple-rank-bonus tabular">+${rank.coinBonusPct}%</span>`}
+      </div>
+    `;
+
     dom.playOverlay.innerHTML = `
       <div class="clipboard-board" style="height:100%;">
         <div class="clipboard-head">
-          <h2 class="clipboard-title">12 Cafe Mini-Games</h2>
+          <h2 class="clipboard-title">${MINIGAME_ORDER.length} Cozy Mini-Games</h2>
           ${renderPantryStripHtml()}
           <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Play">
             ${renderIcon('close', 15)}
           </button>
         </div>
         <div class="clipboard-paper">
+          ${rankBannerHtml}
           ${renderArcadeMetaStrip(state)}
+          <div class="play-filter-bar" role="group" aria-label="Filter mini-games">${filterHtml}</div>
           <div class="specials-grid">${cardsHtml}</div>
         </div>
       </div>
@@ -4279,6 +4487,7 @@ function startMinigameEngine(id, coopMeta) {
         normalized.coins = Math.round(normalized.coins * 2);
         normalized.headline = `2x Spotlight! ${normalized.headline}`;
       }
+      addCoupleXp(state, 18 + Math.max(0, Number(metaRes?.earnedStars ?? rawReward?.stars ?? 1)) * 6);
 
       state.ui.pendingReward = normalized;
       state.ui.playPhase = 'reward';
@@ -4322,6 +4531,16 @@ function startMinigameEngine(id, coopMeta) {
     kayaToast: startKayaToastGame,
     matchaPour: startMatchaPourGame,
     lanternFish: startLanternFishGame,
+    candySwap: startCandySwapGame,
+    paperGlide: startPaperGlideGame,
+    acornSling: startAcornSlingGame,
+    citrusSlice: startCitrusSliceGame,
+    cloudHop: startCloudHopGame,
+    mouseBoop: startMouseBoopGame,
+    memoryPair: startMemoryPairGame,
+    creekHop: startCreekHopGame,
+    pegDrop: startPegDropGame,
+    teacupChime: startTeacupChimeGame,
   };
 
   try {
@@ -5629,6 +5848,7 @@ async function handleAction(action, target) {
       state.petCare.hunger = Math.min(100, state.petCare.hunger + 16);
       state.petCare.affection = Math.min(100, state.petCare.affection + 6);
       state.petCare.lastFedAt = Date.now();
+      addCoupleXp(state, 10);
       persist({ sync: true });
       renderDrawerSheet();
       break;
@@ -5638,6 +5858,7 @@ async function handleAction(action, target) {
       petCtrl?.petCompanion?.(state.activePov);
       state.petCare.affection = Math.min(100, state.petCare.affection + 10);
       state.petCare.lastPetAt = Date.now();
+      addCoupleXp(state, 10);
       persist({ sync: true });
       renderDrawerSheet();
       break;
@@ -5646,6 +5867,7 @@ async function handleAction(action, target) {
     case 'pet-brush': {
       petCtrl?.brushCompanion?.(state.activePov);
       state.petCare.affection = Math.min(100, state.petCare.affection + 12);
+      addCoupleXp(state, 10);
       persist({ sync: true });
       renderDrawerSheet();
       break;
@@ -6232,6 +6454,82 @@ async function handleAction(action, target) {
       break;
     }
 
+    case 'toggle-voice-nc': {
+      const nextNc = voiceCtrl?.toggleNoiseCancel?.();
+      if (typeof nextNc === 'boolean') {
+        state.settings.voiceNoiseCancel = nextNc;
+        persist();
+        renderVoiceDockButton();
+        showToast(nextNc ? 'Noise cancellation enabled.' : 'Noise cancellation paused.', {
+          icon: 'noiseCancel',
+          tone: nextNc ? 'matcha' : 'oat',
+          duration: 1700,
+        });
+      }
+      break;
+    }
+
+    case 'set-play-filter': {
+      sound.woodClick();
+      activePlayFilter = target.dataset.filter || 'all';
+      renderPlayOverlay();
+      break;
+    }
+
+    case 'toggle-fav-game': {
+      const gid = target.dataset.gameId;
+      if (!gid || !MINIGAME_ORDER.includes(gid)) break;
+      sound.pop();
+      const cur = Array.isArray(state.favoriteGames) ? state.favoriteGames : [];
+      state.favoriteGames = cur.includes(gid)
+        ? cur.filter((id) => id !== gid)
+        : [gid, ...cur].slice(0, 12);
+      persist({ sync: true });
+      renderPlayOverlay();
+      break;
+    }
+
+    case 'claim-rank-reward': {
+      const lv = Number(target.dataset.rankLevel || getCoupleRankInfo(state).claimableLevels[0]);
+      const res = claimCoupleRankReward(state, lv);
+      if (!res?.ok) {
+        sound.woodClick();
+        break;
+      }
+      sound.celebrate();
+      spawnPetalConfetti(18);
+      spawnComicPopWord(`LV.${res.level}!`, { tone: 'butter' });
+      bumpElement('#coin-pill');
+      persist({ sync: true });
+      renderAll({ skipRoom: true });
+      showToast(`Rank Lv.${res.level} bonus! +${res.coins} Honey Coins${res.gotMaterials ? ' & materials' : ''}.`, {
+        icon: 'rankCrown',
+        tone: 'butter',
+        duration: 3000,
+      });
+      break;
+    }
+
+    case 'claim-city-set': {
+      const res = claimCitySetReward(state, target.dataset.destId);
+      if (!res?.ok) {
+        sound.woodClick();
+        break;
+      }
+      sound.celebrate();
+      spawnPetalConfetti(18);
+      spawnComicPopWord('CREST!', { tone: 'butter' });
+      bumpElement('#coin-pill');
+      persist({ sync: true });
+      renderAll({ skipRoom: true });
+      showToast(`${res.destination.shortLabel} crest claimed! +${res.coins} Coins & +40 XP.`, {
+        icon: 'rankCrown',
+        tone: 'matcha',
+        duration: 3000,
+      });
+      break;
+    }
+
     case 'toggle-hold-hands': {
       coopCtrl?.toggleHoldHands?.();
       break;
@@ -6291,6 +6589,7 @@ async function handleAction(action, target) {
       }
       earlyReturnArmUntil = 0;
       sound.celebrate();
+      addCoupleXp(state, 25);
       state.ui.travelModalOpen = false;
       state.ui.activeDrawer = null;
       coopCtrl?.setRoom?.(destId);
@@ -7200,6 +7499,7 @@ document.addEventListener('click', (e) => {
       action === 'set-music-volume' ||
       action === 'toggle-reduced-motion' ||
       action === 'toggle-haptics' ||
+      action === 'toggle-voice-noise-cancel' ||
       action === 'set-calendar-start-date'
     ) {
       return;
@@ -7367,6 +7667,12 @@ document.addEventListener('change', (e) => {
     state.settings.hapticsEnabled = Boolean(e.target.checked);
     powerGovernor.setHapticsEnabled(state.settings.hapticsEnabled);
     persist();
+  } else if (act === 'toggle-voice-noise-cancel') {
+    const enabled = Boolean(e.target.checked);
+    state.settings.voiceNoiseCancel = enabled;
+    voiceCtrl?.setNoiseCancel?.(enabled);
+    persist();
+    renderVoiceDockButton();
   } else if (act === 'set-calendar-start-date') {
     state.calendar.startDate = e.target.value;
     state.calendar.anniversaryDate = e.target.value;
@@ -7400,6 +7706,26 @@ document.addEventListener('submit', (e) => {
     return;
   }
 
+  if (formId === 'settings-rename-form') {
+    e.preventDefault();
+    const clean = (val, fallback) =>
+      String(val || '')
+        .replace(/[\u2013\u2014]/g, '-')
+        .trim()
+        .slice(0, 18) || fallback;
+    const youName = clean(e.target.querySelector('[name="youName"]')?.value, state.youName || 'You');
+    const herName = clean(e.target.querySelector('[name="herName"]')?.value, state.partnerName || 'Partner');
+    state.youName = youName;
+    state.partnerName = herName;
+    if (state.avatars?.you) state.avatars.you.name = youName;
+    if (state.avatars?.her) state.avatars.her.name = herName;
+    sound.pop();
+    persist({ sync: true });
+    renderAll();
+    showToast('Avatar names saved!', { icon: 'heart', tone: 'matcha', duration: 2000 });
+    return;
+  }
+
   if (formAct === 'submit-question-jar' || formAct === 'submit-question-answer') {
     e.preventDefault();
     const inp = e.target.querySelector('input, textarea');
@@ -7409,6 +7735,7 @@ document.addEventListener('submit', (e) => {
       showToast('Write a short answer first!', { icon: 'questionJar', tone: 'butter', duration: 2000 });
       return;
     }
+    addCoupleXp(state, 15);
     if (res?.revealed) {
       sound.celebrate();
       spawnPetalConfetti(14);
@@ -7797,14 +8124,58 @@ function bootControllers() {
     }
   });
 
+  const computeRoomVisualKey = (s) => {
+    const dest = getActiveDestination(s);
+    const rs = getEffectiveRoomStyle(s);
+    const spotTiers = (getActiveRoomSpots(s) || []).map((sp) => `${sp.id}:${getEffectiveSpotTier(s, sp.id)}`).join(',');
+    const av = s?.avatars || {};
+    const lookSig = (l) => l ? `${l.style||''}|${l.skin||''}|${l.hairColor||''}|${l.hair||''}|${l.face||''}|${l.outfit||''}|${l.hat||''}|${l.prop||''}` : '';
+    const pets = s?.pets || {};
+    const activePets = Array.isArray(pets.activeIds) && pets.activeIds.length
+      ? [...pets.activeIds].sort()
+      : [pets.activeId || 'pet_cat'];
+    const petAccSig = activePets.map((id) => `${id}:${pets.accessories?.[id] || ''}:${pets.names?.[id] || ''}`).join(',');
+    const cg = s?.counterGift || {};
+    return JSON.stringify([
+      s?.activeRoomId,
+      s?.lighting,
+      dest?.id || '',
+      Boolean(dest),
+      rs?.wallId,
+      rs?.floorId,
+      rs?.skyId,
+      spotTiers,
+      lookSig(av.you),
+      s?.playerName || s?.youName || '',
+      lookSig(av.her),
+      s?.partnerName || '',
+      petAccSig,
+      Boolean(cg.wrapped),
+      Boolean(cg.opened),
+      cg.itemId || '',
+      cg.kind || '',
+      cg.ribbonTone || '',
+      Number(cg.tapStage || 0),
+      s?.partnerTrace?.treatId || '',
+      Boolean(s?.partnerTrace?.unread),
+      s?.jukebox?.activeTrackId || s?.activeTrackId || '',
+      Boolean(s?.questionJar?.answers?.you),
+      Boolean(s?.questionJar?.answers?.her),
+      s?.calendar?.startDate || '',
+      s?.calendar?.anniversaryDate || '',
+    ]);
+  };
+
   net.on('state_sync', (msg) => {
     const patch = msg?.patch || msg?.state;
     if (!patch) return;
+    const prevKey = computeRoomVisualKey(state);
     applySyncSnapshot(state, patch);
     ensureRewardsState(state);
     sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
     saveState(state);
-    renderAll({ skipPlay: isPlayingMinigameNow() });
+    const nextKey = computeRoomVisualKey(state);
+    renderAll({ skipPlay: isPlayingMinigameNow(), skipRoom: prevKey === nextKey });
   });
 
   net.on('game_invite', (msg) => {

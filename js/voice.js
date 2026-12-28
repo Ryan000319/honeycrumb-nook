@@ -19,6 +19,7 @@ export function createRoomVoiceController({
     status: 'idle', // 'idle' | 'waiting' | 'connecting' | 'connected' | 'error'
     joined: false,
     muted: false,
+    noiseCancel: getState?.()?.settings?.voiceNoiseCancel !== false,
     partnerInVoice: false,
     partnerMuted: false,
     localSpeaking: false,
@@ -29,12 +30,18 @@ export function createRoomVoiceController({
 
   let pc = null;
   let localStream = null;
+  let processedStream = null;
   let remoteStream = null;
   let remoteAudioEl = null;
   let audioCtx = null;
   let localAnalyser = null;
   let localData = null;
+  let noiseGateGain = null;
+  let dspSourceNode = null;
+  let dspDestNode = null;
   let speakingTimer = null;
+  let iceRestartTimer = null;
+  let iceRestartAttempts = 0;
   let makingOffer = false;
   let ignoreOffer = false;
   let pendingIceCandidates = [];
@@ -130,6 +137,8 @@ export function createRoomVoiceController({
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
+          channelCount: 1,
+          sampleRate: 48000,
         },
         video: false,
       });
@@ -148,6 +157,109 @@ export function createRoomVoiceController({
         }
       }
       return await media.getUserMedia({ audio: true, video: false });
+    }
+  }
+
+  function tuneOpusSdp(sdp) {
+    if (typeof sdp !== 'string' || !sdp.includes('opus/48000')) return sdp;
+    const match = sdp.match(/a=rtpmap:(\d+)\s+opus\/48000/i);
+    if (!match) return sdp;
+    const pt = match[1];
+    const targetParams = {
+      minptime: '10',
+      useinbandfec: '1',
+      usedtx: '1',
+      maxaveragebitrate: '36000',
+      stereo: '0',
+      'sprop-stereo': '0',
+    };
+    const eol = sdp.includes('\r\n') ? '\r\n' : '\n';
+    const lines = sdp.split(eol);
+    const fmtpPrefix = `a=fmtp:${pt} `;
+    let foundFmtp = false;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i].startsWith(fmtpPrefix)) {
+        const kv = new Map();
+        const existing = lines[i].slice(fmtpPrefix.length).split(';');
+        for (const part of existing) {
+          const idx = part.indexOf('=');
+          if (idx > 0) {
+            kv.set(part.slice(0, idx).trim().toLowerCase(), part.slice(idx + 1).trim());
+          }
+        }
+        for (const [k, v] of Object.entries(targetParams)) kv.set(k.toLowerCase(), v);
+        lines[i] = fmtpPrefix + Array.from(kv.entries()).map(([k, v]) => `${k}=${v}`).join(';');
+        foundFmtp = true;
+        break;
+      }
+    }
+    if (!foundFmtp) {
+      const rtpmapIdx = lines.findIndex((l) => l.startsWith(`a=rtpmap:${pt} `));
+      if (rtpmapIdx >= 0) {
+        const added = fmtpPrefix + Object.entries(targetParams).map(([k, v]) => `${k}=${v}`).join(';');
+        lines.splice(rtpmapIdx + 1, 0, added);
+      }
+    }
+    const hasPtime = lines.some((l) => l.startsWith('a=ptime:'));
+    if (!hasPtime) {
+      const fmtpIdx = lines.findIndex((l) => l.startsWith(fmtpPrefix));
+      if (fmtpIdx >= 0) {
+        lines.splice(fmtpIdx + 1, 0, 'a=ptime:20');
+      }
+    }
+    return lines.join(eol);
+  }
+
+  function getActiveOutboundTrack() {
+    if (voiceState.noiseCancel && processedStream && audioCtx && audioCtx.state === 'running') {
+      const pt = processedStream.getAudioTracks()[0];
+      if (pt) return pt;
+    }
+    return localStream?.getAudioTracks()[0] || null;
+  }
+
+  async function replaceOutboundTrack() {
+    if (!pc) return;
+    const nextTrack = getActiveOutboundTrack();
+    if (!nextTrack) return;
+    nextTrack.enabled = !voiceState.muted;
+    const senders = typeof pc.getSenders === 'function' ? pc.getSenders() : [];
+    const audioSender = senders.find((s) => s.track && s.track.kind === 'audio');
+    if (audioSender && typeof audioSender.replaceTrack === 'function') {
+      try {
+        await audioSender.replaceTrack(nextTrack);
+      } catch {
+        // Fallback silently; outbound track remains on previous working track
+      }
+    }
+  }
+
+  function clearIceRestartTimer() {
+    if (iceRestartTimer) {
+      clearTimeout(iceRestartTimer);
+      iceRestartTimer = null;
+    }
+  }
+
+  async function attemptIceRestart(conn) {
+    if (!conn || destroyed || !voiceState.joined || !voiceState.partnerInVoice) return;
+    if (iceRestartAttempts >= 2) return;
+    iceRestartAttempts += 1;
+    makingOffer = true;
+    try {
+      const offer = await conn.createOffer({ offerToReceiveAudio: true, iceRestart: true });
+      if (destroyed || !voiceState.joined || pc !== conn) return;
+      const tuned = { type: offer.type, sdp: tuneOpusSdp(offer.sdp) };
+      await conn.setLocalDescription(tuned);
+      if (destroyed || !voiceState.joined || pc !== conn) return;
+      const sdp = serializeDesc(conn.localDescription || tuned);
+      if (sdp) {
+        sendSig('offer', { sdp: { type: sdp.type, sdp: tuneOpusSdp(sdp.sdp) } });
+      }
+    } catch {
+      // Ignore transient ICE restart failure
+    } finally {
+      makingOffer = false;
     }
   }
 
@@ -185,10 +297,11 @@ export function createRoomVoiceController({
     makingOffer = true;
     try {
       const offer = await conn.createOffer({ offerToReceiveAudio: true });
-      await conn.setLocalDescription(offer);
-      const sdp = serializeDesc(conn.localDescription || offer);
+      const tuned = { type: offer.type, sdp: tuneOpusSdp(offer.sdp) };
+      await conn.setLocalDescription(tuned);
+      const sdp = serializeDesc(conn.localDescription || tuned);
       if (sdp) {
-        sendSig('offer', { sdp });
+        sendSig('offer', { sdp: { type: sdp.type, sdp: tuneOpusSdp(sdp.sdp) } });
       }
     } catch {
       // Ignore transient negotiation race
@@ -210,6 +323,19 @@ export function createRoomVoiceController({
   }
 
   function stopLocalMedia() {
+    clearIceRestartTimer();
+    if (speakingTimer) {
+      clearInterval(speakingTimer);
+      speakingTimer = null;
+    }
+    if (processedStream) {
+      try {
+        for (const t of processedStream.getTracks()) t.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      processedStream = null;
+    }
     if (localStream) {
       try {
         for (const t of localStream.getTracks()) {
@@ -220,10 +346,16 @@ export function createRoomVoiceController({
       }
       localStream = null;
     }
-    if (speakingTimer) {
-      clearInterval(speakingTimer);
-      speakingTimer = null;
+    try {
+      dspSourceNode?.disconnect?.();
+      noiseGateGain?.disconnect?.();
+      dspDestNode?.disconnect?.();
+    } catch {
+      // Ignore disconnect errors
     }
+    dspSourceNode = null;
+    noiseGateGain = null;
+    dspDestNode = null;
     if (audioCtx) {
       try {
         audioCtx.close?.();
@@ -241,6 +373,8 @@ export function createRoomVoiceController({
   }
 
   function closePeerConnection() {
+    clearIceRestartTimer();
+    iceRestartAttempts = 0;
     makingOffer = false;
     ignoreOffer = false;
     pendingIceCandidates = [];
@@ -270,17 +404,91 @@ export function createRoomVoiceController({
     try {
       const AC = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
       if (!AC || !stream) return;
-      audioCtx = new AC();
+      try {
+        audioCtx = new AC({ latencyHint: 'interactive' });
+      } catch {
+        audioCtx = new AC();
+      }
       audioCtx.resume?.().catch(() => {});
       const src = audioCtx.createMediaStreamSource(stream);
+      dspSourceNode = src;
+
+      // Studio Voice Noise Cancellation Chain:
+      // 85Hz high-pass -> 7.6kHz low-pass -> +2.5dB presence -> soft adaptive gate -> gentle compressor
+      const hasDsp =
+        typeof audioCtx.createBiquadFilter === 'function' &&
+        typeof audioCtx.createGain === 'function' &&
+        typeof audioCtx.createDynamicsCompressor === 'function';
+
       localAnalyser = audioCtx.createAnalyser();
       localAnalyser.fftSize = 256;
+      localAnalyser.smoothingTimeConstant = 0.5;
       localData = new Uint8Array(localAnalyser.frequencyBinCount);
-      src.connect(localAnalyser);
 
+      if (hasDsp) {
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 85;
+        hp.Q.value = 0.7;
+
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 7600;
+        lp.Q.value = 0.7;
+
+        const presence = audioCtx.createBiquadFilter();
+        presence.type = 'peaking';
+        presence.frequency.value = 2800;
+        presence.Q.value = 1.1;
+        presence.gain.value = 2.5;
+
+        const gate = audioCtx.createGain();
+        gate.gain.value = 1.0;
+        noiseGateGain = gate;
+
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -24;
+        comp.knee.value = 18;
+        comp.ratio.value = 3.5;
+        comp.attack.value = 0.005;
+        comp.release.value = 0.12;
+
+        src.connect(hp);
+        hp.connect(lp);
+        lp.connect(presence);
+        presence.connect(localAnalyser);
+        presence.connect(gate);
+        gate.connect(comp);
+
+        if (typeof audioCtx.createMediaStreamDestination === 'function') {
+          const dest = audioCtx.createMediaStreamDestination();
+          comp.connect(dest);
+          dspDestNode = dest;
+          processedStream = dest.stream;
+        }
+      } else {
+        src.connect(localAnalyser);
+      }
+
+      const sr = audioCtx.sampleRate || 48000;
+      const binHz = sr / localAnalyser.fftSize;
+      const lowBin = Math.max(1, Math.floor(120 / binHz));
+      const highBin = Math.min(localData.length - 1, Math.ceil(4000 / binHz));
+
+      let noiseFloor = 8;
+      let gateOpen = true;
+      let lastSpeechAt = 0;
       let lastActive = false;
+
       speakingTimer = setInterval(() => {
         if (!voiceState.joined || voiceState.muted || !localAnalyser || !localData) {
+          if (noiseGateGain && audioCtx) {
+            try {
+              noiseGateGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.04);
+            } catch {
+              // Ignore audio param error
+            }
+          }
           if (lastActive) {
             lastActive = false;
             voiceState.localSpeaking = false;
@@ -293,9 +501,38 @@ export function createRoomVoiceController({
         try {
           localAnalyser.getByteFrequencyData(localData);
           let sum = 0;
-          for (let i = 0; i < localData.length; i += 1) sum += localData[i];
-          const avg = sum / localData.length;
-          const active = avg > 18;
+          let count = 0;
+          for (let i = lowBin; i <= highBin; i += 1) {
+            sum += localData[i];
+            count += 1;
+          }
+          const avg = count > 0 ? sum / count : 0;
+          // Track ambient noise floor slowly downward and gently upward when quiet
+          if (avg < noiseFloor) {
+            noiseFloor = noiseFloor * 0.85 + avg * 0.15;
+          } else if (avg < noiseFloor + 10) {
+            noiseFloor = Math.min(28, noiseFloor * 0.992 + avg * 0.008);
+          }
+
+          const now = Date.now();
+          const openThreshold = Math.max(15, noiseFloor * 1.85 + 6);
+          const isVoice = avg > openThreshold;
+          if (isVoice) {
+            lastSpeechAt = now;
+            if (!gateOpen) {
+              gateOpen = true;
+            }
+          } else if (gateOpen && now - lastSpeechAt > 200) {
+            gateOpen = false;
+          }
+
+          if (noiseGateGain && audioCtx) {
+            const targetGain = !voiceState.noiseCancel ? 1.0 : (gateOpen ? 1.0 : 0.04);
+            const tc = gateOpen ? 0.012 : 0.14;
+            noiseGateGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, tc);
+          }
+
+          const active = isVoice || (now - lastSpeechAt < 180);
           if (active !== lastActive) {
             lastActive = active;
             voiceState.localSpeaking = active;
@@ -306,9 +543,9 @@ export function createRoomVoiceController({
         } catch {
           // Ignore analyser errors
         }
-      }, 120);
+      }, 30);
     } catch {
-      // Optional speaking meter; ignore if unsupported
+      // Optional DSP & speaking meter; ignore if unsupported
     }
   }
 
@@ -318,10 +555,19 @@ export function createRoomVoiceController({
     if (typeof RTCPC !== 'function') {
       throw new Error('Voice chat is not supported in this browser.');
     }
-    const conn = new RTCPC({ iceServers: ICE_SERVERS });
+    const conn = new RTCPC({
+      iceServers: ICE_SERVERS,
+      iceCandidatePoolSize: 4,
+      bundlePolicy: 'max-bundle',
+      rtcpMuxPolicy: 'require',
+    });
     pc = conn;
 
-    if (localStream) {
+    const outTrack = getActiveOutboundTrack();
+    if (outTrack) {
+      outTrack.enabled = !voiceState.muted;
+      conn.addTrack(outTrack, voiceState.noiseCancel && processedStream ? processedStream : localStream);
+    } else if (localStream) {
       for (const track of localStream.getTracks()) {
         conn.addTrack(track, localStream);
       }
@@ -334,6 +580,14 @@ export function createRoomVoiceController({
     };
 
     conn.ontrack = (evt) => {
+      if (evt?.receiver) {
+        try {
+          if ('playoutDelayHint' in evt.receiver) evt.receiver.playoutDelayHint = 0.025;
+          if ('jitterBufferTarget' in evt.receiver) evt.receiver.jitterBufferTarget = 25;
+        } catch {
+          // Ignore unsupported latency hint
+        }
+      }
       const stream = evt?.streams?.[0] || remoteStream;
       if (stream) {
         remoteStream = stream;
@@ -343,6 +597,8 @@ export function createRoomVoiceController({
           audio.play?.().catch(() => {});
         }
       }
+      clearIceRestartTimer();
+      iceRestartAttempts = 0;
       voiceState.status = 'connected';
       emit();
     };
@@ -356,6 +612,8 @@ export function createRoomVoiceController({
     conn.onconnectionstatechange = () => {
       const cs = conn.connectionState;
       if (cs === 'connected') {
+        clearIceRestartTimer();
+        iceRestartAttempts = 0;
         voiceState.status = 'connected';
         voiceState.errorMsg = '';
         emit();
@@ -365,7 +623,25 @@ export function createRoomVoiceController({
       } else if (cs === 'failed') {
         voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
         emit();
-      } else if (cs === 'disconnected' || cs === 'closed') {
+        if (voiceState.joined && voiceState.partnerInVoice && iceRestartAttempts < 2) {
+          clearIceRestartTimer();
+          iceRestartTimer = setTimeout(() => attemptIceRestart(conn), 550 * (iceRestartAttempts + 1));
+        }
+      } else if (cs === 'disconnected') {
+        if (voiceState.joined) {
+          voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
+          emit();
+          if (voiceState.partnerInVoice && iceRestartAttempts < 2 && !iceRestartTimer) {
+            iceRestartTimer = setTimeout(() => {
+              iceRestartTimer = null;
+              if (conn.connectionState === 'disconnected') {
+                attemptIceRestart(conn);
+              }
+            }, 3500);
+          }
+        }
+      } else if (cs === 'closed') {
+        clearIceRestartTimer();
         if (voiceState.joined) {
           voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
           emit();
@@ -376,9 +652,12 @@ export function createRoomVoiceController({
     return conn;
   }
 
+  let joinToken = 0;
+
   async function join() {
     if (destroyed) return false;
     if (voiceState.joined) return true;
+    const myToken = ++joinToken;
     const roomCode = getRoomCode();
     voiceState.roomCode = roomCode;
     voiceState.errorMsg = '';
@@ -396,9 +675,9 @@ export function createRoomVoiceController({
       setIosAudioSessionForCapture(true);
       const stream = await acquireMicStream(media);
 
-      if (destroyed) {
+      if (destroyed || myToken !== joinToken) {
         for (const t of stream.getTracks()) t.stop();
-        setIosAudioSessionForCapture(false);
+        if (destroyed || !voiceState.joined) setIosAudioSessionForCapture(false);
         return false;
       }
 
@@ -445,6 +724,11 @@ export function createRoomVoiceController({
     for (const track of localStream.getTracks()) {
       track.enabled = !nextMuted;
     }
+    if (processedStream) {
+      for (const track of processedStream.getTracks()) {
+        track.enabled = !nextMuted;
+      }
+    }
     if (nextMuted && voiceState.localSpeaking) {
       voiceState.localSpeaking = false;
       onSpeakingChange?.(getRole(), false);
@@ -453,6 +737,21 @@ export function createRoomVoiceController({
     sendSig('mute', { muted: nextMuted });
     emit();
     return nextMuted;
+  }
+
+  function setNoiseCancel(enabled) {
+    const next = Boolean(enabled);
+    if (voiceState.noiseCancel === next) return next;
+    voiceState.noiseCancel = next;
+    if (voiceState.joined) {
+      replaceOutboundTrack();
+    }
+    emit();
+    return next;
+  }
+
+  function toggleNoiseCancel() {
+    return setNoiseCancel(!voiceState.noiseCancel);
   }
 
   function leave({ silent = false } = {}) {
@@ -571,13 +870,15 @@ export function createRoomVoiceController({
       ignoreOffer = !isPolite() && offerCollision;
       if (ignoreOffer) return;
       try {
-        await conn.setRemoteDescription(data.sdp);
+        const remoteOffer = { type: data.sdp.type || 'offer', sdp: tuneOpusSdp(data.sdp.sdp) };
+        await conn.setRemoteDescription(remoteOffer);
         await flushPendingIce(conn);
         const answer = await conn.createAnswer();
-        await conn.setLocalDescription(answer);
-        const sdp = serializeDesc(conn.localDescription || answer);
+        const tunedAns = { type: answer.type, sdp: tuneOpusSdp(answer.sdp) };
+        await conn.setLocalDescription(tunedAns);
+        const sdp = serializeDesc(conn.localDescription || tunedAns);
         if (sdp) {
-          sendSig('answer', { sdp });
+          sendSig('answer', { sdp: { type: sdp.type, sdp: tuneOpusSdp(sdp.sdp) } });
         }
       } catch {
         // Ignore transient SDP errors
@@ -588,7 +889,8 @@ export function createRoomVoiceController({
     if (kind === 'answer' && data.sdp && pc) {
       voiceState.partnerInVoice = true;
       try {
-        await pc.setRemoteDescription(data.sdp);
+        const remoteAnswer = { type: data.sdp.type || 'answer', sdp: tuneOpusSdp(data.sdp.sdp) };
+        await pc.setRemoteDescription(remoteAnswer);
         await flushPendingIce(pc);
       } catch {
         // Ignore stale answer errors
@@ -622,6 +924,8 @@ export function createRoomVoiceController({
     join,
     leave,
     toggleMute,
+    setNoiseCancel,
+    toggleNoiseCancel,
     onRoomChanged,
     handleSignal,
     destroy() {

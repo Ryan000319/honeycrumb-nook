@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=15">
+  <link rel="stylesheet" href="./styles.css?v=16">
   <style>
     html, body {
       height: auto !important;
@@ -237,7 +237,7 @@
       <div class="ios-page-hero-top">
         <img class="ios-page-icon" src="./assets/icons/apple-touch-icon-180.png" alt="Second Home icon">
         <div style="flex:1; min-width:220px;">
-          <span id="ios-version-badge" class="ios-page-meta">Safari Web App | v5.3.0</span>
+          <span id="ios-version-badge" class="ios-page-meta">Safari Web App | v5.4.0</span>
           <h1 id="ios-page-heading" class="ios-page-h1">Add Second Home to Your Home Screen</h1>
           <p class="ios-page-sub">
             Open Second Home right from your iPhone or iPad Home Screen with full-screen play, offline caching, and smooth cool-running battery care. No computer or extra downloads needed.
@@ -417,7 +417,7 @@
     fetchIosReleaseInfo().then((info) => {
       const badge = document.getElementById('ios-version-badge');
       if (badge) {
-        badge.textContent = `iOS ${info.minIosVersion || '17.0'}+ | v${info.version || '5.2.0'}`;
+        badge.textContent = `iOS ${info.minIosVersion || '17.0'}+ | v${info.version || '5.4.0'}`;
       }
 
       const actions = document.getElementById('ios-release-actions');

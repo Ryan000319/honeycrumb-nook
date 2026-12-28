@@ -222,6 +222,8 @@ export function ensurePetMotionStyles() {
     .species-pet_shiba .hc-pet-breathe { animation-delay: 0.9s; }
     .species-pet_redpanda .hc-pet-breathe { animation-delay: 1.5s; }
     .species-pet_otter .hc-pet-breathe { animation-delay: 2.1s; }
+    .species-pet_fox .hc-pet-breathe { animation-delay: 0.45s; }
+    .species-pet_seal .hc-pet-breathe { animation-delay: 1.95s; }
     .hc-pet-walking .hc-pet-breathe,
     .hc-pet-happy .hc-pet-breathe,
     .hc-pet-squish .hc-pet-breathe,
@@ -257,6 +259,12 @@ export function ensurePetMotionStyles() {
     }
     .hc-pet-walking.hc-pet-species-pet_otter .hc-pet-gait-wrap {
       animation: hc-pet-gait-waddle 0.56s ease-in-out infinite;
+    }
+    .hc-pet-walking.hc-pet-species-pet_fox .hc-pet-gait-wrap {
+      animation: hc-pet-gait-trot 0.5s ease-in-out infinite;
+    }
+    .hc-pet-walking.hc-pet-species-pet_seal .hc-pet-gait-wrap {
+      animation: hc-pet-gait-waddle 0.68s ease-in-out infinite;
     }
     .hc-pet-happy .hc-pet-gait-wrap {
       animation: hc-pet-bliss-bounce 0.9s ease-in-out infinite;
@@ -620,6 +628,34 @@ const PET_ANCHORS = {
       bliss: { x: 46, y: 22 },
     },
   },
+  pet_fox: {
+    awake: {
+      neck: { x: 48.0, y: 51.0, scale: 0.9, rot: 2 },
+      head: { x: 46.5, y: 27.5, scale: 0.86, rot: 1 },
+      z: { x: 62, y: 24 },
+      bliss: { x: 47, y: 16 },
+    },
+    nap: {
+      neck: { x: 48.0, y: 50.0, scale: 0.82, rot: 5 },
+      head: { x: 46.5, y: 35.0, scale: 0.84, rot: 3 },
+      z: { x: 61, y: 31 },
+      bliss: { x: 47, y: 20 },
+    },
+  },
+  pet_seal: {
+    awake: {
+      neck: { x: 35.0, y: 50.0, scale: 0.86, rot: 2 },
+      head: { x: 35.0, y: 27.0, scale: 0.84, rot: 1 },
+      z: { x: 51, y: 24 },
+      bliss: { x: 35, y: 17 },
+    },
+    nap: {
+      neck: { x: 36.5, y: 50.0, scale: 0.82, rot: 4 },
+      head: { x: 36.5, y: 33.0, scale: 0.82, rot: 3 },
+      z: { x: 52, y: 30 },
+      bliss: { x: 36.5, y: 20 },
+    },
+  },
 };
 
 // ============================================================================
@@ -839,6 +875,47 @@ function renderAccessoryArt(accessoryId) {
           <path d="M -7 0 L -11 -11 M -9 -6 L -14 -8 M 7 0 L 11 -11 M 9 -6 L 14 -8" fill="none" stroke="#A66D42" stroke-width="3" stroke-linecap="round"/>
           <path d="M -7 0 L -11 -11 M -9 -6 L -14 -8 M 7 0 L 11 -11 M 9 -6 L 14 -8" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>
           <circle cx="0" cy="-1.5" r="3" fill="#8AE8CE" stroke="${INK}" stroke-width="1.3"/>
+        </g>
+      `;
+
+    case 'pacc_venice_scarf':
+      return `
+        <g class="hc-pacc hc-pacc-venice-scarf">
+          <path d="M -13 -1 Q 0 5 13 -1 L 12 4 Q 0 9 -12 4 Z" fill="#F07F7F" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M 3 3 L 7 12 L 1 13 L -1 4 Z" fill="#FFF7EE" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+          <line x1="-8" y1="2" x2="-4" y2="3.5" stroke="#FFF7EE" stroke-width="1.8"/>
+          <line x1="2" y1="2.5" x2="6" y2="1.5" stroke="#FFF7EE" stroke-width="1.8"/>
+        </g>
+      `;
+
+    case 'pacc_seoul_apron':
+      return `
+        <g class="hc-pacc hc-pacc-seoul-apron">
+          <path d="M -11 -2 Q 0 4 11 -2 L 12 8 L -12 8 Z" fill="#F7C27E" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+          <rect x="-5" y="1" width="10" height="5" rx="1.5" fill="#FFF9EE" stroke="${INK}" stroke-width="1.2"/>
+          <circle cx="0" cy="3.5" r="1.4" fill="#E87A88"/>
+        </g>
+      `;
+
+    case 'pacc_tuscany_sunflower':
+      return `
+        <g class="hc-pacc hc-pacc-tuscany-sunflower">
+          <circle cx="0" cy="-2" r="8.2" fill="#FFD34A" stroke="${INK}" stroke-width="1.7"/>
+          <circle cx="-6" cy="-6" r="3" fill="#FFE076" stroke="${INK}" stroke-width="1.2"/>
+          <circle cx="6" cy="-6" r="3" fill="#FFE076" stroke="${INK}" stroke-width="1.2"/>
+          <circle cx="-6" cy="2" r="3" fill="#FFE076" stroke="${INK}" stroke-width="1.2"/>
+          <circle cx="6" cy="2" r="3" fill="#FFE076" stroke="${INK}" stroke-width="1.2"/>
+          <circle cx="0" cy="-2" r="4.2" fill="#7D4C2D" stroke="${INK}" stroke-width="1.4"/>
+        </g>
+      `;
+
+    case 'pacc_maldives_snorkel':
+      return `
+        <g class="hc-pacc hc-pacc-maldives-snorkel">
+          <rect x="-12" y="-5" width="24" height="9" rx="4.5" fill="#7EE8E0" stroke="${INK}" stroke-width="1.8"/>
+          <rect x="-8.5" y="-2.8" width="17" height="4.6" rx="2" fill="#E8FCF9" opacity="0.85"/>
+          <path d="M 12 -1 L 14 -12" stroke="#F8A88C" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M 12 -1 L 14 -12" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"/>
         </g>
       `;
 
@@ -1564,6 +1641,89 @@ function renderOtterArt(pose, expr) {
   `;
 }
 
+function renderFoxArt(pose, expr) {
+  const blushOpacity = expr === 'bliss' || expr === 'happy' ? '0.68' : '0.45';
+  if (pose === 'nap') {
+    return `
+      <g class="hc-pet-nap-body hc-pet-fox-nap">
+        <ellipse cx="44" cy="59" rx="23" ry="4.2" fill="${FLOOR_SHADOW}" />
+        <path d="M 22 50 C 16 40, 26 28, 44 28 C 60 28, 68 38, 64 52 C 58 58, 30 58, 22 50 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+        <path d="M 28 50 Q 44 59 60 48 C 64 42, 58 38, 52 44 C 46 50, 34 46, 28 50 Z" fill="#FFF7E8" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M 29 36 L 22 18 L 38 29 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M 29 33 L 25 22 L 35 29 Z" fill="#F8C8BE"/>
+        <path d="M 52 34 L 59 17 L 44 29 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M 52 31 L 56 21 L 46 29 Z" fill="#F8C8BE"/>
+        <ellipse cx="36" cy="44" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}"/>
+        <ellipse cx="52" cy="44" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}"/>
+        ${renderStandardEyes(38, 40, 50, 40, 'sleepy', { eyeR: 1.9 })}
+        <circle cx="44" cy="43" r="1.9" fill="${INK}"/>
+      </g>
+    `;
+  }
+  return `
+    <g class="hc-pet-fox-awake">
+      <ellipse cx="44" cy="61" rx="22" ry="4.4" fill="${FLOOR_SHADOW}" />
+      <g class="hc-pet-tail">
+        <path d="M 24 49 C 10 49, 8 34, 18 32 C 26 30, 30 40, 28 49 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M 14 38 C 12 34, 16 31, 20 33 C 19 36, 17 38, 14 38 Z" fill="#FFF7E8"/>
+      </g>
+      <ellipse cx="44" cy="48" rx="16" ry="12" fill="#F2D1A6" stroke="${INK}" stroke-width="2.3"/>
+      <ellipse cx="44" cy="52" rx="9" ry="7" fill="#FFF7E8"/>
+      <ellipse cx="36" cy="58" rx="4.2" ry="3" fill="#E8BE8E" stroke="${INK}" stroke-width="1.9"/>
+      <ellipse cx="52" cy="58" rx="4.2" ry="3" fill="#E8BE8E" stroke="${INK}" stroke-width="1.9"/>
+      <g class="hc-pet-ear-l">
+        <path d="M 32 34 L 22 10 L 42 26 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+        <path d="M 32 31 L 26 16 L 39 26 Z" fill="#F8C8BE"/>
+      </g>
+      <g class="hc-pet-ear-r">
+        <path d="M 48 26 L 67 10 L 58 34 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+        <path d="M 51 26 L 63 16 L 56 31 Z" fill="#F8C8BE"/>
+      </g>
+      <ellipse cx="45" cy="36" rx="15" ry="12" fill="#F5D7AE" stroke="${INK}" stroke-width="2.3"/>
+      <ellipse cx="45" cy="41" rx="8.5" ry="5.5" fill="#FFF7E8"/>
+      <ellipse cx="36" cy="39" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}"/>
+      <ellipse cx="54" cy="39" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}"/>
+      ${renderStandardEyes(39, 35, 51, 35, expr, { eyeR: 2.1 })}
+      <ellipse cx="45" cy="39.5" rx="2.2" ry="1.6" fill="${INK}"/>
+    </g>
+  `;
+}
+
+function renderSealArt(pose, expr) {
+  const blushOpacity = expr === 'bliss' || expr === 'happy' ? '0.68' : '0.45';
+  if (pose === 'nap') {
+    return `
+      <g class="hc-pet-nap-body hc-pet-seal-nap">
+        <ellipse cx="44" cy="59" rx="24" ry="4.2" fill="${FLOOR_SHADOW}" />
+        <ellipse cx="44" cy="46" rx="22" ry="13" fill="#FBF8F2" stroke="${INK}" stroke-width="2.3"/>
+        <path d="M 60 44 L 72 39 L 70 50 Z" fill="#EDE6DA" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+        <ellipse cx="36" cy="54" rx="6" ry="3.2" fill="#EDE6DA" stroke="${INK}" stroke-width="1.9"/>
+        <ellipse cx="29" cy="46" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="${blushOpacity}"/>
+        <ellipse cx="44" cy="46" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="${blushOpacity}"/>
+        ${renderStandardEyes(31, 42, 42, 42, 'sleepy', { eyeR: 1.9 })}
+        <ellipse cx="36.5" cy="45.5" rx="2.3" ry="1.6" fill="${INK}"/>
+      </g>
+    `;
+  }
+  return `
+    <g class="hc-pet-seal-awake">
+      <ellipse cx="42" cy="60" rx="24" ry="4.4" fill="${FLOOR_SHADOW}" />
+      <g class="hc-pet-tail">
+        <path d="M 59 46 L 73 41 L 71 53 L 59 53 Z" fill="#EDE6DA" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      </g>
+      <path d="M 19 46 C 18 30, 34 25, 48 28 C 60 31, 66 42, 62 52 C 56 58, 24 58, 19 46 Z" fill="#FBF8F2" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
+      <ellipse cx="28" cy="54" rx="6.2" ry="3.3" fill="#EDE6DA" stroke="${INK}" stroke-width="1.9"/>
+      <ellipse cx="48" cy="54" rx="5.5" ry="3" fill="#EDE6DA" stroke="${INK}" stroke-width="1.9"/>
+      <ellipse cx="26" cy="43" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="${blushOpacity}"/>
+      <ellipse cx="44" cy="43" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="${blushOpacity}"/>
+      ${renderStandardEyes(29, 39, 41, 39, expr, { eyeR: 2.15 })}
+      <ellipse cx="35" cy="43.5" rx="2.4" ry="1.7" fill="${INK}"/>
+      <path d="M 31 46 Q 35 48.8 39 46" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M 24 44 L 18 43 M 24 46.5 L 18.5 47.5 M 46 44 L 52 43 M 46 46.5 L 51.5 47.5" stroke="${INK}" stroke-width="1.1" stroke-linecap="round" opacity="0.65"/>
+    </g>
+  `;
+}
+
 function renderSpeciesBody(speciesId, pose, expr) {
   switch (speciesId) {
     case 'pet_duck':
@@ -1580,6 +1740,10 @@ function renderSpeciesBody(speciesId, pose, expr) {
       return renderRedPandaArt(pose, expr);
     case 'pet_otter':
       return renderOtterArt(pose, expr);
+    case 'pet_fox':
+      return renderFoxArt(pose, expr);
+    case 'pet_seal':
+      return renderSealArt(pose, expr);
     case 'pet_cat':
     default:
       return renderCatArt(pose, expr);
@@ -1704,6 +1868,8 @@ export function renderPetThumbnail(speciesId, accessoryId = 'pacc_none') {
     pet_shiba: { bg: '#FFF6E6', ring: '#F0D4A8' },
     pet_redpanda: { bg: '#F2FAF0', ring: '#E5BDA8' },
     pet_otter: { bg: '#ECF7FC', ring: '#C9DFEB' },
+    pet_fox: { bg: '#FFF7E8', ring: '#ECD2AE' },
+    pet_seal: { bg: '#F2F8FC', ring: '#CEDFEA' },
   };
   const palette = tints[safeSpecies] || tints.pet_cat;
 
@@ -1784,6 +1950,10 @@ export function renderPetAccessoryThumbnail(accessoryId) {
       pacc_alps_muffler: { tx: 36, ty: 30, scale: 1.56 },
       pacc_sailor_mini: { tx: 36, ty: 42, scale: 1.56 },
       pacc_reindeer_antlers: { tx: 36, ty: 44, scale: 1.5 },
+      pacc_venice_scarf: { tx: 36, ty: 34, scale: 1.62 },
+      pacc_seoul_apron: { tx: 36, ty: 34, scale: 1.62 },
+      pacc_tuscany_sunflower: { tx: 36, ty: 38, scale: 1.62 },
+      pacc_maldives_snorkel: { tx: 36, ty: 40, scale: 1.58 },
     }[safeAcc] || { tx: 36, ty: 36, scale: 1.5 };
 
     artMarkup = `
@@ -1816,6 +1986,10 @@ const PET_ROOM_SPAWNS = {
   dest_alps: { x: 224, y: 388 },
   dest_santorini: { x: 218, y: 388 },
   dest_aurora: { x: 224, y: 388 },
+  dest_venice: { x: 214, y: 388 },
+  dest_seoul: { x: 216, y: 388 },
+  dest_tuscany: { x: 218, y: 388 },
+  dest_maldives: { x: 216, y: 388 },
 };
 
 const PET_ROOM_WAYPOINTS = {
@@ -1880,6 +2054,30 @@ const PET_ROOM_WAYPOINTS = {
     { kind: 'sunbeam', x: 228, y: 318 },
     { kind: 'bowl', x: 256, y: 358 },
   ],
+  dest_venice: [
+    { kind: 'spawn', x: 214, y: 388 },
+    { kind: 'rug', x: 162, y: 392 },
+    { kind: 'sunbeam', x: 204, y: 320 },
+    { kind: 'bowl', x: 248, y: 362 },
+  ],
+  dest_seoul: [
+    { kind: 'spawn', x: 216, y: 388 },
+    { kind: 'rug', x: 158, y: 392 },
+    { kind: 'sunbeam', x: 200, y: 322 },
+    { kind: 'bowl', x: 246, y: 364 },
+  ],
+  dest_tuscany: [
+    { kind: 'spawn', x: 218, y: 388 },
+    { kind: 'rug', x: 164, y: 394 },
+    { kind: 'sunbeam', x: 206, y: 322 },
+    { kind: 'bowl', x: 252, y: 364 },
+  ],
+  dest_maldives: [
+    { kind: 'spawn', x: 216, y: 388 },
+    { kind: 'rug', x: 156, y: 394 },
+    { kind: 'sunbeam', x: 202, y: 322 },
+    { kind: 'bowl', x: 244, y: 362 },
+  ],
 };
 
 function resolveActivePetRoomId(state) {
@@ -1941,6 +2139,8 @@ const PET_SPECIES_OFFSETS = {
   pet_shiba:    { dx: -24, dy: 12 },
   pet_redpanda: { dx: 26,  dy: 12 },
   pet_otter:    { dx: -62, dy: 14 },
+  pet_fox:      { dx: 64,  dy: 14 },
+  pet_seal:     { dx: -38, dy: 18 },
 };
 
 function readActivePetIds(state) {
@@ -2124,6 +2324,8 @@ const SPECIES_WALK_SPEED = {
   pet_shiba: 43,
   pet_redpanda: 39,
   pet_otter: 34,
+  pet_fox: 45,
+  pet_seal: 26,
 };
 
 const PET_CARE_LINES = {
@@ -2168,6 +2370,16 @@ const PET_CARE_LINES = {
       '{name} happily polished a lucky pastel seashell on its tummy.',
       '{name} gave a joyful little squeak during belly pats!',
     ],
+    pet_fox: [
+      '{name} perked both huge velvety ears and chirped with pure joy!',
+      '{name} curled that golden fluffy tail tightly around your hand.',
+      '{name} gave a happy little bounce across the sunlit rug!',
+    ],
+    pet_seal: [
+      '{name} clapped both tiny flippers and beamed with rosy cheeks!',
+      '{name} melted into a marshmallow puff under gentle head pats.',
+      '{name} rolled happily sideways like a warm cloud dumpling!',
+    ],
   },
   feed: {
     pet_cat: [
@@ -2202,6 +2414,14 @@ const PET_CARE_LINES = {
       '{name} cracked open a tasty biscuit right on its tummy!',
       '{name} happily shared a sunny snack by the mat.',
     ],
+    pet_fox: [
+      '{name} nibbled a honey biscuit and gave a tiny happy yip!',
+      '{name} sniffed happily and munched crisp apple slices.',
+    ],
+    pet_seal: [
+      '{name} happily gobbled a soft cream puff and clapped once!',
+      '{name} beamed warmly after a chilly blueberry treat.',
+    ],
   },
   brush: {
     pet_cat: [
@@ -2235,6 +2455,14 @@ const PET_CARE_LINES = {
     pet_otter: [
       '{name} sleek coat gleamed like sunlit ripples!',
       '{name} rolled happily through a cozy towel fluff.',
+    ],
+    pet_fox: [
+      '{name} big sunlit ears and golden tail are freshly fluffed!',
+      '{name} trotted proudly with a cloud-soft honey coat.',
+    ],
+    pet_seal: [
+      '{name} snowy plush coat gleamed like fresh morning frost!',
+      '{name} closed both eyes in total five-star spa bliss.',
     ],
   },
 };

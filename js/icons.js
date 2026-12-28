@@ -1092,6 +1092,119 @@ export const ICONS = {
   soundWave: `
     <path d="M4 10 L4 14 M8 7 L8 17 M12 4.5 L12 19.5 M16 7.5 L16 16.5 M20 10.5 L20 13.5" stroke="#5EA656" stroke-width="2.4" stroke-linecap="round"/>
   `,
+
+  noiseCancel: `
+    <ellipse cx="12" cy="21" rx="7" ry="1.3" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M12 3.2 L19 6.2 L18.2 13.2 C17.6 16.8 15 19.2 12 20.5 C9 19.2 6.4 16.8 5.8 13.2 L5 6.2 Z" fill="#C9EAB5" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M8.5 11.8 L8.5 12.2 M11 8.8 L11 15.2 M13.5 10.2 L13.5 13.8 M16 11.4 L16 12.6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+  `,
+
+  rankCrown: `
+    <ellipse cx="12" cy="20.6" rx="7.2" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <path d="M4 17.5 L5.2 8.2 L9.5 12.2 L12 5.4 L14.5 12.2 L18.8 8.2 L20 17.5 Z" fill="#FCE08B" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <rect x="4.6" y="16.4" width="14.8" height="2.6" rx="1.2" fill="#E8A962" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="12" cy="13.8" r="1.5" fill="#F291A3" stroke="${INK}" stroke-width="1.1"/>
+  `,
+
+  pinHeart: `
+    <path d="M12 19.4 C8 16.2 4.6 13.4 4.6 9.5 C4.6 7.1 6.5 5.4 8.7 5.4 C10.1 5.4 11.3 6.2 12 7.3 C12.7 6.2 13.9 5.4 15.3 5.4 C17.5 5.4 19.4 7.1 19.4 9.5 C19.4 13.4 16 16.2 12 19.4 Z" fill="#F7A7B8" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+  `,
+
+  destVenice: `
+    <ellipse cx="12" cy="21" rx="8" ry="1.3" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M3 16.6 Q12 13.6 21 16.6 L21 19.4 L3 19.4 Z" fill="#7AC8B8" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M5 16.4 C7 10.6 17 10.6 19 16.4" fill="none" stroke="#E9B898" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M5 16.4 C7 10.6 17 10.6 19 16.4" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M6.8 14.2 Q12 15.2 17.2 13.8 L16.2 16.2 Q12 17.2 7.8 16 Z" fill="#5D4438" stroke="${INK}" stroke-width="1.5"/>
+  `,
+
+  destSeoul: `
+    <ellipse cx="12" cy="21" rx="6.6" ry="1.3" fill="${INK}" fill-opacity="0.13"/>
+    <rect x="7" y="6.6" width="10" height="10.4" rx="5" fill="#F7C28C" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="8.8" y="4.8" width="6.4" height="2" rx="0.8" fill="#5D4438" stroke="${INK}" stroke-width="1.4"/>
+    <rect x="8.8" y="16.6" width="6.4" height="2" rx="0.8" fill="#5D4438" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M12 18.6 L12 20.6 M9.5 11.8 L14.5 11.8" stroke="#E06D75" stroke-width="1.6" stroke-linecap="round"/>
+  `,
+
+  destTuscany: `
+    <ellipse cx="12" cy="20.8" rx="6.8" ry="1.3" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M12 12 L12 19.8" stroke="#6E9A54" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="12" cy="9.2" r="5.6" fill="#FCE068" stroke="${INK}" stroke-width="1.8"/>
+    <circle cx="12" cy="9.2" r="2.8" fill="#7D5238" stroke="${INK}" stroke-width="1.5"/>
+    <path d="M8.8 16.6 Q12 15 15.2 16.6" stroke="#85BC6A" stroke-width="2" stroke-linecap="round"/>
+  `,
+
+  destMaldives: `
+    <ellipse cx="12" cy="21" rx="8" ry="1.3" fill="${INK}" fill-opacity="0.13"/>
+    <path d="M3 16.2 Q7.5 14.6 12 16.2 T21 16.2 L21 19.4 L3 19.4 Z" fill="#6FD4D8" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M6.6 12 L12 6.8 L17.4 12 Z" fill="#F2CE92" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+    <rect x="8.2" y="12" width="7.6" height="4.2" fill="#FFF7E8" stroke="${INK}" stroke-width="1.6"/>
+  `,
+
+  candySwap: `
+    <circle cx="8.4" cy="8.6" r="4" fill="#F599AE" stroke="${INK}" stroke-width="1.8"/>
+    <circle cx="15.8" cy="8.6" r="4" fill="#FCE08B" stroke="${INK}" stroke-width="1.8"/>
+    <circle cx="8.4" cy="15.8" r="4" fill="#9FD4F5" stroke="${INK}" stroke-width="1.8"/>
+    <circle cx="15.8" cy="15.8" r="4" fill="#B6E09E" stroke="${INK}" stroke-width="1.8"/>
+  `,
+
+  paperGlide: `
+    <path d="M3 11.4 L21 4.6 L14.8 19.4 L10.8 13.8 Z" fill="#FFF9EE" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M21 4.6 L10.8 13.8 L11.4 18.8" fill="#DDF0FB" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+  `,
+
+  acornSling: `
+    <path d="M7.5 6.8 L10 13.4 L10 19.8 M16.5 6.8 L14 13.4 L14 19.8" stroke="#9C6B44" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M7.5 7.4 Q12 12.6 16.5 7.4" fill="none" stroke="#E87A88" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="12" cy="10.2" r="2.6" fill="#D4955C" stroke="${INK}" stroke-width="1.6"/>
+  `,
+
+  citrusSlice: `
+    <circle cx="12" cy="12" r="7.8" fill="#FCE072" stroke="${INK}" stroke-width="1.9"/>
+    <circle cx="12" cy="12" r="5.6" fill="#FFF9DF" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M6.6 12 L17.4 12 M12 6.6 L12 17.4 M8.2 8.2 L15.8 15.8 M15.8 8.2 L8.2 15.8" stroke="#F0B848" stroke-width="1.4"/>
+  `,
+
+  cloudHop: `
+    <path d="M6.2 16.8 C4 16.8 3.2 14 5.4 12.8 C5.8 9.8 9.6 8.8 11.4 10.6 C13.2 8 17.6 8.8 18 12.4 C20.4 13.2 20 16.8 17.2 16.8 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M12 9.4 L12 4.2 M9.4 6.8 L12 4.2 L14.6 6.8" stroke="#E88496" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  `,
+
+  mouseBoop: `
+    <circle cx="8.2" cy="9.4" r="3" fill="#F9CDD6" stroke="${INK}" stroke-width="1.7"/>
+    <circle cx="15.8" cy="9.4" r="3" fill="#F9CDD6" stroke="${INK}" stroke-width="1.7"/>
+    <circle cx="12" cy="14" r="5.8" fill="#E6CCB8" stroke="${INK}" stroke-width="1.9"/>
+    <circle cx="10.2" cy="13.2" r="1" fill="${INK}"/>
+    <circle cx="13.8" cy="13.2" r="1" fill="${INK}"/>
+    <circle cx="12" cy="15.2" r="1.2" fill="#E87A88"/>
+  `,
+
+  memoryPair: `
+    <rect x="4.2" y="5" width="9.6" height="12.6" rx="2.2" transform="rotate(-7 9 11)" fill="#FFF5DF" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="10.2" y="6.4" width="9.6" height="12.6" rx="2.2" transform="rotate(6 15 12)" fill="#F9D5DE" stroke="${INK}" stroke-width="1.8"/>
+    <circle cx="15" cy="12.6" r="2.2" fill="#E87A88" stroke="${INK}" stroke-width="1.2"/>
+  `,
+
+  creekHop: `
+    <rect x="2.6" y="4.8" width="18.8" height="14.4" rx="4" fill="#9EDEE2" stroke="${INK}" stroke-width="1.8"/>
+    <ellipse cx="8.4" cy="15" rx="3.4" ry="2.2" fill="#C9E2C4" stroke="${INK}" stroke-width="1.5"/>
+    <ellipse cx="15.2" cy="10.4" rx="3.6" ry="2.3" fill="#9ED68E" stroke="${INK}" stroke-width="1.5"/>
+  `,
+
+  pegDrop: `
+    <circle cx="12" cy="5.6" r="2.4" fill="#F2C45C" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="7.4" cy="12" r="1.6" fill="#B88258" stroke="${INK}" stroke-width="1.2"/>
+    <circle cx="12" cy="12" r="1.6" fill="#B88258" stroke="${INK}" stroke-width="1.2"/>
+    <circle cx="16.6" cy="12" r="1.6" fill="#B88258" stroke="${INK}" stroke-width="1.2"/>
+    <rect x="4.4" y="16.2" width="15.2" height="4.2" rx="1.6" fill="#FCE08B" stroke="${INK}" stroke-width="1.7"/>
+  `,
+
+  teacupChime: `
+    <path d="M5.6 10 L16.8 10 L15.6 16.8 C15.2 18.2 7.2 18.2 6.8 16.8 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M16.6 11.4 C19.6 11.4 19.6 15.2 16 15.2" fill="none" stroke="${INK}" stroke-width="1.8"/>
+    <path d="M14.4 5.2 C16 4 17.6 5.2 17.6 6.8 L17.6 9.8" fill="none" stroke="#E87A88" stroke-width="1.8" stroke-linecap="round"/>
+    <ellipse cx="11.2" cy="18.6" rx="7.6" ry="1.6" fill="#F9CDD6" stroke="${INK}" stroke-width="1.5"/>
+  `,
 };
 
 export function renderIcon(name, size = 20, extraClass = '') {
