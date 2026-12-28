@@ -1916,6 +1916,13 @@ export class RoomNet {
       const lastTs = this._lastRemoteTs.get(orderKey) || 0;
       if (packetTs < lastTs) return;
       this._lastRemoteTs.set(orderKey, packetTs);
+      if (this._lastRemoteTs.size > 120) {
+        for (const [k, ts] of this._lastRemoteTs.entries()) {
+          if (now - ts > 60000 || this._lastRemoteTs.size > 100) {
+            this._lastRemoteTs.delete(k);
+          }
+        }
+      }
     }
 
     // Any valid remote message proves partner is active

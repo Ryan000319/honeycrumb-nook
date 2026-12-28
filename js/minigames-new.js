@@ -269,20 +269,32 @@ function drawPartnerCursor(ctx, cursor, partnerName = 'Partner') {
 
 function setupGameCanvas(canvas) {
   const ctx = canvas.getContext('2d');
-  let dpr = Math.min(window.devicePixelRatio || 1, 3);
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
   const prevTouchAction = canvas.style.touchAction;
   const prevUserSelect = canvas.style.userSelect;
   canvas.style.touchAction = 'none';
   canvas.style.userSelect = 'none';
   canvas.style.webkitUserSelect = 'none';
+  let resizeRafId = 0;
 
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 3);
-    canvas.width = Math.round(LOGICAL_W * dpr);
-    canvas.height = Math.round(LOGICAL_H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  function applyResize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(LOGICAL_W * dpr);
+    const targetH = Math.round(LOGICAL_H * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
   }
-  resize();
+  function resize() {
+    if (resizeRafId) return;
+    resizeRafId = requestAnimationFrame(() => {
+      resizeRafId = 0;
+      applyResize();
+    });
+  }
+  applyResize();
 
   function toLogical(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -299,8 +311,18 @@ function setupGameCanvas(canvas) {
     resize,
     toLogical,
     cleanup() {
+      if (resizeRafId) {
+        cancelAnimationFrame(resizeRafId);
+        resizeRafId = 0;
+      }
       canvas.style.touchAction = prevTouchAction;
       canvas.style.userSelect = prevUserSelect;
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {
+        // Ignore teardown errors
+      }
     },
   };
 }
@@ -1033,6 +1055,11 @@ export function startBlockBakeGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTs = ts;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
@@ -1073,6 +1100,7 @@ export function startBlockBakeGame(canvas, callbacks = {}, coopOpts = {}) {
 
   return {
     destroy() {
+      if (destroyed) return;
       destroyed = true;
       cancelAnimationFrame(rafId);
       canvas.removeEventListener('pointerdown', handlePointerDown);
@@ -1746,6 +1774,11 @@ export function startBobaPopGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTs = ts;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
@@ -1837,6 +1870,7 @@ export function startBobaPopGame(canvas, callbacks = {}, coopOpts = {}) {
 
   return {
     destroy() {
+      if (destroyed) return;
       destroyed = true;
       cancelAnimationFrame(rafId);
       canvas.removeEventListener('pointerdown', handlePointerDown);
@@ -2441,6 +2475,11 @@ export function startBentoPackGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTs = ts;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
@@ -2483,6 +2522,7 @@ export function startBentoPackGame(canvas, callbacks = {}, coopOpts = {}) {
 
   return {
     destroy() {
+      if (destroyed) return;
       destroyed = true;
       cancelAnimationFrame(rafId);
       canvas.removeEventListener('pointerdown', handlePointerDown);
@@ -2940,6 +2980,11 @@ export function startKayaToastGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTs = ts;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
@@ -3007,6 +3052,7 @@ export function startKayaToastGame(canvas, callbacks = {}, coopOpts = {}) {
 
   return {
     destroy() {
+      if (destroyed) return;
       destroyed = true;
       cancelAnimationFrame(rafId);
       canvas.removeEventListener('pointerdown', handlePointerDown);
@@ -3472,6 +3518,11 @@ export function startMatchaPourGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTs = ts;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
@@ -3525,6 +3576,7 @@ export function startMatchaPourGame(canvas, callbacks = {}, coopOpts = {}) {
 
   return {
     destroy() {
+      if (destroyed) return;
       destroyed = true;
       cancelAnimationFrame(rafId);
       canvas.removeEventListener('pointerdown', handlePointerDown);
@@ -4144,6 +4196,11 @@ export function startLanternFishGame(canvas, callbacks = {}, coopOpts = {}) {
   let lastTs = performance.now();
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTs = ts;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     elapsed += rawDt;
@@ -4222,6 +4279,7 @@ export function startLanternFishGame(canvas, callbacks = {}, coopOpts = {}) {
 
   return {
     destroy() {
+      if (destroyed) return;
       destroyed = true;
       cancelAnimationFrame(rafId);
       canvas.removeEventListener('pointerdown', handlePointerDown);

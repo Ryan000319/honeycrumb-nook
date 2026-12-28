@@ -598,11 +598,11 @@ function ensureCoopStyles() {
       40% { transform: translateY(-3.5px); opacity: 1; }
     }
     @keyframes hc-coop-emote-rise {
-      0% { opacity: 0; scale: 0.48; margin-top: 8px; }
-      18% { opacity: 1; scale: 1.08; margin-top: -2px; }
-      32% { opacity: 1; scale: 1; margin-top: -4px; }
-      82% { opacity: 1; scale: 1; margin-top: -8px; }
-      100% { opacity: 0; scale: 0.88; margin-top: -16px; }
+      0% { opacity: 0; transform: translate3d(-50%, 8px, 0) scale(0.48); }
+      18% { opacity: 1; transform: translate3d(-50%, -2px, 0) scale(1.08); }
+      32% { opacity: 1; transform: translate3d(-50%, -4px, 0) scale(1); }
+      82% { opacity: 1; transform: translate3d(-50%, -8px, 0) scale(1); }
+      100% { opacity: 0; transform: translate3d(-50%, -16px, 0) scale(0.88); }
     }
     @keyframes hc-coop-burst-out {
       0% { opacity: 1; transform: translate(-50%, -50%) translate(0px, 0px) scale(0.55); }
@@ -1320,12 +1320,70 @@ export function createCoopController(config = {}) {
   const overlayDom = {
     bubbles: { you: null, her: null },
     bubbleTextCache: { you: '', her: '' },
+    bubbleWidthCache: { you: 0, her: 0 },
+    bubbleTransformCache: { you: '', her: '' },
     typing: { you: null, her: null },
+    typingTransformCache: { you: '', her: '' },
     pill: null,
     pillBonusEl: null,
     pillVisible: false,
     pillBonusReady: null,
+    onPillPointerDown: null,
+    onPillClick: null,
   };
+
+  // Cached projection metrics (invalidated on resize, camera transition, or syncRoomDom)
+  const projectionCache = {
+    valid: false,
+    svg: null,
+    layer: null,
+    overlayRect: null,
+    ctm: null,
+    width: 0,
+    height: 0,
+    cssScaleX: 1,
+    cssScaleY: 1,
+  };
+
+  // Cached modal element references (avoids 8x getElementById per frame)
+  const modalDomCache = {};
+  let resizeRafId = null;
+  let cameraElBound = null;
+  let actorVisualDirty = false;
+  const poseRestartRaf = { you: 0, her: 0 };
+  let propBounceRaf = 0;
+
+  function invalidateProjection() {
+    projectionCache.valid = false;
+    overlayDom.bubbleWidthCache.you = 0;
+    overlayDom.bubbleWidthCache.her = 0;
+    overlayDom.bubbleTransformCache.you = '';
+    overlayDom.bubbleTransformCache.her = '';
+    overlayDom.typingTransformCache.you = '';
+    overlayDom.typingTransformCache.her = '';
+  }
+
+  function getCachedModalEl(id) {
+    let el = modalDomCache[id];
+    if (el && el.isConnected) return el;
+    el = document.getElementById(id);
+    modalDomCache[id] = el || null;
+    return el;
+  }
+
+  function handleWindowResize() {
+    if (resizeRafId != null) return;
+    resizeRafId = requestAnimationFrame(() => {
+      resizeRafId = null;
+      if (destroyed) return;
+      invalidateProjection();
+    });
+  }
+
+  function handleCameraTransitionEnd(e) {
+    if (e && e.propertyName && e.propertyName !== 'transform') return;
+    invalidateProjection();
+  }
 
   const netUnsubs = [];
   const managedTimeouts = new Set();
@@ -1414,22 +1472,22 @@ export function createCoopController(config = {}) {
     if (st.ui?.settingsOpen) return true;
 
     if (typeof document === 'undefined') return false;
-    const welcomeOverlay = document.getElementById('welcome-overlay');
+    const welcomeOverlay = getCachedModalEl('welcome-overlay');
     if (welcomeOverlay && !welcomeOverlay.hidden) return true;
-    const guidebookOverlay = document.getElementById('guidebook-overlay');
+    const guidebookOverlay = getCachedModalEl('guidebook-overlay');
     if (guidebookOverlay && !guidebookOverlay.hidden) return true;
-    const qolOverlay = document.getElementById('qol-modal-overlay');
+    const qolOverlay = getCachedModalEl('qol-modal-overlay');
     if (qolOverlay && !qolOverlay.hidden) return true;
-    const celebOverlay = document.getElementById('celebration-overlay');
+    const celebOverlay = getCachedModalEl('celebration-overlay');
     if (celebOverlay && !celebOverlay.hidden) return true;
-    const unlockPop = document.getElementById('room-unlock-popover');
+    const unlockPop = getCachedModalEl('room-unlock-popover');
     if (unlockPop && !unlockPop.hidden) return true;
     if (isSingleColumnView()) {
-      const playOverlay = document.getElementById('play-overlay');
+      const playOverlay = getCachedModalEl('play-overlay');
       if (playOverlay && !playOverlay.hidden) return true;
-      const drawerSheet = document.getElementById('drawer-sheet');
+      const drawerSheet = getCachedModalEl('drawer-sheet');
       if (drawerSheet && !drawerSheet.hidden) return true;
-      const jarPop = document.getElementById('jar-popover');
+      const jarPop = getCachedModalEl('jar-popover');
       if (jarPop && !jarPop.hidden) return true;
     }
     return false;
@@ -1457,11 +1515,27 @@ export function createCoopController(config = {}) {
     const st = safeGetState();
     if (st && st.actors && typeof st.actors === 'object') {
       for (const who of ['you', 'her']) {
-        if (st.actors[who] && typeof st.actors[who] === 'object') {
-          Object.assign(st.actors[who], actors[who]);
-        } else {
-          st.actors[who] = { ...actors[who] };
+        const src = actors[who];
+        let dst = st.actors[who];
+        if (!dst || typeof dst !== 'object') {
+          dst = {};
+          st.actors[who] = dst;
         }
+        dst.x = src.x;
+        dst.y = src.y;
+        dst.facing = src.facing;
+        dst.moving = src.moving;
+        dst.pose = src.pose;
+        dst.poseSeq = src.poseSeq;
+        dst.expression = src.expression;
+        dst.bubbleText = src.bubbleText;
+        dst.emoteId = src.emoteId;
+        dst.typing = src.typing;
+        dst.roomId = src.roomId;
+        dst.seatId = src.seatId;
+        dst.seatSlot = src.seatSlot;
+        dst.seatDepthY = src.seatDepthY;
+        dst.seatScale = src.seatScale;
       }
     }
   }
@@ -1557,10 +1631,10 @@ export function createCoopController(config = {}) {
 
       pill.innerHTML = `${btnsHtml}<span class="coop-pill-bonus" data-coop-bonus="true">+${ECONOMY_CONFIG.coopActionBonusCoins || 5}</span>`;
 
-      pill.addEventListener('pointerdown', (e) => {
+      const onPillPointerDown = (e) => {
         e.stopPropagation();
-      });
-      pill.addEventListener('click', (e) => {
+      };
+      const onPillClick = (e) => {
         const btn = e.target?.closest?.('[data-coop-action]');
         if (!btn) return;
         e.stopPropagation();
@@ -1568,13 +1642,17 @@ export function createCoopController(config = {}) {
         if (actionId) {
           triggerCoopAction(actionId);
         }
-      });
+      };
+      pill.addEventListener('pointerdown', onPillPointerDown);
+      pill.addEventListener('click', onPillClick);
 
       overlayEl.appendChild(pill);
       overlayDom.pill = pill;
       overlayDom.pillBonusEl = pill.querySelector('[data-coop-bonus="true"]');
       overlayDom.pillVisible = false;
       overlayDom.pillBonusReady = null;
+      overlayDom.onPillPointerDown = onPillPointerDown;
+      overlayDom.onPillClick = onPillClick;
     }
   }
 
@@ -1728,9 +1806,18 @@ export function createCoopController(config = {}) {
           }
         } else {
           if (prevPose === pose && cache.lastPoseSeq !== poseSeq) {
-            void el.getBoundingClientRect();
+            const poseCls = `is-pose-${pose}`;
+            if (poseRestartRaf[who]) cancelAnimationFrame(poseRestartRaf[who]);
+            el.classList.remove(poseCls);
+            poseRestartRaf[who] = requestAnimationFrame(() => {
+              poseRestartRaf[who] = 0;
+              if (!destroyed && el.isConnected && actors[who].pose === pose) {
+                el.classList.add(poseCls);
+              }
+            });
+          } else {
+            el.classList.add(`is-pose-${pose}`);
           }
-          el.classList.add(`is-pose-${pose}`);
         }
         el.dataset.pose = pose;
         cache.lastPose = pose;
@@ -3001,42 +3088,48 @@ export function createCoopController(config = {}) {
     const partnerWho = getPartnerWho();
     const modalOpen = modalOpenArg === null ? isModalOrGameOpen() : Boolean(modalOpenArg);
 
-    let frameOverlayRect = null;
-    let frameCtm = null;
-    let frameMetricsReady = false;
-
     const projectHead = (rx, ry) => {
-      if (!frameMetricsReady) {
-        frameMetricsReady = true;
-        frameOverlayRect = layer.getBoundingClientRect?.() || null;
+      if (!projectionCache.valid || projectionCache.svg !== svg || projectionCache.layer !== layer) {
+        projectionCache.valid = true;
+        projectionCache.svg = svg;
+        projectionCache.layer = layer;
+        const rect = layer.getBoundingClientRect?.() || null;
+        projectionCache.overlayRect = rect;
+        projectionCache.width = rect ? (layer.offsetWidth || rect.width) : 0;
+        projectionCache.height = rect ? (layer.offsetHeight || rect.height) : 0;
+        projectionCache.cssScaleX = (rect && projectionCache.width > 0) ? (rect.width / projectionCache.width) : 1;
+        projectionCache.cssScaleY = (rect && projectionCache.height > 0) ? (rect.height / projectionCache.height) : 1;
+        projectionCache.ctm = null;
         if (svg && typeof svg.getScreenCTM === 'function') {
           try {
-            frameCtm = svg.getScreenCTM();
+            projectionCache.ctm = svg.getScreenCTM();
           } catch {
-            frameCtm = null;
+            projectionCache.ctm = null;
           }
         }
       }
-      if (!frameOverlayRect || frameOverlayRect.width <= 0 || frameOverlayRect.height <= 0) return null;
-      const width = layer.offsetWidth || frameOverlayRect.width;
-      const height = layer.offsetHeight || frameOverlayRect.height;
-      const cssScaleX = width > 0 ? frameOverlayRect.width / width : 1;
-      const cssScaleY = height > 0 ? frameOverlayRect.height / height : 1;
-      if (frameCtm) {
+      const rect = projectionCache.overlayRect;
+      if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+      const width = projectionCache.width;
+      const height = projectionCache.height;
+      const cssScaleX = projectionCache.cssScaleX;
+      const cssScaleY = projectionCache.cssScaleY;
+      const ctm = projectionCache.ctm;
+      if (ctm) {
         try {
           let pt = null;
           if (typeof DOMPoint === 'function') {
-            pt = new DOMPoint(rx, ry).matrixTransform(frameCtm);
+            pt = new DOMPoint(rx, ry).matrixTransform(ctm);
           } else if (typeof svg.createSVGPoint === 'function') {
             const raw = svg.createSVGPoint();
             raw.x = rx;
             raw.y = ry;
-            pt = raw.matrixTransform(frameCtm);
+            pt = raw.matrixTransform(ctm);
           }
           if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
             return {
-              x: (pt.x - frameOverlayRect.left) / (cssScaleX || 1),
-              y: (pt.y - frameOverlayRect.top) / (cssScaleY || 1),
+              x: (pt.x - rect.left) / (cssScaleX || 1),
+              y: (pt.y - rect.top) / (cssScaleY || 1),
               width,
               height,
             };
@@ -3069,6 +3162,7 @@ export function createCoopController(config = {}) {
       if (timers.exprUntil > 0 && now >= timers.exprUntil) {
         timers.exprUntil = 0;
         actor.expression = 'idle';
+        actorVisualDirty = true;
         onPoseUpdate?.(who, { ...actor });
       }
       if (actor.pose !== 'idle' && timers.poseUntil > 0 && now >= timers.poseUntil) {
@@ -3077,6 +3171,7 @@ export function createCoopController(config = {}) {
           actor.expression = 'idle';
         }
         timers.poseUntil = 0;
+        actorVisualDirty = true;
         onPoseUpdate?.(who, { ...actor });
       }
 
@@ -3097,23 +3192,37 @@ export function createCoopController(config = {}) {
       if (bubbleEl) {
         const showBubble = needsBubble && Boolean(headPos);
         if (showBubble) {
+          let textChanged = false;
           if (overlayDom.bubbleTextCache[who] !== actor.bubbleText) {
             bubbleEl.textContent = actor.bubbleText;
             overlayDom.bubbleTextCache[who] = actor.bubbleText;
+            overlayDom.bubbleWidthCache[who] = 0;
+            textChanged = true;
           }
-          if (bubbleEl.hidden) bubbleEl.hidden = false;
+          if (bubbleEl.hidden) {
+            bubbleEl.hidden = false;
+            overlayDom.bubbleWidthCache[who] = 0;
+          }
 
-          const bw = bubbleEl.offsetWidth || 120;
+          if (textChanged || !overlayDom.bubbleWidthCache[who]) {
+            overlayDom.bubbleWidthCache[who] = bubbleEl.offsetWidth || 120;
+          }
+          const bw = overlayDom.bubbleWidthCache[who] || 120;
           const halfW = bw * 0.5;
           const clampedX = Math.max(halfW + 10, Math.min(headPos.width - halfW - 10, headPos.x));
           const clampedY = Math.max(54, headPos.y);
           const maxShift = Math.max(0, halfW - 16);
           const tailShift = Math.max(-maxShift, Math.min(maxShift, headPos.x - clampedX));
 
-          bubbleEl.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
-          bubbleEl.style.setProperty('--tail-shift', `${tailShift.toFixed(1)}px`);
+          const txKey = `${clampedX.toFixed(1)}|${clampedY.toFixed(1)}|${tailShift.toFixed(1)}`;
+          if (overlayDom.bubbleTransformCache[who] !== txKey) {
+            overlayDom.bubbleTransformCache[who] = txKey;
+            bubbleEl.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+            bubbleEl.style.setProperty('--tail-shift', `${tailShift.toFixed(1)}px`);
+          }
         } else if (!bubbleEl.hidden) {
           bubbleEl.hidden = true;
+          overlayDom.bubbleTransformCache[who] = '';
         }
       }
 
@@ -3123,9 +3232,14 @@ export function createCoopController(config = {}) {
           if (typingEl.hidden) typingEl.hidden = false;
           const clampedX = Math.max(30, Math.min(headPos.width - 30, headPos.x));
           const clampedY = Math.max(54, headPos.y);
-          typingEl.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          const txKey = `${clampedX.toFixed(1)}|${clampedY.toFixed(1)}`;
+          if (overlayDom.typingTransformCache[who] !== txKey) {
+            overlayDom.typingTransformCache[who] = txKey;
+            typingEl.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          }
         } else if (!typingEl.hidden) {
           typingEl.hidden = true;
+          overlayDom.typingTransformCache[who] = '';
         }
       }
     }
@@ -3368,9 +3482,22 @@ export function createCoopController(config = {}) {
     }
 
     // 5. Update Bezier projectiles, SVG transforms & HTML overlay nodes at 60fps
-    updateProjectiles(dt, now);
+    if (activeProjectiles.length > 0) {
+      updateProjectiles(dt, now);
+    }
+    const anyMoving = Boolean(
+      actors.you.moving ||
+      actors.her.moving ||
+      duetAlign ||
+      walkTarget ||
+      bot.walkTarget ||
+      remoteTarget
+    );
     syncStateActorsMirror();
-    syncSvgActors(false);
+    if (anyMoving || actorVisualDirty) {
+      actorVisualDirty = false;
+      syncSvgActors(false);
+    }
     updateOverlayPositions(now, modalOpenNow);
   }
 
@@ -3857,10 +3984,15 @@ export function createCoopController(config = {}) {
       window.addEventListener('pointermove', handleWindowPointerMove, { passive: true });
       window.addEventListener('pointerup', handleWindowPointerUp, { passive: true });
       window.addEventListener('pointercancel', handleWindowPointerUp, { passive: true });
+      window.addEventListener('resize', handleWindowResize, { passive: true });
       window.addEventListener('keydown', handleKeyDown);
       window.addEventListener('keyup', handleKeyUp);
       window.addEventListener('blur', handleWindowBlur);
       document.addEventListener('visibilitychange', handleVisibilityChange);
+      cameraElBound = document.getElementById('diorama-camera');
+      if (cameraElBound) {
+        cameraElBound.addEventListener('transitionend', handleCameraTransitionEnd);
+      }
     }
 
     subscribeNet();
@@ -3877,6 +4009,7 @@ export function createCoopController(config = {}) {
     bindStageListeners();
     ensureOverlayLayer();
     cachedSvg = null;
+    invalidateProjection();
     actorDom.you.el = null;
     actorDom.her.el = null;
     syncSvgActors(true);
@@ -3938,6 +4071,20 @@ export function createCoopController(config = {}) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    if (resizeRafId != null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(resizeRafId);
+      resizeRafId = null;
+    }
+    for (const who of ['you', 'her']) {
+      if (poseRestartRaf[who]) {
+        cancelAnimationFrame(poseRestartRaf[who]);
+        poseRestartRaf[who] = 0;
+      }
+    }
+    if (propBounceRaf) {
+      cancelAnimationFrame(propBounceRaf);
+      propBounceRaf = 0;
+    }
 
     pauseBotImmediately();
     clearPressedKeys();
@@ -3968,10 +4115,27 @@ export function createCoopController(config = {}) {
       stageListenersBound = false;
     }
 
+    if (overlayDom.pill) {
+      if (overlayDom.onPillPointerDown) {
+        overlayDom.pill.removeEventListener('pointerdown', overlayDom.onPillPointerDown);
+        overlayDom.onPillPointerDown = null;
+      }
+      if (overlayDom.onPillClick) {
+        overlayDom.pill.removeEventListener('click', overlayDom.onPillClick);
+        overlayDom.onPillClick = null;
+      }
+    }
+
+    if (cameraElBound) {
+      cameraElBound.removeEventListener('transitionend', handleCameraTransitionEnd);
+      cameraElBound = null;
+    }
+
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       window.removeEventListener('pointermove', handleWindowPointerMove);
       window.removeEventListener('pointerup', handleWindowPointerUp);
       window.removeEventListener('pointercancel', handleWindowPointerUp);
+      window.removeEventListener('resize', handleWindowResize);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleWindowBlur);
@@ -4171,10 +4335,15 @@ export function createCoopController(config = {}) {
     if (svg && cfg.sel) {
       const targetEl = svg.querySelector(cfg.sel);
       if (targetEl) {
+        if (propBounceRaf) cancelAnimationFrame(propBounceRaf);
         targetEl.classList.remove('is-prop-bounced');
-        void targetEl.getBoundingClientRect();
-        targetEl.classList.add('is-prop-bounced');
-        scheduleTimeout(() => targetEl.classList.remove('is-prop-bounced'), 480);
+        propBounceRaf = requestAnimationFrame(() => {
+          propBounceRaf = 0;
+          if (!destroyed && targetEl.isConnected) {
+            targetEl.classList.add('is-prop-bounced');
+            scheduleTimeout(() => targetEl.classList.remove('is-prop-bounced'), 480);
+          }
+        });
       }
     }
 
@@ -4206,6 +4375,7 @@ export function createCoopController(config = {}) {
     reset,
     syncRoomDom,
     onRoomRendered: syncRoomDom,
+    invalidateProjection,
     setRoom(roomId) {
       if (actors.you?.seatId) clearSeatPoseInPlace('you');
       if (actors.her?.seatId) clearSeatPoseInPlace('her');

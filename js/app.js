@@ -305,9 +305,19 @@ let activeGameNetUnsub = null;
 let toastTimer = null;
 let upgradeSparkleTimer = null;
 let syncDebounceTimer = null;
+let saveDebounceTimer = null;
+let saveFlushBound = false;
 const avatarReactionTimers = { you: null, her: null };
 const bumpTimers = new WeakMap();
+const bumpRafs = new WeakMap();
+const reactionRafs = { you: 0, her: 0 };
 let cameraFlashTimer = null;
+let cameraFlashRaf = 0;
+let resizeRafId = 0;
+let vvRafId = 0;
+let lastKbHeight = -1;
+const activeCoinFlights = [];
+let coinFlightRafId = 0;
 let quipIndex = 0;
 let mobileSocialTrayOpen = false;
 let mobileRoomMenuOpen = false;
@@ -320,6 +330,40 @@ let pendingGameLaunch = null; // { id, coopMeta }
 let lastNudgeAt = 0;
 let wheelSpinning = false;
 let wheelTickTimer = null;
+let wheelSpinTimer = null;
+
+function clearWheelTimers() {
+  if (wheelTickTimer) {
+    clearInterval(wheelTickTimer);
+    wheelTickTimer = null;
+  }
+  if (wheelSpinTimer) {
+    clearTimeout(wheelSpinTimer);
+    wheelSpinTimer = null;
+  }
+  wheelSpinning = false;
+}
+
+function flushPendingSave() {
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+    syncMirroredStateFields();
+    saveState(state);
+  }
+}
+
+function bindSaveFlushLifecycle() {
+  if (saveFlushBound || typeof window === 'undefined') return;
+  saveFlushBound = true;
+  window.addEventListener('pagehide', flushPendingSave);
+  window.addEventListener('beforeunload', flushPendingSave);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flushPendingSave();
+    });
+  }
+}
 const welcomeDraft = {
   step: 1,
   subTab: 'hairs',
@@ -436,9 +480,22 @@ function syncMirroredStateFields() {
   state.ownedTracks = [...state.jukebox.unlockedTracks];
 }
 
-function persist({ sync = false } = {}) {
+function persist({ sync = false, immediate = false } = {}) {
   syncMirroredStateFields();
-  saveState(state);
+  if (immediate) {
+    if (saveDebounceTimer) {
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = null;
+    }
+    saveState(state);
+  } else {
+    if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = setTimeout(() => {
+      saveDebounceTimer = null;
+      syncMirroredStateFields();
+      saveState(state);
+    }, 220);
+  }
   if (sync) {
     broadcastStateSync();
   }
@@ -477,25 +534,34 @@ function bumpElement(selector) {
   if (!el) return;
   const prevTimer = bumpTimers.get(el);
   if (prevTimer) clearTimeout(prevTimer);
+  const prevRaf = bumpRafs.get(el);
+  if (prevRaf) cancelAnimationFrame(prevRaf);
   el.classList.remove('is-bump');
-  void el.offsetWidth;
-  el.classList.add('is-bump');
+  const nextRaf = requestAnimationFrame(() => {
+    bumpRafs.delete(el);
+    if (!el.isConnected) return;
+    el.classList.add('is-bump');
+  });
+  bumpRafs.set(el, nextRaf);
   const nextTimer = setTimeout(() => {
     el.classList.remove('is-bump');
     bumpTimers.delete(el);
-  }, 400);
+  }, 420);
   bumpTimers.set(el, nextTimer);
 }
 
 function triggerCameraFlash() {
   if (cameraFlashTimer) clearTimeout(cameraFlashTimer);
+  if (cameraFlashRaf) cancelAnimationFrame(cameraFlashRaf);
   dom.cameraFlash.classList.remove('is-flashing');
-  void dom.cameraFlash.offsetWidth;
-  dom.cameraFlash.classList.add('is-flashing');
+  cameraFlashRaf = requestAnimationFrame(() => {
+    cameraFlashRaf = 0;
+    dom.cameraFlash.classList.add('is-flashing');
+  });
   cameraFlashTimer = setTimeout(() => {
     dom.cameraFlash.classList.remove('is-flashing');
     cameraFlashTimer = null;
-  }, 460);
+  }, 480);
 }
 
 function destroyActiveGame() {
@@ -600,22 +666,41 @@ function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
 
   // Never unmount an active mini-game canvas when switching formats!
   updatePreviewScale(pref);
-  requestAnimationFrame(() => updatePreviewScale(pref));
+  coopCtrl?.invalidateProjection?.();
+  requestAnimationFrame(() => {
+    updatePreviewScale(pref);
+    coopCtrl?.invalidateProjection?.();
+  });
 }
 
 function setupViewportListeners() {
+  bindSaveFlushLifecycle();
   window.addEventListener('resize', () => {
-    applyResponsiveFormat({ fromUserSwitch: false });
-  });
+    if (resizeRafId) return;
+    resizeRafId = requestAnimationFrame(() => {
+      resizeRafId = 0;
+      applyResponsiveFormat({ fromUserSwitch: false });
+      coopCtrl?.invalidateProjection?.();
+    });
+  }, { passive: true });
 
   if (window.visualViewport) {
     const syncKeyboardLift = () => {
-      const vv = window.visualViewport;
-      const kbHeight = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-      document.documentElement.style.setProperty('--kb-offset', `${kbHeight}px`);
+      if (vvRafId) return;
+      vvRafId = requestAnimationFrame(() => {
+        vvRafId = 0;
+        const vv = window.visualViewport;
+        if (!vv) return;
+        const kbHeight = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+        if (kbHeight !== lastKbHeight) {
+          lastKbHeight = kbHeight;
+          document.documentElement.style.setProperty('--kb-offset', `${kbHeight}px`);
+          coopCtrl?.invalidateProjection?.();
+        }
+      });
     };
-    window.visualViewport.addEventListener('resize', syncKeyboardLift);
-    window.visualViewport.addEventListener('scroll', syncKeyboardLift);
+    window.visualViewport.addEventListener('resize', syncKeyboardLift, { passive: true });
+    window.visualViewport.addEventListener('scroll', syncKeyboardLift, { passive: true });
   }
 }
 
@@ -2928,6 +3013,9 @@ function spawnAvatarHearts(who) {
     y = (r.top - cameraRect.top + 8) / (scaleY || 1);
   }
 
+  while (dom.floatingFx.children.length > 15) {
+    dom.floatingFx.firstChild.remove();
+  }
   for (let i = 0; i < 3; i += 1) {
     const heart = document.createElement('span');
     heart.className = 'float-heart';
@@ -2960,9 +3048,12 @@ function triggerAvatarReaction(who, { expression = 'happy', speechText = '', ani
   const actorEl = dom.dioramaStage.querySelector(`[data-avatar-actor="${who}"]`);
   if (actorEl) {
     if (anim) {
+      if (reactionRafs[who]) cancelAnimationFrame(reactionRafs[who]);
       actorEl.classList.remove('is-hopping', 'is-twirling');
-      void actorEl.getBoundingClientRect();
-      actorEl.classList.add(anim);
+      reactionRafs[who] = requestAnimationFrame(() => {
+        reactionRafs[who] = 0;
+        if (actorEl.isConnected) actorEl.classList.add(anim);
+      });
     }
     const faceEl = actorEl.querySelector('.chibi-face');
     if (faceEl && typeof renderAvatarFaceInner === 'function') {
@@ -3000,8 +3091,13 @@ function triggerAvatarReaction(who, { expression = 'happy', speechText = '', ani
 function spawnPetalConfetti(count = 26) {
   const screenRect = dom.gameScreen.getBoundingClientRect();
   const colors = ['#E47A56', '#E58195', '#F2C96B', '#8CB872', '#FFF9F0', '#9EBAE3'];
+  const maxAllowed = 36;
+  const safeCount = Math.min(count, maxAllowed);
+  while (dom.fxOverlay.children.length + safeCount > maxAllowed && dom.fxOverlay.firstChild) {
+    dom.fxOverlay.firstChild.remove();
+  }
 
-  for (let i = 0; i < count; i += 1) {
+  for (let i = 0; i < safeCount; i += 1) {
     const piece = document.createElement('span');
     piece.className = 'petal-piece';
     const startX = Math.random() * screenRect.width;
@@ -3022,6 +3118,46 @@ function spawnPetalConfetti(count = 26) {
 
     dom.fxOverlay.appendChild(piece);
     setTimeout(() => piece.remove(), (dur + 0.5) * 1000);
+  }
+}
+
+function stepCoinFlights(now) {
+  coinFlightRafId = 0;
+  for (let i = activeCoinFlights.length - 1; i >= 0; i -= 1) {
+    const f = activeCoinFlights[i];
+    if (!f.token.isConnected) {
+      activeCoinFlights.splice(i, 1);
+      continue;
+    }
+    if (now < f.startTime) {
+      f.token.style.opacity = '0';
+      continue;
+    }
+    const rawT = Math.min(1, (now - f.startTime) / f.duration);
+    const t = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+    const omt = 1 - t;
+    const cx = omt * omt * f.x0 + 2 * omt * t * f.x1 + t * t * f.x2;
+    const cy = omt * omt * f.y0 + 2 * omt * t * f.y1 + t * t * f.y2;
+    const scale = 0.8 + Math.sin(t * Math.PI) * 0.42;
+    const rot = f.rotDir * t * 180;
+
+    f.token.style.opacity = rawT > 0.9 ? String((1 - rawT) * 10) : '1';
+    f.token.style.transform = `translate3d(${(cx - 11).toFixed(1)}px, ${(cy - 11).toFixed(1)}px, 0) scale(${scale.toFixed(2)}) rotate(${rot.toFixed(1)}deg)`;
+
+    if (rawT >= 1) {
+      f.token.remove();
+      activeCoinFlights.splice(i, 1);
+      sound.chime(f.idx);
+      bumpElement(f.toSelector);
+      f.onEachLand?.(f.idx);
+      f.batch.landed += 1;
+      if (f.batch.landed === f.batch.total) {
+        f.batch.onAllDone?.();
+      }
+    }
+  }
+  if (activeCoinFlights.length > 0) {
+    coinFlightRafId = requestAnimationFrame(stepCoinFlights);
   }
 }
 
@@ -3046,52 +3182,39 @@ function launchBezierTokens({ fromEl, toSelector, iconName = 'coin', count = 6, 
   const x2 = (toRect.left - screenRect.left + toRect.width / 2) / (scaleX || 1);
   const y2 = (toRect.top - screenRect.top + toRect.height / 2) / (scaleY || 1);
 
-  let landed = 0;
+  // Cap concurrent flying tokens to keep frame pacing silky
+  while (activeCoinFlights.length > 18) {
+    const oldest = activeCoinFlights.shift();
+    oldest.token.remove();
+  }
+
+  const batch = { landed: 0, total: count, onAllDone };
+  const baseNow = performance.now();
 
   for (let i = 0; i < count; i += 1) {
     const token = document.createElement('span');
     token.className = 'flying-token';
     token.innerHTML = renderIcon(iconName, iconName === 'coin' ? 21 : 18);
+    token.style.opacity = '0';
     dom.fxOverlay.appendChild(token);
 
     const spread = (i - (count - 1) / 2) * 34;
     const x1 = (x0 + x2) / 2 + spread + (Math.random() * 24 - 12);
     const y1 = Math.min(y0, y2) - 55 - Math.random() * 45;
-    const delay = i * 70;
-    const duration = 540 + Math.random() * 140;
-    const startTime = performance.now() + delay;
-
-    const step = (now) => {
-      if (now < startTime) {
-        token.style.opacity = '0';
-        requestAnimationFrame(step);
-        return;
-      }
-      const rawT = Math.min(1, (now - startTime) / duration);
-      const t = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
-      const omt = 1 - t;
-      const cx = omt * omt * x0 + 2 * omt * t * x1 + t * t * x2;
-      const cy = omt * omt * y0 + 2 * omt * t * y1 + t * t * y2;
-      const scale = 0.8 + Math.sin(t * Math.PI) * 0.42;
-      const rot = (i % 2 === 0 ? 1 : -1) * t * 180;
-
-      token.style.opacity = rawT > 0.9 ? String((1 - rawT) * 10) : '1';
-      token.style.transform = `translate(${(cx - 11).toFixed(1)}px, ${(cy - 11).toFixed(1)}px) scale(${scale.toFixed(2)}) rotate(${rot.toFixed(1)}deg)`;
-
-      if (rawT < 1) {
-        requestAnimationFrame(step);
-      } else {
-        token.remove();
-        sound.chime(i);
-        bumpElement(toSelector);
-        onEachLand?.(i);
-        landed += 1;
-        if (landed === count) {
-          onAllDone?.();
-        }
-      }
-    };
-    requestAnimationFrame(step);
+    activeCoinFlights.push({
+      token,
+      toSelector,
+      idx: i,
+      x0, y0, x1, y1, x2, y2,
+      rotDir: i % 2 === 0 ? 1 : -1,
+      startTime: baseNow + i * 70,
+      duration: 540 + Math.random() * 140,
+      onEachLand,
+      batch,
+    });
+  }
+  if (!coinFlightRafId && activeCoinFlights.length > 0) {
+    coinFlightRafId = requestAnimationFrame(stepCoinFlights);
   }
 }
 
@@ -3966,13 +4089,15 @@ async function handleAction(action, target) {
       if (isRoomUnlocked(state, roomId)) {
         if (state.activeRoomId === roomId) break;
         sound.paper();
+        clearWheelTimers();
         state.activeRoomId = roomId;
         state.activeSceneSpotId = getRoomConfig(roomId).defaultSceneSpotId;
         state.ui.decorFilter = 'all';
         state.ui.preview = null;
         state.ui.roomUnlockModal = null;
         coopCtrl?.setRoom?.(roomId);
-        persist({ sync: true });
+        coopCtrl?.invalidateProjection?.();
+        persist({ sync: true, immediate: true });
         renderAll();
         showToast(`Entered ${getRoomConfig(roomId).name}`, { icon: getRoomConfig(roomId).icon, tone: 'matcha', duration: 1900 });
       } else {
@@ -5359,7 +5484,7 @@ async function handleAction(action, target) {
       if (wasFirstMoveIn && !state.onboarding.tourCompleted) {
         state.ui.tourStep = 1;
       }
-      persist({ sync: true });
+      persist({ sync: true, immediate: true });
       sound.celebrate();
       spawnPetalConfetti(18);
       renderAll();
@@ -5527,6 +5652,7 @@ async function handleAction(action, target) {
 
     case 'close-qol-modal': {
       sound.woodClick();
+      clearWheelTimers();
       activeQolModal = null;
       renderQolModal();
       renderTourOverlay();
@@ -5607,14 +5733,19 @@ async function handleAction(action, target) {
       const svg = document.querySelector('.qol-wheel-svg');
       if (svg) svg.style.transform = `rotate(${nextRot.toFixed(1)}deg)`;
       let ticks = 0;
-      if (wheelTickTimer) clearInterval(wheelTickTimer);
+      clearWheelTimers();
+      wheelSpinning = true;
       wheelTickTimer = setInterval(() => {
         ticks += 1;
         sound.wheelTick?.();
-        if (ticks >= 14) clearInterval(wheelTickTimer);
+        if (ticks >= 14) {
+          clearInterval(wheelTickTimer);
+          wheelTickTimer = null;
+        }
       }, 170);
       net?.sendSpinnerSpin?.({ winnerIdx, rotation: nextRot, slices });
-      setTimeout(() => {
+      wheelSpinTimer = setTimeout(() => {
+        wheelSpinTimer = null;
         wheelSpinning = false;
         state.spinnerWheel.lastWinner = slices[winnerIdx];
         sound.celebrate();
@@ -5733,6 +5864,7 @@ document.addEventListener('click', (e) => {
   }
 
   if (activeQolModal && e.target === dom.qolModalOverlay) {
+    clearWheelTimers();
     activeQolModal = null;
     renderQolModal();
     renderTourOverlay();
@@ -6003,6 +6135,7 @@ window.addEventListener('keydown', (e) => {
     state.ui.expressionFanOpen = false;
     renderExpressionDock();
   } else if (activeQolModal) {
+    clearWheelTimers();
     activeQolModal = null;
     renderQolModal();
   } else if (state.ui.guidebookOpen) {

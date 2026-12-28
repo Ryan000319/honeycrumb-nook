@@ -1242,12 +1242,12 @@ html[data-view="ipad-portrait"] .game-screen[data-camera="notes"] .diorama-camer
 .diorama-stage [data-action="tap-avatar"],
 .diorama-stage [data-avatar-who],
 .diorama-stage [data-action="tap-pet"] {
-  transition: filter 0.16s ease;
+  transition: opacity 0.16s ease;
 }
 
 .diorama-stage [data-action="tap-avatar"]:hover,
 .diorama-stage [data-action="tap-pet"]:hover {
-  filter: drop-shadow(0 3px 4px rgba(74, 53, 42, 0.24));
+  opacity: 0.96;
 }
 
 .diorama-stage .coop-actor.is-hopping .coop-actor-motion {
@@ -1268,11 +1268,13 @@ html[data-view="ipad-portrait"] .game-screen[data-camera="notes"] .diorama-camer
   pointer-events: none;
   overflow: visible;
   z-index: 12;
+  contain: layout style;
 }
 
 .float-heart {
   position: absolute;
   pointer-events: none;
+  will-change: transform, opacity;
   animation: float-heart-up 1.05s cubic-bezier(0.22, 0.9, 0.36, 1) forwards;
 }
 
@@ -1966,6 +1968,7 @@ html[data-view="ipad-landscape"] .dock-key {
   height: 52%;
   min-height: 280px;
   max-height: 430px;
+  contain: layout style;
   background-color: var(--cream);
   background-image: radial-gradient(rgba(122, 92, 75, 0.2) 1.15px, transparent 1.15px);
   background-size: 14px 14px;
@@ -2529,6 +2532,7 @@ html[data-view="ipad-portrait"] .closet-grid {
   background: var(--cream-hi);
   box-shadow: 0 3px 0 rgba(74, 53, 42, 0.22);
   text-align: center;
+  contain: layout style;
   transition: transform 0.14s var(--spring), background-color 0.16s ease;
 }
 
@@ -2725,6 +2729,7 @@ html[data-view="ipad-portrait"] .pet-grid {
   background: var(--cream-hi);
   box-shadow: 0 3px 0 rgba(74, 53, 42, 0.18);
   text-align: left;
+  contain: layout style;
 }
 
 .pet-card.is-active {
@@ -2945,8 +2950,11 @@ html[data-view="ipad-portrait"] .pet-grid {
 
 .eq-bars span {
   width: 3px;
+  height: 14px;
   border-radius: 2px;
   background: var(--lavender-deep);
+  transform-origin: bottom center;
+  will-change: transform;
   animation: eq-bounce 0.9s ease-in-out infinite alternate;
 }
 
@@ -3321,6 +3329,7 @@ html[data-view="ipad-portrait"] .scrapbook-grid {
   padding: 10px 10px 8px;
   background: linear-gradient(180deg, rgba(234, 224, 206, 0.94) 0%, rgba(217, 196, 165, 0.97) 100%);
   display: flex;
+  contain: layout style;
   flex-direction: column;
   animation: sheet-rise 0.28s var(--spring-soft) both;
 }
@@ -3766,6 +3775,7 @@ html[data-view="ipad-portrait"] .specials-grid {
   z-index: 70;
   pointer-events: none;
   overflow: hidden;
+  contain: layout style;
 }
 
 .flying-token {
@@ -3774,7 +3784,6 @@ html[data-view="ipad-portrait"] .specials-grid {
   top: 0;
   pointer-events: none;
   will-change: transform, opacity;
-  filter: drop-shadow(0 3px 2px rgba(74, 53, 42, 0.25));
 }
 
 .petal-piece {
@@ -3828,9 +3837,9 @@ html[data-view="ipad-portrait"] .specials-grid {
 }
 
 @keyframes float-heart-up {
-  0%   { opacity: 0; transform: translate(-50%, 0) scale(0.55) rotate(-10deg); }
-  18%  { opacity: 1; transform: translate(-50%, -14px) scale(1.08) rotate(8deg); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--drift, 12px)), -64px) scale(0.85) rotate(-6deg); }
+  0%   { opacity: 0; transform: translate3d(-50%, 0, 0) scale(0.55) rotate(-10deg); }
+  18%  { opacity: 1; transform: translate3d(-50%, -14px, 0) scale(1.08) rotate(8deg); }
+  100% { opacity: 0; transform: translate3d(calc(-50% + var(--drift, 12px)), -64px, 0) scale(0.85) rotate(-6deg); }
 }
 
 @keyframes pill-bump {
@@ -3859,8 +3868,8 @@ html[data-view="ipad-portrait"] .specials-grid {
 }
 
 @keyframes eq-bounce {
-  0%   { height: 4px; }
-  100% { height: 14px; }
+  0%   { transform: scaleY(0.28); }
+  100% { transform: scaleY(1); }
 }
 
 @keyframes sheet-rise {
@@ -4719,12 +4728,23 @@ html[data-view="ipad-portrait"] .expression-dock {
 }
 
 .expression-stamp-btn.is-near {
-  animation: stamp-heart-pulse 1.8s ease-in-out infinite;
+  position: relative;
+}
+
+.expression-stamp-btn.is-near::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2.5px solid rgba(229, 129, 149, 0.62);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: stamp-heart-pulse 1.8s ease-out infinite;
 }
 
 @keyframes stamp-heart-pulse {
-  0%, 100% { box-shadow: 0 4px 0 var(--rose-deep), 0 0 0 0 rgba(242, 201, 107, 0.55); }
-  50% { box-shadow: 0 4px 0 var(--rose-deep), 0 0 0 9px rgba(242, 201, 107, 0); }
+  0% { transform: scale(0.95); opacity: 0.72; }
+  75%, 100% { transform: scale(1.24); opacity: 0; }
 }
 
 .expression-stamp-btn__pip {
@@ -5500,6 +5520,7 @@ html[data-view="ipad-landscape"] .settings-popover {
   inset: 0;
   z-index: 84;
   display: flex;
+  contain: layout style;
   align-items: center;
   justify-content: center;
   padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px) + var(--kb-offset, 0px));
@@ -5873,8 +5894,10 @@ html[data-view="ipad-landscape"] .settings-popover {
 .spinner-wheel-svg {
   width: 220px;
   height: 220px;
+  border-radius: 50%;
+  box-shadow: 0 10px 22px rgba(74, 53, 42, 0.16);
   transition: transform 3.4s cubic-bezier(0.18, 0.85, 0.22, 1);
-  filter: drop-shadow(0 10px 18px rgba(74, 53, 42, 0.18));
+  will-change: transform;
 }
 
 .spinner-pointer {

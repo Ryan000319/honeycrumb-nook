@@ -49,6 +49,28 @@ let sfxVolume = 1;
 let musicVolume = 1;
 let gestureHooked = false;
 
+const MAX_CONCURRENT_SFX_VOICES = 16;
+let activeSfxVoices = 0;
+let suspendTimer = null;
+
+function reserveSfxVoice(maxMs = 2000) {
+  if (activeSfxVoices >= MAX_CONCURRENT_SFX_VOICES) return null;
+  activeSfxVoices += 1;
+  let released = false;
+  let safetyId = null;
+  const release = () => {
+    if (released) return;
+    released = true;
+    if (safetyId !== null) {
+      clearTimeout(safetyId);
+      safetyId = null;
+    }
+    if (activeSfxVoices > 0) activeSfxVoices -= 1;
+  };
+  safetyId = setTimeout(release, Math.max(300, Math.round(maxMs)));
+  return release;
+}
+
 let activeJukeboxTrack = 'track_none';
 let currentTrackInstance = null;
 let jukeboxGeneration = 0;
@@ -175,10 +197,31 @@ function hookLifecycleAndUnlock() {
         try {
           if (document.hidden) {
             stopCurrentTrackInstance(0.18);
-          } else if (!muted && activeJukeboxTrack !== 'track_none') {
-            const audioCtx = ensureContext();
-            if (audioCtx && audioCtx.state === 'running') {
-              syncJukeboxAfterUnlock();
+            if (suspendTimer) clearTimeout(suspendTimer);
+            suspendTimer = setTimeout(() => {
+              suspendTimer = null;
+              try {
+                if (document.hidden && ctx && ctx.state === 'running' && typeof ctx.suspend === 'function') {
+                  ctx.suspend().catch(() => {});
+                }
+              } catch {
+                // Ignore suspend errors
+              }
+            }, 240);
+          } else {
+            if (suspendTimer) {
+              clearTimeout(suspendTimer);
+              suspendTimer = null;
+            }
+            if (!muted) {
+              const audioCtx = ctx || ensureContext();
+              if (audioCtx && audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+                audioCtx.resume().then(() => {
+                  if (activeJukeboxTrack !== 'track_none') syncJukeboxAfterUnlock();
+                }).catch(() => {});
+              } else if (activeJukeboxTrack !== 'track_none' && audioCtx && audioCtx.state === 'running') {
+                syncJukeboxAfterUnlock();
+              }
             }
           }
         } catch {
@@ -288,6 +331,8 @@ function playSoftVoice({
     const audioCtx = ensureContext();
     const outNode = destination || masterGain;
     if (!audioCtx || !outNode) return;
+    const releaseVoice = reserveSfxVoice((startDelay + attack + decay) * 1000 + 350);
+    if (!releaseVoice) return;
 
     const now = audioCtx.currentTime + Math.max(0, startDelay);
     const safeAttack = Math.max(SMOOTH_ATTACK, attack);
@@ -342,6 +387,7 @@ function playSoftVoice({
     }
 
     osc.onended = () => {
+      releaseVoice();
       try {
         osc.disconnect();
         if (subOsc) subOsc.disconnect();
@@ -377,6 +423,8 @@ function playArcVoice({
     if (muted) return;
     const audioCtx = ensureContext();
     if (!audioCtx || !masterGain) return;
+    const releaseVoice = reserveSfxVoice((startDelay + attack + decay) * 1000 + 350);
+    if (!releaseVoice) return;
 
     const now = audioCtx.currentTime + Math.max(0, startDelay);
     const safeAttack = Math.max(SMOOTH_ATTACK, attack);
@@ -427,6 +475,7 @@ function playArcVoice({
     }
 
     osc.onended = () => {
+      releaseVoice();
       try {
         osc.disconnect();
         if (subOsc) subOsc.disconnect();
@@ -456,8 +505,13 @@ function playFilteredNoise({
     const audioCtx = ensureContext();
     const outNode = destination || masterGain;
     if (!audioCtx || !outNode) return;
+    const releaseVoice = reserveSfxVoice((startDelay + attack + duration) * 1000 + 350);
+    if (!releaseVoice) return;
     const buf = getNoiseBuffer(audioCtx);
-    if (!buf) return;
+    if (!buf) {
+      releaseVoice();
+      return;
+    }
 
     const now = audioCtx.currentTime + Math.max(0, startDelay);
     const safeAttack = Math.max(SMOOTH_ATTACK, attack);
@@ -484,6 +538,7 @@ function playFilteredNoise({
     src.stop(now + safeAttack + safeDuration + 0.02);
 
     src.onended = () => {
+      releaseVoice();
       try {
         src.disconnect();
         bp.disconnect();
@@ -690,7 +745,12 @@ function stopCurrentTrackInstance(fadeSeconds = JUKEBOX_CROSSFADE) {
 
   const cleanupDelayMs = Math.round(Math.max(0.06, fadeSeconds) * 1000) + 90;
   try {
-    setTimeout(() => {
+    if (inst.cleanupTimer) {
+      clearTimeout(inst.cleanupTimer);
+      inst.cleanupTimer = null;
+    }
+    inst.cleanupTimer = setTimeout(() => {
+      inst.cleanupTimer = null;
       try {
         for (const node of inst.loopNodes) {
           try {

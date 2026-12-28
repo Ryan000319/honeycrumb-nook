@@ -673,7 +673,7 @@ function createSeededRng(seedInput) {
 function setupHighDpiCanvas(canvas) {
   const dpr = Math.min(
     typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1,
-    3
+    2
   );
   const targetW = Math.round(LOGICAL_W * dpr);
   const targetH = Math.round(LOGICAL_H * dpr);
@@ -2794,6 +2794,11 @@ export function startTeaMergeGame(canvas, options = {}) {
 
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     if (!lastTime) lastTime = ts;
     const dt = Math.min((ts - lastTime) / 1000, 0.04);
     lastTime = ts;
@@ -2812,9 +2817,18 @@ export function startTeaMergeGame(canvas, options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       abortCtrl.abort();
       coop.destroy();
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {
+        // Ignore teardown errors
+      }
     },
     finishEarly() {
       if (destroyed || completed) return;
@@ -4454,6 +4468,11 @@ export function startPlushieClawGame(canvas, options = {}) {
 
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     if (!lastTime) lastTime = ts;
     const dt = Math.min((ts - lastTime) / 1000, 0.04);
     lastTime = ts;
@@ -4472,9 +4491,18 @@ export function startPlushieClawGame(canvas, options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       abortCtrl.abort();
       coop.destroy();
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {
+        // Ignore teardown errors
+      }
     },
     finishEarly() {
       if (destroyed || completed) return;

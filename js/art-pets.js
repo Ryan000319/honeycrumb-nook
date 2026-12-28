@@ -1959,15 +1959,126 @@ export function createPetController({
   function getActorEl(speciesIdArg = null) {
     if (typeof document === 'undefined') return null;
     const sid = speciesIdArg || readActivePetInfo(safeGetState()).speciesId;
-    return (
+    const cached = actorElCache.get(sid);
+    if (cached && cached.isConnected) return cached;
+    const el =
       document.getElementById(`room-pet-actor-${sid}`) ||
-      document.getElementById('room-pet-actor')
-    );
+      (sid === readActivePetInfo(safeGetState()).speciesId ? document.getElementById('room-pet-actor') : null);
+    if (el) actorElCache.set(sid, el);
+    return el;
+  }
+
+  function getRoomSvgEl() {
+    if (typeof document === 'undefined') return null;
+    if (cachedRoomSvg && cachedRoomSvg.isConnected) return cachedRoomSvg;
+    cachedRoomSvg = document.querySelector('.room-diorama-svg');
+    return cachedRoomSvg;
   }
 
   let lastDepthY = null;
   const secondaryPets = new Map();
+  const actorElCache = new Map();
+  let cachedRoomSvg = null;
   let lastPlaydateAt = 0;
+  let secondaryTickTimerId = null;
+  let squishRafId = 0;
+  const managedFxTimers = new Set();
+
+  function clearFxTimers() {
+    for (const id of managedFxTimers) {
+      clearTimeout(id);
+    }
+    managedFxTimers.clear();
+  }
+
+  function clearSecondaryTimer() {
+    if (secondaryTickTimerId) {
+      clearTimeout(secondaryTickTimerId);
+      secondaryTickTimerId = null;
+    }
+  }
+
+  function scheduleSecondaryTick(delayMs = 1800) {
+    clearSecondaryTimer();
+    if (destroyed) return;
+    secondaryTickTimerId = setTimeout(() => {
+      secondaryTickTimerId = null;
+      if (destroyed) return;
+      const curState = safeGetState();
+      const activeIds = readActivePetIds(curState);
+      if (activeIds.length <= 1) return;
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        !curState?.onboarding?.completed ||
+        Boolean(curState?.ui?.activeGameId) ||
+        (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
+      ) {
+        scheduleSecondaryTick(2800);
+        return;
+      }
+      const primaryId = readActivePetInfo(curState).speciesId;
+      const nowWall = Date.now();
+      let anyWalking = false;
+      for (const sid of activeIds) {
+        if (sid === primaryId) continue;
+        const rt = ensureSecondaryPetRuntime(sid, curState);
+        if (nowWall >= rt.nextSwitchAt) {
+          if (rt.aiState === 'walk') {
+            rt.aiState = 'idle';
+            rt.target = null;
+            rt.nextSwitchAt = nowWall + randRange(3200, 6800);
+            const actor = getActorEl(sid);
+            if (actor) {
+              actor.classList.remove('hc-pet-walking');
+              actor.classList.add('hc-pet-idle');
+            }
+          } else {
+            const wps = computeRoomWaypoints(curState);
+            const pick = pickRandom(wps);
+            rt.target = { x: pick.x, y: pick.y };
+            const nextFacing = pick.x < rt.x ? -1 : 1;
+            rt.facing = nextFacing;
+            rt.aiState = 'walk';
+            rt.nextSwitchAt = nowWall + randRange(2600, 5600);
+            const actor = getActorEl(sid);
+            if (actor) {
+              actor.classList.remove('hc-pet-idle', 'hc-pet-nap');
+              actor.classList.add('hc-pet-walking');
+              const gait = actor.querySelector('.hc-pet-gait-wrap > g');
+              if (gait) gait.setAttribute('transform', nextFacing < 0 ? 'translate(84 0) scale(-1 1)' : '');
+            }
+          }
+        }
+        if (rt.aiState === 'walk' && rt.target) anyWalking = true;
+      }
+      if (anyWalking) ensureMotionLoop();
+      scheduleSecondaryTick(1800);
+    }, delayMs);
+  }
+
+  function handleVisibilityChange() {
+    if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else {
+      lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const curState = safeGetState();
+      const anySecondaryWalking = Array.from(secondaryPets.values()).some((rt) => rt.aiState === 'walk' && rt.target);
+      if ((aiState === 'walk' && walkTarget) || anySecondaryWalking) {
+        ensureMotionLoop();
+      }
+      if (readActivePetIds(curState).length > 1) {
+        scheduleSecondaryTick(1200);
+      }
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
 
   function ensureSecondaryPetRuntime(speciesId, state) {
     let rt = secondaryPets.get(speciesId);
@@ -1993,8 +2104,8 @@ export function createPetController({
 
   function stepSecondaryPets(curState, dt, nowMs, nowWall, activeIds, primaryId) {
     const roomId = curState?.activeRoomId || curState?.currentRoomId || 'bakery';
-    const svg = typeof document !== 'undefined' ? document.querySelector('.room-diorama-svg') : null;
     let depthDirty = false;
+    let anySecondaryWalking = false;
     if (!curState.ui.petStates || typeof curState.ui.petStates !== 'object') {
       curState.ui.petStates = {};
     }
@@ -2004,25 +2115,6 @@ export function createPetController({
       const rt = ensureSecondaryPetRuntime(sid, curState);
       const actor = getActorEl(sid);
       if (!actor) continue;
-
-      if (nowWall >= rt.nextSwitchAt) {
-        if (rt.aiState === 'walk') {
-          rt.aiState = 'idle';
-          rt.target = null;
-          rt.nextSwitchAt = nowWall + randRange(3200, 6800);
-          actor.classList.remove('hc-pet-walking');
-          actor.classList.add('hc-pet-idle');
-        } else {
-          const wps = computeRoomWaypoints(curState);
-          const pick = pickRandom(wps);
-          rt.target = { x: pick.x, y: pick.y };
-          rt.facing = pick.x < rt.x ? -1 : 1;
-          rt.aiState = 'walk';
-          rt.nextSwitchAt = nowWall + randRange(2600, 5600);
-          actor.classList.remove('hc-pet-idle', 'hc-pet-nap');
-          actor.classList.add('hc-pet-walking');
-        }
-      }
 
       if (rt.aiState === 'walk' && rt.target) {
         const dx = rt.target.x - rt.x;
@@ -2051,6 +2143,7 @@ export function createPetController({
           const safe = applyAvatarSeparation(roomId, nx, ny, curState);
           rt.x = safe.x;
           rt.y = safe.y;
+          anySecondaryWalking = true;
         }
         actor.setAttribute('transform', `translate(${rt.x.toFixed(1)} ${rt.y.toFixed(1)})`);
         const ry = Math.round(rt.y);
@@ -2068,35 +2161,127 @@ export function createPetController({
         spawnFxParticles('pet', primaryId);
       }
 
-      curState.ui.petStates[sid] = {
-        aiState: rt.aiState,
-        pose: rt.pose,
-        expr: rt.expr,
-        facing: rt.facing,
-        doubleBliss: false,
-        x: Math.round(rt.x * 10) / 10,
-        y: Math.round(rt.y * 10) / 10,
-      };
+      let snap = curState.ui.petStates[sid];
+      if (!snap || typeof snap !== 'object') {
+        snap = {};
+        curState.ui.petStates[sid] = snap;
+      }
+      snap.aiState = rt.aiState;
+      snap.pose = rt.pose;
+      snap.expr = rt.expr;
+      snap.facing = rt.facing;
+      snap.doubleBliss = false;
+      snap.x = Math.round(rt.x * 10) / 10;
+      snap.y = Math.round(rt.y * 10) / 10;
     }
 
-    if (depthDirty && svg && typeof sortDepthStage === 'function') {
-      sortDepthStage(svg);
-    }
+    return { depthDirty, anySecondaryWalking };
   }
 
   function applyActorTransformOnly() {
     const actor = getActorEl();
-    if (!actor) return;
+    if (!actor) return false;
     actor.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     const roundedY = Math.round(y);
     if (roundedY !== lastDepthY) {
       lastDepthY = roundedY;
       actor.setAttribute('data-depth-y', String(roundedY));
-      const svg = typeof actor.closest === 'function' ? actor.closest('svg') : null;
-      if (svg && typeof sortDepthStage === 'function') {
-        sortDepthStage(svg);
-      }
+      return true;
     }
+    return false;
+  }
+
+  function ensureMotionLoop() {
+    if (destroyed || rafId !== null || typeof requestAnimationFrame !== 'function') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+    const step = (nowMs) => {
+      if (destroyed) {
+        rafId = null;
+        return;
+      }
+      const curState = safeGetState();
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        !curState?.onboarding?.completed ||
+        Boolean(curState?.ui?.activeGameId) ||
+        (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
+      ) {
+        rafId = null;
+        return;
+      }
+
+      const dt = Math.min(0.08, Math.max(0.004, (nowMs - lastFrameMs) / 1000));
+      lastFrameMs = nowMs;
+
+      const curInfo = readActivePetInfo(curState);
+      const activeIds = readActivePetIds(curState);
+      let depthDirty = false;
+      let primaryStillWalking = false;
+
+      if (aiState === 'walk' && walkTarget) {
+        const speed = SPECIES_WALK_SPEED[curInfo.speciesId] || 36;
+        const dx = walkTarget.x - x;
+        const dy = walkTarget.y - y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= speed * dt + 1.2) {
+          const reachedKind = walkTarget.kind;
+          const safeEnd = applyAvatarSeparation(curInfo.roomId, walkTarget.x, walkTarget.y, curState);
+          x = safeEnd.x;
+          y = safeEnd.y;
+          writeUiPetSnapshot(curState);
+          if (applyActorTransformOnly()) depthDirty = true;
+          walkTarget = null;
+
+          const napChance = reachedKind === 'bed' || reachedKind === 'sunbeam' ? 0.52 : 0.16;
+          if (!doubleBliss && Math.random() < napChance) {
+            enterNap();
+          } else {
+            enterIdle();
+          }
+        } else {
+          const rawNx = x + (dx / dist) * speed * dt;
+          const rawNy = y + (dy / dist) * speed * dt;
+          const safeNext = applyAvatarSeparation(curInfo.roomId, rawNx, rawNy, curState);
+          const moved = Math.hypot(safeNext.x - x, safeNext.y - y);
+          x = safeNext.x;
+          y = safeNext.y;
+          writeUiPetSnapshot(curState);
+          if (applyActorTransformOnly()) depthDirty = true;
+
+          if (moved < 0.12) {
+            walkTarget = null;
+            enterIdle();
+          } else {
+            primaryStillWalking = true;
+          }
+        }
+      }
+
+      let anySecondaryWalking = false;
+      if (activeIds.length > 1) {
+        const res = stepSecondaryPets(curState, dt, nowMs, Date.now(), activeIds, curInfo.speciesId);
+        if (res.depthDirty) depthDirty = true;
+        anySecondaryWalking = res.anySecondaryWalking;
+      }
+
+      if (depthDirty) {
+        const svg = getRoomSvgEl();
+        if (svg && typeof sortDepthStage === 'function') {
+          sortDepthStage(svg);
+        }
+      }
+
+      if (!primaryStillWalking && !anySecondaryWalking) {
+        rafId = null;
+        return;
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
   }
 
   function applyActorClasses(actor, speciesId) {
@@ -2154,16 +2339,24 @@ export function createPetController({
   function triggerSquishAnim() {
     const actor = getActorEl();
     if (!actor) return;
-    actor.classList.remove('hc-pet-squish');
-    // Force clean CSS animation restart on SVG element
-    try {
-      void actor.getBoundingClientRect();
-    } catch {
-      // Ignore layout error in headless environments
+    if (squishRafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(squishRafId);
+      squishRafId = 0;
     }
-    actor.classList.add('hc-pet-squish');
+    actor.classList.remove('hc-pet-squish');
+    if (typeof requestAnimationFrame === 'function') {
+      squishRafId = requestAnimationFrame(() => {
+        squishRafId = 0;
+        if (destroyed) return;
+        const el = getActorEl();
+        if (el) el.classList.add('hc-pet-squish');
+      });
+    } else {
+      actor.classList.add('hc-pet-squish');
+    }
     if (squishTimerId) clearTimeout(squishTimerId);
     squishTimerId = setTimeout(() => {
+      squishTimerId = null;
       const current = getActorEl();
       if (current) current.classList.remove('hc-pet-squish');
     }, 520);
@@ -2209,16 +2402,21 @@ export function createPetController({
     }
 
     const ns = 'http://www.w3.org/2000/svg';
+    while (fxLayer.children.length >= 4) {
+      fxLayer.firstChild.remove();
+    }
     const holder = document.createElementNS(ns, 'g');
     holder.innerHTML = markup;
     fxLayer.appendChild(holder);
-    setTimeout(() => {
+    const tid = setTimeout(() => {
+      managedFxTimers.delete(tid);
       try {
         holder.remove();
       } catch {
         // Ignore cleanup errors if room re-rendered
       }
     }, 1450);
+    managedFxTimers.add(tid);
   }
 
   function clearStateTimer() {
@@ -2229,11 +2427,12 @@ export function createPetController({
   }
 
   function stopWalkLoop() {
-    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(rafId);
-    }
-    rafId = null;
     walkTarget = null;
+    const anySecondaryWalking = Array.from(secondaryPets.values()).some((rt) => rt.aiState === 'walk' && rt.target);
+    if (!anySecondaryWalking && rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
   }
 
   function enterIdle(durationMs = null) {
@@ -2342,77 +2541,7 @@ export function createPetController({
       return;
     }
 
-    lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const speed = SPECIES_WALK_SPEED[info.speciesId] || 36;
-
-    const step = (nowMs) => {
-      if (destroyed || aiState !== 'walk' || !walkTarget) {
-        rafId = null;
-        return;
-      }
-      const curState = safeGetState();
-      if (
-        (typeof document !== 'undefined' && document.hidden) ||
-        !curState?.onboarding?.completed ||
-        Boolean(curState?.ui?.activeGameId) ||
-        (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
-      ) {
-        walkTarget = null;
-        rafId = null;
-        enterIdle(2800);
-        return;
-      }
-      const dt = Math.min(0.08, Math.max(0.004, (nowMs - lastFrameMs) / 1000));
-      lastFrameMs = nowMs;
-
-      const curInfo = readActivePetInfo(curState);
-      const activeIds = readActivePetIds(curState);
-      if (activeIds.length > 1) {
-        stepSecondaryPets(curState, dt, nowMs, Date.now(), activeIds, curInfo.speciesId);
-      }
-      const dx = walkTarget.x - x;
-      const dy = walkTarget.y - y;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist <= speed * dt + 1.2) {
-        const reachedKind = walkTarget.kind;
-        const safeEnd = applyAvatarSeparation(curInfo.roomId, walkTarget.x, walkTarget.y, curState);
-        x = safeEnd.x;
-        y = safeEnd.y;
-        writeUiPetSnapshot(curState);
-        applyActorTransformOnly();
-        walkTarget = null;
-        rafId = null;
-
-        // Higher chance to curl up for a cozy nap on pet bed or sunbeam
-        const napChance = reachedKind === 'bed' || reachedKind === 'sunbeam' ? 0.52 : 0.16;
-        if (!doubleBliss && Math.random() < napChance) {
-          enterNap();
-        } else {
-          enterIdle();
-        }
-        return;
-      }
-
-      const rawNx = x + (dx / dist) * speed * dt;
-      const rawNy = y + (dy / dist) * speed * dt;
-      const safeNext = applyAvatarSeparation(curInfo.roomId, rawNx, rawNy, curState);
-      const moved = Math.hypot(safeNext.x - x, safeNext.y - y);
-      x = safeNext.x;
-      y = safeNext.y;
-      writeUiPetSnapshot(curState);
-      applyActorTransformOnly();
-
-      if (moved < 0.12) {
-        walkTarget = null;
-        rafId = null;
-        enterIdle();
-        return;
-      }
-      rafId = requestAnimationFrame(step);
-    };
-
-    rafId = requestAnimationFrame(step);
+    ensureMotionLoop();
   }
 
   function enterHappyReaction(nextExpr, holdMs = 2600) {
@@ -2737,9 +2866,23 @@ export function createPetController({
   function syncAfterRoomRender() {
     if (destroyed) return;
     ensurePetMotionStyles();
+    cachedRoomSvg = null;
+    actorElCache.clear();
 
     const state = safeGetState();
     const info = readActivePetInfo(state);
+    const activeIds = readActivePetIds(state);
+    const activeSet = new Set(activeIds);
+
+    // Prune rested or promoted pets from secondaryPets and state.ui.petStates
+    for (const sid of Array.from(secondaryPets.keys())) {
+      if (!activeSet.has(sid) || sid === info.speciesId) {
+        secondaryPets.delete(sid);
+        if (state?.ui?.petStates && sid in state.ui.petStates) {
+          delete state.ui.petStates[sid];
+        }
+      }
+    }
 
     // Clamp live coordinates to active room's walkable floor bounds
     const roomChanged = info.roomId !== lastRoomId;
@@ -2772,7 +2915,7 @@ export function createPetController({
     const actor = getActorEl(info.speciesId);
     if (!actor) return;
 
-    for (const sid of readActivePetIds(state)) {
+    for (const sid of activeIds) {
       if (sid === info.speciesId) continue;
       const rt = ensureSecondaryPetRuntime(sid, state);
       const secEl = getActorEl(sid);
@@ -2789,6 +2932,11 @@ export function createPetController({
         secEl.setAttribute('transform', `translate(${rt.x.toFixed(1)} ${rt.y.toFixed(1)})`);
         secEl.setAttribute('data-depth-y', String(Math.round(rt.y)));
       }
+    }
+    if (activeIds.length > 1) {
+      scheduleSecondaryTick(1800);
+    } else {
+      clearSecondaryTimer();
     }
 
     if (visualMismatch) {
@@ -2841,6 +2989,19 @@ export function createPetController({
   });
 
   function reset() {
+    secondaryPets.clear();
+    actorElCache.clear();
+    cachedRoomSvg = null;
+    clearSecondaryTimer();
+    clearFxTimers();
+    if (squishRafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(squishRafId);
+      squishRafId = 0;
+    }
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
     stopWalkLoop();
     clearStateTimer();
     if (happyTimerId) {
@@ -2884,6 +3045,22 @@ export function createPetController({
 
   function destroy() {
     destroyed = true;
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (squishRafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(squishRafId);
+      squishRafId = 0;
+    }
+    clearSecondaryTimer();
+    clearFxTimers();
+    secondaryPets.clear();
+    actorElCache.clear();
+    cachedRoomSvg = null;
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
     stopWalkLoop();
     clearStateTimer();
     if (happyTimerId) clearTimeout(happyTimerId);
@@ -2901,6 +3078,9 @@ export function createPetController({
 
   // Kick off gentle autonomous wandering loop right away
   enterIdle(randRange(2200, 4400));
+  if (readActivePetIds(safeGetState()).length > 1) {
+    scheduleSecondaryTick(1800);
+  }
 
   return {
     petCompanion,

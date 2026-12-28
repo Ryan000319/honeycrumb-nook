@@ -988,7 +988,7 @@ function shuffleArray(arr, rng = Math.random) {
 function setupHighDpiCanvas(canvas) {
   const dpr = Math.min(
     typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1,
-    3
+    2
   );
   const targetW = Math.round(LOGICAL_W * dpr);
   const targetH = Math.round(LOGICAL_H * dpr);
@@ -4597,6 +4597,11 @@ export function startDurianGame(canvas, options = {}) {
 
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     if (!lastTime) lastTime = ts;
     const dt = Math.min((ts - lastTime) / 1000, 0.04);
     lastTime = ts;
@@ -4631,9 +4636,18 @@ export function startDurianGame(canvas, options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       abortCtrl.abort();
       coop.destroy();
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {
+        // Ignore teardown errors
+      }
     },
     finishEarly() {
       if (destroyed || completed) return;
@@ -6050,6 +6064,11 @@ export function startTileMatchGame(canvas, options = {}) {
 
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     if (!lastTime) lastTime = ts;
     const dt = Math.min((ts - lastTime) / 1000, 0.04);
     lastTime = ts;
@@ -6089,9 +6108,18 @@ export function startTileMatchGame(canvas, options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       abortCtrl.abort();
       coop.destroy();
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {
+        // Ignore teardown errors
+      }
     },
     finishEarly() {
       if (destroyed || completed) return;
@@ -7551,6 +7579,11 @@ export function startPantrySortGame(canvas, options = {}) {
 
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     if (!lastTime) lastTime = ts;
     const dt = Math.min((ts - lastTime) / 1000, 0.04);
     lastTime = ts;
@@ -7590,9 +7623,18 @@ export function startPantrySortGame(canvas, options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       abortCtrl.abort();
       coop.destroy();
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {
+        // Ignore teardown errors
+      }
     },
     finishEarly() {
       if (destroyed || completed) return;
@@ -9019,6 +9061,11 @@ export function startPancakeGame(canvas, options = {}) {
 
   function loop(ts) {
     if (destroyed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
     if (!lastTime) lastTime = ts;
     const dt = Math.min((ts - lastTime) / 1000, 0.04);
     lastTime = ts;
@@ -9053,9 +9100,18 @@ export function startPancakeGame(canvas, options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       abortCtrl.abort();
       coop.destroy();
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {
+        // Ignore teardown errors
+      }
     },
     continueEndless,
     finishEarly() {
