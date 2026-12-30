@@ -2817,12 +2817,13 @@ export function startBobaPopGame(canvas, callbacks = {}, coopOpts = null) {
       }
     }
 
-    // Step live partner ghost shots
+    // Step live partner shots and actually pop matched bubbles on the shared grid
     for (let i = partnerShots.length - 1; i >= 0; i--) {
       const ps = partnerShots[i];
       ps.age += dt;
       ps.x += ps.vx * dt;
       ps.y += ps.vy * dt;
+      let hitGrid = false;
       if (ps.x <= CUP_L + R) {
         ps.x = CUP_L + R;
         ps.vx = Math.abs(ps.vx);
@@ -2830,12 +2831,30 @@ export function startBobaPopGame(canvas, callbacks = {}, coopOpts = null) {
         ps.x = CUP_R - R;
         ps.vx = -Math.abs(ps.vx);
       }
-      if (ps.y <= CUP_T + 24 || ps.age >= 0.65) {
-        pool.spawnBurst(ps.x, Math.max(CUP_T + 24, ps.y), 5, [ROSE_LT, BUTTER_LT, CREAM_PURE], {
-          speed: 48,
-          size: 2.6,
-          life: 0.35,
-        });
+      if (ps.y <= CUP_T + 20) {
+        hitGrid = true;
+      } else {
+        for (let r = 0; r < MAX_ROWS && !hitGrid; r++) {
+          for (let c = 0; c < rowCols(r); c++) {
+            if (grid[r][c] < 0) continue;
+            const p = cellPos(r, c);
+            if (Math.hypot(ps.x - p.x, ps.y - p.y) <= D - 3) {
+              hitGrid = true;
+              break;
+            }
+          }
+        }
+      }
+      if (hitGrid || ps.age >= 1.2) {
+        if (hitGrid) {
+          snapShotToGrid(ps.x, Math.max(CUP_T + 20, ps.y), ps.color, false);
+        } else {
+          pool.spawnBurst(ps.x, Math.max(CUP_T + 24, ps.y), 5, [ROSE_LT, BUTTER_LT, CREAM_PURE], {
+            speed: 48,
+            size: 2.6,
+            life: 0.35,
+          });
+        }
         partnerShots.splice(i, 1);
       }
     }

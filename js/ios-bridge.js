@@ -236,11 +236,11 @@ function createPowerGovernor() {
         hapticsAllowed: true,
       };
     }
-    // Cap 120Hz ProMotion displays at 60fps cleanly to halve GPU and battery draw.
+    // Cap 120Hz ProMotion displays at 60fps cleanly without dropping 60Hz frames due to timer jitter.
     return {
       mode: 'nominal',
       targetFps: 60,
-      minFrameMs: 15.5,
+      minFrameMs: 13.5,
       maxDpr: 2,
       ambientPaused: state.reducedMotion,
       hapticsAllowed: true,

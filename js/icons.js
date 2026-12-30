@@ -7,6 +7,15 @@ const INK = '#3B2820';
 const GRAIN = '#644638';
 
 export const ICONS = {
+  chess: `
+    <ellipse cx="12" cy="20.6" rx="6.6" ry="1.6" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="6.5" y="16.5" width="11" height="3.2" rx="1.6" fill="#E8C296" stroke="${INK}" stroke-width="1.9"/>
+    <path d="M8.5 16.5 L9.2 10.2 L14.8 10.2 L15.5 16.5 Z" fill="#FFF7E6" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M7.5 10.2 L8.2 5.4 L10.6 7.4 L12 4.4 L13.4 7.4 L15.8 5.4 L16.5 10.2 Z" fill="#F6A8B8" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <circle cx="10.8" cy="13.2" r="0.95" fill="${INK}"/>
+    <circle cx="13.2" cy="13.2" r="0.95" fill="${INK}"/>
+  `,
+
   coin: `
     <ellipse cx="12" cy="20.5" rx="6.5" ry="1.8" fill="${INK}" fill-opacity="0.14"/>
     <circle cx="12" cy="11.5" r="8.2" fill="#F5C451" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>

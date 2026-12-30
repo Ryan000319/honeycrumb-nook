@@ -6,9 +6,187 @@ const ROOM_STATE_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/state$/;
 const ROOM_IDENTITY_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/identity$/;
 const ROOM_CLAIM_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/claim$/;
 const ROOM_PIN_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/pin$/;
+const ROOM_GAME_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/game$/;
 const ROOM_IOS_REG_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/ios\/(register|unregister)$/;
 const ROOM_NUDGE_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/nudge$/;
-const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/(?:ws|state|identity|claim|pin|nudge|ios\/(?:register|unregister))$/;
+const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/(?:ws|state|identity|claim|pin|game|nudge|ios\/(?:register|unregister))$/;
+
+const YT_CATEGORY_QUERIES = {
+  lofi: "cozy lofi hip hop chill beats",
+  music: "acoustic indie chill music playlist",
+  pets: "cute cats and puppies funny compilation",
+  cooking: "cozy japanese baking cafe cooking",
+  anime: "studio ghibli relaxing ambience piano",
+  trailers: "new animated movie trailers 2026",
+  travel: "kyoto paris cozy walking tour 4k",
+  comedy: "wholesome funny couple moments clean",
+};
+
+const YT_FALLBACK_VIDEOS = {
+  lofi: [
+    { id: "jfKfPfyJRdk", title: "lofi hip hop radio - beats to relax and study to", channel: "Lofi Girl", dur: "LIVE" },
+    { id: "5yx6BWlEVcY", title: "Chillhop Radio - jazzy and lofi hip hop beats", channel: "Chillhop Music", dur: "LIVE" },
+    { id: "4xDzrJKXOOY", title: "synthwave radio - beats to chill and game to", channel: "Lofi Girl", dur: "LIVE" },
+    { id: "lTRiuFIWV54", title: "1 AM Study Session - lofi hip hop mix", channel: "Lofi Girl", dur: "1:01:14" },
+  ],
+  music: [
+    { id: "DWcJFNfaw9c", title: "Ambient Piano and Rain - Late Night Session", channel: "Cozy Sounds", dur: "LIVE" },
+    { id: "bmVKaAV_7-A", title: "Warm Cafe Jazz Instrumental", channel: "Cafe Music BGM", dur: "2:00:00" },
+    { id: "1ZYbU82GVz4", title: "Relaxing Acoustic Guitar for Two", channel: "Soothing Music", dur: "3:00:00" },
+    { id: "7NOSDKb0HlU", title: "Evening Lo-Fi Beats and Tea", channel: "Chillhop Music", dur: "1:15:00" },
+  ],
+  pets: [
+    { id: "cbP2N1BQdYc", title: "Tiny Kittens Playing Together Compilation", channel: "Cute Pet Club", dur: "10:12" },
+    { id: "J---aiyznGQ", title: "Classic Happy Keyboard Cat", channel: "Keyboard Cat", dur: "0:55" },
+    { id: "hY7m5jjJ9mM", title: "Cute Baby Cats Having the Best Day", channel: "Meow Studio", dur: "8:30" },
+    { id: "mRf3-JkwqfU", title: "Sleepy Shiba and Corgi Naps", channel: "Puppy Daily", dur: "9:45" },
+  ],
+  cooking: [
+    { id: "bmVKaAV_7-A", title: "Cozy Bakery Morning Jazz and Pastry Ambience", channel: "Cafe Music BGM", dur: "2:00:00" },
+    { id: "4xDzrJKXOOY", title: "Late Night Kitchen Groove", channel: "Lofi Girl", dur: "LIVE" },
+    { id: "lTRiuFIWV54", title: "Warm Tea and Baking Soundtrack", channel: "Lofi Girl", dur: "1:01:14" },
+    { id: "jfKfPfyJRdk", title: "Rainy Afternoon Baking Beats", channel: "Lofi Girl", dur: "LIVE" },
+  ],
+};
+
+function sanitizeYtText(str, maxLen = 96) {
+  return String(str || "")
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "")
+    .replace(/[\x00-\x1F\x7F]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function stableStringify(value) {
+  if (value === null || value === undefined || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    let out = "[";
+    for (let i = 0; i < value.length; i += 1) {
+      if (i > 0) out += ",";
+      out += stableStringify(value[i]);
+    }
+    return out + "]";
+  }
+  const keys = Object.keys(value).sort();
+  let out = "{";
+  let first = true;
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (value[k] === undefined) continue;
+    if (!first) out += ",";
+    first = false;
+    out += JSON.stringify(k) + ":" + stableStringify(value[k]);
+  }
+  return out + "}";
+}
+
+async function handleYouTubeSearchRequest(url, ctx) {
+  const rawCat = String(url.searchParams.get("category") || "lofi").toLowerCase().trim();
+  const category = YT_CATEGORY_QUERIES[rawCat] ? rawCat : "lofi";
+  const rawQ = sanitizeYtText(url.searchParams.get("q") || "", 80);
+  const query = rawQ || YT_CATEGORY_QUERIES[category];
+  const cacheKeyUrl = new URL("https://yt-cache.internal/search");
+  cacheKeyUrl.searchParams.set("q", query.toLowerCase());
+  const cacheKey = new Request(cacheKeyUrl.toString());
+
+  try {
+    const cached = await caches.default.match(cacheKey);
+    if (cached) return cached;
+  } catch {
+    // Ignore cache unavailable errors
+  }
+
+  let videos = [];
+  let source = "youtube";
+  try {
+    const ytRes = await fetch(
+      `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=en`,
+      {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+        cf: { cacheTtl: 300, cacheEverything: true },
+      }
+    );
+    if (ytRes.ok) {
+      const html = await ytRes.text();
+      const match = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+      if (match) {
+        const data = JSON.parse(match[1]);
+        const seen = new Set();
+        const walk = (node) => {
+          if (!node || typeof node !== "object" || videos.length >= 16) return;
+          if (node.videoRenderer && typeof node.videoRenderer.videoId === "string") {
+            const v = node.videoRenderer;
+            const id = v.videoId;
+            if (YOUTUBE_VIDEO_ID_RE.test(id) && !seen.has(id)) {
+              seen.add(id);
+              const title = sanitizeYtText(
+                Array.isArray(v.title?.runs) ? v.title.runs.map((r) => r.text).join("") : v.title?.simpleText || "",
+                96
+              );
+              const channel = sanitizeYtText(
+                v.ownerText?.runs?.[0]?.text || v.longBylineText?.runs?.[0]?.text || "YouTube",
+                42
+              );
+              const dur = sanitizeYtText(v.lengthText?.simpleText || "LIVE", 16) || "LIVE";
+              const thumb = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+              if (title) {
+                videos.push({ id, title, channel, dur, thumb });
+              }
+            }
+            return;
+          }
+          if (Array.isArray(node)) {
+            for (let i = 0; i < node.length; i += 1) {
+              if (videos.length >= 16) break;
+              walk(node[i]);
+            }
+          } else {
+            const keys = Object.keys(node);
+            for (let i = 0; i < keys.length; i += 1) {
+              if (videos.length >= 16) break;
+              walk(node[keys[i]]);
+            }
+          }
+        };
+        walk(data);
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+
+  if (videos.length === 0) {
+    source = "curated";
+    const fb = YT_FALLBACK_VIDEOS[category] || YT_FALLBACK_VIDEOS.lofi;
+    videos = fb.map((v) => ({
+      ...v,
+      thumb: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`,
+    }));
+  }
+
+  const resp = Response.json(
+    { ok: true, query, category, source, videos },
+    {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, max-age=600",
+        "Access-Control-Allow-Origin": "*",
+      },
+    }
+  );
+  if (source === "youtube" && ctx?.waitUntil) {
+    ctx.waitUntil(caches.default.put(cacheKey, resp.clone()).catch(() => undefined));
+  }
+  return resp;
+}
 const HEX_TOKEN_RE = /^[0-9a-fA-F]{32,256}$/;
 const HOST_PIN_RE = /^\d{4}$/;
 const MAX_HOST_TOKENS = 8;
@@ -1907,7 +2085,7 @@ export default {
         {
           ok: true,
           mode: "pwa",
-          version: "5.5.0",
+          version: "5.6.0",
           minIosVersion: "16.0",
           bundleId,
           appStoreUrl: "",
@@ -1967,6 +2145,16 @@ export default {
       );
     }
 
+    if (url.pathname === "/api/youtube/search" || url.pathname === "/api/youtube/trending") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      return handleYouTubeSearchRequest(url, ctx);
+    }
+
     const identityMatch = url.pathname.match(ROOM_IDENTITY_ROUTE_RE);
     if (identityMatch) {
       if (request.method !== "GET" && request.method !== "HEAD") {
@@ -2004,6 +2192,20 @@ export default {
         );
       }
       const roomCode = pinMatch[1].toUpperCase();
+      const id = env.COUPLE_ROOMS.idFromName(roomCode);
+      const stub = env.COUPLE_ROOMS.get(id);
+      return stub.fetch(request);
+    }
+
+    const gameMatch = url.pathname.match(ROOM_GAME_ROUTE_RE);
+    if (gameMatch) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const roomCode = gameMatch[1].toUpperCase();
       const id = env.COUPLE_ROOMS.idFromName(roomCode);
       const stub = env.COUPLE_ROOMS.get(id);
       return stub.fetch(request);
@@ -2103,6 +2305,10 @@ export class CoupleRoomDO extends DurableObject {
     this.cachedRoomState = undefined;
     this.cachedRoomStateStr = "";
     this.cachedRoomMeta = undefined;
+    this.cachedActiveGame = undefined;
+    this.pendingHouseFlushTimer = null;
+    this.pendingHouseDirty = false;
+    this.lastGameSeqByMatch = new Map();
     this.roomCode = "";
     this.lastPet = null;
     this.lastPetDoubleAt = undefined;
@@ -2850,7 +3056,7 @@ export class CoupleRoomDO extends DurableObject {
     );
   }
 
-  persistHouseMutation(housePatch, updatedBy, now) {
+  persistHouseMutation(housePatch, updatedBy, now, immediate = false) {
     const existing = this.getRoomState();
     const prevRev = existing && Number.isInteger(existing.rev) ? existing.rev : 0;
     const baseState = isPlainObject(existing) ? existing : {};
@@ -2863,18 +3069,68 @@ export class CoupleRoomDO extends DurableObject {
       updatedBy,
     };
     stripSecretKeys(merged);
-    const serialized = JSON.stringify(merged);
-    if (exceedsUtf8ByteLimit(serialized, MAX_STATE_BYTES)) {
+    this.cachedRoomState = merged;
+    const flushNow = () => {
+      if (this.pendingHouseFlushTimer) {
+        clearTimeout(this.pendingHouseFlushTimer);
+        this.pendingHouseFlushTimer = null;
+      }
+      this.pendingHouseDirty = false;
+      const cur = this.cachedRoomState;
+      if (!cur) return;
+      const serialized = JSON.stringify(cur);
+      if (exceedsUtf8ByteLimit(serialized, MAX_STATE_BYTES)) return;
+      this.ctx.storage.sql.exec(
+        "INSERT INTO room_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
+        "room_state",
+        serialized
+      );
+      this.cachedRoomStateStr = serialized;
+    };
+    if (immediate) {
+      flushNow();
+    } else {
+      this.pendingHouseDirty = true;
+      if (!this.pendingHouseFlushTimer) {
+        this.pendingHouseFlushTimer = setTimeout(flushNow, 380);
+      }
+    }
+    return merged;
+  }
+
+  getActiveGame() {
+    if (this.cachedActiveGame !== undefined) return this.cachedActiveGame;
+    const rows = this.ctx.storage.sql
+      .exec("SELECT v FROM room_kv WHERE k = ?", "active_game")
+      .toArray();
+    if (!rows.length) {
+      this.cachedActiveGame = null;
       return null;
     }
+    try {
+      const parsed = JSON.parse(rows[0].v);
+      this.cachedActiveGame = isPlainObject(parsed) ? parsed : null;
+      return this.cachedActiveGame;
+    } catch {
+      this.cachedActiveGame = null;
+      return null;
+    }
+  }
+
+  saveActiveGame(snapshot) {
+    if (!snapshot) {
+      this.cachedActiveGame = null;
+      this.ctx.storage.sql.exec("DELETE FROM room_kv WHERE k = ?", "active_game");
+      return;
+    }
+    const serialized = JSON.stringify(snapshot);
+    if (exceedsUtf8ByteLimit(serialized, 64000)) return;
+    this.cachedActiveGame = snapshot;
     this.ctx.storage.sql.exec(
       "INSERT INTO room_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
-      "room_state",
+      "active_game",
       serialized
     );
-    this.cachedRoomState = merged;
-    this.cachedRoomStateStr = serialized;
-    return merged;
   }
 
   getRecentChat(limit = MAX_CHAT_HISTORY) {
@@ -2976,7 +3232,7 @@ export class CoupleRoomDO extends DurableObject {
         seatId: session.seatId ?? null,
         seatSlot: Number.isInteger(session.seatSlot) ? session.seatSlot : null,
         status: session.status || "online",
-        extra: sanitizeExtra(session.extra),
+        extra: session.extra && Object.keys(session.extra).length > 0 ? sanitizeExtra(session.extra) : {},
       });
     } catch {
       // Ignore attachment serialization errors on closing sockets
@@ -3465,6 +3721,16 @@ export class CoupleRoomDO extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/youtube/search" || url.pathname === "/api/youtube/trending") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      return handleYouTubeSearchRequest(url, ctx);
+    }
+
     const identityMatch = url.pathname.match(ROOM_IDENTITY_ROUTE_RE);
     if (identityMatch) {
       const roomCode = identityMatch[1].toUpperCase();
@@ -3481,6 +3747,14 @@ export class CoupleRoomDO extends DurableObject {
     if (pinMatch) {
       const roomCode = pinMatch[1].toUpperCase();
       return this.handleRoomPinUpdate(request, roomCode);
+    }
+
+    const gameMatch = url.pathname.match(ROOM_GAME_ROUTE_RE);
+    if (gameMatch) {
+      return Response.json(
+        { ok: true, activeGame: this.getActiveGame() },
+        { status: 200, headers: CORS_NO_STORE_HEADERS }
+      );
     }
 
     const iosRegMatch = url.pathname.match(ROOM_IOS_REG_ROUTE_RE);
@@ -3917,15 +4191,73 @@ export class CoupleRoomDO extends DurableObject {
       }
 
       case "game_sync": {
+        const tag = String(data.kind ?? data.type ?? "").toLowerCase();
+        const isCursor =
+          data.isCursor === true ||
+          data.cursorOnly === true ||
+          tag === "cursor" ||
+          tag.endsWith("_cursor") ||
+          tag.endsWith("_aim");
+
+        if (!isCursor && (tag === "chess_move" || tag === "chess_state" || data.commitTurn === true)) {
+          const matchKey = sanitizeString(data.sessionId || data.gameId || "active", 48);
+          const turnSeq = Number.isFinite(Number(data.turnSeq)) ? Math.floor(Number(data.turnSeq)) : null;
+          if (turnSeq !== null) {
+            const lastSeq = this.lastGameSeqByMatch.get(matchKey) || 0;
+            if (turnSeq <= lastSeq) {
+              this.safeSendJson(
+                ws,
+                this.makeEnvelope("game_sync", "server", session.role, {
+                  type: "turn_reject",
+                  kind: "turn_reject",
+                  gameId: data.gameId,
+                  sessionId: matchKey,
+                  expectedSeq: lastSeq,
+                  snapshot: this.getActiveGame(),
+                }, { ts: inboundTs })
+              );
+              return;
+            }
+            this.lastGameSeqByMatch.set(matchKey, turnSeq);
+          }
+          if (isPlainObject(data.snapshot)) {
+            this.saveActiveGame({
+              gameId: sanitizeString(data.gameId || "", 32),
+              sessionId: matchKey,
+              turnSeq: turnSeq ?? 0,
+              updatedAt: inboundTs,
+              updatedBy: session.role,
+              state: data.snapshot,
+            });
+          } else if (tag === "chess_end" || data.ended === true) {
+            this.saveActiveGame(null);
+          }
+        } else if (!isCursor && (tag === "match_end" || data.ended === true)) {
+          this.saveActiveGame(null);
+        }
+
+        const outPayload = isCursor
+          ? {
+              type: data.type,
+              kind: data.kind || tag || "cursor",
+              x: data.x,
+              y: data.y,
+              active: Boolean(data.active),
+              seq: data.seq,
+              gameId: data.gameId,
+              isCursor: true,
+              cursorOnly: true,
+              role: session.role,
+              clientId: session.clientId,
+            }
+          : { ...data, role: session.role, clientId: session.clientId };
+
         this.broadcastToPeers(
           ws,
-          this.makeEnvelope(
-            "game_sync",
-            session.clientId,
-            session.role,
-            { ...data, role: session.role, clientId: session.clientId },
-            { ts: inboundTs, msgId: inboundMsgId }
-          )
+          this.makeEnvelope("game_sync", session.clientId, session.role, outPayload, {
+            ts: inboundTs,
+            msgId: inboundMsgId,
+          })
         );
         return;
       }
@@ -5125,7 +5457,7 @@ export class CoupleRoomDO extends DurableObject {
       delete comparePrev.rev;
       delete comparePrev.updatedAt;
       delete comparePrev.updatedBy;
-      if (JSON.stringify(compareMerged) === JSON.stringify(comparePrev)) {
+      if (stableStringify(compareMerged) === stableStringify(comparePrev)) {
         this.safeSendJson(
           ws,
           this.makeEnvelope("state_ack", "server", session.role, { rev: prevRev }, { ts: now })

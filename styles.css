@@ -11230,3 +11230,266 @@ html[data-power-mode="cool"] .coop-hand-link__heart,
   }
 }
 
+
+
+/* ==========================================================================
+   V19: Living Room In-Room Plasma TV Overlay & Discord-Style YouTube Browser
+   ========================================================================== */
+.living-tv-stage-overlay {
+  position: absolute;
+  z-index: 6;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  overflow: visible;
+}
+.living-tv-stage-overlay[hidden] {
+  display: none !important;
+}
+.sh-inline-tv-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #231D2B;
+  border: 1.5px solid #3B2820;
+}
+.sh-inline-tv-media,
+.sh-inline-tv-media iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.sh-inline-tv-idle {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(160deg, #35294A 0%, #261E34 100%);
+  padding: 6px;
+}
+.sh-inline-tv-chips {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.sh-tv-chip {
+  font-family: var(--font-body, sans-serif);
+  font-size: 11px;
+  font-weight: 800;
+  color: #3B2820;
+  background: #FFF6E6;
+  border: 1.8px solid #3B2820;
+  border-radius: 999px;
+  padding: 2px 9px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #3B2820;
+}
+.sh-inline-tv-bar {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 5px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  background: #FFF8EB;
+  border: 2px solid #3B2820;
+  border-radius: 999px;
+  box-shadow: 0 3px 0 #3B2820;
+  white-space: nowrap;
+  z-index: 8;
+}
+.sh-tv-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #3B2820;
+  background: #FFFDF7;
+  border: 1.6px solid #3B2820;
+  border-radius: 999px;
+  padding: 2px 8px;
+  cursor: pointer;
+  line-height: 1.25;
+}
+.sh-tv-pill--primary {
+  background: #FAD2DC;
+}
+.hf-yt-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hf-yt-results {
+  max-height: 280px;
+  overflow-y: auto;
+  border: 2px solid #3B2820;
+  border-radius: 14px;
+  padding: 8px;
+  background: #FFFDF7;
+}
+.hf-yt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+.hf-yt-card {
+  display: flex;
+  flex-direction: column;
+  background: #FFF9EE;
+  border: 2px solid #3B2820;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 0 #3B2820;
+}
+.hf-yt-thumb-wrap {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #2C2338;
+  cursor: pointer;
+  overflow: hidden;
+}
+.hf-yt-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.hf-yt-dur {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #FFFDF7;
+  background: rgba(34, 24, 22, 0.88);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.hf-yt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px;
+}
+.hf-yt-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #3B2820;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hf-yt-chan {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7A5C4B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hf-yt-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 2px;
+}
+.hf-yt-empty,
+.hf-yt-note {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6B4D3F;
+  text-align: center;
+  padding: 12px 8px;
+}
+.hf-yt-note {
+  padding: 4px 8px;
+  margin-bottom: 6px;
+  background: #FFF0CC;
+  border-radius: 8px;
+  border: 1.5px solid #3B2820;
+}
+.hf-yt-link-details {
+  padding: 6px 10px;
+  background: #FFF8EC;
+  border: 1.8px dashed #A68674;
+  border-radius: 12px;
+}
+@media (max-width: 520px) {
+  .sh-inline-tv-bar {
+    gap: 3px;
+    padding: 2px 5px;
+  }
+  .sh-tv-pill {
+    font-size: 9.5px;
+    padding: 2px 6px;
+  }
+}
+
+/* ==========================================================================
+   V19: Radical UI Simplification (Single Top Bar + Unified 6-Tab Dock)
+   ========================================================================== */
+#studio-header[hidden] {
+  display: none !important;
+}
+.awning-canopy--simple {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+}
+.sh-room-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 2.2px solid #3B2820;
+  background: #FFF9EE;
+  box-shadow: 0 3px 0 #3B2820;
+  color: #3B2820;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sh-room-pill.is-traveling {
+  background: #DCEFFB;
+}
+.sh-presence-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.4px solid #3B2820;
+  background: #D9CFC2;
+  flex-shrink: 0;
+}
+.sh-presence-dot.is-online {
+  background: #6CD984;
+}
+.voice-dock-btn--pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 11px;
+  min-height: 36px;
+  width: auto;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #FFF9EE;
+  box-shadow: 0 2px 0 #3B2820;
+  font-size: 12px;
+  font-weight: 800;
+  color: #3B2820;
+}

@@ -1177,7 +1177,15 @@ export function createArcadeRunner(canvas, callbacks = {}, config = {}, coopOpti
     partnerSeen: false,
     partnerPulse: 0,
     cheersReceived: 0,
+    partnerCursorX: -1,
+    partnerCursorY: -1,
+    partnerCursorTargetX: -1,
+    partnerCursorTargetY: -1,
+    partnerCursorAt: 0,
+    partnerActionCount: 0,
   };
+  let lastCursorSentAt = 0;
+  const coopActionListeners = [];
 
   let destroyed = false;
   let manualPaused = false;
@@ -1337,15 +1345,16 @@ export function createArcadeRunner(canvas, callbacks = {}, config = {}, coopOpti
     const options = opts && typeof opts === 'object' ? opts : {};
     if (options.hidden) return;
 
+    const teamTotal = coopState.myScore + coopState.partnerScore;
     const comboSuffix = coopState.partnerCombo >= 2 ? ` x${coopState.partnerCombo}` : '';
     const statusLabel = coopState.partnerSeen
-      ? `${coopState.partnerName}: ${coopState.partnerScore}${comboSuffix}`
-      : `${coopState.partnerName}: Ready`;
+      ? `Team ${teamTotal} (${coopState.partnerName} ${coopState.partnerScore}${comboSuffix})`
+      : `${coopState.partnerName}: Joining...`;
 
     targetCtx.save();
     targetCtx.font = `800 9.5px ${FONT_STACK}`;
     const tw = targetCtx.measureText(statusLabel).width;
-    const pillW = Math.min(142, Math.max(78, Math.ceil(tw + 24)));
+    const pillW = Math.min(230, Math.max(88, Math.ceil(tw + 24)));
     const pillH = Number.isFinite(options.h) ? options.h : 17;
     const px = Number.isFinite(options.x) ? options.x : 14;
     const py = Number.isFinite(options.y) ? options.y : 55;
@@ -1383,7 +1392,7 @@ export function createArcadeRunner(canvas, callbacks = {}, config = {}, coopOpti
     targetCtx.fillStyle = INK;
     targetCtx.textAlign = 'left';
     targetCtx.textBaseline = 'middle';
-    targetCtx.fillText(statusLabel, -pillW / 2 + 16, 0.5);
+    targetCtx.fillText(statusLabel, -pillW / 2 + 16, 0.5, Math.max(36, pillW - 22));
     targetCtx.restore();
   }
 
@@ -1594,6 +1603,74 @@ export function createArcadeRunner(canvas, callbacks = {}, config = {}, coopOpti
     reportScore,
     sendCoop,
     sendCheer,
+    sendCursor(nx, ny, extra = null) {
+      if (!coopState.enabled || !coopSendFn) return;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (now - lastCursorSentAt < 38) return;
+      lastCursorSentAt = now;
+      const cx = clamp(Number(nx) || 0, 0, 1);
+      const cy = clamp(Number(ny) || 0, 0, 1);
+      try {
+        coopSendFn({ type: 'arcade_cursor', isCursor: true, cursorOnly: true, nx: Math.round(cx * 1000) / 1000, ny: Math.round(cy * 1000) / 1000, extra: extra || undefined });
+      } catch { /* ignore */ }
+    },
+    sendCoopAction(kind, payload = null) {
+      if (!coopState.enabled || !coopSendFn) return;
+      try {
+        coopSendFn({ type: 'arcade_assist', kind: String(kind || 'assist'), payload: payload || undefined, score: coopState.myScore });
+      } catch { /* ignore */ }
+    },
+    onCoopAction(cbFn) {
+      if (typeof cbFn !== 'function') return () => {};
+      coopActionListeners.push(cbFn);
+      return () => {
+        const idx = coopActionListeners.indexOf(cbFn);
+        if (idx >= 0) coopActionListeners.splice(idx, 1);
+      };
+    },
+    drawPartnerCursor(targetCtx = ctx) {
+      if (!targetCtx || !coopState.enabled || !coopState.partnerSeen) return;
+      const age = Date.now() - (coopState.partnerCursorAt || 0);
+      if (coopState.partnerCursorTargetX < 0 || age > 3500) return;
+      if (coopState.partnerCursorX < 0) {
+        coopState.partnerCursorX = coopState.partnerCursorTargetX;
+        coopState.partnerCursorY = coopState.partnerCursorTargetY;
+      } else {
+        coopState.partnerCursorX += (coopState.partnerCursorTargetX - coopState.partnerCursorX) * 0.28;
+        coopState.partnerCursorY += (coopState.partnerCursorTargetY - coopState.partnerCursorY) * 0.28;
+      }
+      const px = coopState.partnerCursorX * W;
+      const py = coopState.partnerCursorY * H;
+      const alpha = age > 2400 ? Math.max(0.15, 1 - (age - 2400) / 1100) : 0.92;
+      targetCtx.save();
+      targetCtx.globalAlpha = alpha;
+      targetCtx.beginPath();
+      targetCtx.arc(px, py, 9, 0, Math.PI * 2);
+      targetCtx.fillStyle = 'rgba(247, 168, 178, 0.34)';
+      targetCtx.fill();
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeStyle = '#3B2820';
+      targetCtx.stroke();
+      targetCtx.beginPath();
+      targetCtx.arc(px, py, 3.2, 0, Math.PI * 2);
+      targetCtx.fillStyle = '#F07D8F';
+      targetCtx.fill();
+      // Partner mini tag
+      targetCtx.font = `800 8.5px ${FONT_STACK}`;
+      const tag = coopState.partnerName.slice(0, 8);
+      const tw = targetCtx.measureText(tag).width + 8;
+      drawRoundedRectPath(targetCtx, px + 8, py - 18, tw, 13, 6);
+      targetCtx.fillStyle = '#FCEEF2';
+      targetCtx.fill();
+      targetCtx.lineWidth = 1.3;
+      targetCtx.strokeStyle = INK;
+      targetCtx.stroke();
+      targetCtx.fillStyle = INK;
+      targetCtx.textAlign = 'left';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText(tag, px + 12, py - 11.5);
+      targetCtx.restore();
+    },
     drawParticles(targetCtx = ctx) {
       particles.draw(targetCtx);
     },
@@ -1620,6 +1697,23 @@ export function createArcadeRunner(canvas, callbacks = {}, config = {}, coopOpti
     rawCoop && typeof rawCoop.onEvent === 'function'
       ? rawCoop.onEvent((pkt) => {
           if (destroyed || !pkt || typeof pkt !== 'object') return;
+          if (pkt.type === 'arcade_cursor') {
+            coopState.partnerCursorTargetX = clamp(Number(pkt.nx) || 0, 0, 1);
+            coopState.partnerCursorTargetY = clamp(Number(pkt.ny) || 0, 0, 1);
+            coopState.partnerCursorAt = Date.now();
+            coopState.partnerSeen = true;
+            return;
+          }
+          if (pkt.type === 'arcade_assist') {
+            coopState.partnerSeen = true;
+            coopState.partnerActionCount += 1;
+            coopState.partnerPulse = 1;
+            for (const fn of coopActionListeners) {
+              try { fn(pkt.kind, pkt.payload, coopState, api); } catch { /* ignore */ }
+            }
+            cfg.onCoopAssist?.(pkt.kind, pkt.payload, coopState, api);
+            return;
+          }
           if (pkt.type === 'arcade_race') {
             coopState.partnerScore = Math.max(0, Math.round(Number(pkt.score) || 0));
             coopState.partnerCombo = Math.max(0, Math.round(Number(pkt.combo) || 0));
@@ -1702,6 +1796,9 @@ export function createArcadeRunner(canvas, callbacks = {}, config = {}, coopOpti
     const p = toLogical(e);
     pointer.x = p.x;
     pointer.y = p.y;
+    if (coopState.enabled) {
+      api.sendCursor(p.x / W, p.y / H);
+    }
     cfg.onMove?.(p.x, p.y, e, api);
   }
 
@@ -1853,6 +1950,7 @@ export function createArcadeRunner(canvas, callbacks = {}, config = {}, coopOpti
         if (coopDrawFrame !== frameSeq) {
           drawCoopBanner(ctx, cfg.coopBannerOpts);
         }
+        api.drawPartnerCursor(ctx);
         if (popups._drawnFrame !== frameSeq) {
           drawFloatingPopups(ctx, popups, renderDt, W);
         }

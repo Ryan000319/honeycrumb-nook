@@ -90,6 +90,7 @@ import {
   startPegDropGame,
   startTeacupChimeGame,
 } from './minigames-arcade.js';
+import { startCozyChessGame } from './minigames-chess.js';
 import { renderHowToOverlayHtml } from './minigames-juice.js';
 import {
   WHEEL_PRESETS,
@@ -269,6 +270,7 @@ const MINIGAME_ORDER = [
   'creekHop',
   'pegDrop',
   'teacupChime',
+  'cozyChess',
 ];
 
 const MINIGAME_DETAILS = {
@@ -447,6 +449,14 @@ const MINIGAME_DETAILS = {
     defaultHint: 'Stay on the cozy kettle beat for streaks.',
     defaultHeadline: 'Teacup Melody Encore!',
     defaultSummary: 'Played a sweet porcelain duet together!',
+  },
+  cozyChess: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'oak', label: 'Oak' }],
+    btnTone: 'matcha',
+    defaultStatus: 'Cream Team Turn: tap a piece to move!',
+    defaultHint: 'Team up vs Master Miso Cat or toggle Duo 1v1.',
+    defaultHeadline: 'Cozy Chess Complete!',
+    defaultSummary: 'What a sweet match over tea and pastries!',
   },
 };
 
@@ -882,17 +892,18 @@ function computeRoomVisualKey(s) {
   let houseSig = '';
   if (!dest) {
     const bouquet = house.garden?.bouquets?.[roomId] || '';
+    const stableKeys = (o) => JSON.stringify(Object.keys(o || {}).sort().map((k) => [k, o[k]]));
     if (roomId === 'living') {
       const tv = house.living?.tv || {};
-      houseSig = `liv:${tv.videoId || ''}:${Boolean(tv.playing)}:${tv.title || ''}:${Boolean(house.living?.fireplaceOn)}:${house.living?.blanketColor || ''}:${bouquet}`;
+      houseSig = `liv:${tv.videoId || ''}:${Boolean(tv.playing)}:${Boolean(house.living?.fireplaceOn)}:${house.living?.blanketColor || ''}:${bouquet}`;
     } else if (roomId === 'office') {
       const dy = house.office?.desks?.you || {};
       const dh = house.office?.desks?.her || {};
       const ft = house.office?.focusTimer || {};
-      houseSig = `off:${JSON.stringify(dy)}:${JSON.stringify(dh)}:${Boolean(ft.active)}:${Number(ft.endsAt || 0)}:${bouquet}`;
+      houseSig = `off:${stableKeys(dy)}:${stableKeys(dh)}:${Boolean(ft.active)}:${ft.mode || 'focus'}:${bouquet}`;
     } else if (roomId === 'garden') {
       const plots = Array.isArray(house.garden?.plots)
-        ? house.garden.plots.map((p) => `${p.id}:${p.seedId || ''}:${p.stage || 0}:${Math.floor(Number(p.growthPts || 0))}:${Number(p.lastWateredAt || 0)}`).join('|')
+        ? house.garden.plots.map((p) => `${p.id}:${p.seedId || ''}:${p.stage || 0}`).join('|')
         : '';
       houseSig = `gar:${plots}:${bouquet}`;
     } else if (roomId === 'kitchen') {
@@ -1455,6 +1466,14 @@ function updateScreenAttributes() {
    ========================================================================== */
 
 function renderStudioHeader() {
+  if (!dom.studioHeader) return;
+  const isDevMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('dev') === '1';
+  if (!isDevMode) {
+    dom.studioHeader.hidden = true;
+    dom.studioHeader.classList.remove('is-mobile-open');
+    return;
+  }
+  dom.studioHeader.hidden = false;
   const stepNum = (state.demoScenarioIndex % 4) + 1;
   const stepHint = DEMO_SCENARIO_LABELS[state.demoScenarioIndex % 4];
   const partnerName = state.partnerName || 'Maya';
@@ -1640,84 +1659,37 @@ function renderAwningScallops() {
 
 function renderTopAwning() {
   const jar = getDreamJarStatus(state);
-  const view = document.documentElement.dataset.view;
-  const isPhone = view === 'iphone';
   const activeRoom = getActiveRoom(state);
-  const lightingIcon = state.lighting === 'day' ? 'sun' : state.lighting === 'golden' ? 'sunset' : 'moon';
-  const lightingLabel = state.lighting === 'day' ? 'Morning Sunlight' : state.lighting === 'golden' ? 'Golden Hour' : 'Cozy Dusk';
+  const activeDest = getActiveDestination(state);
+  const roomBtnIcon = activeDest ? activeDest.icon : activeRoom.icon;
+  const roomBtnLabel = activeDest ? activeDest.shortLabel : activeRoom.shortLabel;
+  const partnerOnline = Boolean(state.ui?.netStatus?.partnerOnline);
   const jarTitle = jar.isAllMaxed ? 'Home Complete!' : jar.tierCfg.name;
   const jarCount = jar.isAllMaxed ? 'Full' : jar.isReadyToBuild ? 'Ready!' : `${jar.totalCoins}/${jar.coinCost}`;
-
-  if (isPhone) {
-    const activeDest = getActiveDestination(state);
-    const roomBtnIcon = activeDest ? activeDest.icon : activeRoom.icon;
-    const roomBtnLabel = activeDest ? activeDest.shortLabel : activeRoom.shortLabel;
-    dom.topAwning.innerHTML = `
-      <div class="awning-canopy">
-        <button
-          type="button"
-          class="mobile-room-trigger ${activeDest ? 'is-traveling' : ''}"
-          data-action="toggle-mobile-room-menu"
-          aria-expanded="${Boolean(mobileRoomMenuOpen)}"
-          aria-controls="mobile-room-menu"
-        >
-          ${renderIcon(roomBtnIcon, 15)}
-          <span>${escapeHtml(roomBtnLabel)}</span>
-          ${renderIcon('chevronDown', 13)}
-        </button>
-
-        ${renderHeaderRolePill(true)}
-
-        <div class="top-hud-right">
-          <button
-            id="dream-jar-ribbon"
-            type="button"
-            class="dream-jar-medallion ${jar.isReadyToBuild ? 'is-ready' : ''}"
-            data-action="toggle-jar-popover"
-            aria-expanded="${Boolean(state.ui.jarPopoverOpen)}"
-            aria-controls="jar-popover"
-            aria-label="Dream Jar: ${escapeHtml(jarTitle)} (${escapeHtml(jarCount)})"
-          >
-            ${renderGlassDreamJarSvg(jar)}
-          </button>
-
-          <div id="coin-pill" class="coin-pill tabular" aria-label="Honey Coins: ${state.coins}">
-            <span class="icon-wrap">${renderIcon('coin', 15)}</span>
-            <span id="coin-count">${state.coins}</span>
-          </div>
-
-          <button
-            type="button"
-            class="pebble-tool-btn"
-            data-action="open-guidebook"
-            aria-label="How to Play Guidebook"
-            title="How to Play"
-          >
-            ${renderIcon('guidebook', 17)}
-          </button>
-
-          <button
-            id="mobile-settings-btn"
-            type="button"
-            class="pebble-tool-btn"
-            data-action="toggle-settings"
-            aria-expanded="${Boolean(state.ui.settingsOpen)}"
-            aria-controls="settings-popover"
-            aria-label="Open Settings, Lighting, Sound and Room Code"
-            title="Settings"
-          >
-            ${renderIcon('settings', 17)}
-          </button>
-        </div>
-      </div>
-    `;
-    return;
-  }
+  const isPhone = document.documentElement.dataset.view === 'iphone';
+  const roomAction = isPhone ? 'toggle-mobile-room-menu' : 'open-house-map';
 
   dom.topAwning.innerHTML = `
-    <div class="awning-canopy">
-      ${renderRoomPennantsHtml(state, isRoomUnlocked)}
+    <div class="awning-canopy awning-canopy--simple">
+      <button
+        type="button"
+        class="mobile-room-trigger sh-room-pill ${activeDest ? 'is-traveling' : ''}"
+        data-action="${roomAction}"
+        ${isPhone ? `aria-expanded="${Boolean(mobileRoomMenuOpen)}" aria-controls="mobile-room-menu"` : ''}
+        title="Open House Map &amp; Switch Rooms"
+      >
+        ${renderIcon(roomBtnIcon, 15)}
+        <span>${escapeHtml(roomBtnLabel)}</span>
+        <span class="sh-presence-dot ${partnerOnline ? 'is-online' : 'is-solo'}" title="${partnerOnline ? 'Partner online' : 'Solo cozy mode'}" aria-hidden="true"></span>
+        ${renderIcon('chevronDown', 13)}
+      </button>
+
       <div class="top-hud-right">
+        <div id="coin-pill" class="coin-pill tabular" aria-label="Honey Coins: ${state.coins}">
+          <span class="icon-wrap">${renderIcon('coin', 15)}</span>
+          <span id="coin-count">${state.coins}</span>
+        </div>
+
         <button
           id="dream-jar-ribbon"
           type="button"
@@ -1731,21 +1703,17 @@ function renderTopAwning() {
           ${renderGlassDreamJarSvg(jar)}
         </button>
 
-        <div id="coin-pill" class="coin-pill tabular" aria-label="Honey Coins: ${state.coins}">
-          <span class="icon-wrap">${renderIcon('coin', 16)}</span>
-          <span id="coin-count">${state.coins}</span>
-        </div>
-
         <button
-          id="lighting-btn"
+          id="settings-btn"
           type="button"
-          class="lighting-chip"
-          data-action="cycle-lighting"
-          data-mode="${state.lighting}"
-          aria-label="Lighting: ${lightingLabel}. Tap to cycle."
-          title="${lightingLabel}"
+          class="pebble-tool-btn"
+          data-action="toggle-settings"
+          aria-expanded="${Boolean(state.ui.settingsOpen)}"
+          aria-controls="settings-popover"
+          aria-label="Open Settings"
+          title="Settings"
         >
-          ${renderIcon(lightingIcon, 17)}
+          ${renderIcon('settings', 17)}
         </button>
       </div>
     </div>
@@ -1823,13 +1791,14 @@ function renderVoiceDockButton() {
     dom.voiceDockControls.innerHTML = `
       <button
         type="button"
-        class="voice-dock-btn"
+        class="voice-dock-btn voice-dock-btn--pill"
         data-action="toggle-voice-join"
         aria-pressed="false"
-        aria-label="Join Room Voice for Room ${escapeHtml(state.roomCode)}"
-        title="Room Voice (Room ${escapeHtml(state.roomCode)} only)"
+        aria-label="Join Room Voice"
+        title="Room Voice"
       >
-        ${renderIcon('micOff', 20)}
+        ${renderIcon('micOff', 15)}
+        <span class="voice-dock-label">Voice</span>
       </button>
     `;
     return;
@@ -1853,7 +1822,6 @@ function renderVoiceDockButton() {
   }
 
   const label = vs.muted ? 'Muted' : vs.status === 'connected' ? 'Live' : 'Wait';
-  const ncOn = vs.noiseCancel !== false;
   dom.voiceDockControls.innerHTML = `
     <button
       type="button"
@@ -1865,17 +1833,6 @@ function renderVoiceDockButton() {
     >
       ${renderIcon(vs.muted ? 'micOff' : 'micOn', 16)}
       ${speaking ? `<span class="voice-eq"><i></i><i></i><i></i></span>` : `<span class="voice-dock-label">${label}</span>`}
-    </button>
-    <button
-      type="button"
-      class="voice-dock-nc${ncOn ? ' is-on' : ''}"
-      data-action="toggle-voice-nc"
-      aria-pressed="${ncOn}"
-      aria-label="Noise cancellation ${ncOn ? 'on' : 'off'}"
-      title="Studio Noise Cancellation: ${ncOn ? 'On' : 'Off'}"
-    >
-      ${renderIcon('noiseCancel', 13)}
-      <span>NC</span>
     </button>
     <button
       type="button"
@@ -2665,10 +2622,12 @@ function buildWalkableAvatarStageMarkup(renderState) {
          aria-label="${who === 'her' ? 'Tap partner avatar' : 'Tap your avatar'}">
         <g class="coop-actor-motion">
           <g class="chibi-walk-rig">
-            <g data-avatar-flip transform="scale(${facingDir}, 1)">
-              <g transform="translate(-60, -138)">
-                ${chibi}
-                <rect x="12" y="8" width="96" height="136" rx="28" fill="transparent" />
+            <g class="coop-actor-pose-rig" transform="scale(1)">
+              <g class="coop-actor-flip-box" data-avatar-flip transform="scale(${facingDir}, 1)">
+                <g transform="translate(-60, -138)">
+                  ${chibi}
+                  <rect x="12" y="8" width="96" height="136" rx="28" fill="transparent" />
+                </g>
               </g>
             </g>
           </g>
@@ -2789,9 +2748,10 @@ function renderRoom() {
 
   dom.dioramaStage.innerHTML = roomSvg;
 
-  // Keep 60fps walk controller and autonomous pet controller cleanly bound after SVG swap
+  // Keep 60fps walk controller, pet controller, and live Living Room TV overlay cleanly bound after SVG swap
   coopCtrl?.syncRoomDom?.();
   petCtrl?.syncAfterRoomRender?.();
+  houseFeatures?.syncLivingTvStageOverlay?.();
 }
 
 /* ==========================================================================
@@ -3939,16 +3899,15 @@ function renderPlayOverlay() {
     const needsStarsCount = MINIGAME_ORDER.filter((gid) => Number(state.arcadeMeta?.stars?.[gid] || 0) < 3).length;
 
     const filterDefs = [
-      { id: 'all', label: `All ${MINIGAME_ORDER.length}` },
-      { id: 'favorites', label: favSet.size > 0 ? `Favorites (${favSet.size})` : 'Favorites' },
-      { id: 'needs_stars', label: `Needs Stars (${needsStarsCount})` },
-      { id: 'puzzles', label: 'Puzzles' },
+      { id: 'all', label: 'All' },
+      { id: 'coop', label: 'Co-Op' },
+      { id: 'board', label: 'Board' },
+      { id: 'puzzles', label: 'Puzzle' },
       { id: 'arcade', label: 'Arcade' },
-      { id: 'kitchen', label: 'Kitchen' },
-      { id: 'cozy', label: 'Cozy' },
     ];
     const filteredIds = MINIGAME_ORDER.filter((gid) => {
       if (activePlayFilter === 'all') return true;
+      if (activePlayFilter === 'coop') return true;
       if (activePlayFilter === 'favorites') return favSet.has(gid);
       if (activePlayFilter === 'needs_stars') return Number(state.arcadeMeta?.stars?.[gid] || 0) < 3;
       const cat = getGameCatalogItem(gid);
@@ -4015,7 +3974,7 @@ function renderPlayOverlay() {
         }).join('')
       : `
         <div class="play-empty-state" style="grid-column:1 / -1; text-align:center; padding:18px 12px; border:2px dashed #3B2820; border-radius:16px; background:#FFF9EE;">
-          <p style="margin:0 0 8px; font-weight:800; color:#3B2820;">${activePlayFilter === 'favorites' ? 'Tap the heart pin on any game to save Favorites!' : 'All 22 games already have 3 Stars! Cozy champions!'}</p>
+          <p style="margin:0 0 8px; font-weight:800; color:#3B2820;">${activePlayFilter === 'favorites' ? 'Tap the heart pin on any game to save Favorites!' : 'All 23 games already have 3 Stars! Cozy champions!'}</p>
           <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="set-play-filter" data-filter="all">Show All ${MINIGAME_ORDER.length}</button>
         </div>
       `;
@@ -4081,14 +4040,15 @@ function renderPlayOverlay() {
       <div class="clipboard-board" style="height:100%;">
         <div class="clipboard-head">
           <h2 class="clipboard-title">${MINIGAME_ORDER.length} Cozy Mini-Games</h2>
-          ${renderPantryStripHtml()}
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--lavender" data-action="surprise-me-game" title="Pick a surprise mini-game">
+            ${renderIcon('dice', 14)}
+            <span>Surprise</span>
+          </button>
           <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Play">
             ${renderIcon('close', 15)}
           </button>
         </div>
         <div class="clipboard-paper">
-          ${rankBannerHtml}
-          ${quickStripHtml}
           ${renderArcadeMetaStrip(state)}
           <div class="play-filter-bar" role="group" aria-label="Filter mini-games">${filterHtml}</div>
           <div class="specials-grid">${cardsHtml}</div>
@@ -4317,24 +4277,14 @@ function renderBottomDock() {
     dom.gameScreen?.classList.toggle('is-sketchbook-collapsed', collapsed);
   }
 
-  const allKeys = [
-    { id: 'play',    label: 'Play',     icon: 'play',   tone: 'terracotta', badge: hasInvite },
-    { id: 'decor',   label: 'Decor',    icon: 'decor',  tone: 'matcha' },
-    { id: 'closet',  label: 'Closet',   icon: 'closet', tone: 'blueberry' },
-    { id: 'pets',    label: 'Pets',     icon: 'paw',    tone: 'rose' },
-    { id: 'travel',  label: 'Travel',   icon: 'plane',  tone: 'sky', badge: Boolean(getActiveDestination(state)) },
-    { id: 'rewards', label: 'Rewards',  icon: 'gift',   tone: 'butter', badge: unreadReward },
-    { id: 'coop',    label: 'Us',       icon: 'users',  tone: 'lavender' },
-  ];
-
-  // Clean 6-tab capsule on iPhone & iPad Portrait: Play, Decor, Closet, Pets, Travel, Us
-  const keys = isSplit ? allKeys : [
-    allKeys[0],
-    allKeys[1],
-    allKeys[2],
-    allKeys[3],
-    allKeys[4],
-    { id: 'coop', label: 'Us', icon: 'heart', tone: 'rose', badge: unreadReward },
+  // Unified clean 6-tab bottom dock on BOTH desktop and mobile: Play, Decor, Closet, Pets, Travel, Us
+  const keys = [
+    { id: 'play',   label: 'Play',   icon: 'play',   tone: 'terracotta', badge: hasInvite },
+    { id: 'decor',  label: 'Decor',  icon: 'decor',  tone: 'matcha' },
+    { id: 'closet', label: 'Closet', icon: 'closet', tone: 'blueberry' },
+    { id: 'pets',   label: 'Pets',   icon: 'paw',    tone: 'rose' },
+    { id: 'travel', label: 'Travel', icon: 'plane',  tone: 'sky', badge: Boolean(getActiveDestination(state)) },
+    { id: 'coop',   label: 'Us',     icon: 'heart',  tone: 'rose', badge: unreadReward },
   ];
 
   dom.bottomDock.innerHTML = keys.map((k) => `
@@ -4893,6 +4843,7 @@ function startMinigameEngine(id, coopMeta) {
       },
       onEvent(handler) {
         if (typeof handler !== 'function' || !net) return () => {};
+        const prevUnsub = activeGameNetUnsub;
         const unsub = net.on('game_sync', (msg) => {
           const inner = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;
           if (!inner) return;
@@ -4900,7 +4851,12 @@ function startMinigameEngine(id, coopMeta) {
           if (inner.sessionId && inner.sessionId !== sessionId) return;
           handler(inner);
         });
-        activeGameNetUnsub = unsub;
+        activeGameNetUnsub = prevUnsub
+          ? () => {
+              try { prevUnsub(); } catch { /* ignore */ }
+              try { unsub(); } catch { /* ignore */ }
+            }
+          : unsub;
         return unsub;
       },
     };
@@ -4955,7 +4911,11 @@ function startMinigameEngine(id, coopMeta) {
     onProgress: handleProgress,
     onStatus: handleProgress,
     onComplete(rawReward) {
-      const wasCoop = Boolean(state.ui.activeGameCoop?.enabled);
+      const wasCoop = Boolean(
+        state.ui.activeGameCoop?.enabled &&
+        rawReward?.coopPartnerActive !== false &&
+        rawReward?.coopActive !== false,
+      );
       destroyActiveGame();
       sound.celebrate();
 
@@ -5042,6 +5002,7 @@ function startMinigameEngine(id, coopMeta) {
     creekHop: startCreekHopGame,
     pegDrop: startPegDropGame,
     teacupChime: startTeacupChimeGame,
+    cozyChess: startCozyChessGame,
   };
 
   try {
@@ -8907,7 +8868,13 @@ function bootControllers() {
       roomCode: st.roomCode || state.roomCode,
     };
     coopCtrl?.setPeerConnected?.(Boolean(st.partnerOnline));
+    if (prevOnline && !st.partnerOnline && state.ui.waitingInvite) {
+      clearWaitingInviteTimer();
+      state.ui.waitingInvite = null;
+      renderCoopInviteBanner();
+    }
     renderStudioHeader();
+    renderTopAwning();
     if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
     if (state.ui.settingsOpen) renderSettingsPopover();
     houseFeatures?.refreshIfOpen?.();
@@ -9210,11 +9177,14 @@ function bootControllers() {
     popWord: (word, opts) => spawnComicPopWord(word, opts || {}),
     sendChatMessage: (text) => submitLiveChat(text),
     onRoleClaimed: (res) => handleRoleClaimedResult(res),
+    getTvScreenRect: () => coopCtrl?.getLivingTvScreenRect?.() || null,
+    sitOnSofa: (seatId) => coopCtrl?.sitOnSeat?.(seatId || 'seat_living_sofa', { silent: true }),
     onModalStateChange: () => {
       syncScenePauseState();
       renderIosInstallPill();
       renderTourOverlay();
       renderTravelTripBar();
+      houseFeatures?.syncLivingTvStageOverlay?.();
       syncDemandDrivenTickTimer();
     },
   });

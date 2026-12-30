@@ -61,6 +61,7 @@ export const ALL_MINIGAME_IDS = [
   'creekHop',
   'pegDrop',
   'teacupChime',
+  'cozyChess',
 ];
 
 const FALLBACK_GAME_NAMES = {
@@ -86,6 +87,7 @@ const FALLBACK_GAME_NAMES = {
   creekHop: 'Stepping-Stone Creek',
   pegDrop: 'Honeybee Peg Drop',
   teacupChime: 'Teacup Chime Duet',
+  cozyChess: 'Cozy Pastry Chess',
 };
 
 const FALLBACK_GAME_THRESHOLDS = {
@@ -111,6 +113,7 @@ const FALLBACK_GAME_THRESHOLDS = {
   creekHop: [180, 420, 720],
   pegDrop: [240, 500, 820],
   teacupChime: [320, 720, 1200],
+  cozyChess: [90, 180, 290],
 };
 
 const FALLBACK_GAME_CATEGORIES = {
@@ -136,6 +139,7 @@ const FALLBACK_GAME_CATEGORIES = {
   creekHop: 'arcade',
   pegDrop: 'cozy',
   teacupChime: 'kitchen',
+  cozyChess: 'board',
 };
 
 const FALLBACK_DAILY_QUESTIONS = [
@@ -179,6 +183,7 @@ const FALLBACK_STAR_MILESTONES = [
   { stars: 48, label: 'Arcade Sweethearts',  reward: { coins: 340, materials: { berries: 4, yarn: 4, oak: 4 } } },
   { stars: 60, label: 'Cozy Grandmasters',   reward: { coins: 420, materials: { berries: 5, yarn: 5, oak: 5 } } },
   { stars: 66, label: 'Second Home Legends', reward: { coins: 500, materials: { berries: 6, yarn: 6, oak: 6 } } },
+  { stars: 69, label: 'Grand Pastry Masters', reward: { coins: 680, materials: { berries: 8, yarn: 8, oak: 8 } } },
 ];
 
 export const WHEEL_PRESETS = {
@@ -2541,7 +2546,7 @@ export function renderGuidebookOverlayHtml(state, activeTab = 'walk') {
     coins: [
       { icon: 'flame', title: 'Daily 2x Spotlight', text: 'One rotating mini-game pays double coins each day. Check the yellow pennant.' },
       { icon: 'quest', title: 'Cozy Parcel Quests', text: 'Finish any 2 of 3 daily quests for +55 Honey Coins and fresh materials, plus cook in Kitchen for +15% Well-Fed coins.' },
-      { icon: 'star', title: '66-Star Milestones', text: 'Earn 1 to 3 stars in all 22 mini-games to unlock coins, materials, and vinyls.' },
+      { icon: 'star', title: '69-Star Milestones', text: 'Earn 1 to 3 stars in all 23 mini-games to unlock coins, materials, and vinyls.' },
     ],
     coop: [
       { icon: 'users', title: 'Host Key & Live Home', text: 'Share your 6-letter room code with your partner, and use your 4-digit Host PIN to sign in as Host on any device.' },

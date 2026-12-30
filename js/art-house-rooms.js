@@ -650,67 +650,68 @@ function renderLivingSpotArt(spotId, tier = 0, lighting = 'day', uid = 'hclv', s
     const tv = houseLiving.tv || {};
     const hasVideo = Boolean(tv.videoId);
     const haloOp = hasVideo ? '0.62' : mode === 'dusk' ? '0.34' : '0.16';
-    const screenMarkup = renderLivingChannelScreenArt(tv.videoId, tv.playing, tv.title);
+    const safeTitle = String(tv.title || 'Browse YouTube').slice(0, 26);
 
     const theaterCurtains =
       t >= 3
         ? `
           <!--Grand Home Theater draped berry-velvet curtains & fairy valance-->
-          <path d="M132 64 L276 64 L276 74 Q258 80 240 74 Q222 80 204 74 Q186 80 168 74 Q150 80 132 74 Z" fill="#D95F76" stroke="${INK}" stroke-width="2"/>
-          <path d="M134 74 L145 74 L143 156 L132 156 Z" fill="#C84E66" stroke="${INK}" stroke-width="1.9"/>
-          <path d="M263 74 L274 74 L276 156 L265 156 Z" fill="#C84E66" stroke="${INK}" stroke-width="1.9"/>
-          ${[146, 166, 186, 204, 222, 242, 262]
-            .map(
-              (bx) => `<circle cx="${bx}" cy="69" r="2.6" fill="#FFF2A6" stroke="${INK}" stroke-width="1"/>`
-            )
+          <path d="M52 28 L348 28 L348 39 Q310 46 274 39 Q238 46 200 39 Q162 46 126 39 Q90 46 52 39 Z" fill="#D95F76" stroke="${INK}" stroke-width="2"/>
+          <path d="M54 39 L64 39 L62 198 L50 198 Z" fill="#C84E66" stroke="${INK}" stroke-width="1.9"/>
+          <path d="M336 39 L346 39 L350 198 L338 198 Z" fill="#C84E66" stroke="${INK}" stroke-width="1.9"/>
+          ${[74, 110, 146, 182, 218, 254, 290, 326]
+            .map((bx) => `<circle cx="${bx}" cy="33" r="2.6" fill="#FFF2A6" stroke="${INK}" stroke-width="1"/>`)
             .join('')}
         `
         : '';
 
-    const frameColor = t === 0 ? '#D99E66' : t === 1 ? '#5E4942' : t === 2 ? '#8C5B3E' : '#4A3836';
+    const frameColor = t === 0 ? '#3E3335' : t === 1 ? '#2F262A' : t === 2 ? '#4D3830' : '#261E22';
     const credenzaFill = t === 0 ? '#E3AA72' : t === 1 ? '#C98C58' : t === 2 ? '#9E6846' : '#7D4E38';
+    const eqBars = tv.playing
+      ? `<rect x="82" y="168" width="3.5" height="9" rx="1.5" fill="#FF92AE"/>
+         <rect x="88" y="164" width="3.5" height="13" rx="1.5" fill="#FFE27A"/>
+         <rect x="94" y="166" width="3.5" height="11" rx="1.5" fill="#9AE088"/>`
+      : `<circle cx="88" cy="172" r="3" fill="#9AE088"/>`;
 
     return `
-      <!--Ambient Cinema Backlight Halo-->
-      ${t >= 1 || hasVideo ? `<ellipse cx="204" cy="112" rx="76" ry="50" fill="#FFE28A" fill-opacity="${haloOp}" pointer-events="none"/>` : ''}
+      <!--Ambient Cinema Backlight Halo behind HUGE 16:9 Plasma TV-->
+      <ellipse cx="200" cy="116" rx="154" ry="96" fill="${hasVideo ? '#A8D8FF' : '#FFE28A'}" fill-opacity="${haloOp}" pointer-events="none"/>
       ${theaterCurtains}
-      <!--Wall-mounted Smart Cinema TV Frame-->
-      <rect x="143" y="71" width="122" height="78" rx="7" fill="${frameColor}" stroke="${INK}" stroke-width="2.5"/>
-      ${screenMarkup}
-      <path d="M154 81 L170 81" stroke="${CREAM_HI}" stroke-width="1.8" stroke-linecap="round" opacity="0.35"/>
-      ${
-        t >= 2
-          ? `<!--Walnut Soundbar mounted beneath TV-->
-             <rect x="160" y="154" width="88" height="9" rx="4.5" fill="#463A38" stroke="${INK}" stroke-width="1.8"/>
-             <circle cx="170" cy="158.5" r="2" fill="#9AE088"/>
-             <line x1="178" y1="158.5" x2="238" y2="158.5" stroke="#7A6A66" stroke-width="2" stroke-dasharray="3 2"/>`
-          : ''
-      }
-      <!--Media Credenza & Retro Console Shelf (x=136..272, y=184..238)-->
-      <ellipse cx="204" cy="242" rx="68" ry="8" fill="${SHADOW}"/>
-      <path d="M148 230 L144 242 M260 230 L264 242" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>
-      <rect x="138" y="186" width="132" height="46" rx="6" fill="${credenzaFill}" stroke="${INK}" stroke-width="2.4"/>
-      <!--Left & right slatted speaker/vinyl doors + center console cubby-->
-      <rect x="144" y="192" width="32" height="34" rx="3.5" fill="#F6E3C6" stroke="${INK}" stroke-width="1.6"/>
-      <rect x="232" y="192" width="32" height="34" rx="3.5" fill="#F6E3C6" stroke="${INK}" stroke-width="1.6"/>
-      ${
-        t >= 2
-          ? `<line x1="152" y1="194" x2="152" y2="224" stroke="#C49363" stroke-width="1.6"/>
-             <line x1="160" y1="194" x2="160" y2="224" stroke="#C49363" stroke-width="1.6"/>
-             <line x1="168" y1="194" x2="168" y2="224" stroke="#C49363" stroke-width="1.6"/>
-             <line x1="240" y1="194" x2="240" y2="224" stroke="#C49363" stroke-width="1.6"/>
-             <line x1="248" y1="194" x2="248" y2="224" stroke="#C49363" stroke-width="1.6"/>
-             <line x1="256" y1="194" x2="256" y2="224" stroke="#C49363" stroke-width="1.6"/>`
-          : `<circle cx="170" cy="209" r="2" fill="#FFE285" stroke="${INK}" stroke-width="1.1"/>
-             <circle cx="238" cy="209" r="2" fill="#FFE285" stroke="${INK}" stroke-width="1.1"/>`
-      }
-      <!--Center Open Cubby with Retro Game Console & Twin Pastel Controllers (x=180..228, y=192..226)-->
-      <rect x="180" y="192" width="48" height="34" rx="3.5" fill="#5A3E32" stroke="${INK}" stroke-width="1.6"/>
-      <rect x="185" y="209" width="22" height="12" rx="3" fill="#FFF6E8" stroke="${INK}" stroke-width="1.5"/>
-      <rect x="189" y="206" width="14" height="4" rx="1.2" fill="#FF8CA4" stroke="${INK}" stroke-width="1.2"/>
-      <circle cx="190" cy="215" r="1.4" fill="#6FD68A"/>
-      <ellipse cx="215" cy="217" rx="5.5" ry="3.6" fill="#9BD8F4" stroke="${INK}" stroke-width="1.3"/>
-      <ellipse cx="222" cy="213" rx="5" ry="3.4" fill="#FFB2C6" stroke="${INK}" stroke-width="1.3"/>
+      <!--Wall-Mounted HUGE 16:9 Plasma TV (Bezel: 62,34,276,162 | Screen: 68,42,264,148)-->
+      <rect x="62" y="34" width="276" height="162" rx="11" fill="${frameColor}" stroke="${INK}" stroke-width="2.8"/>
+      <rect x="68" y="42" width="264" height="148" rx="6" fill="#231D2B" stroke="#18121B" stroke-width="1.6"/>
+      <!--Crisp Fallback Screen (live YouTube iframe mounts directly on top via #living-tv-stage-overlay)-->
+      <g class="living-tv-svg-fallback">
+        <rect x="68" y="42" width="264" height="148" rx="6" fill="${hasVideo ? '#2A2338' : '#322942'}"/>
+        <circle cx="136" cy="96" r="46" fill="#FF9EB2" opacity="0.16"/>
+        <circle cx="268" cy="112" r="52" fill="#8CD4F8" opacity="0.16"/>
+        <!--Cozy Play Pill graphic-->
+        <rect x="172" y="88" width="56" height="38" rx="11" fill="#F07D8F" stroke="#FFFDF7" stroke-width="2.4"/>
+        <polygon points="193,97 193,117 211,107" fill="#FFFDF7"/>
+        <rect x="76" y="160" width="248" height="22" rx="6" fill="#181320" fill-opacity="0.82"/>
+        ${eqBars}
+        <text x="106" y="175" font-family="'Quicksand', 'Nunito', ui-rounded, sans-serif" font-size="9.5" font-weight="700" fill="#FFFDF7">${escSvgText(safeTitle, 26)}</text>
+        <text x="200" y="144" text-anchor="middle" font-family="'Quicksand', 'Nunito', ui-rounded, sans-serif" font-size="9" font-weight="700" fill="#FFE7A8">Tap to Browse YouTube Together</text>
+      </g>
+      <!--Status LED-->
+      <circle cx="326" cy="192.5" r="1.8" fill="${hasVideo && tv.playing ? '#7CE08A' : '#FF92AE'}"/>
+      <!--Slim Soundbar below Plasma TV-->
+      <rect x="122" y="200" width="156" height="10" rx="5" fill="#463A38" stroke="${INK}" stroke-width="1.9"/>
+      <circle cx="134" cy="205" r="2" fill="#9AE088"/>
+      <line x1="146" y1="205" x2="262" y2="205" stroke="#7A6A66" stroke-width="2" stroke-dasharray="4 3"/>
+      <!--Wide Media Credenza & Retro Console Shelf (x=76..324, y=214..248)-->
+      <ellipse cx="200" cy="249" rx="128" ry="8" fill="${SHADOW}"/>
+      <path d="M90 238 L86 249 M310 238 L314 249" stroke="${INK}" stroke-width="3.2" stroke-linecap="round"/>
+      <rect x="76" y="214" width="248" height="32" rx="6" fill="${credenzaFill}" stroke="${INK}" stroke-width="2.4"/>
+      <rect x="84" y="220" width="66" height="20" rx="3.5" fill="#F6E3C6" stroke="${INK}" stroke-width="1.5"/>
+      <rect x="250" y="220" width="66" height="20" rx="3.5" fill="#F6E3C6" stroke="${INK}" stroke-width="1.5"/>
+      <!--Center Open Cubby with Retro Console & Twin Pastel Controllers-->
+      <rect x="158" y="220" width="84" height="20" rx="3.5" fill="#5A3E32" stroke="${INK}" stroke-width="1.5"/>
+      <rect x="166" y="225" width="26" height="12" rx="3" fill="#FFF6E8" stroke="${INK}" stroke-width="1.4"/>
+      <rect x="171" y="222" width="16" height="4" rx="1.2" fill="#FF8CA4" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="172" cy="231" r="1.4" fill="#6FD68A"/>
+      <ellipse cx="212" cy="232" rx="6" ry="3.8" fill="#9BD8F4" stroke="${INK}" stroke-width="1.3"/>
+      <ellipse cx="226" cy="230" rx="6" ry="3.8" fill="#FFB2C6" stroke="${INK}" stroke-width="1.3"/>
     `;
   }
 
@@ -721,50 +722,34 @@ function renderLivingSpotArt(spotId, tier = 0, lighting = 'day', uid = 'hclv', s
 
     const flameArt = fireplaceOn
       ? `
-        <ellipse cx="336" cy="252" rx="54" ry="14" fill="#FFE494" fill-opacity="0.46" pointer-events="none"/>
-        <g transform="translate(336, 232)">
+        <ellipse cx="370" cy="249" rx="34" ry="11" fill="#FFE494" fill-opacity="0.46" pointer-events="none"/>
+        <g transform="translate(370, 232)">
           <g class="hcr-flame-dance">
-            <path d="M-13 0 C-15 -14 -7 -24 -4 -30 C-1 -22 2 -28 5 -34 C10 -24 16 -14 13 0 Z" fill="#FF7F50" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
-            <path d="M-8 0 C-9 -10 -3 -17 0 -24 C4 -17 9 -10 8 0 Z" fill="#FFC247"/>
-            <path d="M-4 0 C-4 -6 -1 -11 0 -14 C2 -11 4 -6 4 0 Z" fill="#FFF7C2"/>
+            <path d="M-10 0 C-12 -12 -6 -21 -3 -26 C-1 -19 2 -24 4 -29 C8 -21 12 -12 10 0 Z" fill="#FF7F50" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M-6 0 C-7 -8 -2 -14 0 -20 C3 -14 7 -8 6 0 Z" fill="#FFC247"/>
+            <path d="M-3 0 C-3 -5 -1 -9 0 -11 C1 -9 3 -5 3 0 Z" fill="#FFF7C2"/>
           </g>
         </g>
       `
-      : `<circle cx="336" cy="230" r="2.2" fill="#FF9258" opacity="0.65"/>`;
+      : `<circle cx="370" cy="230" r="2.2" fill="#FF9258" opacity="0.65"/>`;
 
     return `
-      <ellipse cx="336" cy="246" rx="48" ry="8" fill="${SHADOW}"/>
-      <!--Chimney breast & hearth surround (x=290..384, y=104..248)-->
-      <rect x="298" y="104" width="76" height="44" rx="3" fill="${bodyFill}" stroke="${INK}" stroke-width="2.1"/>
-      <rect x="292" y="148" width="88" height="96" rx="5" fill="${bodyFill}" stroke="${INK}" stroke-width="2.4"/>
-      ${
-        t === 1
-          ? `<!--Terracotta diamond tile pattern-->
-             <path d="M302 162 L370 162 M302 176 L370 176" stroke="#C97455" stroke-width="1.4" opacity="0.65"/>`
-          : t === 3
-            ? `<!--Heirloom gilded overmantel arch mirror & beeswax candles-->
-               <path d="M314 144 L314 118 C314 104 358 104 358 118 L358 144 Z" fill="#DCEEF8" stroke="#C99B58" stroke-width="3"/>
-               <path d="M314 144 L314 118 C314 104 358 104 358 118 L358 144 Z" fill="none" stroke="${INK}" stroke-width="1.7"/>
-               <rect x="298" y="132" width="5" height="12" rx="1.5" fill="#FFF8E6" stroke="${INK}" stroke-width="1.3"/>
-               <circle cx="300.5" cy="129" r="2.2" fill="#FFE066"/>
-               <rect x="369" y="130" width="5" height="14" rx="1.5" fill="#FFF8E6" stroke="${INK}" stroke-width="1.3"/>
-               <circle cx="371.5" cy="127" r="2.2" fill="#FFE066"/>`
-            : `<!--Cozy mantel pottery & trailing ivy-->
-               <path d="M306 144 L304 131 L314 131 L312 144 Z" fill="#E88873" stroke="${INK}" stroke-width="1.5"/>
-               <circle cx="309" cy="127" r="5" fill="#6EC46A" stroke="${INK}" stroke-width="1.3"/>
-               <circle cx="356" cy="136" r="8" fill="#FFF7E6" stroke="${INK}" stroke-width="1.6"/>
-               <line x1="356" y1="136" x2="356" y2="131" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
-               <line x1="356" y1="136" x2="360" y2="136" stroke="#E87A88" stroke-width="1.3" stroke-linecap="round"/>`
-      }
+      <ellipse cx="370" cy="247" rx="32" ry="7" fill="${SHADOW}"/>
+      <!--Sleek corner fireplace cleanly right of the huge Plasma TV (x=344..398, y=110..248)-->
+      <rect x="348" y="110" width="44" height="38" rx="3" fill="${bodyFill}" stroke="${INK}" stroke-width="2"/>
+      <rect x="344" y="148" width="52" height="96" rx="5" fill="${bodyFill}" stroke="${INK}" stroke-width="2.2"/>
+      <circle cx="362" cy="134" r="6" fill="#FFF7E6" stroke="${INK}" stroke-width="1.5"/>
+      <line x1="362" y1="134" x2="362" y2="130" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>
+      <rect x="378" y="128" width="6" height="14" rx="2" fill="#E88873" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="381" cy="124" r="4.5" fill="#6EC46A" stroke="${INK}" stroke-width="1.3"/>
       <!--Mantel shelf-->
-      <rect x="288" y="143" width="96" height="10" rx="4" fill="${mantelFill}" stroke="${INK}" stroke-width="2.3"/>
+      <rect x="340" y="142" width="60" height="9" rx="3.5" fill="${mantelFill}" stroke="${INK}" stroke-width="2.1"/>
       <!--Arched firebox opening & birch logs-->
-      <path d="M308 242 L308 202 C308 182 364 182 364 202 L364 242 Z" fill="#362624" stroke="${INK}" stroke-width="2.2"/>
-      <rect x="318" y="231" width="36" height="7" rx="3.5" fill="#D9A87C" stroke="${INK}" stroke-width="1.5"/>
-      <rect x="322" y="226" width="28" height="6.5" rx="3" fill="#F2DEC4" stroke="${INK}" stroke-width="1.5"/>
+      <path d="M352 242 L352 204 C352 188 388 188 388 204 L388 242 Z" fill="#362624" stroke="${INK}" stroke-width="2"/>
+      <rect x="358" y="232" width="24" height="6.5" rx="3" fill="#D9A87C" stroke="${INK}" stroke-width="1.4"/>
       ${flameArt}
       <!--Hearth stone plinth-->
-      <rect x="288" y="240" width="96" height="9" rx="3.5" fill="#D8C9B8" stroke="${INK}" stroke-width="2.2"/>
+      <rect x="340" y="240" width="60" height="8" rx="3" fill="#D8C9B8" stroke="${INK}" stroke-width="2"/>
     `;
   }
 
@@ -781,27 +766,28 @@ function renderLivingSpotArt(spotId, tier = 0, lighting = 'day', uid = 'hclv', s
       <ellipse cx="206" cy="356" rx="88" ry="27" fill="none" stroke="${CREAM_HI}" stroke-width="1.6" stroke-dasharray="5 4"/>
       <ellipse cx="206" cy="352" rx="92" ry="22" fill="${SHADOW}"/>
       ${t >= 3 ? `<ellipse cx="206" cy="354" rx="94" ry="24" fill="#FFE494" fill-opacity="0.34"/>` : ''}
-      <!--Plush L-Shaped Sectional Backrest & Chaise (x=116..296, y=306..380)-->
-      <rect x="122" y="306" width="168" height="28" rx="12" fill="${sofaShade}" stroke="${INK}" stroke-width="2.4"/>
-      <!--Sofa Arms & Deep Seat Cushions + Right L-Chaise-->
-      <rect x="116" y="318" width="18" height="44" rx="8" fill="${sofaShade}" stroke="${INK}" stroke-width="2.3"/>
-      <rect x="278" y="318" width="18" height="54" rx="8" fill="${sofaShade}" stroke="${INK}" stroke-width="2.3"/>
-      <rect x="130" y="324" width="152" height="32" rx="10" fill="${sofaFill}" stroke="${INK}" stroke-width="2.4"/>
-      <!--Right L-Chaise Extension-->
-      <rect x="236" y="330" width="48" height="44" rx="10" fill="${sofaFill}" stroke="${INK}" stroke-width="2.3"/>
-      <line x1="182" y1="325" x2="182" y2="354" stroke="${sofaShade}" stroke-width="2"/>
-      <line x1="234" y1="325" x2="234" y2="354" stroke="${sofaShade}" stroke-width="2"/>
-      <!--Accent Throw Pillows-->
-      <rect x="136" y="312" width="24" height="18" rx="6" transform="rotate(-8 148 321)" fill="#FFB4C4" stroke="${INK}" stroke-width="1.9"/>
-      <rect x="248" y="312" width="24" height="18" rx="6" transform="rotate(8 260 321)" fill="#B8DFB0" stroke="${INK}" stroke-width="1.9"/>
-      <!--Customizable Knitted Throw Blanket Draped Over Chaise-->
-      <path d="M244 334 C256 331 272 332 278 340 L276 372 C266 376 252 375 244 370 Z" fill="${bl.main}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M247 346 L275 346 M247 358 L275 358" stroke="${bl.stripe}" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M248 373 L247 378 M256 375 L256 380 M264 375 L265 380 M272 373 L273 378" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
-      <!--Low Honey-Oak Coffee Table in front of L-Sofa (x=162..236, y=356..382)-->
-      <ellipse cx="200" cy="381" rx="40" ry="6.5" fill="${SHADOW}"/>
-      <ellipse cx="200" cy="368" rx="38" ry="12" fill="${t >= 2 ? '#B5794A' : '#E3AA72'}" stroke="${INK}" stroke-width="2.3"/>
-      <path d="M174 375 L171 383 M226 375 L229 383" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+      <!--Rear-Facing Cinema Sectional Sofa (avatars sit on cushions facing UP toward Plasma TV)-->
+      <rect x="128" y="308" width="152" height="36" rx="11" fill="${sofaFill}" stroke="${INK}" stroke-width="2.4"/>
+      <line x1="178" y1="310" x2="178" y2="342" stroke="${sofaShade}" stroke-width="2"/>
+      <line x1="230" y1="310" x2="230" y2="342" stroke="${sofaShade}" stroke-width="2"/>
+      <!--Armrests flanking left/right-->
+      <rect x="114" y="314" width="19" height="54" rx="8" fill="${sofaShade}" stroke="${INK}" stroke-width="2.3"/>
+      <rect x="275" y="314" width="19" height="56" rx="8" fill="${sofaShade}" stroke="${INK}" stroke-width="2.3"/>
+      <!--Accent Throw Pillows tucked against corners-->
+      <rect x="132" y="312" width="20" height="14" rx="5" transform="rotate(-10 142 319)" fill="#FFB4C4" stroke="${INK}" stroke-width="1.7"/>
+      <rect x="252" y="312" width="20" height="14" rx="5" transform="rotate(10 262 319)" fill="#B8DFB0" stroke="${INK}" stroke-width="1.7"/>
+      <!--Tufted Rear Backrest along bottom edge (clearly shows sofa faces the TV!)-->
+      <rect x="120" y="344" width="168" height="28" rx="11" fill="${sofaShade}" stroke="${INK}" stroke-width="2.4"/>
+      <circle cx="164" cy="358" r="2.2" fill="${INK}" opacity="0.28"/>
+      <circle cx="204" cy="358" r="2.2" fill="${INK}" opacity="0.28"/>
+      <circle cx="244" cy="358" r="2.2" fill="${INK}" opacity="0.28"/>
+      <!--Customizable Knitted Throw Blanket Draped Over Right Backrest-->
+      <path d="M244 334 C256 331 272 332 278 340 L276 374 C266 378 252 377 244 372 Z" fill="${bl.main}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M247 348 L275 348 M247 360 L275 360" stroke="${bl.stripe}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M248 375 L247 380 M256 377 L256 382 M264 377 L265 382 M272 375 L273 380" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+      <!--Compact Side Ottoman & Popcorn Table beside sofa (keeps front view clear)-->
+      <ellipse cx="322" cy="368" rx="22" ry="6" fill="${SHADOW}"/>
+      <ellipse cx="322" cy="358" rx="20" ry="8" fill="${t >= 2 ? '#B5794A' : '#E3AA72'}" stroke="${INK}" stroke-width="2.1"/>
     `;
   }
 
@@ -870,8 +856,20 @@ function renderLivingRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
           <rect x="12" y="-6" width="32" height="10" rx="2.5" fill="#9BD6F4" stroke="${INK}" stroke-width="1.5"/>
         </g>
       </g>
-      <!--Left Sunlit Bay Window (x=20..98, y=46..172) & Cushioned Window Bench-->
-      <g class="living-bay-window">
+      <!--Left Wing: Warm Wall Sconce, Cozy Plant & Framed Cinema Strip (keeps center wall clear for huge Plasma TV)-->
+      <g class="living-left-wall-decor" pointer-events="none">
+        <rect x="10" y="54" width="38" height="50" rx="5" fill="#FFFDF7" stroke="${INK}" stroke-width="2"/>
+        <rect x="14" y="58" width="30" height="22" rx="2" fill="#FAD2DC"/>
+        <circle cx="29" cy="69" r="6" fill="#FFE27A"/>
+        <rect x="14" y="84" width="30" height="16" rx="2" fill="#BCE6F8"/>
+        <!--Trailing potted ivy shelf on left edge-->
+        <rect x="6" y="138" width="46" height="8" rx="3" fill="#D59A62" stroke="${INK}" stroke-width="1.8"/>
+        <path d="M18 138 L16 125 L28 125 L26 138 Z" fill="#E68F68" stroke="${INK}" stroke-width="1.5"/>
+        <circle cx="22" cy="121" r="6" fill="#70C66B" stroke="${INK}" stroke-width="1.5"/>
+        <path d="M22 126 Q14 146 18 164 M26 126 Q34 148 30 162" fill="none" stroke="#5EAE5C" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <!--Left Bay Window tucked gracefully onto left side wing so Plasma TV gets center stage-->
+      <g class="living-bay-window" transform="translate(-82, 0)">
         <g clip-path="url(#${winClipId})">
           ${renderSkyViewScene(skyId, mode, { x: 22, y: 48, w: 74, h: 120 })}
           <path d="M32 76 L52 56 M66 132 L86 112" stroke="${CREAM_HI}" stroke-width="3" stroke-linecap="round" opacity="0.28"/>
@@ -880,26 +878,13 @@ function renderLivingRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
         <rect x="19" y="45" width="80" height="126" rx="8" fill="none" stroke="${INK}" stroke-width="2.4"/>
         <line x1="59" y1="50" x2="59" y2="166" stroke="${INK}" stroke-width="2"/>
         <line x1="24" y1="108" x2="94" y2="108" stroke="${INK}" stroke-width="2"/>
-        <!--Sheer cream curtains-->
-        <path d="M20 46 L36 46 C33 84 29 124 32 168 L19 168 Z" fill="#FFF9EE" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M98 46 L82 46 C85 84 89 124 86 168 L99 168 Z" fill="#FFF9EE" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
         <rect x="16" y="166" width="86" height="9" rx="4" fill="#DFAA74" stroke="${INK}" stroke-width="2.2"/>
-        <!--Built-in Window Bench (seat_living_window: slots 46,218 & 104,218)-->
-        <ellipse cx="72" cy="238" rx="54" ry="7" fill="${SHADOW}"/>
-        <rect x="22" y="204" width="98" height="32" rx="5" fill="#E6B682" stroke="${INK}" stroke-width="2.3"/>
-        <rect x="19" y="193" width="104" height="14" rx="7" fill="#FFF7E8" stroke="${INK}" stroke-width="2.3"/>
-        <rect x="26" y="181" width="20" height="15" rx="5" transform="rotate(-10 36 188)" fill="#FFB8C8" stroke="${INK}" stroke-width="1.8"/>
-        <rect x="96" y="181" width="20" height="15" rx="5" transform="rotate(10 106 188)" fill="#FFE488" stroke="${INK}" stroke-width="1.8"/>
       </g>
-      <!--Framed Scrapbook Photo Gallery (x=102..134, y=62..154)-->
+      <!--Compact left corner photo strip-->
       <g class="living-scrapbook-wall">
-        <rect x="104" y="64" width="26" height="24" rx="3" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9"/>
-        <rect x="108" y="68" width="18" height="14" rx="1.5" fill="#FAD2DC"/>
-        <circle cx="117" cy="75" r="3.5" fill="#E87A88"/>
-        <rect x="106" y="95" width="26" height="24" rx="3" transform="rotate(4 119 107)" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9"/>
-        <rect x="110" y="99" width="18" height="14" rx="1.5" transform="rotate(4 119 107)" fill="#BCE6F8"/>
-        <rect x="103" y="126" width="26" height="24" rx="3" transform="rotate(-4 116 138)" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9"/>
-        <rect x="107" y="130" width="18" height="14" rx="1.5" transform="rotate(-4 116 138)" fill="#CBEAC2"/>
+        <rect x="8" y="182" width="42" height="36" rx="4" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9"/>
+        <rect x="12" y="186" width="34" height="22" rx="2" fill="#CBEAC2"/>
+        <circle cx="29" cy="197" r="4" fill="#E87A88"/>
       </g>
     `;
   });
@@ -922,21 +907,20 @@ function renderLivingRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
     <!--Back-wall upgradeable spots & couple props-->
     ${spotGroup('living_tv', renderLivingSpotArt('living_tv', tiers.living_tv, mode, uid, state))}
     ${spotGroup('living_fireplace', renderLivingSpotArt('living_fireplace', tiers.living_fireplace, mode, uid, state))}
-    ${renderQuestionJarProp(state, 320, 58, { shelf: true, scale: 0.9 })}
-    ${renderWallCalendarProp(state, 366, 56, { scale: 0.9 })}
+    ${renderQuestionJarProp(state, 366, 56, { shelf: true, scale: 0.85 })}
+    ${renderWallCalendarProp(state, 28, 28, { scale: 0.78 })}
 
     ${
       showInteractive
         ? `<g class="room-interactive-zones">
-             <rect x="18" y="182" width="106" height="56" rx="12" fill="transparent" data-action="sit-seat" data-seat-id="seat_living_window" role="button" tabindex="0" aria-label="Sit on Bay Window Bench" style="cursor:pointer"/>
-             <rect x="100" y="60" width="36" height="96" rx="8" fill="transparent" data-action="open-scrapbook" role="button" tabindex="0" aria-label="Open Couple Photo Scrapbook" style="cursor:pointer"/>
-             <rect x="138" y="68" width="132" height="102" rx="10" fill="transparent" data-action="open-living-tv" role="button" tabindex="0" aria-label="Open Synced Watch-Together Cinema TV" style="cursor:pointer"/>
-             <rect x="176" y="192" width="34" height="38" rx="6" fill="transparent" data-action="open-play" role="button" tabindex="0" aria-label="Open Mini-Game Console" style="cursor:pointer"/>
+             <rect x="6" y="180" width="46" height="44" rx="8" fill="transparent" data-action="open-scrapbook" role="button" tabindex="0" aria-label="Open Couple Photo Scrapbook" style="cursor:pointer"/>
+             <rect x="64" y="38" width="272" height="156" rx="10" fill="transparent" data-action="open-living-tv" role="button" tabindex="0" aria-label="Open Synced Watch-Together Plasma TV" style="cursor:pointer"/>
+             <rect x="160" y="216" width="38" height="28" rx="6" fill="transparent" data-action="open-play" role="button" tabindex="0" aria-label="Open Mini-Game Console" style="cursor:pointer"/>
              <g data-action="furniture-game" data-game-id="teaMerge" data-game="teaMerge" data-prop-id="living_console" role="button" tabindex="0" aria-label="Console Dock: Play Teacup Merge" style="cursor:pointer">
-               <rect x="210" y="192" width="34" height="38" rx="6" fill="transparent"/>
-               ${renderGameSparkleBadge(228, 196, '#A8E0FA')}
+               <rect x="200" y="216" width="38" height="28" rx="6" fill="transparent"/>
+               ${renderGameSparkleBadge(220, 214, '#A8E0FA')}
              </g>
-             <rect x="288" y="128" width="96" height="122" rx="10" fill="transparent" data-action="toggle-fireplace" role="button" tabindex="0" aria-label="Toggle Cozy Fireplace" style="cursor:pointer"/>
+             <rect x="338" y="128" width="62" height="122" rx="10" fill="transparent" data-action="toggle-fireplace" role="button" tabindex="0" aria-label="Toggle Cozy Fireplace" style="cursor:pointer"/>
            </g>`
         : ''
     }
@@ -959,8 +943,8 @@ function renderLivingRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
 
       ${spotGroup('living_sofa', renderLivingSpotArt('living_sofa', tiers.living_sofa, mode, uid, state))}
 
-      <!--Coffee Table Popcorn Bowl (186, 364) -> candySwap-->
-      <g class="room-game-prop living-popcorn-prop" transform="translate(186, 364)" ${showInteractive ? 'data-action="furniture-game" data-game-id="candySwap" data-game="candySwap" data-prop-id="living_popcorn" role="button" tabindex="0" aria-label="Popcorn Bowl: Play Sweet Candy Swap" style="cursor:pointer"' : 'pointer-events="none"'}>
+      <!--Side Ottoman Popcorn Bowl (322, 353) -> candySwap-->
+      <g class="room-game-prop living-popcorn-prop" transform="translate(322, 353)" ${showInteractive ? 'data-action="furniture-game" data-game-id="candySwap" data-game="candySwap" data-prop-id="living_popcorn" role="button" tabindex="0" aria-label="Popcorn Bowl: Play Sweet Candy Swap" style="cursor:pointer"' : 'pointer-events="none"'}>
         <rect x="-18" y="-18" width="36" height="28" fill="transparent"/>
         <circle cx="-5" cy="-8" r="4.2" fill="#FFF7C4" stroke="${INK}" stroke-width="1.3"/>
         <circle cx="5" cy="-8" r="4.2" fill="#FFE898" stroke="${INK}" stroke-width="1.3"/>
@@ -972,8 +956,8 @@ function renderLivingRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
         ${showInteractive ? renderGameSparkleBadge(-12, -12, '#FFE27A') : ''}
       </g>
 
-      <!--Living Bouquet on Coffee Table (222, 362)-->
-      ${renderLivingBouquetSvg(bouquetFlowerId, 222, 362, { roomId: 'living', interactive: showInteractive })}
+      <!--Living Bouquet on Credenza Corner (98, 212)-->
+      ${renderLivingBouquetSvg(bouquetFlowerId, 98, 212, { roomId: 'living', interactive: showInteractive })}
 
       <!--Plush Floor Cushion (330, 376) -> cloudHop-->
       <g class="room-game-prop living-cushion-prop" transform="translate(330, 376)" ${showInteractive ? 'data-action="furniture-game" data-game-id="cloudHop" data-game="cloudHop" data-prop-id="living_cushion" role="button" tabindex="0" aria-label="Plush Floor Pouf: Play Cloud Hop" style="cursor:pointer"' : 'pointer-events="none"'}>
@@ -986,7 +970,7 @@ function renderLivingRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
 
       ${
         showInteractive
-          ? `<rect x="122" y="308" width="118" height="46" rx="14" fill="transparent" data-action="sit-seat" data-seat-id="seat_living_sofa" role="button" tabindex="0" aria-label="Cuddle Together on Cinema Sofa" style="cursor:pointer"/>
+          ? `<rect x="116" y="306" width="180" height="58" rx="14" fill="transparent" data-action="sit-seat" data-seat-id="seat_living_sofa" role="button" tabindex="0" aria-label="Cuddle Together on Cinema Sofa" style="cursor:pointer"/>
              <rect x="242" y="330" width="44" height="48" rx="10" fill="transparent" data-action="cycle-blanket-color" role="button" tabindex="0" aria-label="Change Throw Blanket Color" style="cursor:pointer"/>`
           : ''
       }
@@ -1379,6 +1363,16 @@ function renderKitchenRoomBody({ state, lighting, uid, roomStyle, avatarStageMar
           )
           .join('')}
         <!--Right Tea Prep Counter under herb window (x=286..382, y=188..250)-->
+        <!--Hanging Copper Pan Rack & Herb Jars for rich kitchen depth-->
+        <g pointer-events="none">
+          <line x1="202" y1="68" x2="278" y2="68" stroke="#8C5B3E" stroke-width="3.2" stroke-linecap="round"/>
+          <circle cx="216" cy="79" r="7.5" fill="#E39A6C" stroke="${INK}" stroke-width="1.6"/>
+          <line x1="216" y1="68" x2="216" y2="72" stroke="${INK}" stroke-width="1.5"/>
+          <circle cx="240" cy="83" r="9" fill="#D58454" stroke="${INK}" stroke-width="1.7"/>
+          <line x1="240" y1="68" x2="240" y2="74" stroke="${INK}" stroke-width="1.5"/>
+          <rect x="258" y="72" width="11" height="15" rx="3" fill="#B6E6CE" stroke="${INK}" stroke-width="1.5"/>
+          <line x1="263.5" y1="68" x2="263.5" y2="72" stroke="${INK}" stroke-width="1.4"/>
+        </g>
         <rect x="288" y="192" width="92" height="58" rx="5" fill="#FFF6E6" stroke="${INK}" stroke-width="2.3"/>
         <rect x="286" y="187" width="96" height="8" rx="3.5" fill="#DFAA74" stroke="${INK}" stroke-width="2.1"/>
         <!--Matcha Kettle on right counter (334, 184)-->
@@ -2019,8 +2013,18 @@ function renderOfficeRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
   return `
     ${staticShell}
 
-    <!--Center Studio Window + Couple Jar/Calendar-->
+    <!--Center Studio Window + Couple Jar/Calendar + Cozy Pinboard & Book Stack-->
     ${spotGroup('office_window', renderOfficeSpotArt('office_window', tiers.office_window, mode, uid, officeState))}
+    <g class="office-cozy-details" pointer-events="none">
+      <rect x="24" y="88" width="52" height="36" rx="4" fill="#E5BA8C" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="30" y="94" width="15" height="14" rx="1.5" fill="#FFE69A" stroke="${INK}" stroke-width="1.1"/>
+      <rect x="49" y="96" width="19" height="12" rx="1.5" fill="#FAD2DC" stroke="${INK}" stroke-width="1.1"/>
+      <circle cx="37.5" cy="94" r="1.8" fill="#E87A88"/>
+      <rect x="324" y="88" width="52" height="36" rx="4" fill="#FFF7E8" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="331" y="96" width="38" height="5" rx="2" fill="#A8CFA0"/>
+      <rect x="331" y="105" width="28" height="5" rx="2" fill="#9EC4E8"/>
+      <rect x="331" y="114" width="32" height="4" rx="2" fill="#F8B8C8"/>
+    </g>
     ${renderQuestionJarProp(state, 93, 50, { shelf: true, scale: 0.84 })}
     ${renderWallCalendarProp(state, 307, 50, { scale: 0.84 })}
 
@@ -2357,6 +2361,15 @@ function renderBathRoomBody({ state, lighting, uid, roomStyle, avatarStageMarkup
         </g>
       </g>
       <!--Hinoki Cedar Dressing Bench (x=200..312, y=214..248; seat slots 226,228 & 286,228)-->
+      <g class="bath-cozy-details" pointer-events="none">
+        <rect x="326" y="110" width="52" height="8" rx="3" fill="#D59A62" stroke="${INK}" stroke-width="1.7"/>
+        <rect x="334" y="94" width="13" height="16" rx="3" fill="#FFFDF7" stroke="${INK}" stroke-width="1.5"/>
+        <rect x="351" y="98" width="12" height="12" rx="3" fill="#FAD2DC" stroke="${INK}" stroke-width="1.5"/>
+        <circle cx="370" cy="103" r="5.5" fill="#C9E3B6" stroke="${INK}" stroke-width="1.4"/>
+        <!--Warm glowing spa wall lantern-->
+        <rect x="184" y="96" width="14" height="22" rx="6" fill="#FFE8A6" stroke="${INK}" stroke-width="1.7"/>
+        <ellipse cx="191" cy="107" rx="18" ry="18" fill="#FFE8A6" fill-opacity="0.22"/>
+      </g>
       <g class="bath-hinoki-bench">
         <ellipse cx="256" cy="250" rx="58" ry="6.5" fill="${SHADOW}"/>
         <rect x="210" y="232" width="8" height="16" rx="2" fill="#C98E56" stroke="${INK}" stroke-width="1.9"/>
@@ -2475,7 +2488,11 @@ function renderBathRoomBody({ state, lighting, uid, roomStyle, avatarStageMarkup
 
       ${
         showInteractive
-          ? `<rect x="176" y="294" width="174" height="72" rx="16" fill="transparent" data-action="open-spa-tub" role="button" tabindex="0" aria-label="Customize Bath Bomb and Soak Together" style="cursor:pointer"/>`
+          ? `<rect x="172" y="294" width="182" height="82" rx="18" fill="transparent" data-action="sit-seat" data-seat-id="seat_bath_tub" role="button" tabindex="0" aria-label="Soak Together in Hinoki Tub" style="cursor:pointer"/>
+             <g data-action="open-spa-tub" role="button" tabindex="0" aria-label="Customize Bath Bomb" style="cursor:pointer">
+               <circle cx="332" cy="306" r="14" fill="#FFFDF7" stroke="${INK}" stroke-width="2"/>
+               <circle cx="332" cy="306" r="6" fill="#F8A8BE" stroke="${INK}" stroke-width="1.3"/>
+             </g>`
           : ''
       }
 

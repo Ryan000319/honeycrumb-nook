@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Second Home">
   <title>Second Home: Our Cozy Place for Two</title>
-  <meta name="description" content="A cozy live 2-player web home for couples with 7 interactive house rooms, 10 painted travel destinations, customizable avatars, chill pets, 22 mini-games, 10 Jukebox tracks, and live co-op.">
+  <meta name="description" content="A cozy live 2-player web home for couples with 7 interactive house rooms, 10 painted travel destinations, customizable avatars, chill pets, 23 mini-games, 10 Jukebox tracks, and live co-op.">
   <link rel="canonical" href="https://honeycrumb-nook.honeycrumb.workers.dev/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Second Home">
   <meta property="og:title" content="Second Home: Our Cozy Place for Two">
-  <meta property="og:description" content="Walk around 7 cozy house rooms together, visit 10 painted destinations, watch YouTube side by side, decorate dual desks, raise chill pets, spin 10 Jukebox tracks, and play 22 mini-games.">
+  <meta property="og:description" content="Walk around 7 cozy house rooms together, visit 10 painted destinations, watch YouTube side by side, decorate dual desks, raise chill pets, spin 10 Jukebox tracks, and play 23 mini-games.">
   <meta property="og:url" content="https://honeycrumb-nook.honeycrumb.workers.dev/">
   <meta property="og:image" content="https://honeycrumb-nook.honeycrumb.workers.dev/assets/og-image.jpg">
   <meta property="og:image:width" content="1200">
@@ -30,14 +30,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./styles.css?v=19">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "Second Home",
     "url": "https://honeycrumb-nook.honeycrumb.workers.dev/",
-    "description": "A cozy live 2-player web home for couples with 7 interactive house rooms, 10 travel destinations, customizable avatars, chill pets, 22 mini-games, 10 Jukebox tracks, and keepsake memories.",
+    "description": "A cozy live 2-player web home for couples with 7 interactive house rooms, 10 travel destinations, customizable avatars, chill pets, 23 mini-games, 10 Jukebox tracks, and keepsake memories.",
     "image": "https://honeycrumb-nook.honeycrumb.workers.dev/assets/og-image.jpg",
     "applicationCategory": "GameApplication",
     "operatingSystem": "Any",
@@ -53,8 +53,8 @@
 <body>
   <h1 class="sr-only">Second Home: Our Cozy Place for Two</h1>
 
-  <!-- Compact Floating Pairing & Studio Controls (outside main for clean landmarks) -->
-  <header id="studio-header" class="studio-header" aria-label="Co-Op Pairing and Studio Controls"></header>
+  <!-- Optional Dev-Only Pairing & Studio Controls (hidden unless ?dev=1) -->
+  <header id="studio-header" class="studio-header" hidden aria-label="Co-Op Pairing and Studio Controls"></header>
 
   <main id="app-shell" class="app-shell">
     <div id="viewport-host" class="viewport-host">
@@ -68,52 +68,8 @@
             </div>
           </section>
 
-          <!-- Floating Top World HUD (Room Pennants Left, Glass Dream Jar + Coins + Tools Right) -->
-          <div id="top-awning" class="top-awning" role="region" aria-label="Rooms, Dream Jar, Coins and Tools"></div>
-
-          <!-- Floating Utility Plaques for Desktop/iPad (kept light & borderless) -->
-          <div id="stage-controls-row" class="stage-controls-row">
-            <nav id="room-switcher" class="room-switcher" aria-label="Connected Rooms"></nav>
-            <div class="stage-utility-btns">
-              <button
-                id="mobile-studio-btn"
-                class="pebble-tool-btn mobile-studio-btn"
-                type="button"
-                data-action="toggle-mobile-studio"
-                aria-expanded="false"
-                aria-controls="studio-header"
-                aria-label="Open Invite, Room Pairing and Settings"
-                title="Room Code &amp; Invite"
-              ></button>
-              <button
-                id="guidebook-btn"
-                class="pebble-tool-btn guidebook-btn"
-                type="button"
-                data-action="open-guidebook"
-                aria-label="How to Play Guidebook"
-                title="How to Play"
-              ></button>
-              <button
-                id="settings-btn"
-                class="pebble-tool-btn settings-btn"
-                type="button"
-                data-action="toggle-settings"
-                aria-expanded="false"
-                aria-controls="settings-popover"
-                aria-label="Open Sound and Backup Settings"
-                title="Settings &amp; Backup"
-              ></button>
-              <button
-                id="mute-plaque"
-                class="pebble-tool-btn mute-plaque"
-                type="button"
-                data-action="toggle-mute"
-                aria-label="Toggle sound"
-                aria-pressed="false"
-                title="Toggle cozy sound"
-              ></button>
-            </div>
-          </div>
+          <!-- Single Clean Top World HUD (Room Pill Left, Coins + Dream Jar + Settings Right) -->
+          <div id="top-awning" class="top-awning" role="region" aria-label="Room, Dream Jar, Coins and Settings"></div>
 
           <!-- Washi-Tape Toast Notification Ribbon -->
           <div id="toast-ribbon" class="toast-ribbon" role="status" aria-live="polite"></div>
@@ -260,9 +216,6 @@
             aria-label="Keepsake Polaroid"
           ></section>
 
-          <!-- Compact Mobile Web Add to Home Screen Pill -->
-          <div id="ios-install-pill" class="ios-install-pill" hidden aria-label="Add Second Home to Home Screen"></div>
-
           <!-- Travel Getaway Active Status Strip -->
           <div id="travel-trip-bar" class="travel-trip-bar" hidden aria-live="polite"></div>
 
@@ -303,6 +256,6 @@
     </p>
   </noscript>
 
-  <script type="module" src="./js/app.js?v=18"></script>
+  <script type="module" src="./js/app.js?v=19"></script>
 </body>
 </html>

@@ -981,7 +981,7 @@ export const TRAVEL_DESTINATIONS = [
     themeColor: '#9CE3E6',
     desc: 'Turquoise lagoon waves, striped cabana shade, and limited sunny beachwear.',
     gameProp: { id: 'beach_tiki', gameId: 'bobaPop', label: 'Smoothie Boba Bar' },
-    walkBounds: { minX: 46, maxX: 356, minY: 254, maxY: 414 },
+    walkBounds: { minX: 46, maxX: 356, minY: 256, maxY: 414 },
   },
   {
     id: 'dest_kyoto',
@@ -1161,9 +1161,9 @@ export const FURNITURE_GAME_LINKS = {
   bakery_kettle:    { gameId: 'matchaPour',  walkX: 112, walkY: 338, label: 'Tea Kettle',           quip: 'Warming the kettle for matcha latte art!' },
   bakery_pancake:   { gameId: 'pancake',     walkX: 182, walkY: 298, label: 'Pastry Counter',       quip: 'Stacking fluffy sunlit pancakes!' },
   bakery_tiles:     { gameId: 'tiles',       walkX: 240, walkY: 318, label: 'Cafe Tile Tray',       quip: 'Setting out the wooden cafe tile tray!' },
-  bakery_pantry:    { gameId: 'pantry',      walkX: 294, walkY: 274, label: 'Jam Pantry',           quip: 'Sorting honey and berry jars on the shelf!' },
-  bakery_mouse:     { gameId: 'mouseBoop',   walkX: 142, walkY: 278, label: 'Flour Tins',           quip: 'Checking the vintage flour tins for cheeky mice!' },
-  bakery_postcards: { gameId: 'memoryPair',  walkX: 88,  walkY: 272, label: 'Postcard Line',        quip: 'Flipping through our wax-sealed travel stamps!' },
+  bakery_pantry:    { gameId: 'pantry',      walkX: 294, walkY: 284, label: 'Jam Pantry',           quip: 'Sorting honey and berry jars on the shelf!' },
+  bakery_mouse:     { gameId: 'mouseBoop',   walkX: 184, walkY: 318, label: 'Flour Tins',           quip: 'Checking the vintage flour tins for cheeky mice!' },
+  bakery_postcards: { gameId: 'memoryPair',  walkX: 184, walkY: 298, label: 'Postcard Line',        quip: 'Flipping through our wax-sealed travel stamps!' },
   living_popcorn:   { gameId: 'candySwap',   walkX: 186, walkY: 396, label: 'Popcorn Bowl',         quip: 'Swapping sweet treats by the coffee table!' },
   living_console:   { gameId: 'teaMerge',    walkX: 204, walkY: 268, label: 'Retro Console',        quip: 'Booting up our cozy living room console!' },
   living_cushion:   { gameId: 'cloudHop',    walkX: 318, walkY: 392, label: 'Fireside Cushion',     quip: 'Bouncing high across plush fireside cushions!' },
@@ -1253,6 +1253,7 @@ export const MINIGAMES_CATALOG = [
   { id: 'creekHop',    name: 'Stepping-Stone Creek',    icon: 'creekHop',    category: 'arcade',  tag: 'Hop Crossing',  cta: 'Cross Creek',   tone: 'matcha',     desc: 'Ride drifting lily pads and tea trays to the sunny meadow bank.',   starThresholds: [180, 420, 720] },
   { id: 'pegDrop',     name: 'Honeybee Peg Drop',       icon: 'pegDrop',     category: 'cozy',    tag: 'Peg Plink',     cta: 'Drop Marble',   tone: 'butter',     desc: 'Aim brass marbles across golden chime bells into jam-jar bins.',    starThresholds: [240, 500, 820] },
   { id: 'teacupChime', name: 'Teacup Chime Duet',       icon: 'teacupChime', category: 'kitchen', tag: 'Rhythm Tap',    cta: 'Chime Beat',    tone: 'blueberry',  desc: 'Chime musical teacup melodies as sugar notes cross saucer rims.',   starThresholds: [320, 720, 1200] },
+  { id: 'cozyChess',   name: 'Cozy Pastry Chess',       icon: 'chess',       category: 'board',   tag: 'Co-Op AI',      cta: 'Play Chess',    tone: 'matcha',     desc: 'Team up with your partner vs Master Miso Cat or play friendly 1v1!', starThresholds: [90, 180, 290] },
 ];
 
 export const MINIGAME_HOWTO_CARDS = {
@@ -1454,6 +1455,15 @@ export const MINIGAME_HOWTO_CARDS = {
     ],
     coopTip: 'Use keys 1, 2, 3 or A, S, D on desktop.',
   },
+  cozyChess: {
+    title: 'Cozy Pastry Chess',
+    panels: [
+      { verb: 'tap', label: 'Tap pastry pieces to see legal moves' },
+      { verb: 'match', label: 'Toggle Hint Arrow to suggest moves live' },
+      { verb: 'goal', label: 'Team up vs Master Miso Cat or Duo 1v1' },
+    ],
+    coopTip: 'In Co-Op Team mode both partners share Cream pieces!',
+  },
 };
 
 export const STAR_MILESTONES = [
@@ -1468,6 +1478,7 @@ export const STAR_MILESTONES = [
   { stars: 54, label: 'Skylight Dreamers',   reward: { coins: 410, materials: { berries: 5, yarn: 5, oak: 5 } } },
   { stars: 60, label: 'Cottage Virtuosos',   reward: { coins: 480, materials: { berries: 6, yarn: 6, oak: 6 } } },
   { stars: 66, label: 'Second Home Legends', reward: { coins: 600, materials: { berries: 8, yarn: 8, oak: 8 } } },
+  { stars: 69, label: 'Grand Pastry Masters', reward: { coins: 750, materials: { berries: 10, yarn: 10, oak: 10 } } },
 ];
 
 export const DAILY_QUESTIONS = [

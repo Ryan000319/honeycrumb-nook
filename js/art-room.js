@@ -2435,6 +2435,18 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
 
     <!-- 3. All foreground furniture & props cleanly layered BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
+      <!--Cozy Bakery pennant bunting & chalkboard specials detail-->
+      <g class="bakery-cozy-details" pointer-events="none">
+        <path d="M18 32 Q120 48 220 34 Q306 46 382 32" fill="none" stroke="${INK}" stroke-width="1.3" opacity="0.5"/>
+        <polygon points="44,36 56,38 49,49" fill="#FAD2DC" stroke="${INK}" stroke-width="1.2"/>
+        <polygon points="84,41 96,42 89,53" fill="#FFE69A" stroke="${INK}" stroke-width="1.2"/>
+        <polygon points="304,41 316,40 310,51" fill="#B8DFB0" stroke="${INK}" stroke-width="1.2"/>
+        <polygon points="344,37 356,36 350,47" fill="#A8D8FF" stroke="${INK}" stroke-width="1.2"/>
+        <!--Glass dome cake stand accent on far corner-->
+        <ellipse cx="144" cy="249" rx="11" ry="3.5" fill="#FFFDF7" stroke="${INK}" stroke-width="1.3"/>
+        <path d="M135 248 Q144 231 153 248" fill="#E8F6FF" fill-opacity="0.55" stroke="${INK}" stroke-width="1.3"/>
+        <circle cx="144" cy="244" r="3.5" fill="#FFB2C6"/>
+      </g>
       ${renderBakeryFloorFig()}
       ${spotGroup('spot_counter', counterAndGift)}
       ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.bakery, 158, 246, {

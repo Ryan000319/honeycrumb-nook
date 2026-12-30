@@ -2242,6 +2242,11 @@ export function startTeaMergeGame(canvas, callbacks = {}, coopOption = null) {
 
   function performBoardSlide(dir, fromRemote = false) {
     if (phase !== 'play') return false;
+    // Host-authoritative swipe serialization prevents concurrent co-op split-brain
+    if (!fromRemote && coop.enabled && !coop.isHost) {
+      coop.send('tea_swipe_req', { dir });
+      return true;
+    }
     steamMode = false;
     tongsMode = false;
     tongsFirstCell = null;
@@ -2546,6 +2551,12 @@ export function startTeaMergeGame(canvas, callbacks = {}, coopOption = null) {
           partnerHint = { dir: pkt.dir, age: 0, life: 2.2 };
           audio.play('pop');
           showBanner(`${coop.partnerName} hints: Slide ${pkt.dir.toUpperCase()}!`, '#EBF7FF', '#28567A');
+        }
+        break;
+
+      case 'tea_swipe_req':
+        if (coop.isHost && pkt.dir) {
+          performBoardSlide(pkt.dir, false);
         }
         break;
 
@@ -4958,6 +4969,12 @@ export function startPlushieClawGame(canvas, callbacks = {}, coopOption = null) 
   const coop = createCoopBridge('plushieClaw', callbacks, coopOption, (pkt) => {
     if (destroyed || phase === 'done') return;
     switch (pkt.type) {
+      case 'claw_sync_req':
+        if (myRole === 'scooper') {
+          coop.send('claw_sync_pit', { bodies: serializeBodies() });
+        }
+        break;
+
       case 'claw_sync_pit':
         if (myRole === 'spotter' && Array.isArray(pkt.bodies)) {
           applySerializedBodies(pkt.bodies);
@@ -5068,6 +5085,7 @@ export function startPlushieClawGame(canvas, callbacks = {}, coopOption = null) 
 
   if (coop.enabled && (coop.role === 'spotter' || coop.role === 'guest')) {
     myRole = 'spotter';
+    coop.send('claw_sync_req', {});
   } else {
     myRole = 'scooper';
   }

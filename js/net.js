@@ -25,8 +25,8 @@ const MAX_LAST_REMOTE_SEQ_ENTRIES = 64;
 const BC_HEARTBEAT_INTERVAL_MS = 8000;
 const BC_PEER_STALE_MS = 24000;
 
-const MOVE_THROTTLE_MS = 33;
-const GAME_CURSOR_THROTTLE_MS = 33;
+const MOVE_THROTTLE_MS = 16;
+const GAME_CURSOR_THROTTLE_MS = 30;
 const PET_DOUBLE_WINDOW_MS = 3500;
 const PET_DOUBLE_COOLDOWN_MS = 2000;
 const DEDUPE_MSG_TTL_MS = 30000;
@@ -164,7 +164,11 @@ function isGameCursorPacket(payload) {
   )
     .trim()
     .toLowerCase();
-  return tag === 'cursor';
+  return (
+    tag === 'cursor' ||
+    tag.endsWith('_cursor') ||
+    tag.endsWith('_aim')
+  );
 }
 
 function unwrapPayload(raw) {
@@ -682,6 +686,7 @@ export class RoomNet {
     this._roomStateRev = 0;
     this._moveSeq = 0;
     this._gameSeq = 0;
+    this._cursorSeq = 0;
     this._lastRemoteSeq = new Map();
     this._bcHeartbeatTimer = null;
 
@@ -1422,6 +1427,7 @@ export class RoomNet {
     this._lastRemoteSeq.clear();
     this._moveSeq = 0;
     this._gameSeq = 0;
+    this._cursorSeq = 0;
     this._lastMoveSentAt = 0;
     this._lastMoveMoving = false;
     this._lastMoveRoom = undefined;
@@ -2032,26 +2038,39 @@ export class RoomNet {
   _dispatchGameSync(payload, isCursor, now) {
     if (isCursor) {
       this._lastGameCursorSentAt = now;
+      this._cursorSeq += 1;
+    } else {
+      this._gameSeq += 1;
     }
-    this._gameSeq += 1;
     const data = { ...payload };
     const inferredKind =
       data.kind ??
       (data.type && data.type !== 'game_sync' ? data.type : undefined) ??
       (isCursor ? 'cursor' : undefined);
-    const seq = Number.isFinite(Number(data.seq)) ? Math.floor(Number(data.seq)) : this._gameSeq;
+    const seq = isCursor
+      ? this._cursorSeq
+      : (Number.isFinite(Number(data.seq)) ? Math.floor(Number(data.seq)) : this._gameSeq);
 
     const msg = this._makeEnvelope(
       'game_sync',
       {
         ...data,
         ...(inferredKind !== undefined ? { kind: inferredKind } : {}),
+        ...(isCursor ? { isCursor: true, cursorOnly: true } : {}),
         seq,
       },
       now,
     );
     this._sendDual(msg, { skipBcIfCloudAlone: isCursor });
     return msg;
+  }
+
+  getRttMs() {
+    return typeof this.rttMs === 'number' && Number.isFinite(this.rttMs) ? Math.round(this.rttMs) : null;
+  }
+
+  isPartnerOnline() {
+    return Boolean(this.partnerOnline);
   }
 
   /* ========================================================================
@@ -3096,13 +3115,13 @@ export class RoomNet {
     // Drop stale out-of-order position / cursor packets using monotonic seq keyed by senderId (fallback to ts)
     const remoteRole = normalizeRole(raw.role ?? payload.role) || getOppositeRole(this.role);
     const remoteSenderId = raw.senderId || payload.clientId || 'anon';
-    const isStaleSensitive =
-      type === 'move' || (type === 'game_sync' && isGameCursorPacket(payload));
+    const isCursorGame = type === 'game_sync' && isGameCursorPacket(payload);
+    const isStaleSensitive = type === 'move' || isCursorGame;
     const rawSeq = payload.seq ?? raw.seq;
     const packetSeq = Number.isFinite(Number(rawSeq)) ? Math.floor(Number(rawSeq)) : null;
     const packetTs = typeof raw.ts === 'number' ? raw.ts : (typeof payload.ts === 'number' ? payload.ts : null);
     if (isStaleSensitive) {
-      const orderKey = `${type}|${remoteRole}|${remoteSenderId}`;
+      const orderKey = `${isCursorGame ? 'game_cursor' : type}|${remoteRole}|${remoteSenderId}`;
       if (packetSeq !== null) {
         const lastSeq = this._lastRemoteSeq.get(orderKey);
         if (lastSeq !== undefined && packetSeq < lastSeq) return;

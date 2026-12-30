@@ -3025,6 +3025,14 @@ export function renderGardenDioramaBody({
 
     <!-- 6. All foreground furniture & props cleanly layered BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
+      <!--Stepping-stone garden path & glowing lantern accents-->
+      <g class="garden-cozy-details" pointer-events="none">
+        <ellipse cx="204" cy="300" rx="11" ry="5" fill="#E8DFD2" stroke="${INK}" stroke-width="1.3"/>
+        <ellipse cx="222" cy="316" rx="12" ry="5.5" fill="#EFE7DC" stroke="${INK}" stroke-width="1.3"/>
+        <ellipse cx="238" cy="336" rx="11" ry="5" fill="#E8DFD2" stroke="${INK}" stroke-width="1.3"/>
+        <circle cx="170" cy="288" r="3.5" fill="#FFE69A" stroke="${INK}" stroke-width="1.1"/>
+        <circle cx="242" cy="296" r="2.8" fill="#FFB8D0" stroke="${INK}" stroke-width="1.1"/>
+      </g>
       ${gardenGramophone}
       ${wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', tiers.patio_picnic, mode, uid))}
       ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.garden, 196, 354, {
@@ -4083,6 +4091,18 @@ export function renderLoftDioramaBody({
 
     <!-- 6. All foreground furniture cleanly layered BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
+      <!--Loft fairy-light canopy & stargazing map detail-->
+      <g class="loft-cozy-details" pointer-events="none">
+        <path d="M24 62 Q128 84 200 58 Q272 84 376 62" fill="none" stroke="${INK}" stroke-width="1.2" opacity="0.45"/>
+        <circle cx="72" cy="70" r="3" fill="#FFF3B2" stroke="${INK}" stroke-width="1"/>
+        <circle cx="128" cy="74" r="3" fill="#FFD2DC" stroke="${INK}" stroke-width="1"/>
+        <circle cx="272" cy="74" r="3" fill="#FFF3B2" stroke="${INK}" stroke-width="1"/>
+        <circle cx="328" cy="70" r="3" fill="#BCE8FA" stroke="${INK}" stroke-width="1"/>
+        <rect x="26" y="102" width="44" height="32" rx="4" fill="#323E66" stroke="${INK}" stroke-width="1.7"/>
+        <circle cx="38" cy="114" r="1.8" fill="#FFE680"/>
+        <circle cx="52" cy="122" r="2.1" fill="#FFFDF7"/>
+        <circle cx="58" cy="111" r="1.5" fill="#FF9EB2"/>
+      </g>
       ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.loft, 146, 146, {
         roomId: 'loft',
         interactive: showInteractiveOverlays,

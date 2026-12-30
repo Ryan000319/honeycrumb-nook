@@ -151,6 +151,47 @@ export function ensureAvatarMotionStyles() {
       72% { transform: translateY(-13px) scale(1.04); opacity: 0.85; }
       100% { transform: translateY(-20px) scale(0.92); opacity: 0; }
     }
+    @keyframes hc-act-tv-bob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-1.2px) rotate(-0.8deg); }
+    }
+    @keyframes hc-act-soak-float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2.1px); }
+    }
+    @keyframes hc-act-type {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      25% { transform: translateY(-0.8px) rotate(0.9deg); }
+      75% { transform: translateY(0.5px) rotate(-0.7deg); }
+    }
+    @keyframes hc-act-cuddle {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(2.6deg); }
+    }
+    @keyframes hc-act-stir {
+      0%, 100% { transform: translateX(0px) rotate(0deg); }
+      50% { transform: translateX(1.6px) rotate(1.5deg); }
+    }
+    .chibi-activity-anim {
+      transform-box: fill-box;
+      transform-origin: 50% 85%;
+    }
+    .chibi-activity-anim.is-activity-watch_tv {
+      animation: hc-act-tv-bob 4.2s ease-in-out infinite;
+    }
+    .chibi-activity-anim.is-activity-bath_soak {
+      animation: hc-act-soak-float 3.4s ease-in-out infinite;
+    }
+    .chibi-activity-anim.is-activity-desk_type {
+      animation: hc-act-type 0.85s ease-in-out infinite;
+    }
+    .chibi-activity-anim.is-activity-cuddle_lean {
+      animation: hc-act-cuddle 3.1s ease-in-out infinite;
+    }
+    .chibi-activity-anim.is-activity-cook_stir,
+    .chibi-activity-anim.is-activity-water_plant {
+      animation: hc-act-stir 1.1s ease-in-out infinite;
+    }
     .eye-blink {
       transform-box: fill-box;
       transform-origin: 50% 55%;
@@ -3834,11 +3875,14 @@ export function renderChibiAvatar(look, options = {}) {
     who = 'you',
     expression = 'normal',
     seated = false,
+    activityPose = null,
     flipX = false,
     standalone = true,
     speechText = '',
     moving = false,
   } = options;
+  const normActivity = activityPose ? String(activityPose) : '';
+  const activityCls = normActivity ? ` is-activity-${escapeXml(normActivity)}` : '';
 
   const cleanExpr = normalizeExpression(expression);
   const resolved = normalizeLook(look, who);
@@ -3881,16 +3925,84 @@ export function renderChibiAvatar(look, options = {}) {
     `
     : '';
 
-  const bodyRigMarkup = seated
+  const bathFoamOverlay = normActivity === 'bath_soak'
+    ? `
+      <g class="chibi-bath-soak-water" aria-hidden="true" pointer-events="none">
+        <path d="M22 92 Q42 86 60 91 Q78 96 98 90 L100 132 L20 132 Z" fill="#BCECF6" fill-opacity="0.88" stroke="#3B2820" stroke-width="1.9" stroke-linejoin="round"/>
+        <circle cx="34" cy="91" r="6" fill="#FFFFFF" stroke="#3B2820" stroke-width="1.2" opacity="0.92"/>
+        <circle cx="48" cy="89" r="4.5" fill="#FFFFFF" stroke="#3B2820" stroke-width="1.1" opacity="0.9"/>
+        <circle cx="72" cy="92" r="5.5" fill="#FFFFFF" stroke="#3B2820" stroke-width="1.2" opacity="0.92"/>
+        <circle cx="86" cy="89" r="4.2" fill="#FFFFFF" stroke="#3B2820" stroke-width="1.1" opacity="0.9"/>
+      </g>
+    `
+    : '';
+
+  const tvGlowOverlay = normActivity === 'watch_tv'
+    ? `<ellipse cx="60" cy="40" rx="28" ry="12" fill="#C9E6FF" fill-opacity="0.28" pointer-events="none"/>`
+    : '';
+
+  // True rear-facing cozy back-of-head pose when watching the Living Room Plasma TV
+  const watchTvRearMarkup = `
+    <g class="chibi-seated-offset" transform="translate(0 5)">
+      <g class="chibi-activity-anim is-activity-watch_tv">
+        <g class="chibi-breathe-wrap">
+          <!--Cozy rounded shoulders & back of outfit facing UP toward the Plasma TV-->
+          <rect x="34" y="76" width="52" height="36" rx="16" fill="${escapeXml(resolved.outfit?.includes('sage') ? '#A8CFA0' : resolved.outfit?.includes('blue') ? '#9EC4E8' : who === 'her' ? '#F6B8C8' : '#8EBAA6')}" stroke="#3B2820" stroke-width="2.6"/>
+          <path d="M40 86 Q60 94 80 86" fill="none" stroke="#FFFDF7" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+          <circle cx="34" cy="96" r="8" fill="${escapeXml(skin.main)}" stroke="#3B2820" stroke-width="2.2"/>
+          <circle cx="86" cy="96" r="8" fill="${escapeXml(skin.main)}" stroke="#3B2820" stroke-width="2.2"/>
+          <!--Cozy back-of-head silhouette with hair shine & rim glow from the big TV-->
+          <ellipse cx="32" cy="60" rx="5.5" ry="6.5" fill="${escapeXml(skin.main)}" stroke="#3B2820" stroke-width="2.1"/>
+          <ellipse cx="88" cy="60" rx="5.5" ry="6.5" fill="${escapeXml(skin.main)}" stroke="#3B2820" stroke-width="2.1"/>
+          <path d="M32 60 C32 32 88 32 88 60 C88 80 76 90 60 90 C44 90 32 80 32 60 Z" fill="${escapeXml(hc.main)}" stroke="#3B2820" stroke-width="2.8" stroke-linejoin="round"/>
+          ${renderHairBack(resolved.hair, hc, resolved.hat)}
+          <!--Re-draw solid crown so hair reads cleanly from behind-->
+          <path d="M33 58 C33 33 87 33 87 58 C87 78 75 87 60 87 C45 87 33 78 33 58 Z" fill="${escapeXml(hc.main)}" stroke="#3B2820" stroke-width="2.4"/>
+          <path d="M44 48 Q60 40 76 48" fill="none" stroke="${escapeXml(hc.hi || '#FFF8E8')}" stroke-width="3.6" stroke-linecap="round" opacity="0.62"/>
+          ${tvGlowOverlay}
+          ${renderHat(resolved.hat)}
+        </g>
+      </g>
+      ${cuddleHeartsMarkup}
+    </g>
+  `;
+
+  const bodyRigMarkup = normActivity === 'watch_tv' && seated
+    ? watchTvRearMarkup
+    : seated
     ? `
       <g class="chibi-seated-offset" transform="translate(0 5)">
-        <g class="chibi-walk-rig">
+        <g class="chibi-activity-anim${activityCls}">
+          <g class="chibi-walk-rig">
+            <g class="chibi-breathe-wrap">
+              ${renderHairBack(resolved.hair, hc, resolved.hat)}
+              ${arms.leftArm}
+              ${renderOutfitTorso(resolved.outfit, resolved.style, true)}
+              ${normActivity === 'bath_soak' ? '' : renderSeatedLapContour(resolved.style)}
+              ${normActivity === 'bath_soak' ? '' : renderLegsAndShoes(resolved.outfit, true, resolved.style)}
+              ${arms.rightArm}
+              ${renderMochiHead(skin, resolved.style)}
+              <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
+              <ellipse cx="38" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
+              <ellipse cx="82" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
+              <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
+              ${renderHairFront(resolved.hair, hc, resolved.hat)}
+              ${renderHat(resolved.hat)}
+              ${bathFoamOverlay}
+            </g>
+          </g>
+        </g>
+        ${cuddleHeartsMarkup}
+      </g>
+    `
+    : `
+      <g class="chibi-walk-rig${walkCls}">
+        <g class="chibi-activity-anim${activityCls}">
           <g class="chibi-breathe-wrap">
             ${renderHairBack(resolved.hair, hc, resolved.hat)}
+            ${renderLegsAndShoes(resolved.outfit, false, resolved.style)}
             ${arms.leftArm}
-            ${renderOutfitTorso(resolved.outfit, resolved.style, true)}
-            ${renderSeatedLapContour(resolved.style)}
-            ${renderLegsAndShoes(resolved.outfit, true, resolved.style)}
+            ${renderOutfitTorso(resolved.outfit, resolved.style, false)}
             ${arms.rightArm}
             ${renderMochiHead(skin, resolved.style)}
             <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
@@ -3900,25 +4012,6 @@ export function renderChibiAvatar(look, options = {}) {
             ${renderHairFront(resolved.hair, hc, resolved.hat)}
             ${renderHat(resolved.hat)}
           </g>
-        </g>
-        ${cuddleHeartsMarkup}
-      </g>
-    `
-    : `
-      <g class="chibi-walk-rig${walkCls}">
-        <g class="chibi-breathe-wrap">
-          ${renderHairBack(resolved.hair, hc, resolved.hat)}
-          ${renderLegsAndShoes(resolved.outfit, false, resolved.style)}
-          ${arms.leftArm}
-          ${renderOutfitTorso(resolved.outfit, resolved.style, false)}
-          ${arms.rightArm}
-          ${renderMochiHead(skin, resolved.style)}
-          <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
-          <ellipse cx="38" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
-          <ellipse cx="82" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
-          <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
-          ${renderHairFront(resolved.hair, hc, resolved.hat)}
-          ${renderHat(resolved.hat)}
         </g>
       </g>
     `;

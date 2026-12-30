@@ -2127,12 +2127,17 @@ export function createHouseFeaturesController(ctx = {}) {
     tvEmbedErrorCode = 0;
     detachYoutubeMessageListener();
     setTvAudioDuck(false);
+    if (livingTvStageEl) {
+      livingTvStageEl.remove();
+      livingTvStageEl = null;
+    }
     if (featureOverlayEl) {
       featureOverlayEl.hidden = true;
       featureOverlayEl.replaceChildren();
     }
     syncFocusTickLoop();
     onModalStateChange(isModalOpen(), getActiveModalKind());
+    syncLivingTvStageOverlay();
     if (prevKind) restoreFocusIfClosed();
   }
 
@@ -2177,20 +2182,32 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function sendYoutubeCommand(func, args = []) {
-    const iframe = getTvIframe();
+    const iframe = getTvIframe() || livingTvStageEl?.querySelector('#sh-inline-tv-iframe');
     if (!iframe || !iframe.contentWindow) return;
+    const host = tvUseStandardOrigin ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com';
     try {
       iframe.contentWindow.postMessage(
         JSON.stringify({ event: 'command', func, args }),
-        'https://www.youtube-nocookie.com',
+        host,
       );
     } catch {
       // ignore cross-origin sandbox failures
     }
   }
 
+  function buildYoutubeEmbedUrl(vid, { autoplay = 0, startSec = 0, standard = false } = {}) {
+    const base = standard ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com';
+    const hasHttpOrigin =
+      typeof window !== 'undefined' &&
+      window.location &&
+      (window.location.protocol === 'https:' || window.location.protocol === 'http:');
+    const originPart = hasHttpOrigin ? `&origin=${encodeURIComponent(window.location.origin)}` : '';
+    const startPart = startSec > 1 ? `&start=${Math.floor(startSec)}` : '';
+    return `${base}/embed/${encodeURIComponent(vid)}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1&autoplay=${autoplay}${startPart}${originPart}`;
+  }
+
   function onYoutubeWindowMessage(event) {
-    if (!activeModal || activeModal.kind !== 'living_tv') return;
+    if ((!activeModal || activeModal.kind !== 'living_tv') && !livingTvStageEl) return;
     if (!event.origin || !event.origin.includes('youtube')) return;
     let data = event.data;
     if (typeof data === 'string') {
@@ -2203,7 +2220,6 @@ export function createHouseFeaturesController(ctx = {}) {
         tvLastKnownPosAt = Date.now();
       }
       if (typeof data.info.playerState === 'number') {
-        // 1 = playing, 2 = paused, 0 = ended
         if (data.info.playerState === 1) {
           setTvAudioDuck(true);
         } else if (data.info.playerState === 2 || data.info.playerState === 0) {
@@ -2212,7 +2228,22 @@ export function createHouseFeaturesController(ctx = {}) {
       }
     } else if (data.event === 'onError') {
       const code = Number(data.info || 150);
-      if ([2, 5, 100, 101, 150].includes(code)) {
+      if ([2, 5, 100, 101, 150, 152, 153].includes(code)) {
+        if (!tvUseStandardOrigin) {
+          // Automatic retry on www.youtube.com before showing error notice
+          tvUseStandardOrigin = true;
+          tvMountedVideoId = '';
+          inlineTvMountedVid = '';
+          const tv = ensureHouseState(getState()).living.tv;
+          applyTvSyncToIframe(tv);
+          syncLivingTvStageOverlay();
+          return;
+        }
+        const presetMatch = getTvPresets().find((p) => p.videoId === tvMountedVideoId);
+        if (presetMatch?.fallbackVideoId && presetMatch.fallbackVideoId !== tvMountedVideoId) {
+          loadLivingTvVideo(presetMatch.fallbackVideoId, presetMatch.title, { playing: true });
+          return;
+        }
         tvEmbedErrorCode = code;
         updateTvFallbackNoticeDom();
       }
@@ -2243,8 +2274,9 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function spawnFloatingTvReaction(reactionId, xPct = 50) {
-    if (!featureOverlayEl || !activeModal || activeModal.kind !== 'living_tv') return;
-    const layer = featureOverlayEl.querySelector('#hf-tv-react-layer');
+    const layer =
+      (activeModal?.kind === 'living_tv' && featureOverlayEl?.querySelector('#hf-tv-react-layer')) ||
+      livingTvStageEl?.querySelector('#sh-inline-tv-react-layer');
     if (!layer || activeReactionCount >= MAX_ACTIVE_REACTIONS) return;
     const list = getTvReactions();
     const rx = list.find((r) => r.id === reactionId) || list[0];
@@ -2260,6 +2292,247 @@ export function createHouseFeaturesController(ctx = {}) {
       el.remove();
       activeReactionCount = Math.max(0, activeReactionCount - 1);
     }, 1620);
+  }
+
+  let livingTvStageEl = null;
+  let inlineTvMountedVid = '';
+  let inlineTvStandard = false;
+  let tvUseStandardOrigin = false;
+  let inlineTvMuted = false;
+  let ytSearchResults = [];
+  let ytSearchCategory = 'lofi';
+  let ytSearchQuery = '';
+  let ytSearchLoading = false;
+  let ytSearchError = '';
+  let ytSearchFetchedOnce = false;
+
+  const YT_CATEGORIES = [
+    { id: 'lofi', label: 'Lo-Fi' },
+    { id: 'music', label: 'Music' },
+    { id: 'pets', label: 'Pets' },
+    { id: 'cooking', label: 'Cooking' },
+    { id: 'travel', label: 'Travel' },
+    { id: 'anime', label: 'Anime' },
+    { id: 'comedy', label: 'Comedy' },
+    { id: 'cozy', label: 'Cozy' },
+  ];
+
+  async function runYouTubeSearch({ q = '', category = '' } = {}) {
+    const cleanQ = String(q || '').trim().slice(0, 80);
+    const cleanCat = String(category || ytSearchCategory || 'lofi').trim().toLowerCase();
+    ytSearchQuery = cleanQ;
+    if (!cleanQ) ytSearchCategory = cleanCat;
+    ytSearchLoading = true;
+    ytSearchError = '';
+    ytSearchFetchedOnce = true;
+    renderYouTubeBrowserResults();
+    try {
+      const url = cleanQ
+        ? `/api/youtube/search?q=${encodeURIComponent(cleanQ)}`
+        : `/api/youtube/trending?category=${encodeURIComponent(cleanCat)}`;
+      const net = getNet();
+      const base = (typeof net?.getApiBase === 'function' ? net.getApiBase() : '') || '';
+      const resp = await fetch(`${base}${url}`, { headers: { Accept: 'application/json' } });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      const list = Array.isArray(json?.videos) ? json.videos : (Array.isArray(json?.items) ? json.items : []);
+      ytSearchResults = list.filter((v) => v && v.videoId);
+    } catch {
+      // Graceful fallback to built-in cozy channels when offline
+      ytSearchResults = getTvPresets().map((p) => ({
+        videoId: p.videoId,
+        title: p.title,
+        channel: 'Cozy Channel',
+        thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(p.videoId)}/mqdefault.jpg`,
+      }));
+      ytSearchError = 'Showing cozy favorites while search reconnects.';
+    } finally {
+      ytSearchLoading = false;
+      renderYouTubeBrowserResults();
+    }
+  }
+
+  function renderYouTubeBrowserResults() {
+    const wrap = featureOverlayEl?.querySelector('#hf-yt-results');
+    if (!wrap) return;
+    if (ytSearchLoading) {
+      wrap.innerHTML = `<div class="hf-yt-empty">Searching YouTube for cozy videos...</div>`;
+      return;
+    }
+    const errHtml = ytSearchError ? `<div class="hf-yt-note">${esc(ytSearchError)}</div>` : '';
+    if (!ytSearchResults.length) {
+      wrap.innerHTML = `${errHtml}<div class="hf-yt-empty">No videos found. Try another search or tap a category chip above!</div>`;
+      return;
+    }
+    wrap.innerHTML = `${errHtml}<div class="hf-yt-grid">${ytSearchResults.slice(0, 12).map((v) => {
+      const vid = esc(v.videoId);
+      const title = esc(String(v.title || 'YouTube Video').slice(0, 64));
+      const channel = esc(String(v.channel || v.author || 'YouTube').slice(0, 32));
+      const thumb = esc(v.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/mqdefault.jpg`);
+      return `
+        <div class="hf-yt-card">
+          <div class="hf-yt-thumb-wrap" data-hf-action="tv-preset" data-video-id="${vid}" data-title="${title}" role="button" tabindex="0">
+            <img class="hf-yt-thumb" src="${thumb}" alt="${title}" loading="lazy">
+            ${v.duration ? `<span class="hf-yt-dur">${esc(v.duration)}</span>` : ''}
+          </div>
+          <div class="hf-yt-meta">
+            <div class="hf-yt-title">${title}</div>
+            <div class="hf-yt-chan">${channel}</div>
+            <div class="hf-yt-actions">
+              <button type="button" class="hf-btn hf-btn--sm hf-btn--primary" data-hf-action="tv-preset" data-video-id="${vid}" data-title="${title}">Watch</button>
+              <button type="button" class="hf-btn hf-btn--sm hf-btn--butter" data-hf-action="tv-queue-video" data-video-id="${vid}" data-title="${title}">+ Queue</button>
+            </div>
+          </div>
+        </div>`;
+    }).join('')}</div>`;
+  }
+
+  function ensureLivingTvStageOverlay() {
+    if (typeof document === 'undefined') return null;
+    if (livingTvStageEl && livingTvStageEl.isConnected) return livingTvStageEl;
+    const host = document.getElementById('coop-overlay') || document.getElementById('diorama-viewport');
+    if (!host) return null;
+    let el = document.getElementById('living-tv-stage-overlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'living-tv-stage-overlay';
+      el.className = 'living-tv-stage-overlay';
+      el.hidden = true;
+      el.innerHTML = `
+        <div class="sh-inline-tv-screen">
+          <div id="sh-inline-tv-media" class="sh-inline-tv-media"></div>
+          <div id="sh-inline-tv-react-layer" class="hf-tv-react-layer" aria-hidden="true"></div>
+        </div>
+        <div class="sh-inline-tv-bar" role="toolbar" aria-label="Living Room TV Controls">
+          <button type="button" class="sh-tv-pill sh-tv-pill--primary" data-tv-inline="browse">Browse</button>
+          <button type="button" class="sh-tv-pill" data-tv-inline="toggle">Play</button>
+          <button type="button" class="sh-tv-pill" data-tv-inline="sync">Sync</button>
+          <button type="button" class="sh-tv-pill" data-tv-inline="mute">Mute</button>
+          <button type="button" class="sh-tv-pill" data-tv-inline="react">Heart</button>
+          <button type="button" class="sh-tv-pill" data-tv-inline="full">Big</button>
+        </div>
+      `;
+      el.addEventListener('click', (ev) => {
+        const actBtn = ev.target.closest('[data-tv-inline]');
+        if (!actBtn) return;
+        ev.stopPropagation();
+        const act = actBtn.dataset.tvInline;
+        const st = getState();
+        const tv = ensureHouseState(st).living.tv;
+        const now = Date.now();
+        if (act === 'browse' || act === 'full') {
+          openLivingTvModal();
+          if (act === 'browse' && !ytSearchFetchedOnce) runYouTubeSearch({ category: ytSearchCategory });
+        } else if (act === 'quick-cat') {
+          ytSearchCategory = actBtn.dataset.cat || 'lofi';
+          openLivingTvModal();
+          runYouTubeSearch({ category: ytSearchCategory });
+        } else if (act === 'toggle') {
+          if (!tv.videoId) { openLivingTvModal(); return; }
+          const curPos = tvLastKnownPosAt > 0
+            ? tvLastKnownPosSec + (tv.playing ? Math.max(0, (now - tvLastKnownPosAt) / 1000) : 0)
+            : getEffectiveTvPosition(tv, now);
+          tv.playing = !tv.playing;
+          tv.positionSec = Math.max(0, Math.round(curPos * 10) / 10);
+          tv.updatedAt = now;
+          sendHouseEvent('tv_sync', { action: tv.playing ? 'play' : 'pause', videoId: tv.videoId, title: tv.title, playing: tv.playing, positionSec: tv.positionSec, updatedAt: now });
+          persist({ sync: true });
+          syncLivingTvStageOverlay();
+        } else if (act === 'sync') {
+          if (!tv.videoId) return;
+          const curPos = tvLastKnownPosAt > 0
+            ? tvLastKnownPosSec + (tv.playing ? Math.max(0, (now - tvLastKnownPosAt) / 1000) : 0)
+            : getEffectiveTvPosition(tv, now);
+          sendHouseEvent('tv_sync', { action: 'seek', videoId: tv.videoId, title: tv.title, playing: tv.playing, positionSec: Math.round(curPos * 10) / 10, updatedAt: now });
+          showToast('Synced TV timestamp with partner!', { icon: 'tvScreen', tone: 'sky', duration: 1600 });
+        } else if (act === 'mute') {
+          inlineTvMuted = !inlineTvMuted;
+          sendYoutubeCommand(inlineTvMuted ? 'mute' : 'unMute');
+          actBtn.textContent = inlineTvMuted ? 'Unmute' : 'Mute';
+        } else if (act === 'react') {
+          const xPct = Math.round(14 + Math.random() * 72);
+          spawnFloatingTvReaction('heart', xPct);
+          sendHouseEvent('tv_react', { reactionId: 'heart', xPct });
+        }
+      });
+      host.appendChild(el);
+    }
+    livingTvStageEl = el;
+    return el;
+  }
+
+  function syncLivingTvStageOverlay() {
+    const state = getState();
+    const shouldShow =
+      !destroyed &&
+      state?.activeRoomId === 'living' &&
+      !state?.activeDestinationId &&
+      !isModalOpen() &&
+      state?.ui?.activeDrawer !== 'decor' &&
+      !(typeof document !== 'undefined' && document.body.classList.contains('game-active'));
+
+    if (!shouldShow) {
+      if (livingTvStageEl) livingTvStageEl.hidden = true;
+      return;
+    }
+
+    const rect = typeof ctx.getTvScreenRect === 'function' ? ctx.getTvScreenRect() : null;
+    if (!rect || rect.width < 60 || rect.height < 36) {
+      if (livingTvStageEl) livingTvStageEl.hidden = true;
+      return;
+    }
+
+    const el = ensureLivingTvStageOverlay();
+    if (!el) return;
+    el.hidden = false;
+    el.style.left = `${rect.left.toFixed(1)}px`;
+    el.style.top = `${rect.top.toFixed(1)}px`;
+    el.style.width = `${rect.width.toFixed(1)}px`;
+    el.style.height = `${rect.height.toFixed(1)}px`;
+
+    const tv = ensureHouseState(state).living.tv;
+    const media = el.querySelector('#sh-inline-tv-media');
+    const toggleBtn = el.querySelector('[data-tv-inline="toggle"]');
+    if (toggleBtn) toggleBtn.textContent = tv.playing ? 'Pause' : 'Play';
+    if (!media) return;
+
+    if (!tv.videoId) {
+      if (inlineTvMountedVid !== '__idle__') {
+        inlineTvMountedVid = '__idle__';
+        media.innerHTML = `
+          <div class="sh-inline-tv-idle">
+            <button type="button" class="hf-btn hf-btn--sm hf-btn--rose" data-tv-inline="browse">${icon('play', 13)}<span>Browse YouTube</span></button>
+            <div class="sh-inline-tv-chips">
+              <button type="button" class="sh-tv-chip" data-tv-inline="quick-cat" data-cat="lofi">Lo-Fi</button>
+              <button type="button" class="sh-tv-chip" data-tv-inline="quick-cat" data-cat="music">Music</button>
+              <button type="button" class="sh-tv-chip" data-tv-inline="quick-cat" data-cat="cozy">Cozy</button>
+            </div>
+          </div>
+        `;
+      }
+      return;
+    }
+
+    const targetSec = Math.max(0, Math.floor(getEffectiveTvPosition(tv)));
+    if (inlineTvMountedVid !== tv.videoId || inlineTvStandard !== tvUseStandardOrigin) {
+      inlineTvMountedVid = tv.videoId;
+      inlineTvStandard = tvUseStandardOrigin;
+      attachYoutubeMessageListener();
+      const src = buildYoutubeEmbedUrl(tv.videoId, { autoplay: tv.playing ? 1 : 0, startSec: targetSec, standard: tvUseStandardOrigin });
+      media.innerHTML = `<iframe id="sh-inline-tv-iframe" title="${esc(tv.title || 'Plasma TV')}" src="${src}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+      const iframe = media.querySelector('#sh-inline-tv-iframe');
+      if (iframe) {
+        iframe.addEventListener('load', () => {
+          try {
+            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1 }), tvUseStandardOrigin ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com');
+          } catch { /* ignore */ }
+        });
+      }
+      setTvAudioDuck(Boolean(tv.playing));
+    } else {
+      sendYoutubeCommand(tv.playing ? 'playVideo' : 'pauseVideo');
+      setTvAudioDuck(Boolean(tv.playing));
+    }
   }
 
   function applyTvSyncToIframe(tv, now = Date.now()) {
@@ -2288,8 +2561,7 @@ export function createHouseFeaturesController(ctx = {}) {
       tvLastKnownPosSec = targetSec;
       tvLastKnownPosAt = now;
       const autoplay = tv.playing ? 1 : 0;
-      const startPart = targetSec > 1 ? `&start=${targetSec}` : '';
-      const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vid)}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1&autoplay=${autoplay}${startPart}`;
+      const src = buildYoutubeEmbedUrl(vid, { autoplay, startSec: targetSec, standard: tvUseStandardOrigin });
       stage.innerHTML = `
         <iframe
           id="hf-tv-iframe"
@@ -2306,7 +2578,7 @@ export function createHouseFeaturesController(ctx = {}) {
           try {
             iframe.contentWindow?.postMessage(
               JSON.stringify({ event: 'listening', id: 1 }),
-              'https://www.youtube-nocookie.com',
+              tvUseStandardOrigin ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com',
             );
           } catch {
             // ignore
@@ -2500,28 +2772,61 @@ export function createHouseFeaturesController(ctx = {}) {
           </div>
         </div>
 
-        <!-- Paste YouTube URL or 11-Char Video ID -->
-        <form data-hf-form="tv-load" style="display:flex; flex-direction:column; gap:6px;">
-          <label class="hf-label" for="hf-tv-url-input">Paste YouTube Link or 11-Char Video ID</label>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <!-- Discord-Style YouTube Search & Browser (Zero Link Pasting Required!) -->
+        <div class="hf-yt-browser">
+          <form data-hf-form="tv-search" style="display:flex; gap:6px; align-items:center;">
+            <label class="sr-only" for="hf-yt-search-input">Search YouTube videos</label>
             <input
-              id="hf-tv-url-input"
-              name="url"
+              id="hf-yt-search-input"
+              name="query"
               class="hf-input"
-              style="flex:1; min-width:190px;"
-              type="text"
-              placeholder="youtube.com/watch?v=... or youtu.be/..."
+              style="flex:1; min-width:160px;"
+              type="search"
+              value="${esc(ytSearchQuery)}"
+              placeholder="Search YouTube (lo-fi, cats, cooking, anime...)"
               autocomplete="off"
             >
-            <button type="submit" class="hf-btn hf-btn--primary" data-submit-mode="play">Watch Now</button>
-            <button type="button" class="hf-btn hf-btn--butter" data-hf-action="tv-queue-from-input">+ Queue</button>
+            <button type="submit" class="hf-btn hf-btn--primary">Search</button>
+          </form>
+          <div class="hf-tv-presets" role="group" aria-label="YouTube categories">
+            ${YT_CATEGORIES.map((cat) => `
+              <button
+                type="button"
+                class="hf-btn hf-btn--sm ${!ytSearchQuery && ytSearchCategory === cat.id ? 'hf-btn--butter' : ''}"
+                data-hf-action="tv-search-cat"
+                data-category="${esc(cat.id)}"
+              >${esc(cat.label)}</button>
+            `).join('')}
           </div>
-          <div id="hf-tv-url-error" class="hf-role-error" role="alert" style="min-height:0;"></div>
-        </form>
+          <div id="hf-yt-results" class="hf-yt-results">
+            <div class="hf-yt-empty">Tap Search or a category above to browse real YouTube videos together!</div>
+          </div>
+        </div>
 
-        <!-- 6 Cozy Channel Presets -->
+        <!-- Tucked-away optional link paste fallback -->
+        <details class="hf-yt-link-details">
+          <summary style="cursor:pointer; font-size:12px; font-weight:700; color:#7A5C4B;">Have a YouTube link?</summary>
+          <form data-hf-form="tv-load" style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input
+                id="hf-tv-url-input"
+                name="url"
+                class="hf-input"
+                style="flex:1; min-width:180px;"
+                type="text"
+                placeholder="Paste youtube.com/watch?v=... or youtu.be/..."
+                autocomplete="off"
+              >
+              <button type="submit" class="hf-btn hf-btn--sm hf-btn--primary" data-submit-mode="play">Watch</button>
+              <button type="button" class="hf-btn hf-btn--sm hf-btn--butter" data-hf-action="tv-queue-from-input">+ Queue</button>
+            </div>
+            <div id="hf-tv-url-error" class="hf-role-error" role="alert" style="min-height:0;"></div>
+          </form>
+        </details>
+
+        <!-- 6 Quick 1-Tap Cozy Channels -->
         <div>
-          <div class="hf-label">Cozy Channels (1-Tap Sync)</div>
+          <div class="hf-label">Quick Cozy Channels</div>
           <div class="hf-tv-presets">
             ${presets.map((ch) => `
               <button
@@ -4201,8 +4506,14 @@ export function createHouseFeaturesController(ctx = {}) {
       updatedAt: now,
     });
     persist({ sync: true });
-    renderRoom();
+    if (state.activeRoomId === 'living') {
+      renderRoom();
+      if (typeof ctx.sitOnSofa === 'function') {
+        try { ctx.sitOnSofa('seat_living_sofa'); } catch { /* ignore */ }
+      }
+    }
     patchLivingTvModalDynamicDom();
+    syncLivingTvStageOverlay();
   }
 
   function onFeatureOverlayClick(e) {
@@ -4261,6 +4572,30 @@ export function createHouseFeaturesController(ctx = {}) {
         }
         break;
       }
+      case 'tv-search-cat': {
+        const cat = btn.dataset.category || 'lofi';
+        runYouTubeSearch({ category: cat, q: '' });
+        break;
+      }
+      case 'tv-queue-video': {
+        const vid = String(btn.dataset.videoId || '').trim();
+        const title = String(btn.dataset.title || `YouTube (${vid})`).trim().slice(0, 80);
+        if (!YOUTUBE_ID_RE.test(vid)) break;
+        const tv = house.living.tv;
+        if (!Array.isArray(tv.queue)) tv.queue = [];
+        if (tv.queue.length >= MAX_TV_QUEUE) {
+          showToast(`Up-Next Queue is full (${MAX_TV_QUEUE} max).`, { icon: 'tvScreen', tone: 'butter' });
+          break;
+        }
+        tv.queue.push({ id: `q_${now}_${Math.floor(Math.random() * 999)}`, videoId: vid, title, addedBy: getMyRole(), addedAt: now });
+        tv.updatedAt = now;
+        playSfx('pop');
+        sendHouseEvent('tv_sync', { action: 'queue_add', videoId: tv.videoId, title: tv.title, playing: tv.playing, positionSec: getEffectiveTvPosition(tv, now), queue: tv.queue, updatedAt: now });
+        persist({ sync: true });
+        patchLivingTvModalDynamicDom();
+        showToast('Added to Up-Next Queue!', { icon: 'tvScreen', tone: 'matcha', duration: 1500 });
+        break;
+      }
       case 'tv-toggle-play': {
         const tv = house.living.tv;
         if (!tv.videoId) break;
@@ -4282,6 +4617,7 @@ export function createHouseFeaturesController(ctx = {}) {
         });
         persist({ sync: true });
         renderRoom();
+        syncLivingTvStageOverlay();
         patchLivingTvModalDynamicDom();
         break;
       }
@@ -4355,6 +4691,7 @@ export function createHouseFeaturesController(ctx = {}) {
         });
         persist({ sync: true });
         renderRoom();
+        syncLivingTvStageOverlay();
         patchLivingTvModalDynamicDom();
         break;
       }
@@ -4912,7 +5249,10 @@ export function createHouseFeaturesController(ctx = {}) {
     const state = getState();
     const now = Date.now();
 
-    if (kind === 'tv-load') {
+    if (kind === 'tv-search') {
+      const qInput = form.querySelector('input[name="query"]');
+      runYouTubeSearch({ q: qInput?.value || '' });
+    } else if (kind === 'tv-load') {
       const input = form.querySelector('input[name="url"]');
       const errEl = featureOverlayEl?.querySelector('#hf-tv-url-error');
       const vid = parseYouTubeVideoId(input?.value || '');
@@ -5010,7 +5350,10 @@ export function createHouseFeaturesController(ctx = {}) {
           tv.updatedBy = data.role === 'her' ? 'her' : 'you';
         }
         persist({ sync: false });
-        if (state.activeRoomId === 'living') renderRoom();
+        if (state.activeRoomId === 'living') {
+          renderRoom();
+          syncLivingTvStageOverlay();
+        }
         if (activeModal?.kind === 'living_tv') patchLivingTvModalDynamicDom();
         if (activeModal?.kind === 'house_map') renderActiveFeatureModal();
         return true;
@@ -5086,7 +5429,9 @@ export function createHouseFeaturesController(ctx = {}) {
           house.garden.harvestedCount = Math.max(Number(house.garden.harvestedCount || 0), Math.floor(data.harvestedCount));
         }
         persist({ sync: false });
-        renderRoom();
+        if (state.activeRoomId === 'garden' || (data.bouquetRoomId && data.bouquetRoomId === state.activeRoomId)) {
+          renderRoom();
+        }
         if (activeModal?.kind === 'garden_plot' || activeModal?.kind === 'bouquet_picker' || activeModal?.kind === 'house_map') {
           renderActiveFeatureModal();
         }
@@ -5156,6 +5501,12 @@ export function createHouseFeaturesController(ctx = {}) {
   function openLivingTvModal() {
     playSfx('tvClick', 'pop');
     openFeatureModal('living_tv');
+    if (livingTvStageEl) livingTvStageEl.hidden = true;
+    if (!ytSearchFetchedOnce) {
+      runYouTubeSearch({ category: ytSearchCategory });
+    } else {
+      renderYouTubeBrowserResults();
+    }
   }
 
   function openDeskDesignerModal(ownerRole) {
@@ -5319,6 +5670,10 @@ export function createHouseFeaturesController(ctx = {}) {
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', onGlobalKeydown);
     }
+    if (livingTvStageEl) {
+      livingTvStageEl.remove();
+      livingTvStageEl = null;
+    }
     if (featureOverlayEl) {
       featureOverlayEl.removeEventListener('click', onFeatureOverlayClick);
       featureOverlayEl.removeEventListener('submit', onFeatureOverlaySubmit);
@@ -5365,6 +5720,7 @@ export function createHouseFeaturesController(ctx = {}) {
 
     // 7-Room House Feature Modals & Quick Props
     openLivingTvModal,
+    syncLivingTvStageOverlay,
     toggleFireplace,
     cycleBlanketColor,
     openDeskDesignerModal,
