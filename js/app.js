@@ -826,6 +826,21 @@ function renderHeaderRolePill(compact = false) {
   if (compact) {
     const myRole = (net?.role || state?.activePov) === 'her' ? 'her' : 'you';
     const isHost = myRole === 'you';
+    const needsVerify = Boolean(isHost && net?.authRequired);
+    if (needsVerify) {
+      return `
+        <button
+          type="button"
+          class="hf-role-pill sh-role-pill sh-role-pill--compact hf-role-pill--host sh-role-pill--host"
+          data-action="open-role-picker"
+          aria-label="Pick your role in this room"
+          title="Pick Role"
+        >
+          ${renderIcon('shieldKey', 13)}
+          <span>ROLE</span>
+        </button>
+      `;
+    }
     const roleLabel = isHost ? 'HOST' : 'PTNR';
     const fullLabel = isHost ? 'Host' : 'Partner';
     const displayName = getPartnerDisplayName(state, myRole) || fullLabel;
@@ -5578,6 +5593,11 @@ async function handleAction(action, target) {
     }
 
     case 'set-pov': {
+      if (net && net.transportMode === 'cloud' && !net.isSplitTab) {
+        sound.woodClick();
+        houseFeatures?.openRolePicker?.(state.roomCode, { dismissable: true });
+        break;
+      }
       const pov = target.dataset.pov === 'her' ? 'her' : 'you';
       if (state.activePov === pov) break;
       sound.woodClick();
@@ -8167,8 +8187,12 @@ async function handleRoleClaimedResult(res) {
 
   if (net.roomCode !== targetCode) {
     net.switchRoomCode(targetCode, { role, source: 'user_claim' });
-  } else if (net.role !== role) {
-    net.setDesiredRole?.(role, { source: 'user_claim', reconnect: true });
+  } else if (net.role !== role || net.authRequired || !net.wsConnected) {
+    net.setDesiredRole?.(role, {
+      source: 'user_claim',
+      reconnect: true,
+      hostPin: role === 'you' ? (res.hostPin || '') : '',
+    });
   } else if (net._disconnected) {
     net.connect();
   }
@@ -8183,11 +8207,18 @@ async function handleRoleClaimedResult(res) {
   renderAll({ skipPlay: isPlayingMinigameNow() });
 
   const roleLabel = role === 'you' ? 'Host' : 'Partner';
-  showToast(`Signed in as ${roleLabel} in Room ${targetCode}!`, {
-    icon: role === 'you' ? 'crownKey' : 'heartKey',
-    tone: role === 'you' ? 'butter' : 'rose',
-    duration: 2800,
-  });
+  if (role === 'you' && (res.created || res.migratedLegacy) && res.hostPin) {
+    showToast(
+      `Signed in as Host in Room ${targetCode}! Your Host PIN is ${res.hostPin} (tap HOST badge anytime to view or change it).`,
+      { icon: 'crownKey', tone: 'butter', duration: 6500 },
+    );
+  } else {
+    showToast(`Signed in as ${roleLabel} in Room ${targetCode}!`, {
+      icon: role === 'you' ? 'crownKey' : 'heartKey',
+      tone: role === 'you' ? 'butter' : 'rose',
+      duration: 2800,
+    });
+  }
 
   if (roomChanged) {
     const data = await fetchRoomState(targetCode);
@@ -8812,13 +8843,14 @@ function resolveLiveServerOptions() {
 function bootControllers() {
   net = new RoomNet({
     roomCode: state.roomCode,
+    savedRole: state.activePov,
     autoConnect: false,
     getRoomStateSummary: () => extractSyncSnapshot(state),
     ...resolveLiveServerOptions(),
   });
 
   state.roomCode = net.roomCode;
-  if (net.explicitRole) {
+  if (net.hasExplicitRoleChoice) {
     state.activePov = net.role;
     state.ui.closetWho = net.role;
   }
@@ -9207,23 +9239,47 @@ function bootControllers() {
     }
   });
 
-  // Zero-accident room boot: if opened via /?room=CODE without a trusted Host token (and not split tab),
-  // prompt the Comic Role Picker instead of blindly entering as Host or auto-flipping!
-  const needsBootRolePicker = Boolean(
-    net.hadUrlRoom &&
-    !net.isSplitTab &&
-    !net.hasTrustedHostToken(net.roomCode)
-  );
-  if (needsBootRolePicker) {
+  // Zero-accident room boot: if opened via /?room=CODE or saved PWA without a trusted Host token,
+  // verify room identity first and prompt the Comic Role Picker instead of silently auto-claiming!
+  if (net.isSplitTab) {
+    net.connect();
+  } else if (net.hadUrlRoom && !net.hasTrustedHostToken(net.roomCode)) {
+    net.authRequired = true;
+    renderStudioHeader();
+    renderTopAwning();
     if (state.onboarding?.completed) {
       setTimeout(() => {
         houseFeatures?.openRolePicker?.(net.roomCode, {
           isInvite: Boolean(net.isPartnerInvite),
           highlightRole: net.isPartnerInvite ? 'her' : null,
-          dismissable: true,
+          dismissable: Boolean(net.hasStoredRoleHint?.(net.roomCode)),
         });
       }, 0);
     }
+  } else if (!net.hasTrustedHostToken(net.roomCode) && net.role === 'you') {
+    const bootCode = net.roomCode;
+    net.fetchRoomIdentity(bootCode).then((identity) => {
+      if (net.roomCode !== bootCode) return;
+      if (identity && identity.ok && identity.exists && (identity.isLegacyUnclaimed || identity.hasHostPin)) {
+        net.authRequired = true;
+        renderStudioHeader();
+        renderTopAwning();
+        if (state.onboarding?.completed) {
+          houseFeatures?.openRolePicker?.(bootCode, {
+            identity,
+            dismissable: false,
+            forcePinEntry: !identity.isLegacyUnclaimed,
+            reason: identity.isLegacyUnclaimed
+              ? 'Existing home! Pick whether you are Host or Partner.'
+              : 'Choose Host (with PIN) or Partner to enter this home.',
+          });
+        }
+      } else {
+        net.connect();
+      }
+    }).catch(() => {
+      if (net.roomCode === bootCode) net.connect();
+    });
   } else {
     net.connect();
   }

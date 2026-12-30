@@ -16,7 +16,7 @@
 - **Crystal-clear vibrant cozy pastel cel-art** across all 7 house rooms (`bakery`, `living`, `kitchen`, `office`, `garden`, `loft`, `bath`) with clean architectural gradients, layered depth, and bright sunlit lighting.
 - **NO smudgy raster overlays:** Do NOT re-add `*-backdrop.webp`, `assets/skies/*` full-bleed `<image>` layers, `.paper-grain-overlay` speckles, or muddy `sepia` / dimming viewport filters.
 - **Cute Cozy Comic UI:** Preserve `#3B2820` warm espresso comic outlines (`2px` buttons/pills, `2.5px` cards/drawers/modals), crisp solid offset ink shadows (`2px 3px 0 #3B2820`, `4px 5px 0 #3B2820`), lightweight CSS Ben-Day halftone accents, tilted sticker badges, tactile `:active` press squish, manga headers, comic speech bubbles, and comic pop-word bursts.
-- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v17` / `?v=17`).
+- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v18` / `?v=18`).
 
 ## Z-Order & Animation Invariants
 - **Strict actors-on-top z-order:** In `js/art-room.js` (Bakery), `js/art-room-scenes.js` (Garden, Loft), `js/art-house-rooms.js` (Living, Kitchen, Office, Bath), and `js/art-travel.js` (10 travel destinations), ALWAYS render `#room-furniture-stage` immediately **before** `#room-depth-stage`.

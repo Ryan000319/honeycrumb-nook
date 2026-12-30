@@ -568,6 +568,7 @@ export class RoomNet {
     const urlSplit = params.get('split') === '1' || params.get('split') === 'true';
     const optRoom = normalizeRoomCode(options.roomCode || '');
     const optRole = normalizeRole(options.role || '');
+    const optSavedRole = normalizeRole(options.savedRole || '');
 
     const storedRoom = normalizeRoomCode(safeStorageGet(win?.localStorage, STORAGE_ROOM_KEY) || '');
 
@@ -592,6 +593,15 @@ export class RoomNet {
     );
     const savedTabRole = normalizeRole(safeStorageGet(win?.sessionStorage, SESSION_ROLE_KEY) || '');
     const hasLocalHostToken = !this.isSplitTab && Boolean(getHostToken(this.roomCode));
+
+    this.hasExplicitRoleChoice = Boolean(
+      (this.isSplitTab && (urlRole || savedSplitRole)) ||
+      optRole ||
+      hasLocalHostToken ||
+      this.isPartnerInvite ||
+      urlRole ||
+      storedRoleHint,
+    );
 
     if (this.isSplitTab && (urlRole || savedSplitRole)) {
       this.role = urlRole || savedSplitRole;
@@ -618,6 +628,10 @@ export class RoomNet {
       this.role = storedRoleHint;
       this.explicitRole = storedRoleHint;
       this._initialRoleSource = 'init';
+    } else if (optSavedRole) {
+      this.role = optSavedRole;
+      this.explicitRole = optSavedRole;
+      this._initialRoleSource = 'saved_state';
     } else {
       this.role = savedTabRole || 'you';
       this.explicitRole = this.role;
@@ -869,6 +883,13 @@ export class RoomNet {
   async fetchRoomIdentity(code = this.roomCode, opts = {}) {
     const normalized = normalizeRoomCode(code || this.roomCode);
     return fetchRoomIdentity(normalized, this._getApiOptions(opts));
+  }
+
+  hasStoredRoleHint(code = this.roomCode) {
+    const win = typeof window !== 'undefined' ? window : null;
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    if (!normalized) return false;
+    return Boolean(normalizeRole(safeStorageGet(win?.localStorage, `${ROLE_HINT_PREFIX}${normalized}`) || ''));
   }
 
   async claimRoomRole(code = this.roomCode, opts = {}) {
@@ -2835,12 +2856,14 @@ export class RoomNet {
       if (payload.tokenInvalid === true) {
         this.clearHostToken(this.roomCode);
       }
+      this._closeWebSocket(false);
       // NEVER silently flip this.role to 'her'; notify UI to open Comic Role Picker
       this._emit('auth_required', {
         ok: false,
         roomCode: this.roomCode,
         error: payload.error || 'host_pin_required',
         tokenInvalid: Boolean(payload.tokenInvalid),
+        isLegacyUnclaimed: Boolean(payload.isLegacyUnclaimed),
         requestedRole: normalizeRole(payload.requestedRole) || this.role,
         hostName: payload.hostName || '',
         partnerName: payload.partnerName || '',

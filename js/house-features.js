@@ -1697,7 +1697,21 @@ export function ensureHouseFeaturesStyles() {
 export function renderRolePillHtml(state, net) {
   const myRole = (net?.role || state?.activePov) === 'her' ? 'her' : 'you';
   const isHost = myRole === 'you';
+  const needsVerify = Boolean(isHost && net?.authRequired);
   const displayName = getPartnerDisplayName(state, myRole) || (isHost ? 'Host' : 'Partner');
+  if (needsVerify) {
+    return `
+      <button
+        type="button"
+        class="hf-role-pill hf-role-pill--host"
+        data-action="open-role-picker"
+        aria-label="Pick your role in this room"
+      >
+        ${icon('shieldKey', 14)}
+        <span>PICK ROLE</span>
+      </button>
+    `;
+  }
   const roleLabel = isHost ? 'HOST' : 'PARTNER';
   const badgeIcon = isHost ? 'crownKey' : 'heartKey';
   return `
@@ -3622,13 +3636,43 @@ export function createHouseFeaturesController(ctx = {}) {
 
             <form data-hf-role-form="host" style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
               ${!exists ? `
-                <p class="hf-sub" style="text-align:center; margin:0;">Start this cozy home as Host &amp; create your 4-digit Host PIN!</p>
+                <p class="hf-sub" style="text-align:center; margin:0;">Start this home as Host and pick a 4-digit PIN (or leave blank to generate one).</p>
+                <div>
+                  <label class="hf-label" for="hf-host-pin-input">Set 4-Digit Host PIN (optional)</label>
+                  <input
+                    id="hf-host-pin-input"
+                    name="hostPin"
+                    class="hf-input hf-pin-input"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]{4}"
+                    maxlength="4"
+                    autocomplete="one-time-code"
+                    placeholder="Optional PIN"
+                    value="${esc(rp.pinDraft || '')}"
+                  >
+                </div>
                 <button type="submit" class="hf-btn hf-btn--primary" ${rp.submitting ? 'disabled' : ''}>
                   ${icon('crownKey', 15)}
                   <span>${rp.submitting ? 'Creating...' : 'Create as Host'}</span>
                 </button>
               ` : isLegacyUnclaimed ? `
-                <p class="hf-sub" style="text-align:center; margin:0;">Older home ready for a Host Key! Tap once to claim Host.</p>
+                <p class="hf-sub" style="text-align:center; margin:0;">Existing home! Claim Host and pick your own 4-digit PIN (or leave blank to generate one).</p>
+                <div>
+                  <label class="hf-label" for="hf-host-pin-input">Set 4-Digit Host PIN (optional)</label>
+                  <input
+                    id="hf-host-pin-input"
+                    name="hostPin"
+                    class="hf-input hf-pin-input"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]{4}"
+                    maxlength="4"
+                    autocomplete="one-time-code"
+                    placeholder="Optional PIN"
+                    value="${esc(rp.pinDraft || '')}"
+                  >
+                </div>
                 <button type="submit" class="hf-btn hf-btn--primary" ${rp.submitting ? 'disabled' : ''}>
                   ${icon('crownKey', 15)}
                   <span>${rp.submitting ? 'Claiming...' : 'Claim Host Key'}</span>
@@ -3791,10 +3835,20 @@ export function createHouseFeaturesController(ctx = {}) {
     const exists = rp.identity?.exists !== false;
     const isLegacyUnclaimed = Boolean(rp.identity?.isLegacyUnclaimed);
     const savedHostToken = typeof net?.getHostToken === 'function' ? String(net.getHostToken(rp.code) || '') : '';
-    const cleanPin = String(pinInputValue || '').replace(/\D/g, '').slice(0, 4);
+    const rawTrimmed = String(pinInputValue || '').trim();
+    const cleanPin = rawTrimmed.replace(/\D/g, '').slice(0, 4);
 
     if (exists && !isLegacyUnclaimed && (!savedHostToken || rp.forcePinEntry) && cleanPin.length !== 4) {
       rp.hostError = 'Enter the 4-digit Host PIN to enter as Host.';
+      rp.pinDraft = cleanPin;
+      renderRolePickerModal();
+      triggerHostCardShake();
+      roleOverlayEl?.querySelector('#hf-host-pin-input')?.focus();
+      return;
+    }
+
+    if ((!exists || isLegacyUnclaimed) && rawTrimmed.length > 0 && cleanPin.length !== 4) {
+      rp.hostError = 'Enter a full 4-digit PIN, or leave it blank to generate one.';
       rp.pinDraft = cleanPin;
       renderRolePickerModal();
       triggerHostCardShake();
@@ -4918,12 +4972,16 @@ export function createHouseFeaturesController(ctx = {}) {
     switch (type) {
       case 'auth_required': {
         const code = String(data.roomCode || getNet()?.roomCode || state.roomCode || '').trim().toUpperCase();
+        const isLegacy = Boolean(data.isLegacyUnclaimed || data.error === 'legacy_claim_required');
         openRolePicker(code, {
-          dismissable: true,
-          forcePinEntry: true,
-          errorMessage: data.error === 'invalid_host_pin'
-            ? 'Host PIN did not match. Enter the 4-digit Host PIN to sign in as Host.'
-            : 'Enter the 4-digit Host PIN to sign in as Host on this device.',
+          dismissable: false,
+          forcePinEntry: !isLegacy,
+          reason: isLegacy ? 'Existing home! Pick whether you are Host or Partner.' : '',
+          errorMessage: isLegacy
+            ? ''
+            : (data.error === 'invalid_host_pin'
+              ? 'Host PIN did not match. Enter the 4-digit Host PIN to sign in as Host.'
+              : 'Host is already claimed on this home. Enter the 4-digit Host PIN, or tap Join as Partner.'),
         });
         return true;
       }

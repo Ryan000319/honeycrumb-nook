@@ -2151,6 +2151,18 @@ export class CoupleRoomDO extends DurableObject {
         this.roomCode = savedRoomCode;
       }
 
+      if (!this.getKV("legacy_claim_reset_v18")) {
+        const metaRow = this.ctx.storage.sql
+          .exec("SELECT room_code FROM room_meta WHERE id = 1")
+          .toArray()[0];
+        const codeCheck = String(metaRow?.room_code || this.roomCode || "").trim().toUpperCase();
+        if (codeCheck === "4VEDHF") {
+          this.ctx.storage.sql.exec("DELETE FROM room_meta WHERE id = 1");
+          this.cachedRoomMeta = undefined;
+          this.setKV("legacy_claim_reset_v18", 1);
+        }
+      }
+
       const savedLastDoubleAt = this.getKV("last_pet_double_at");
       this.lastPetDoubleAt =
         typeof savedLastDoubleAt === "number" && Number.isFinite(savedLastDoubleAt)
@@ -3575,17 +3587,19 @@ export class CoupleRoomDO extends DurableObject {
     }
 
     const meta = this.getRoomMeta();
+    const roomState = this.getRoomState();
     const roomHasHost = this.hasClaimedHost(meta);
+    const isLegacyUnclaimed = this.isLegacyUnclaimedRoom(meta, roomState);
 
     let assignedRole;
     let hostVerified = false;
     let pendingAuth = false;
 
     if (isExplicit && requestedRole === "you") {
-      // NEVER silently flip a Host request to 'her'
+      // NEVER silently flip a Host request to 'her' or silently auto-claim a legacy room
       assignedRole = "you";
       hostVerified = false;
-      pendingAuth = roomHasHost;
+      pendingAuth = roomHasHost || isLegacyUnclaimed;
     } else if (isExplicit && requestedRole === "her") {
       // Partner stays 'her' even if Host is offline
       assignedRole = "her";
@@ -3627,7 +3641,6 @@ export class CoupleRoomDO extends DurableObject {
     this.sessions.set(server, session);
     this.saveAttachment(server, session);
 
-    const roomState = this.getRoomState();
     const recentChat = this.getRecentChat(MAX_CHAT_HISTORY);
     const peers = this.listPeers(server);
     const rev = roomState && Number.isInteger(roomState.rev) ? roomState.rev : 0;
@@ -4580,7 +4593,37 @@ export class CoupleRoomDO extends DurableObject {
           return;
         }
       } else {
-        // Brand-new room or legacy unclaimed room: mint host credentials cleanly
+        // Legacy pre-v17 rooms must go through the Role Picker instead of silently auto-claiming Host
+        if (isLegacyUnclaimed && !rawHostPin) {
+          this.safeSendJson(
+            ws,
+            this.makeEnvelope(
+              "auth_required",
+              "server",
+              "you",
+              {
+                ok: false,
+                error: "legacy_claim_required",
+                tokenInvalid: Boolean(rawHostToken),
+                requestedRole: "you",
+                isLegacyUnclaimed: true,
+                hostName: resolvedHostName,
+                partnerName: resolvedPartnerName,
+              },
+              { ts: now }
+            )
+          );
+          this.sessions.delete(ws);
+          this.lastAttachmentSaveAt.delete(ws);
+          try {
+            ws.close(4003, "legacy_claim_required");
+          } catch {
+            // Ignore close error
+          }
+          return;
+        }
+
+        // Brand-new room or explicit legacy claim with PIN: mint host credentials cleanly
         const newToken = generateHostToken();
         const newPin = HOST_PIN_RE.test(rawHostPin) ? rawHostPin : generateHostPin();
         const nextHashes = await this.appendHostTokenEntry([], newToken, session.deviceId, now);
