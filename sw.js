@@ -1,22 +1,35 @@
-// Second Home v20 Service Worker: lightweight shell & runtime asset cache.
+// Second Home v21 Service Worker: lightweight shell & runtime asset cache.
 // Always bypasses /api/*, /.well-known/*, /ios/altstore.json, and WebSocket upgrades.
 
-const CACHE_NAME = 'second-home-v20';
-const ASSETS_CACHE = 'second-home-assets-v20';
+const CACHE_NAME = 'second-home-v21';
+const ASSETS_CACHE = 'second-home-assets-v21';
 const SHELL_FETCH_TIMEOUT_MS = 3500;
 
 const SHELL_URLS = [
   './',
   './index.html',
   './ios-download.html',
-  './styles.css?v=20',
-  './js/app.js?v=20',
+  './styles.css?v=21',
+  './js/app.js?v=21',
   './js/art-travel.js',
   './js/art-house-rooms.js',
   './js/house-features.js',
   './js/minigames-arcade.js',
   './js/minigames-arcade-b.js',
   './js/minigames-chess.js',
+  './js/minigames-brain.js',
+  './assets/chess/wK.svg',
+  './assets/chess/wQ.svg',
+  './assets/chess/wR.svg',
+  './assets/chess/wB.svg',
+  './assets/chess/wN.svg',
+  './assets/chess/wP.svg',
+  './assets/chess/bK.svg',
+  './assets/chess/bQ.svg',
+  './assets/chess/bR.svg',
+  './assets/chess/bB.svg',
+  './assets/chess/bN.svg',
+  './assets/chess/bP.svg',
   './js/voice.js',
   './manifest.webmanifest',
   './assets/pets/pet-cat.webp',

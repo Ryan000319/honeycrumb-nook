@@ -1171,7 +1171,8 @@ export const FURNITURE_GAME_LINKS = {
   living_console:   { gameId: 'teaMerge',    walkX: 204, walkY: 268, label: 'Retro Console',        quip: 'Booting up our cozy living room console!' },
   living_cushion:   { gameId: 'cloudHop',    walkX: 318, walkY: 392, label: 'Fireside Cushion',     quip: 'Bouncing high across plush fireside cushions!' },
   living_plushies:  { gameId: 'plushieClaw', walkX: 320, walkY: 274, label: 'Plushie Shelf',        quip: 'Aiming the cozy claw for a bunny plush!' },
-  living_chess:     { gameId: 'cozyChess',   walkX: 332, walkY: 398, label: 'Cozy Chess Table',     quip: 'Setting up the pastry chess pieces!' },
+  living_chess:     { gameId: 'cozyChess',   walkX: 332, walkY: 398, label: 'Cozy Chess Table',     quip: 'Setting up the Staunton chess pieces!' },
+  living_wordle:    { gameId: 'cozyWordle',  walkX: 280, walkY: 396, label: 'Wordle Magazine',      quip: 'Opening our daily 5-letter Wordle puzzle!' },
   kitchen_griddle:  { gameId: 'pancake',     walkX: 162, walkY: 268, label: 'Pancake Griddle',      quip: 'Flipping golden pancakes on the kitchen range!' },
   kitchen_toaster:  { gameId: 'kayaToast',   walkX: 242, walkY: 268, label: 'Retro Toaster',        quip: 'Toasting warm kaya butter slices together!' },
   kitchen_bento:    { gameId: 'bentoPack',   walkX: 104, walkY: 374, label: 'Bento Prep Board',     quip: 'Packing a neat lunch box on the butcher block!' },
@@ -1183,6 +1184,7 @@ export const FURNITURE_GAME_LINKS = {
   kitchen_durian:   { gameId: 'durian',      walkX: 72,  walkY: 392, label: 'Kitchen Fruit Crate',  quip: 'Let us merge fruits into King Durian!' },
   office_tiles:     { gameId: 'tiles',       walkX: 112, walkY: 348, label: 'Wooden Tile Box',      quip: 'Clearing layered wooden tiles on a study break!' },
   office_memory:    { gameId: 'memoryPair',  walkX: 152, walkY: 274, label: 'Pinboard Postcards',   quip: 'Matching pinned studio postcards side by side!' },
+  office_wordlinks: { gameId: 'wordLinks',   walkX: 152, walkY: 274, label: 'Word Links Pad',       quip: 'Spotting clever 4-word connections together!' },
   office_plane:     { gameId: 'paperGlide',  walkX: 200, walkY: 274, label: 'Desk Paper Plane',     quip: 'Launching a folded desk-note plane across the studio!' },
   office_chime:     { gameId: 'teacupChime', walkX: 250, walkY: 274, label: 'Desk Mug Chime',       quip: 'Tapping a gentle desk-mug melody between sprints!' },
   office_chess:     { gameId: 'cozyChess',   walkX: 236, walkY: 366, label: 'Study Chess Stool',    quip: 'Quick study-break game of Pastry Chess!' },
@@ -1269,7 +1271,11 @@ export const MINIGAMES_CATALOG = [
   { id: 'creekHop',    name: 'Stepping-Stone Creek',    icon: 'creekHop',    category: 'arcade',  tag: 'Hop Crossing',  cta: 'Cross Creek',   tone: 'matcha',     desc: 'Ride drifting lily pads and tea trays to the sunny meadow bank.',   starThresholds: [180, 420, 720] },
   { id: 'pegDrop',     name: 'Honeybee Peg Drop',       icon: 'pegDrop',     category: 'cozy',    tag: 'Peg Plink',     cta: 'Drop Marble',   tone: 'butter',     desc: 'Aim brass marbles across golden chime bells into jam-jar bins.',    starThresholds: [240, 500, 820] },
   { id: 'teacupChime', name: 'Teacup Chime Duet',       icon: 'teacupChime', category: 'kitchen', tag: 'Rhythm Tap',    cta: 'Chime Beat',    tone: 'blueberry',  desc: 'Chime musical teacup melodies as sugar notes cross saucer rims.',   starThresholds: [320, 720, 1200] },
-  { id: 'cozyChess',   name: 'Cozy Pastry Chess',       icon: 'chess',       category: 'board',   tag: 'Co-Op AI',      cta: 'Play Chess',    tone: 'matcha',     desc: 'Team up with your partner vs Master Miso Cat or play friendly 1v1!', starThresholds: [90, 180, 290] },
+  { id: 'cozyChess',   name: 'Cozy Chess in the Park',  icon: 'chess',       category: 'board',   tag: 'Co-Op AI',      cta: 'Play Chess',    tone: 'matcha',     desc: 'Crisp Staunton pieces with tactile pickup animations vs Miso Cat or 1v1!', starThresholds: [90, 180, 290] },
+  { id: 'cozyWordle',  name: 'Cozy Wordle',             icon: 'wordle',      category: 'board',   tag: '5 Letters',     cta: 'Guess Word',    tone: 'matcha',     desc: 'Crack a cozy 5-letter word in 6 tries or set a secret word for your partner!', starThresholds: [130, 200, 260] },
+  { id: 'wordLinks',   name: 'Word Links',              icon: 'wordLinks',   category: 'board',   tag: '24 Puzzles',    cta: 'Group 4',       tone: 'lavender',   desc: 'Spot 4 hidden links across 16 cozy cards before your 4 hearts run out!', starThresholds: [110, 200, 280] },
+  { id: 'honeyHive',   name: 'Honey Hive',              icon: 'honeyHive',   category: 'board',   tag: 'Pangrams!',     cta: 'Spell Words',   tone: 'butter',     desc: 'Spell 4+ letter words with the gold center honey tile and hunt pangrams!', starThresholds: [80, 180, 300] },
+  { id: 'codeBrew',    name: 'Code Brew',               icon: 'codeBrew',    category: 'board',   tag: 'Mastermind',    cta: 'Crack Code',    tone: 'blueberry',  desc: 'Deduce the hidden 4-token cafe recipe or craft a secret code to stump each other!', starThresholds: [120, 200, 270] },
 ];
 
 export const MINIGAME_HOWTO_CARDS = {
@@ -1472,13 +1478,49 @@ export const MINIGAME_HOWTO_CARDS = {
     coopTip: 'Use keys 1, 2, 3 or A, S, D on desktop.',
   },
   cozyChess: {
-    title: 'Cozy Pastry Chess',
+    title: 'Cozy Chess in the Park',
     panels: [
-      { verb: 'tap', label: 'Tap pastry pieces to see legal moves' },
-      { verb: 'match', label: 'Toggle Hint Arrow to suggest moves live' },
+      { verb: 'drag', label: 'Drag or tap Staunton pieces to move' },
+      { verb: 'match', label: 'Watch pickup wobble, hops & captures' },
       { verb: 'goal', label: 'Team up vs Master Miso Cat or Duo 1v1' },
     ],
-    coopTip: 'In Co-Op Team mode both partners share Cream pieces!',
+    coopTip: 'In Co-Op Team mode both partners share White pieces!',
+  },
+  cozyWordle: {
+    title: 'Cozy Wordle',
+    panels: [
+      { verb: 'tap', label: 'Type or tap a 5-letter guess' },
+      { verb: 'match', label: 'Green is exact spot, Gold is wrong spot' },
+      { verb: 'goal', label: 'Crack it in 6 tries or Make Word for 2!' },
+    ],
+    coopTip: 'Use Make Word in Co-Op to test your partner with a secret word!',
+  },
+  wordLinks: {
+    title: 'Word Links',
+    panels: [
+      { verb: 'tap', label: 'Select 4 words that share a theme' },
+      { verb: 'match', label: 'Watch for sneaky One Away clues' },
+      { verb: 'goal', label: 'Solve all 4 color rows with 4 hearts' },
+    ],
+    coopTip: 'Your partner selections outline in pink live on the board!',
+  },
+  honeyHive: {
+    title: 'Honey Hive',
+    panels: [
+      { verb: 'tap', label: 'Tap honey tiles or type letters' },
+      { verb: 'match', label: 'Every word needs the gold center letter' },
+      { verb: 'goal', label: 'Find a pangram for +7 bonus points!' },
+    ],
+    coopTip: 'Words found by either partner fill the shared rank bar!',
+  },
+  codeBrew: {
+    title: 'Code Brew',
+    panels: [
+      { verb: 'tap', label: 'Pick 4 cafe tokens in a row' },
+      { verb: 'match', label: 'Green pin = exact, Gold = right token' },
+      { verb: 'goal', label: 'Deduce the secret code within 8 tries' },
+    ],
+    coopTip: 'Tap Make Code to create a secret recipe for your partner!',
   },
 };
 
@@ -1495,6 +1537,8 @@ export const STAR_MILESTONES = [
   { stars: 60, label: 'Cottage Virtuosos',   reward: { coins: 480, materials: { berries: 6, yarn: 6, oak: 6 } } },
   { stars: 66, label: 'Second Home Legends', reward: { coins: 600, materials: { berries: 8, yarn: 8, oak: 8 } } },
   { stars: 69, label: 'Grand Pastry Masters', reward: { coins: 750, materials: { berries: 10, yarn: 10, oak: 10 } } },
+  { stars: 75, label: 'Wordsmith Partners',  reward: { coins: 850, materials: { berries: 12, yarn: 12, oak: 12 } } },
+  { stars: 81, label: 'Brilliant Soulmates', reward: { coins: 1000, materials: { berries: 15, yarn: 15, oak: 15 } } },
 ];
 
 export const DAILY_QUESTIONS = [

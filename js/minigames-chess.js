@@ -1,26 +1,37 @@
 // ==========================================================================
-// Second Home: Cute Cozy Chess (#23)
-// Full legal chess rules + Chibi Pastry Pieces + 3 Modes:
-//   - Co-Op Team vs Master Miso (Cat AI) with live partner hint arrows
-//   - Friendly Duo (1v1 host/partner turn-synced match)
-//   - Solo vs Master Miso (Cat AI)
+// Second Home: Park-Classic Cozy Chess (#23)
+// Full legal chess rules + Official Staunton cburnett SVG pieces +
+// Discord "Chess in the Park"-style tactile animations:
+//   - Pickup lift, spring scale, elevated drop shadow & damped wobble/shake
+//   - Real drag-and-drop AND tap-to-move with velocity-driven tilt
+//   - Illegal drop horizontal error shake & snap-back
+//   - Smooth arc slide + playful Knight hop + dual castling slide
+//   - Landing squash-and-stretch thud + dust puffs
+//   - Capture sparkle burst + micro board shake + flying piece fade
+//   - Check crimson halo + pulsing King shiver
+//   - Material advantage & captured piece tray
+//   - 3 Modes: Co-Op Team vs Master Miso, Friendly Duo 1v1, Solo vs AI
 // Zero em-dashes, zero en-dashes, zero raw Unicode emojis.
 // ==========================================================================
 
 const INK = '#3B2820';
-const BOARD_LIGHT = '#FFF7E8';
-const BOARD_DARK = '#B8D4A8';
-const BOARD_SEL = '#FFE27A';
-const BOARD_LAST = '#FAD89A';
-const BOARD_CHECK = '#F898A8';
+const PARK_LIGHT = '#F4EED9';
+const PARK_DARK = '#7CA668';
+const PARK_SEL = '#F6EA8C';
+const PARK_LAST_LIGHT = '#EAE29B';
+const PARK_LAST_DARK = '#A5C26E';
+const PARK_CHECK = '#F27E8E';
 const W = 340;
-const H = 400;
+const H = 416;
 const SQ = 38;
 const BX = 18;
-const BY = 54;
+const BY = 62;
+const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
 const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
-const PIECE_NAMES = { p: 'Sugar Bun', n: 'Croissant', b: 'Berry Cone', r: 'Cinnamon Roll', q: 'Macaron', k: 'Teapot King' };
+const MAT_POINTS = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const PIECE_NAMES = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+const PIECE_CODES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
 
 const PST_PAWN = [
   0, 0, 0, 0, 0, 0, 0, 0,
@@ -57,6 +68,15 @@ function getDpr() {
   const p = typeof window !== 'undefined' ? window.__shPower : null;
   if (p && typeof p.getCanvasDpr === 'function') return Math.min(2, p.getCanvasDpr());
   return Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function easeOutCubic(t) {
+  const u = 1 - clamp(t, 0, 1);
+  return 1 - u * u * u;
 }
 
 export function createInitialBoard() {
@@ -110,7 +130,6 @@ function findKing(cells, color) {
 
 function isSquareAttacked(cells, target, byColor) {
   const [tr, tc] = rc(target);
-  // Pawn attacks
   const pRow = byColor === 'w' ? tr + 1 : tr - 1;
   if (inBounds(pRow, tc - 1)) {
     const p = cells[idx(pRow, tc - 1)];
@@ -120,15 +139,13 @@ function isSquareAttacked(cells, target, byColor) {
     const p = cells[idx(pRow, tc + 1)];
     if (p && p.color === byColor && p.type === 'p') return true;
   }
-  // Knight attacks
-  const kJumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+  const kJumps = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
   for (const [dr, dc] of kJumps) {
     const nr = tr + dr; const nc = tc + dc;
     if (!inBounds(nr, nc)) continue;
     const p = cells[idx(nr, nc)];
     if (p && p.color === byColor && p.type === 'n') return true;
   }
-  // King attacks
   for (let dr = -1; dr <= 1; dr += 1) {
     for (let dc = -1; dc <= 1; dc += 1) {
       if (dr === 0 && dc === 0) continue;
@@ -138,8 +155,7 @@ function isSquareAttacked(cells, target, byColor) {
       if (p && p.color === byColor && p.type === 'k') return true;
     }
   }
-  // Orthogonal sliders (R, Q)
-  for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+  for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     let nr = tr + dr; let nc = tc + dc;
     while (inBounds(nr, nc)) {
       const p = cells[idx(nr, nc)];
@@ -150,8 +166,7 @@ function isSquareAttacked(cells, target, byColor) {
       nr += dr; nc += dc;
     }
   }
-  // Diagonal sliders (B, Q)
-  for (const [dr, dc] of [[1,1],[1,-1],[-1,1],[-1,-1]]) {
+  for (const [dr, dc] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     let nr = tr + dr; let nc = tc + dc;
     while (inBounds(nr, nc)) {
       const p = cells[idx(nr, nc)];
@@ -211,7 +226,7 @@ function getPseudoMoves(state, fromIdx) {
       }
     }
   } else if (piece.type === 'n') {
-    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+    for (const [dr, dc] of [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]]) {
       const nr = r + dr; const nc = c + dc;
       if (!inBounds(nr, nc)) continue;
       const t = state.cells[idx(nr, nc)];
@@ -219,8 +234,8 @@ function getPseudoMoves(state, fromIdx) {
     }
   } else if (piece.type === 'b' || piece.type === 'r' || piece.type === 'q') {
     const dirs = [];
-    if (piece.type !== 'r') dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
-    if (piece.type !== 'b') dirs.push([1,0],[-1,0],[0,1],[0,-1]);
+    if (piece.type !== 'r') dirs.push([1, 1], [1, -1], [-1, 1], [-1, -1]);
+    if (piece.type !== 'b') dirs.push([1, 0], [-1, 0], [0, 1], [0, -1]);
     for (const [dr, dc] of dirs) {
       let nr = r + dr; let nc = c + dc;
       while (inBounds(nr, nc)) {
@@ -245,7 +260,6 @@ function getPseudoMoves(state, fromIdx) {
         if (!t || t.color === enemy) moves.push({ from: fromIdx, to: idx(nr, nc) });
       }
     }
-    // Castling
     if (!isSquareAttacked(state.cells, fromIdx, enemy)) {
       const row = color === 'w' ? 7 : 0;
       if (r === row && c === 4) {
@@ -299,7 +313,6 @@ export function applyMove(state, move) {
     next.cells[idx(row, 0)] = null;
   }
 
-  // Update castling rights
   if (piece.type === 'k') {
     if (piece.color === 'w') { next.castling.wK = false; next.castling.wQ = false; }
     else { next.castling.bK = false; next.castling.bQ = false; }
@@ -437,132 +450,135 @@ function drawRounded(ctx, x, y, w, h, r) {
   }
 }
 
-// Hand-drawn chibi pastry chess pieces with warm comic outlines
-function drawPastryPiece(ctx, piece, cx, cy, scale = 1) {
-  const isW = piece.color === 'w';
-  const body = isW ? '#FFF9EE' : '#7D5448';
-  const shade = isW ? '#F2DFC0' : '#583830';
-  const accent = isW ? '#F6A8B8' : '#E6B87A';
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(scale, scale);
-  // Soft shadow
-  ctx.fillStyle = 'rgba(59,40,32,0.22)';
-  ctx.beginPath();
-  ctx.ellipse(0, 12, 11, 3.8, 0, 0, Math.PI * 2);
-  ctx.fill();
+// Preloaded official cburnett Staunton SVG piece cache
+const PIECE_IMAGE_CACHE = new Map();
+function ensurePieceImages(onLoad) {
+  if (typeof Image !== 'function') return;
+  for (const code of PIECE_CODES) {
+    if (PIECE_IMAGE_CACHE.has(code)) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      img._loaded = true;
+      if (typeof onLoad === 'function') onLoad();
+    };
+    img.src = `./assets/chess/${code}.svg`;
+    PIECE_IMAGE_CACHE.set(code, img);
+  }
+}
 
+// Crisp classic Staunton vector fallback (distinct silhouette for every piece)
+function drawStauntonFallback(ctx, piece, size) {
+  const isW = piece.color === 'w';
+  const fill = isW ? '#FFFDF7' : '#2D2421';
+  const stroke = isW ? '#2E211C' : '#181210';
+  const trim = isW ? '#2E211C' : '#F4ECE0';
+  const s = size / 36;
+  ctx.save();
+  ctx.scale(s, s);
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
   ctx.lineWidth = 2;
-  ctx.strokeStyle = INK;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
+  // Pedestal base
+  drawRounded(ctx, -11, 9, 22, 5, 2.5);
+  ctx.fill(); ctx.stroke();
+
   if (piece.type === 'p') {
-    // Sugar Bun Pawn
-    ctx.fillStyle = shade;
     ctx.beginPath();
-    ctx.roundRect(-8, 4, 16, 7, 3.5);
+    ctx.moveTo(-7, 9);
+    ctx.quadraticCurveTo(-5, 0, 0, -2);
+    ctx.quadraticCurveTo(5, 0, 7, 9);
+    ctx.closePath();
     ctx.fill(); ctx.stroke();
-    ctx.fillStyle = body;
     ctx.beginPath();
-    ctx.arc(0, -1, 8.5, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(0, -6.5, 3, 0, Math.PI * 2);
+    ctx.arc(0, -6.5, 5.2, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
   } else if (piece.type === 'r') {
-    // Cinnamon Roll Rook
-    ctx.fillStyle = shade;
     ctx.beginPath();
-    ctx.roundRect(-10, -8, 20, 19, 4);
+    ctx.moveTo(-8, 9); ctx.lineTo(-7, -5); ctx.lineTo(-10, -5); ctx.lineTo(-10, -12);
+    ctx.lineTo(-5, -12); ctx.lineTo(-5, -8.5); ctx.lineTo(-2, -8.5); ctx.lineTo(-2, -12);
+    ctx.lineTo(2, -12); ctx.lineTo(2, -8.5); ctx.lineTo(5, -8.5); ctx.lineTo(5, -12);
+    ctx.lineTo(10, -12); ctx.lineTo(10, -5); ctx.lineTo(7, -5); ctx.lineTo(8, 9);
+    ctx.closePath();
     ctx.fill(); ctx.stroke();
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.roundRect(-11, -11, 22, 8, 3);
-    ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(0, 2, 4.2, 0, Math.PI * 1.6);
-    ctx.stroke();
   } else if (piece.type === 'n') {
-    // Croissant Knight
-    ctx.fillStyle = shade;
     ctx.beginPath();
-    ctx.roundRect(-9, 5, 18, 6, 3);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.moveTo(-9, 5);
-    ctx.quadraticCurveTo(-11, -10, 0, -12);
-    ctx.quadraticCurveTo(10, -12, 11, -2);
-    ctx.quadraticCurveTo(5, 0, 2, 5);
+    ctx.moveTo(-8, 9);
+    ctx.quadraticCurveTo(-9, -4, -3, -10);
+    ctx.lineTo(-1, -14);
+    ctx.lineTo(3, -10);
+    ctx.quadraticCurveTo(10, -8, 10, -2);
+    ctx.lineTo(4, 1);
+    ctx.quadraticCurveTo(8, 3, 8, 9);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(2.5, -5, 1.4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = trim;
+    ctx.beginPath(); ctx.arc(1.5, -6, 1.3, 0, Math.PI * 2); ctx.fill();
   } else if (piece.type === 'b') {
-    // Berry Cone Bishop
-    ctx.fillStyle = body;
     ctx.beginPath();
-    ctx.moveTo(-9, 9);
-    ctx.quadraticCurveTo(-9, -6, 0, -12);
-    ctx.quadraticCurveTo(9, -6, 9, 9);
+    ctx.moveTo(-7, 9);
+    ctx.quadraticCurveTo(-8, -4, 0, -12);
+    ctx.quadraticCurveTo(8, -4, 7, 9);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(0, -12.5, 3.2, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -13.5, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = trim; ctx.beginPath(); ctx.moveTo(-2, -5); ctx.lineTo(3, -1); ctx.stroke();
   } else if (piece.type === 'q') {
-    // Macaron Queen
-    ctx.fillStyle = shade;
     ctx.beginPath();
-    ctx.roundRect(-10, 5, 20, 6, 3);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.ellipse(0, -1, 10, 6.5, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.moveTo(-8, -7);
-    ctx.lineTo(-4, -14);
-    ctx.lineTo(0, -9);
-    ctx.lineTo(4, -14);
-    ctx.lineTo(8, -7);
+    ctx.moveTo(-8, 9); ctx.lineTo(-11, -8); ctx.lineTo(-5, -1);
+    ctx.lineTo(0, -12); ctx.lineTo(5, -1); ctx.lineTo(11, -8); ctx.lineTo(8, 9);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
+    for (const [bx, by] of [[-11, -9], [0, -13], [11, -9]]) {
+      ctx.beginPath(); ctx.arc(bx, by, 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
   } else if (piece.type === 'k') {
-    // Crown Teapot King
-    ctx.fillStyle = body;
     ctx.beginPath();
-    ctx.roundRect(-10, -4, 20, 15, 7);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.moveTo(-6, -4);
-    ctx.lineTo(-6, -11);
-    ctx.lineTo(6, -11);
-    ctx.lineTo(6, -4);
+    ctx.moveTo(-8, 9);
+    ctx.quadraticCurveTo(-11, -4, -4, -6);
+    ctx.lineTo(0, -2);
+    ctx.lineTo(4, -6);
+    ctx.quadraticCurveTo(11, -4, 8, 9);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
-    // Cute cross finial
-    ctx.beginPath();
-    ctx.moveTo(0, -15); ctx.lineTo(0, -10);
-    ctx.moveTo(-3, -13); ctx.lineTo(3, -13);
-    ctx.stroke();
+    ctx.strokeStyle = stroke; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, -6); ctx.moveTo(-4, -11.5); ctx.lineTo(4, -11.5); ctx.stroke();
   }
-  // Tiny cute smiling eyes on every piece except knight
-  if (piece.type !== 'n') {
-    ctx.fillStyle = isW ? INK : '#FFF7E8';
+  ctx.restore();
+}
+
+function drawChessPiece(ctx, piece, cx, cy, opts = {}) {
+  const size = opts.size || 35;
+  const scaleX = opts.scaleX ?? opts.scale ?? 1;
+  const scaleY = opts.scaleY ?? opts.scale ?? 1;
+  const rot = opts.rot || 0;
+  const lift = opts.lift || 0;
+  const alpha = opts.alpha ?? 1;
+  const shadowAlpha = opts.shadowAlpha ?? (lift > 2 ? 0.32 : 0.16);
+  const shadowScale = 1 + Math.min(0.45, lift * 0.03);
+  const code = `${piece.color}${piece.type.toUpperCase()}`;
+  const img = PIECE_IMAGE_CACHE.get(code);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // Grounded oval drop shadow (expands & softens as piece lifts off the board)
+  if (!opts.noShadow) {
+    ctx.fillStyle = `rgba(38, 26, 20, ${shadowAlpha.toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(-2.7, 1.5, 1.1, 0, Math.PI * 2);
-    ctx.arc(2.7, 1.5, 1.1, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + size * 0.34, size * 0.30 * shadowScale, size * 0.11 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+  ctx.translate(cx, cy - lift);
+  if (rot) ctx.rotate(rot);
+  ctx.scale(scaleX, scaleY);
+
+  if (img && img._loaded && img.complete && img.naturalWidth > 0) {
+    ctx.drawImage(img, -size / 2, -size / 2, size, size);
+  } else {
+    drawStauntonFallback(ctx, piece, size);
   }
   ctx.restore();
 }
@@ -572,15 +588,15 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
   const isCoop = Boolean(coopOption && coopOption.enabled);
   const myRole = coopOption?.role === 'guest' ? 'guest' : 'host';
   const partnerName = String(coopOption?.partnerName || callbacks.partnerName || 'Partner').slice(0, 12);
-  let mode = isCoop ? 'coop_ai' : 'solo'; // 'coop_ai' | 'duo' | 'solo'
+  let mode = isCoop ? 'coop_ai' : 'solo';
   let aiLevel = 'cozy';
   let state = createInitialBoard();
   let history = [];
   let selected = -1;
   let legalFromSel = [];
-  let pendingPromo = null; // { from, to }
+  let pendingPromo = null;
   let hintMode = false;
-  let hintArrow = null; // { from, to, who, at }
+  let hintArrow = null;
   let partnerCursor = { sq: -1, at: 0 };
   let aiTimer = null;
   let destroyed = false;
@@ -590,10 +606,103 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
   let rafId = 0;
   let lastCursorSend = 0;
 
+  // Discord "Chess in the Park"-style tactile animation state
+  let pickupAt = 0; // timestamp when selected piece was picked up (drives lift + wobble/shake)
+  let dragging = null; // { sq, piece, x, y, sx, sy, vx, vy, rot, moved, pointerId, lastT }
+  let hoverSq = -1;
+  let invalidShake = null; // { sq, startAt, dur }
+  let boardShake = null; // { startAt, dur, mag }
+  let slideAnims = []; // [{ piece, from, to, startAt, dur, hop }]
+  let landBounces = []; // [{ sq, startAt, dur }]
+  let ghostCaptures = []; // [{ piece, x, y, vx, vy, startAt, dur, rot }]
+  let particles = []; // [{ x, y, vx, vy, r, color, startAt, dur }]
+
   const sfx = (n) => { try { callbacks.onSound?.(n); } catch { /* ignore */ } };
   const emitProgress = (statusText, hintText) => {
     callbacks.onProgress?.({ statusText, hintText });
   };
+
+  function hasActiveAnimation(now) {
+    if (dragging) return true;
+    if (selected >= 0 && now - pickupAt < 900) return true;
+    if (selected >= 0) return true; // gentle idle bob on picked-up piece
+    if (invalidShake && now - invalidShake.startAt < invalidShake.dur) return true;
+    if (boardShake && now - boardShake.startAt < boardShake.dur) return true;
+    if (slideAnims.length || landBounces.length || ghostCaptures.length || particles.length) return true;
+    if (isInCheck(state, state.turn)) return true; // pulsing crimson check alarm & king shiver
+    if (hintArrow && now - hintArrow.at < 9000) return true;
+    return false;
+  }
+
+  function ensureAnimLoop() {
+    if (destroyed || paused || rafId) return;
+    const step = (now) => {
+      rafId = 0;
+      if (destroyed || paused) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      draw(now);
+      if (hasActiveAnimation(now)) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function spawnDustPuffs(cx, cy) {
+    const now = performance.now();
+    for (let i = 0; i < 7; i += 1) {
+      const ang = (Math.PI * 2 * i) / 7 + (Math.random() - 0.5) * 0.4;
+      const spd = 22 + Math.random() * 24;
+      particles.push({
+        x: cx + Math.cos(ang) * 5,
+        y: cy + 10 + Math.sin(ang) * 3,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd * 0.45 - 8,
+        r: 3 + Math.random() * 2.6,
+        color: '#FFF9EC',
+        startAt: now,
+        dur: 340 + Math.random() * 140,
+      });
+    }
+  }
+
+  function spawnCaptureBurst(cx, cy, capturedPiece) {
+    const now = performance.now();
+    const cols = ['#FFE27A', '#F49CB0', '#FFFDF7', '#9AD882'];
+    for (let i = 0; i < 14; i += 1) {
+      const ang = (Math.PI * 2 * i) / 14 + Math.random() * 0.25;
+      const spd = 42 + Math.random() * 58;
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 14,
+        r: 2.8 + Math.random() * 3.2,
+        color: cols[i % cols.length],
+        startAt: now,
+        dur: 420 + Math.random() * 200,
+      });
+    }
+    if (capturedPiece) {
+      ghostCaptures.push({
+        piece: capturedPiece,
+        x: cx,
+        y: cy,
+        vx: (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 35),
+        vy: -95 - Math.random() * 35,
+        rot: (Math.random() - 0.5) * 0.8,
+        startAt: now,
+        dur: 460,
+      });
+    }
+    boardShake = { startAt: now, dur: 170, mag: 3.2 };
+  }
+
+  function triggerInvalidShake(sq) {
+    invalidShake = { sq, startAt: performance.now(), dur: 420 };
+    sfx('woodClick');
+    ensureAnimLoop();
+  }
 
   function resize() {
     const dpr = getDpr();
@@ -615,7 +724,6 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     if (status.over) return;
     const isAiTurn = (mode === 'solo' || mode === 'coop_ai') && state.turn === 'b';
     if (!isAiTurn) return;
-    // Host-authoritative Master Miso AI in Co-Op prevents split-brain moves
     if (mode === 'coop_ai' && isCoop && myRole === 'guest') return;
     if (aiTimer) clearTimeout(aiTimer);
     aiTimer = setTimeout(() => {
@@ -626,7 +734,7 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
       if (move) {
         commitMove(move, { fromAi: true });
       }
-    }, 520);
+    }, 540);
   }
 
   function finishMatch(status) {
@@ -637,9 +745,9 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     const stars = won ? 3 : draw ? 2 : Math.max(1, movesMade >= 8 ? 1 : 0);
     const coins = won ? 65 : draw ? 42 : 24;
     const label = status.reason === 'checkmate'
-      ? (status.winner === 'w' ? 'Cream Team Checkmate!' : 'Master Miso Wins!')
+      ? (status.winner === 'w' ? 'White Team Checkmate!' : 'Master Miso Wins!')
       : `Cozy Draw (${status.reason})`;
-    emitProgress(label, 'Tap Play Again to start another cozy match!');
+    emitProgress(label, 'Tap Play Again to start another match!');
     setTimeout(() => {
       if (destroyed) return;
       const doneFn = typeof callbacks.onComplete === 'function' ? callbacks.onComplete : callbacks.onFinish;
@@ -654,7 +762,13 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     }, 1050);
   }
 
-  function commitMove(move, { fromRemote = false, fromAi = false } = {}) {
+  function commitMove(move, { fromRemote = false, fromAi = false, skipSlide = false } = {}) {
+    const now = performance.now();
+    const movingPiece = state.cells[move.from];
+    const [fr, fc] = rc(move.from);
+    const [tr, tc] = rc(move.to);
+    const capturedPiece = move.epCapture ? state.cells[idx(fr, tc)] : state.cells[move.to];
+
     history.push(cloneState(state));
     if (history.length > 40) history.shift();
     state = applyMove(state, move);
@@ -662,8 +776,43 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     legalFromSel = [];
     pendingPromo = null;
     hintArrow = null;
+    dragging = null;
+    hoverSq = -1;
     if (!fromAi) movesMade += 1;
-    sfx(state.captured[opp(state.turn)].length > (history[history.length - 1]?.captured[opp(state.turn)].length || 0) ? 'pop' : 'woodClick');
+
+    const tx = BX + tc * SQ + SQ / 2;
+    const ty = BY + tr * SQ + SQ / 2;
+    if (movingPiece && !skipSlide) {
+      slideAnims.push({
+        piece: move.promo ? { type: move.promo, color: movingPiece.color } : movingPiece,
+        from: move.from,
+        to: move.to,
+        startAt: now,
+        dur: movingPiece.type === 'n' ? 240 : 195,
+        hop: movingPiece.type === 'n' ? 16 : 7,
+      });
+      if (move.castle === 'K' || move.castle === 'Q') {
+        const row = movingPiece.color === 'w' ? 7 : 0;
+        const rFrom = move.castle === 'K' ? idx(row, 7) : idx(row, 0);
+        const rTo = move.castle === 'K' ? idx(row, 5) : idx(row, 3);
+        slideAnims.push({
+          piece: { type: 'r', color: movingPiece.color },
+          from: rFrom,
+          to: rTo,
+          startAt: now,
+          dur: 210,
+          hop: 6,
+        });
+      }
+    }
+    landBounces.push({ sq: move.to, startAt: now + (skipSlide ? 0 : 165), dur: 190 });
+    if (capturedPiece) {
+      spawnCaptureBurst(tx, ty, capturedPiece);
+      sfx('pop');
+    } else {
+      spawnDustPuffs(tx, ty);
+      sfx('woodClick');
+    }
 
     const status = getGameStatus(state);
     if (!fromRemote && !fromAi) {
@@ -675,14 +824,14 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     if (status.over) {
       finishMatch(status);
     } else {
-      const turnLabel = state.turn === 'w' ? 'Cream Team Turn' : (mode === 'duo' ? 'Berry Turn' : 'Master Miso Thinking...');
+      const turnLabel = state.turn === 'w' ? 'White Team Turn' : (mode === 'duo' ? 'Black Turn' : 'Master Miso Thinking...');
       emitProgress(
         status.checked ? `${turnLabel} (Check!)` : turnLabel,
-        mode === 'coop_ai' ? 'Tap Hint Arrow to suggest a move together!' : 'Tap any piece to move.'
+        mode === 'coop_ai' ? 'Drag or tap pieces! Use Hint Arrow to suggest moves.' : 'Drag or tap any piece to move.'
       );
       scheduleAiIfNeeded();
     }
-    draw();
+    ensureAnimLoop();
   }
 
   function resetMatch(nextMode = mode) {
@@ -694,11 +843,17 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     legalFromSel = [];
     pendingPromo = null;
     hintArrow = null;
+    dragging = null;
+    hoverSq = -1;
+    slideAnims = [];
+    landBounces = [];
+    ghostCaptures = [];
+    particles = [];
     finished = false;
     movesMade = 0;
     broadcast({ type: 'chess_state', state, mode, turnSeq: 0, reset: true });
-    emitProgress('Cream Team Turn', mode === 'coop_ai' ? 'Play together vs Master Miso Cat!' : 'Tap a piece to start.');
-    draw();
+    emitProgress('White Team Turn', mode === 'coop_ai' ? 'Play together vs Master Miso Cat!' : 'Drag or tap a piece to start.');
+    ensureAnimLoop();
   }
 
   function drawTopBar() {
@@ -725,54 +880,140 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     }
   }
 
-  function draw() {
+  function computeMaterialAdv() {
+    let wMat = 0;
+    let bMat = 0;
+    for (let i = 0; i < 64; i += 1) {
+      const p = state.cells[i];
+      if (!p) continue;
+      if (p.color === 'w') wMat += MAT_POINTS[p.type] || 0;
+      else bMat += MAT_POINTS[p.type] || 0;
+    }
+    return wMat - bMat;
+  }
+
+  function drawCapturedStrip(color, x, y) {
+    const list = (state.captured[color] || []).slice().sort((a, b) => (MAT_POINTS[b] || 0) - (MAT_POINTS[a] || 0));
+    const maxDraw = Math.min(list.length, 10);
+    for (let i = 0; i < maxDraw; i += 1) {
+      drawChessPiece(ctx, { type: list[i], color: opp(color) }, x + i * 11, y, { size: 14, noShadow: true });
+    }
+  }
+
+  function draw(now = performance.now()) {
     if (destroyed) return;
     resize();
+    // Prune completed transient animations
+    slideAnims = slideAnims.filter((a) => now - a.startAt < a.dur);
+    landBounces = landBounces.filter((b) => now - b.startAt < b.dur);
+    ghostCaptures = ghostCaptures.filter((g) => now - g.startAt < g.dur);
+    particles = particles.filter((p) => now - p.startAt < p.dur);
+
     ctx.clearRect(0, 0, W, H);
-    // Warm cream background
-    ctx.fillStyle = '#FFF3DC';
+    ctx.fillStyle = '#F6F1E2';
     ctx.fillRect(0, 0, W, H);
 
     drawTopBar();
 
-    // Board comic border & offset shadow
-    drawRounded(ctx, BX - 3, BY - 3, SQ * 8 + 6, SQ * 8 + 6, 10);
+    // Small captured strip above board (Black's captures)
+    drawCapturedStrip('b', 24, 49);
+    const adv = computeMaterialAdv();
+    if (adv < 0) {
+      ctx.fillStyle = INK;
+      ctx.font = '800 9.5px Quicksand, Nunito, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`+${Math.abs(adv)}`, 322, 51);
+    }
+
+    // Apply micro impact shake on captures
+    let bsx = 0;
+    let bsy = 0;
+    if (boardShake && now - boardShake.startAt < boardShake.dur) {
+      const k = 1 - (now - boardShake.startAt) / boardShake.dur;
+      bsx = Math.sin(now * 0.085) * boardShake.mag * k;
+      bsy = Math.cos(now * 0.11) * boardShake.mag * k * 0.65;
+    }
+
+    ctx.save();
+    ctx.translate(bsx, bsy);
+
+    // Park-classic rounded wood board frame + crisp comic shadow
+    drawRounded(ctx, BX - 3, BY - 3, SQ * 8 + 6, SQ * 8 + 6, 12);
     ctx.fillStyle = INK;
     ctx.fill();
-    drawRounded(ctx, BX - 5, BY - 5, SQ * 8 + 10, SQ * 8 + 10, 10);
-    ctx.fillStyle = '#E6C296';
+    drawRounded(ctx, BX - 6, BY - 6, SQ * 8 + 12, SQ * 8 + 12, 12);
+    ctx.fillStyle = '#C99B6B';
     ctx.fill();
     ctx.lineWidth = 2.4;
     ctx.strokeStyle = INK;
     ctx.stroke();
 
     const checkKing = isInCheck(state, state.turn) ? findKing(state.cells, state.turn) : -1;
+    const slidingToSet = new Set(slideAnims.map((a) => a.to));
+    const heldSq = dragging ? dragging.sq : -1;
 
+    // 1. Squares & coordinates
     for (let r = 0; r < 8; r += 1) {
       for (let c = 0; c < 8; c += 1) {
         const i = idx(r, c);
         const x = BX + c * SQ;
         const y = BY + r * SQ;
-        let fill = (r + c) % 2 === 0 ? BOARD_LIGHT : BOARD_DARK;
-        if (state.lastMove && (state.lastMove.from === i || state.lastMove.to === i)) fill = BOARD_LAST;
-        if (i === selected) fill = BOARD_SEL;
-        if (i === checkKing) fill = BOARD_CHECK;
+        const isLight = (r + c) % 2 === 0;
+        let fill = isLight ? PARK_LIGHT : PARK_DARK;
+        if (state.lastMove && (state.lastMove.from === i || state.lastMove.to === i)) {
+          fill = isLight ? PARK_LAST_LIGHT : PARK_LAST_DARK;
+        }
+        if (i === selected) fill = PARK_SEL;
+        if (i === checkKing) fill = PARK_CHECK;
         ctx.fillStyle = fill;
         ctx.fillRect(x, y, SQ, SQ);
 
+        // Pulsing crimson check halo
+        if (i === checkKing) {
+          const pulse = 0.28 + 0.2 * Math.sin(now * 0.01);
+          ctx.fillStyle = `rgba(232, 62, 82, ${pulse.toFixed(3)})`;
+          ctx.fillRect(x, y, SQ, SQ);
+        }
+
+        // Hover drop highlight while dragging
+        if (dragging && i === hoverSq) {
+          ctx.strokeStyle = legalFromSel.some((m) => m.to === i) ? '#FFFDF7' : '#E85C7A';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x + 1.5, y + 1.5, SQ - 3, SQ - 3);
+        }
+
+        // Crisp algebraic rank/file coordinates etched in corners
+        ctx.fillStyle = isLight ? 'rgba(92, 126, 74, 0.85)' : 'rgba(255, 249, 232, 0.85)';
+        ctx.font = '800 7.5px Quicksand, Nunito, sans-serif';
+        if (c === 0) {
+          ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+          ctx.fillText(String(8 - r), x + 2.5, y + 2);
+        }
+        if (r === 7) {
+          ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+          ctx.fillText(FILES[c], x + SQ - 2.5, y + SQ - 1.5);
+        }
+
+        // Legal move markers (high contrast dot or capture ring)
         const isLegal = legalFromSel.some((m) => m.to === i);
         if (isLegal) {
-          ctx.fillStyle = state.cells[i] ? 'rgba(240,125,143,0.45)' : 'rgba(59,40,32,0.25)';
-          ctx.beginPath();
-          ctx.arc(x + SQ / 2, y + SQ / 2, state.cells[i] ? 15 : 5.8, 0, Math.PI * 2);
-          ctx.fill();
+          if (state.cells[i]) {
+            ctx.strokeStyle = 'rgba(59, 40, 32, 0.42)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(x + SQ / 2, y + SQ / 2, SQ * 0.41, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = 'rgba(59, 40, 32, 0.28)';
+            ctx.beginPath();
+            ctx.arc(x + SQ / 2, y + SQ / 2, 6, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
-        const p = state.cells[i];
-        if (p) drawPastryPiece(ctx, p, x + SQ / 2, y + SQ / 2 + 1, 1);
       }
     }
 
-    // Live partner cursor highlight
+    // 2. Live partner cursor highlight
     if (isCoop && partnerCursor.sq >= 0 && Date.now() - partnerCursor.at < 4500) {
       const [pr, pc] = rc(partnerCursor.sq);
       ctx.save();
@@ -782,7 +1023,133 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
       ctx.restore();
     }
 
-    // Glowing dashed "Try this?" partner hint arrow
+    // 3. Static board pieces (skip dragged piece, sliding destination, and selected lifted piece)
+    for (let i = 0; i < 64; i += 1) {
+      const p = state.cells[i];
+      if (!p) continue;
+      if (i === heldSq || slidingToSet.has(i)) continue;
+      if (i === selected && !dragging) continue; // drawn lifted above others
+      const [r, c] = rc(i);
+      let cx = BX + c * SQ + SQ / 2;
+      let cy = BY + r * SQ + SQ / 2;
+      let scaleX = 1;
+      let scaleY = 1;
+      let rot = 0;
+
+      // Landing squash-and-stretch thud
+      const lb = landBounces.find((b) => b.sq === i && now >= b.startAt);
+      if (lb) {
+        const u = clamp((now - lb.startAt) / lb.dur, 0, 1);
+        const sqAmt = Math.sin(u * Math.PI) * (1 - u) * 0.22;
+        scaleX = 1 + sqAmt;
+        scaleY = 1 - sqAmt;
+      }
+
+      // Invalid drop rapid horizontal error shake
+      if (invalidShake && invalidShake.sq === i && now - invalidShake.startAt < invalidShake.dur) {
+        const u = (now - invalidShake.startAt) / invalidShake.dur;
+        const decay = 1 - u;
+        cx += Math.sin(u * Math.PI * 8) * 6.5 * decay;
+        rot = Math.sin(u * Math.PI * 8) * 0.14 * decay;
+      }
+
+      // King in-check nervous shiver
+      if (i === checkKing) {
+        cx += Math.sin(now * 0.045) * 1.4;
+        rot += Math.sin(now * 0.032) * 0.06;
+      }
+
+      drawChessPiece(ctx, p, cx, cy, { size: 35, scaleX, scaleY, rot });
+    }
+
+    // 4. Sliding pieces with playful arc lift & Knight hop
+    for (const a of slideAnims) {
+      const [fr, fc] = rc(a.from);
+      const [tr, tc] = rc(a.to);
+      const u = clamp((now - a.startAt) / a.dur, 0, 1);
+      const e = easeOutCubic(u);
+      const sx = BX + fc * SQ + SQ / 2;
+      const sy = BY + fr * SQ + SQ / 2;
+      const ex = BX + tc * SQ + SQ / 2;
+      const ey = BY + tr * SQ + SQ / 2;
+      const cx = sx + (ex - sx) * e;
+      const cy = sy + (ey - sy) * e;
+      const lift = Math.sin(u * Math.PI) * a.hop;
+      const rot = (ex - sx) * 0.0012 * Math.sin(u * Math.PI);
+      const scale = 1 + Math.sin(u * Math.PI) * 0.16;
+      drawChessPiece(ctx, a.piece, cx, cy, { size: 35, scale, rot, lift, shadowAlpha: 0.28 });
+    }
+
+    // 5. Flying captured piece fades
+    for (const g of ghostCaptures) {
+      const u = clamp((now - g.startAt) / g.dur, 0, 1);
+      const t = u * (g.dur / 1000);
+      const gx = g.x + g.vx * t;
+      const gy = g.y + g.vy * t + 260 * t * t;
+      drawChessPiece(ctx, g.piece, gx, gy, {
+        size: 32,
+        scale: 1 - u * 0.35,
+        rot: g.rot + u * 2.1,
+        alpha: 1 - u,
+        noShadow: true,
+      });
+    }
+
+    // 6. Selected (tap-picked) piece: Discord-style lift + damped shake wobble + gentle bob
+    if (selected >= 0 && !dragging && state.cells[selected]) {
+      const [sr, sc] = rc(selected);
+      const cx = BX + sc * SQ + SQ / 2;
+      const cy = BY + sr * SQ + SQ / 2;
+      const age = Math.max(0, now - pickupAt);
+      const popU = clamp(age / 130, 0, 1);
+      const springScale = 1 + easeOutCubic(popU) * 0.2 + Math.sin(popU * Math.PI) * 0.08;
+      // High-frequency pickup wiggle that decays gracefully into a playful bob
+      const shakeDecay = Math.exp(-age / 240);
+      const wobbleRot = Math.sin(age * 0.045) * 0.24 * shakeDecay + Math.sin(age * 0.0065) * 0.045;
+      const jitterX = Math.sin(age * 0.068) * 2.4 * shakeDecay;
+      const lift = 6.5 * easeOutCubic(popU) + Math.sin(age * 0.008) * 1.4;
+      drawChessPiece(ctx, state.cells[selected], cx + jitterX, cy, {
+        size: 35,
+        scale: springScale,
+        rot: wobbleRot,
+        lift,
+        shadowAlpha: 0.34,
+      });
+    }
+
+    // 7. Dragged piece following pointer with velocity tilt & dynamic squash
+    if (dragging) {
+      const speed = Math.min(18, Math.hypot(dragging.vx, dragging.vy));
+      const stretch = 1 + speed * 0.0055;
+      const age = Math.max(0, now - pickupAt);
+      const shakeDecay = Math.exp(-age / 200);
+      const rot = clamp(dragging.rot + Math.sin(age * 0.05) * 0.16 * shakeDecay, -0.38, 0.38);
+      drawChessPiece(ctx, dragging.piece, dragging.x, dragging.y, {
+        size: 35,
+        scaleX: 1.24 / stretch,
+        scaleY: 1.24 * stretch,
+        rot,
+        lift: 11,
+        shadowAlpha: 0.36,
+      });
+    }
+
+    // 8. Dust puff & capture sparkle particles
+    for (const pt of particles) {
+      const u = clamp((now - pt.startAt) / pt.dur, 0, 1);
+      const t = u * (pt.dur / 1000);
+      const px = pt.x + pt.vx * t;
+      const py = pt.y + pt.vy * t + 70 * t * t;
+      ctx.save();
+      ctx.globalAlpha = 1 - u;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(px, py, pt.r * (1 - u * 0.45), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 9. Glowing dashed partner Hint Arrow
     if (hintArrow && Date.now() - hintArrow.at < 9000) {
       const [fr, fc] = rc(hintArrow.from);
       const [tr, tc] = rc(hintArrow.to);
@@ -794,10 +1161,7 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
       ctx.strokeStyle = '#E85C7A';
       ctx.lineWidth = 4;
       ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
       ctx.setLineDash([]);
       const ang = Math.atan2(ey - sy, ex - sx);
       ctx.fillStyle = '#E85C7A';
@@ -805,32 +1169,36 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
       ctx.moveTo(ex, ey);
       ctx.lineTo(ex - Math.cos(ang - 0.5) * 11, ey - Math.sin(ang - 0.5) * 11);
       ctx.lineTo(ex - Math.cos(ang + 0.5) * 11, ey - Math.sin(ang + 0.5) * 11);
-      ctx.closePath();
-      ctx.fill();
+      ctx.closePath(); ctx.fill();
       ctx.restore();
     }
 
-    // Promotion picker overlay
+    // 10. Promotion picker overlay
     if (pendingPromo) {
-      drawRounded(ctx, 56, 178, 228, 60, 14);
-      ctx.fillStyle = '#FFFDF7';
-      ctx.fill();
-      ctx.lineWidth = 2.6;
-      ctx.strokeStyle = INK;
-      ctx.stroke();
+      drawRounded(ctx, 52, 184, 236, 62, 14);
+      ctx.fillStyle = '#FFFDF7'; ctx.fill();
+      ctx.lineWidth = 2.6; ctx.strokeStyle = INK; ctx.stroke();
       const opts = ['q', 'r', 'b', 'n'];
       opts.forEach((pt, idxO) => {
-        drawPastryPiece(ctx, { type: pt, color: state.turn }, 86 + idxO * 56, 208, 1.08);
+        drawChessPiece(ctx, { type: pt, color: state.turn }, 84 + idxO * 57, 215, { size: 38 });
       });
     }
 
-    // Bottom status bar (Master Miso AI / Duo status)
-    drawRounded(ctx, 18, 366, 304, 24, 12);
-    ctx.fillStyle = '#FFFDF7';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
+    ctx.restore();
+
+    // Captured strip below board (White's captures)
+    drawCapturedStrip('w', 24, 377);
+    if (adv > 0) {
+      ctx.fillStyle = INK;
+      ctx.font = '800 9.5px Quicksand, Nunito, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`+${adv}`, 322, 379);
+    }
+
+    // Bottom status bar
+    drawRounded(ctx, 18, 386, 304, 24, 12);
+    ctx.fillStyle = '#FFFDF7'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
     ctx.fillStyle = INK;
     ctx.font = '800 10.5px Quicksand, Nunito, sans-serif';
     ctx.textAlign = 'center';
@@ -839,9 +1207,9 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     const msg = mode === 'coop_ai'
       ? `Team vs Master Miso (${partnerName})${selInfo}`
       : mode === 'duo'
-        ? `${state.turn === 'w' ? 'Cream (Host)' : 'Berry (Partner)'} Turn${selInfo}`
+        ? `${state.turn === 'w' ? 'White (Host)' : 'Black (Partner)'} Turn${selInfo}`
         : `Solo vs Master Miso (${aiLevel})${selInfo}`;
-    ctx.fillText(msg, W / 2, 378);
+    ctx.fillText(msg, W / 2, 398);
   }
 
   function toLogical(e) {
@@ -859,41 +1227,40 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     return idx(r, c);
   }
 
-  function handlePointerMove(e) {
-    if (!isCoop || destroyed || paused) return;
-    const now = Date.now();
-    if (now - lastCursorSend < 75) return;
-    const p = toLogical(e);
-    const sq = squareAt(p.x, p.y);
-    if (sq >= 0) {
-      lastCursorSend = now;
-      broadcast({ type: 'chess_cursor', isCursor: true, cursorOnly: true, sq });
+  function canLocalControlTurn() {
+    if ((mode === 'solo' || mode === 'coop_ai') && state.turn === 'b') return false;
+    if (mode === 'duo' && isCoop) {
+      const myColor = myRole === 'host' ? 'w' : 'b';
+      if (state.turn !== myColor) return false;
     }
+    return true;
   }
 
   function handlePointerDown(e) {
     if (destroyed || paused || finished) return;
     const p = toLogical(e);
+
     // Top bar hits
     if (p.y >= 10 && p.y <= 40) {
       if (p.x >= 16 && p.x <= 78) return resetMatch('coop_ai');
       if (p.x >= 82 && p.x <= 150) return resetMatch('duo');
       if (p.x >= 154 && p.x <= 204) return resetMatch('solo');
-      if (p.x >= 212 && p.x <= 276) { hintMode = !hintMode; selected = -1; legalFromSel = []; draw(); return; }
+      if (p.x >= 212 && p.x <= 276) { hintMode = !hintMode; selected = -1; legalFromSel = []; ensureAnimLoop(); return; }
       if (p.x >= 280 && p.x <= 326) {
         if (history.length > 0 && mode !== 'duo') {
           state = history.pop();
           if (mode !== 'duo' && state.turn === 'b' && history.length > 0) state = history.pop();
-          selected = -1; legalFromSel = []; pendingPromo = null; draw();
+          selected = -1; legalFromSel = []; pendingPromo = null; dragging = null;
+          ensureAnimLoop();
         }
         return;
       }
     }
 
     // Promotion picker hit
-    if (pendingPromo && p.y >= 178 && p.y <= 238) {
+    if (pendingPromo && p.y >= 184 && p.y <= 246) {
       const opts = ['q', 'r', 'b', 'n'];
-      const pickIdx = Math.floor((p.x - 58) / 56);
+      const pickIdx = Math.floor((p.x - 56) / 57);
       if (pickIdx >= 0 && pickIdx < 4) {
         commitMove({ from: pendingPromo.from, to: pendingPromo.to, promo: opts[pickIdx] });
       }
@@ -903,10 +1270,11 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     const sq = squareAt(p.x, p.y);
     if (sq < 0) return;
 
-    // Hint arrow mode: draw glowing "Try this?" arrow for partner
+    // Hint arrow mode
     if (hintMode) {
       if (selected < 0) {
         selected = sq;
+        pickupAt = performance.now();
       } else if (selected !== sq) {
         hintArrow = { from: selected, to: sq, who: myRole, at: Date.now() };
         broadcast({ type: 'chess_hint', from: selected, to: sq, isCursor: true, cursorOnly: true });
@@ -914,22 +1282,21 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
         selected = -1;
         hintMode = false;
       }
-      draw();
+      ensureAnimLoop();
       return;
     }
 
-    // Turn gating
-    if ((mode === 'solo' || mode === 'coop_ai') && state.turn === 'b') return;
-    if (mode === 'duo' && isCoop) {
-      const myColor = myRole === 'host' ? 'w' : 'b';
-      if (state.turn !== myColor) return;
+    if (!canLocalControlTurn()) {
+      triggerInvalidShake(sq);
+      return;
     }
 
+    // Tap destination square for already-selected piece
     const matchingMoves = legalFromSel.filter((m) => m.to === sq);
     if (matchingMoves.length > 0) {
       if (matchingMoves.length > 1 && matchingMoves[0].promo) {
         pendingPromo = { from: selected, to: sq };
-        draw();
+        ensureAnimLoop();
         return;
       }
       commitMove(matchingMoves[0]);
@@ -939,14 +1306,104 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
     const clickedPiece = state.cells[sq];
     if (clickedPiece && clickedPiece.color === state.turn) {
       selected = sq;
+      pickupAt = performance.now();
       legalFromSel = getLegalMoves(state, state.turn).filter((m) => m.from === sq);
+      dragging = {
+        sq,
+        piece: clickedPiece,
+        x: p.x,
+        y: p.y,
+        sx: p.x,
+        sy: p.y,
+        vx: 0,
+        vy: 0,
+        rot: 0,
+        moved: false,
+        pointerId: e.pointerId,
+        lastT: performance.now(),
+      };
+      hoverSq = sq;
+      try { canvas.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
       sfx('woodClick');
-    } else {
+      ensureAnimLoop();
+      return;
+    }
+
+    // Clicked wrong piece or invalid target while piece selected -> shake feedback!
+    if (selected >= 0) {
+      triggerInvalidShake(selected);
+    } else if (clickedPiece) {
+      triggerInvalidShake(sq);
+    }
+    selected = -1;
+    legalFromSel = [];
+    ensureAnimLoop();
+  }
+
+  function handlePointerMove(e) {
+    if (destroyed || paused) return;
+    const p = toLogical(e);
+    const sq = squareAt(p.x, p.y);
+    if (isCoop && sq >= 0) {
+      const nowMs = Date.now();
+      if (nowMs - lastCursorSend >= 75) {
+        lastCursorSend = nowMs;
+        broadcast({ type: 'chess_cursor', isCursor: true, cursorOnly: true, sq });
+      }
+    }
+    if (!dragging) return;
+    const now = performance.now();
+    const dt = Math.max(8, now - dragging.lastT);
+    const dx = p.x - dragging.x;
+    const dy = p.y - dragging.y;
+    dragging.vx = dragging.vx * 0.45 + (dx / (dt / 16)) * 0.55;
+    dragging.vy = dragging.vy * 0.45 + (dy / (dt / 16)) * 0.55;
+    dragging.rot = clamp(dragging.vx * 0.032, -0.34, 0.34);
+    dragging.x = p.x;
+    dragging.y = p.y;
+    dragging.lastT = now;
+    if (Math.hypot(p.x - dragging.sx, p.y - dragging.sy) > 6) {
+      dragging.moved = true;
+    }
+    hoverSq = sq;
+    ensureAnimLoop();
+  }
+
+  function handlePointerUp(e) {
+    if (!dragging) return;
+    const d = dragging;
+    dragging = null;
+    hoverSq = -1;
+    try { canvas.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
+    if (!d.moved) {
+      // Short tap: leave piece lifted & wobbling so user can tap a target square
+      ensureAnimLoop();
+      return;
+    }
+    const p = toLogical(e);
+    const sq = squareAt(p.x, p.y);
+    const matchingMoves = sq >= 0 ? legalFromSel.filter((m) => m.to === sq) : [];
+    if (matchingMoves.length > 0) {
+      if (matchingMoves.length > 1 && matchingMoves[0].promo) {
+        pendingPromo = { from: d.sq, to: sq };
+        ensureAnimLoop();
+        return;
+      }
+      commitMove(matchingMoves[0], { skipSlide: true });
+      return;
+    }
+    // Dropped back on same square -> keep selected; dropped on illegal square -> shake error!
+    if (sq !== d.sq) {
+      triggerInvalidShake(d.sq);
       selected = -1;
       legalFromSel = [];
     }
-    draw();
+    ensureAnimLoop();
   }
+
+  ensurePieceImages(() => {
+    if (!destroyed && !paused) ensureAnimLoop();
+  });
 
   let unsubNet = null;
   if (isCoop && typeof coopOption.onEvent === 'function') {
@@ -954,19 +1411,19 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
       if (destroyed || !pkt || typeof pkt !== 'object') return;
       if (pkt.type === 'chess_cursor' && Number.isInteger(pkt.sq)) {
         partnerCursor = { sq: pkt.sq, at: Date.now() };
-        draw();
+        ensureAnimLoop();
       } else if (pkt.type === 'chess_hint' && Number.isInteger(pkt.from) && Number.isInteger(pkt.to)) {
         hintArrow = { from: pkt.from, to: pkt.to, who: 'partner', at: Date.now() };
         sfx('pop');
-        draw();
+        ensureAnimLoop();
       } else if (pkt.type === 'chess_move' && pkt.move) {
         if (pkt.mode) mode = pkt.mode;
         commitMove(pkt.move, { fromRemote: true });
       } else if (pkt.type === 'chess_state' && pkt.state) {
         if (pkt.mode) mode = pkt.mode;
         state = pkt.state;
-        selected = -1; legalFromSel = []; pendingPromo = null; finished = false;
-        draw();
+        selected = -1; legalFromSel = []; pendingPromo = null; dragging = null; finished = false;
+        ensureAnimLoop();
       } else if (pkt.type === 'chess_sync_req' && myRole === 'host') {
         broadcast({ type: 'chess_state', state, mode, turnSeq: state.turnSeq || 0 });
       }
@@ -978,12 +1435,14 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
 
   canvas.addEventListener('pointerdown', handlePointerDown);
   canvas.addEventListener('pointermove', handlePointerMove);
-  emitProgress('Cream Team Turn', isCoop ? 'Play together vs Master Miso Cat!' : 'Tap any Cream piece to play.');
-  draw();
+  canvas.addEventListener('pointerup', handlePointerUp);
+  canvas.addEventListener('pointercancel', handlePointerUp);
+  emitProgress('White Team Turn', isCoop ? 'Drag or tap pieces! Team up vs Master Miso.' : 'Drag or tap any White piece to play.');
+  ensureAnimLoop();
 
   return {
-    pause() { paused = true; if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; } },
-    resume() { paused = false; draw(); scheduleAiIfNeeded(); },
+    pause() { paused = true; if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; } if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } },
+    resume() { paused = false; ensureAnimLoop(); scheduleAiIfNeeded(); },
     destroy() {
       if (destroyed) return;
       destroyed = true;
@@ -991,6 +1450,8 @@ export function startCozyChessGame(canvas, callbacks = {}, coopOption = null) {
       if (rafId) cancelAnimationFrame(rafId);
       canvas.removeEventListener('pointerdown', handlePointerDown);
       canvas.removeEventListener('pointermove', handlePointerMove);
+      canvas.removeEventListener('pointerup', handlePointerUp);
+      canvas.removeEventListener('pointercancel', handlePointerUp);
       try { unsubNet?.(); } catch { /* ignore */ }
       canvas.width = 0;
       canvas.height = 0;

@@ -1038,8 +1038,19 @@ function renderLivingRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
         </g>`,
       },
       {
+        depthY: 390,
+        markup: `<g class="depth-furniture-prop room-game-prop living-wordle-prop" data-depth-y="390" transform="translate(278, 398)" ${showInteractive ? 'data-action="furniture-game" data-game-id="cozyWordle" data-game="cozyWordle" data-prop-id="living_wordle" role="button" tabindex="0" aria-label="Wordle Magazine: Play Cozy Wordle" style="cursor:pointer"' : 'pointer-events="none"'}>
+          <ellipse cx="0" cy="8" rx="18" ry="4.5" fill="${SHADOW}"/>
+          <rect x="-16" y="-6" width="32" height="14" rx="3" fill="#FFFDF7" stroke="${INK}" stroke-width="1.6"/>
+          <rect x="-12" y="-3" width="6" height="6" rx="1" fill="#6AAA64" stroke="${INK}" stroke-width="0.9"/>
+          <rect x="-3" y="-3" width="6" height="6" rx="1" fill="#E4B444" stroke="${INK}" stroke-width="0.9"/>
+          <rect x="6" y="-3" width="6" height="6" rx="1" fill="#6AAA64" stroke="${INK}" stroke-width="0.9"/>
+          ${showInteractive ? renderGameSparkleBadge(13, -10, '#C9E3B6') : ''}
+        </g>`,
+      },
+      {
         depthY: 394,
-        markup: `<g class="depth-furniture-prop room-game-prop living-chess-prop" data-depth-y="394" transform="translate(358, 396)" ${showInteractive ? 'data-action="furniture-game" data-game-id="cozyChess" data-game="cozyChess" data-prop-id="living_chess" role="button" tabindex="0" aria-label="Cozy Chess Table: Play Pastry Chess" style="cursor:pointer"' : 'pointer-events="none"'}>
+        markup: `<g class="depth-furniture-prop room-game-prop living-chess-prop" data-depth-y="394" transform="translate(358, 396)" ${showInteractive ? 'data-action="furniture-game" data-game-id="cozyChess" data-game="cozyChess" data-prop-id="living_chess" role="button" tabindex="0" aria-label="Cozy Chess Table: Play Cozy Chess" style="cursor:pointer"' : 'pointer-events="none"'}>
           <ellipse cx="0" cy="14" rx="24" ry="6" fill="${SHADOW}"/>
           <rect x="-4" y="-2" width="8" height="16" rx="2" fill="#9A6842" stroke="${INK}" stroke-width="1.6"/>
           <ellipse cx="0" cy="-4" rx="22" ry="9" fill="#E3B27E" stroke="${INK}" stroke-width="2"/>
@@ -2211,11 +2222,19 @@ function renderOfficeRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
         markup: `<g class="depth-furniture-prop" data-depth-y="366">
           ${spotGroup('office_nook', renderOfficeSpotArt('office_nook', tiers.office_nook, mode, uid, officeState))}
           ${showInteractive ? `<rect x="246" y="324" width="126" height="58" rx="14" fill="transparent" data-action="sit-seat" data-seat-id="seat_office_beanbag" role="button" tabindex="0" aria-label="Relax Together in Beanbag Reading Nook" style="cursor:pointer"/>` : ''}
-          <g class="room-game-prop office-chess-prop" transform="translate(309, 362)" ${showInteractive ? 'data-action="furniture-game" data-game-id="cozyChess" data-prop-id="office_chess" role="button" tabindex="0" aria-label="Study Chess Stool: Play Pastry Chess" style="cursor:pointer"' : 'pointer-events="none"'}>
+          <g class="room-game-prop office-chess-prop" transform="translate(309, 362)" ${showInteractive ? 'data-action="furniture-game" data-game-id="cozyChess" data-prop-id="office_chess" role="button" tabindex="0" aria-label="Study Chess Stool: Play Cozy Chess" style="cursor:pointer"' : 'pointer-events="none"'}>
             <rect x="-10" y="-5" width="20" height="8" rx="1.5" fill="#FFF8EC" stroke="${INK}" stroke-width="1.2"/>
             <rect x="-10" y="-5" width="5" height="4" fill="#8C5B3E"/><rect x="0" y="-5" width="5" height="4" fill="#8C5B3E"/>
             <rect x="-5" y="-1" width="5" height="4" fill="#8C5B3E"/><rect x="5" y="-1" width="5" height="4" fill="#8C5B3E"/>
             ${showInteractive ? renderGameSparkleBadge(12, -10, '#C9E3B6') : ''}
+          </g>
+          <g class="room-game-prop office-wordlinks-prop" transform="translate(152, 274)" ${showInteractive ? 'data-action="furniture-game" data-game-id="wordLinks" data-game="wordLinks" data-prop-id="office_wordlinks" role="button" tabindex="0" aria-label="Word Links Pad: Play Word Links" style="cursor:pointer"' : 'pointer-events="none"'}>
+            <rect x="-12" y="-7" width="24" height="14" rx="2.5" fill="#FFFDF7" stroke="${INK}" stroke-width="1.3"/>
+            <rect x="-9" y="-4.5" width="18" height="3" rx="0.8" fill="#F7D868"/>
+            <rect x="-9" y="-0.5" width="8.2" height="3" rx="0.8" fill="#9BD488"/>
+            <rect x="0.8" y="-0.5" width="8.2" height="3" rx="0.8" fill="#98CEF6"/>
+            <rect x="-9" y="3.3" width="18" height="2.4" rx="0.8" fill="#CCA8F4"/>
+            ${showInteractive ? renderGameSparkleBadge(12, -10, '#E1D5F8') : ''}
           </g>
         </g>`,
       },

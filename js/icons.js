@@ -1651,6 +1651,43 @@ export const ICONS = {
     <circle cx="11.2" cy="8.6" r="1.05" fill="${INK}"/>
     <path d="M10.4 15.2 C11.8 14.4 14 14.6 15.2 15.8" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
   `,
+
+  wordle: `
+    <ellipse cx="12" cy="21" rx="7.6" ry="1.35" fill="${INK}" fill-opacity="0.13"/>
+    <rect x="3.5" y="4" width="7.4" height="7.4" rx="1.8" fill="#6AAA64" stroke="${INK}" stroke-width="1.9"/>
+    <rect x="13.1" y="4" width="7.4" height="7.4" rx="1.8" fill="#E4B444" stroke="${INK}" stroke-width="1.9"/>
+    <rect x="3.5" y="13" width="7.4" height="7.4" rx="1.8" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9"/>
+    <rect x="13.1" y="13" width="7.4" height="7.4" rx="1.8" fill="#6AAA64" stroke="${INK}" stroke-width="1.9"/>
+    <path d="M5.6 9.2 L7.2 5.9 L8.8 9.2 M6.1 8.1 L8.3 8.1" stroke="#FFFDF7" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="16.8" cy="7.7" r="1.45" stroke="#FFFDF7" stroke-width="1.35"/>
+    <path d="M15.4 16.7 L16.8 18 L18.6 15.4" stroke="#FFFDF7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  `,
+
+  wordLinks: `
+    <ellipse cx="12" cy="21" rx="7.8" ry="1.35" fill="${INK}" fill-opacity="0.13"/>
+    <rect x="3" y="4.2" width="18" height="4.2" rx="1.8" fill="#F7D868" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="3" y="10" width="8.3" height="4.4" rx="1.8" fill="#9BD488" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="12.7" y="10" width="8.3" height="4.4" rx="1.8" fill="#98CEF6" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="3" y="16" width="18" height="4" rx="1.8" fill="#CCA8F4" stroke="${INK}" stroke-width="1.8"/>
+    <path d="M10.4 12.2 L13.6 12.2" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+  `,
+
+  honeyHive: `
+    <ellipse cx="12" cy="21.1" rx="7.4" ry="1.35" fill="${INK}" fill-opacity="0.13"/>
+    <polygon points="12,8.4 15.4,10.3 15.4,14.1 12,16 8.6,14.1 8.6,10.3" fill="#FFE27A" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+    <polygon points="12,3.4 14.8,5 14.8,8.2 12,9.8 9.2,8.2 9.2,5" fill="#FFFDF7" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="6.6,11.6 9.4,13.2 9.4,16.4 6.6,18 3.8,16.4 3.8,13.2" fill="#FFFDF7" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+    <polygon points="17.4,11.6 20.2,13.2 20.2,16.4 17.4,18 14.6,16.4 14.6,13.2" fill="#FFFDF7" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+    <circle cx="12" cy="12.2" r="1.45" fill="${INK}"/>
+  `,
+
+  codeBrew: `
+    <ellipse cx="12" cy="21" rx="7.8" ry="1.35" fill="${INK}" fill-opacity="0.13"/>
+    <rect x="2.8" y="6.8" width="18.4" height="10.4" rx="4.2" fill="#FFFDF7" stroke="${INK}" stroke-width="2"/>
+    <circle cx="7.4" cy="12" r="2.2" fill="#EE6C86" stroke="${INK}" stroke-width="1.5"/>
+    <rect x="10.6" y="9.9" width="4.1" height="4.1" rx="1" fill="#78BE6E" stroke="${INK}" stroke-width="1.5"/>
+    <polygon points="17.6,9.5 19.8,12 17.6,14.5 15.4,12" fill="#68B4EE" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+  `,
 };
 
 export function renderIcon(name, size = 20, extraClass = '') {

@@ -60,3 +60,10 @@ SIL Open Font License 1.1 allows free use, study, modification, and
 redistribution of the fonts provided they are not sold by themselves and
 license notices are preserved. Full license text is available at:
 https://openfontlicense.org
+
+4. Staunton Chess Pieces (assets/chess/*.svg)
+---------------------------------------------
+The classic Staunton chess piece SVGs (wK, wQ, wR, wB, wN, wP, bK, bQ, bR,
+bB, bN, bP) are the cburnett piece set by Colin M.L. Burnett, distributed via
+Lichess (https://github.com/lichess-org/lila/tree/master/public/piece/cburnett).
+Multi-licensed under CC BY-SA 3.0, GPL v2+, and BSD-3-Clause.

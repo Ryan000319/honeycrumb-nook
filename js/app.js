@@ -91,6 +91,12 @@ import {
   startTeacupChimeGame,
 } from './minigames-arcade.js';
 import { startCozyChessGame } from './minigames-chess.js';
+import {
+  startCozyWordleGame,
+  startWordLinksGame,
+  startHoneyHiveGame,
+  startCodeBrewGame,
+} from './minigames-brain.js';
 import { renderHowToOverlayHtml } from './minigames-juice.js';
 import {
   WHEEL_PRESETS,
@@ -271,6 +277,10 @@ const MINIGAME_ORDER = [
   'pegDrop',
   'teacupChime',
   'cozyChess',
+  'cozyWordle',
+  'wordLinks',
+  'honeyHive',
+  'codeBrew',
 ];
 
 const MINIGAME_DETAILS = {
@@ -453,10 +463,42 @@ const MINIGAME_DETAILS = {
   cozyChess: {
     rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'oak', label: 'Oak' }],
     btnTone: 'matcha',
-    defaultStatus: 'Cream Team Turn: tap a piece to move!',
+    defaultStatus: 'White Turn: drag or tap a piece to move!',
     defaultHint: 'Team up vs Master Miso Cat or toggle Duo 1v1.',
     defaultHeadline: 'Cozy Chess Complete!',
-    defaultSummary: 'What a sweet match over tea and pastries!',
+    defaultSummary: 'What a sweet match in the park!',
+  },
+  cozyWordle: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'yarn', label: 'Yarn' }],
+    btnTone: 'matcha',
+    defaultStatus: 'Guess the cozy 5-letter word in 6 tries!',
+    defaultHint: 'Green = exact spot, Gold = wrong spot. Tap Make Word for 2!',
+    defaultHeadline: 'Cozy Wordle Solved!',
+    defaultSummary: 'Cracked the secret 5-letter word together!',
+  },
+  wordLinks: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'berries', label: 'Berries' }],
+    btnTone: 'lavender',
+    defaultStatus: 'Pick 4 words that share a hidden link!',
+    defaultHint: 'Yellow is easiest, Purple is trickiest. 4 hearts!',
+    defaultHeadline: 'Word Links Solved!',
+    defaultSummary: 'Untangled all four clever categories!',
+  },
+  honeyHive: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'oak', label: 'Oak' }],
+    btnTone: 'butter',
+    defaultStatus: 'Spell 4+ letter words with the gold center tile!',
+    defaultHint: 'Use all 7 letters for a +7 pangram bonus.',
+    defaultHeadline: 'Honey Hive Harvested!',
+    defaultSummary: 'Filled the jar with clever sweet words!',
+  },
+  codeBrew: {
+    rewards: [{ icon: 'coin', label: 'Coins' }, { icon: 'berries', label: 'Berries' }],
+    btnTone: 'blueberry',
+    defaultStatus: 'Deduce the secret 4-token cafe code!',
+    defaultHint: 'Green pin = exact spot, Gold = right token, wrong spot.',
+    defaultHeadline: 'Code Brew Cracked!',
+    defaultSummary: 'Outsmarted the secret cafe recipe!',
   },
 };
 
@@ -3901,7 +3943,7 @@ function renderPlayOverlay() {
     const filterDefs = [
       { id: 'all', label: 'All' },
       { id: 'coop', label: 'Co-Op' },
-      { id: 'board', label: 'Board' },
+      { id: 'board', label: 'Brain' },
       { id: 'puzzles', label: 'Puzzle' },
       { id: 'arcade', label: 'Arcade' },
     ];
@@ -3974,7 +4016,7 @@ function renderPlayOverlay() {
         }).join('')
       : `
         <div class="play-empty-state" style="grid-column:1 / -1; text-align:center; padding:18px 12px; border:2px dashed #3B2820; border-radius:16px; background:#FFF9EE;">
-          <p style="margin:0 0 8px; font-weight:800; color:#3B2820;">${activePlayFilter === 'favorites' ? 'Tap the heart pin on any game to save Favorites!' : 'All 23 games already have 3 Stars! Cozy champions!'}</p>
+          <p style="margin:0 0 8px; font-weight:800; color:#3B2820;">${activePlayFilter === 'favorites' ? 'Tap the heart pin on any game to save Favorites!' : `All ${MINIGAME_ORDER.length} games already have 3 Stars! Cozy champions!`}</p>
           <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="set-play-filter" data-filter="all">Show All ${MINIGAME_ORDER.length}</button>
         </div>
       `;
@@ -5003,6 +5045,10 @@ function startMinigameEngine(id, coopMeta) {
     pegDrop: startPegDropGame,
     teacupChime: startTeacupChimeGame,
     cozyChess: startCozyChessGame,
+    cozyWordle: startCozyWordleGame,
+    wordLinks: startWordLinksGame,
+    honeyHive: startHoneyHiveGame,
+    codeBrew: startCodeBrewGame,
   };
 
   try {
