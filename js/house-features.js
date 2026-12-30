@@ -2336,7 +2336,20 @@ export function createHouseFeaturesController(ctx = {}) {
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = await resp.json();
       const list = Array.isArray(json?.videos) ? json.videos : (Array.isArray(json?.items) ? json.items : []);
-      ytSearchResults = list.filter((v) => v && v.videoId);
+      ytSearchResults = list
+        .map((v) => {
+          if (!v || typeof v !== 'object') return null;
+          const videoId = String(v.videoId || v.id || '').trim();
+          if (!videoId) return null;
+          return {
+            videoId,
+            title: String(v.title || 'YouTube Video').trim(),
+            channel: String(v.channel || v.author || 'YouTube').trim(),
+            duration: String(v.duration || v.dur || '').trim(),
+            thumbnail: String(v.thumbnail || v.thumb || `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`).trim(),
+          };
+        })
+        .filter(Boolean);
     } catch {
       // Graceful fallback to built-in cozy channels when offline
       ytSearchResults = getTvPresets().map((p) => ({
