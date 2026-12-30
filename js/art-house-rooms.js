@@ -1949,8 +1949,8 @@ function renderOfficeFocusClockProp(focusTimer, showInteractive) {
   const badgeFill = active ? (focusTimer?.mode === 'break' ? '#BCEAC2' : '#FFE27A') : '#FFF9EE';
 
   return `
-    <g class="room-prop office-focus-clock" transform="translate(200, 34)" ${showInteractive ? 'data-action="open-focus-timer" role="button" tabindex="0" aria-label="Open Shared Co-Op Pomodoro Focus Timer" style="cursor:pointer"' : 'pointer-events="none"'}>
-      <rect x="-28" y="-20" width="56" height="40" fill="transparent"/>
+    <g class="room-prop office-focus-clock" transform="translate(200, 194)" ${showInteractive ? 'data-action="open-focus-timer" role="button" tabindex="0" aria-label="Open Shared Co-Op Pomodoro Focus Timer" style="cursor:pointer"' : 'pointer-events="none"'}>
+      <rect x="-22" y="-17" width="44" height="40" rx="8" fill="transparent"/>
       ${
         active
           ? `<g class="hcr-focus-pulse">
@@ -2019,9 +2019,8 @@ function renderOfficeRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
   return `
     ${staticShell}
 
-    <!--Center Studio Window + Shared Focus Wall Clock + Couple Jar/Calendar-->
+    <!--Center Studio Window + Couple Jar/Calendar-->
     ${spotGroup('office_window', renderOfficeSpotArt('office_window', tiers.office_window, mode, uid, officeState))}
-    ${renderOfficeFocusClockProp(houseOffice.focusTimer, showInteractive)}
     ${renderQuestionJarProp(state, 93, 50, { shelf: true, scale: 0.84 })}
     ${renderWallCalendarProp(state, 307, 50, { scale: 0.84 })}
 
@@ -2029,12 +2028,15 @@ function renderOfficeRoomBody({ state, lighting, uid, roomStyle, avatarStageMark
     ${renderOfficePersonalDesk('you', houseOffice.desks?.you, hostName, showInteractive)}
     ${renderOfficePersonalDesk('her', houseOffice.desks?.her, partnerName, showInteractive)}
 
+    <!--Shared Focus Wall Clock cleanly below center window sill between both desks (unoccluded by top room tabs)-->
+    ${renderOfficeFocusClockProp(houseOffice.focusTimer, showInteractive)}
+
     ${
       showInteractive
         ? `<g class="room-interactive-zones">
-             <!--Origami Plane under Studio Window (200, 192) -> paperGlide-->
-             <g class="room-game-prop office-plane-prop" transform="translate(200, 192)" data-action="furniture-game" data-game-id="paperGlide" data-game="paperGlide" data-prop-id="office_plane" role="button" tabindex="0" aria-label="Paper Plane Mobile: Play Paper Plane Breeze" style="cursor:pointer">
-               <rect x="-20" y="-14" width="40" height="28" fill="transparent"/>
+             <!--Origami Plane on Left Studio Window Sill (160, 174) -> paperGlide-->
+             <g class="room-game-prop office-plane-prop" transform="translate(160, 174)" data-action="furniture-game" data-game-id="paperGlide" data-game="paperGlide" data-prop-id="office_plane" role="button" tabindex="0" aria-label="Paper Plane Mobile: Play Paper Plane Breeze" style="cursor:pointer">
+               <rect x="-16" y="-12" width="32" height="24" fill="transparent"/>
                <polygon points="-11,3 12,-3 -7,8" fill="#FAD2DC" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
                <polygon points="-11,3 12,-3 -3,-5" fill="#FFFDF7" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
                ${renderGameSparkleBadge(13, -8, '#B6E6CE')}

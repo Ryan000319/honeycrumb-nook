@@ -6629,7 +6629,7 @@ export function createCoopController(config = {}) {
     kitchen_fridge:  { x: 64,  y: 174, burst: 'hearts',   sound: 'pop',     line: 'Peeked at our cute sticky notes on the fridge!', sel: '.spot-kitchen_fridge' },
     kitchen_range:   { x: 202, y: 174, burst: 'tea',      sound: 'share_tea', line: 'Something delicious is simmering on the stove!', sel: '.spot-kitchen_range' },
     kitchen_window:  { x: 334, y: 116, burst: 'petals',   sound: 'curious', line: 'Fresh basil and rosemary swayed on the windowsill.', sel: '.kitchen-window' },
-    office_clock:    { x: 200, y: 54,  burst: 'sparkles', sound: 'high_five', line: 'Ready for a cozy focused work session together!', sel: '.office-focus-clock' },
+    office_clock:    { x: 200, y: 194, burst: 'sparkles', sound: 'high_five', line: 'Ready for a cozy focused work session together!', sel: '.office-focus-clock' },
     office_window:   { x: 200, y: 116, burst: 'sparkles', sound: 'wave',    line: 'Peaceful studio sky right outside our window.', sel: '.spot-office_window' },
     bath_candles:    { x: 346, y: 148, burst: 'lantern',  sound: 'heart',   line: 'Scented spa candles filled the bath with warm light.', sel: '.bath-candles' },
     bath_tub:        { x: 262, y: 326, burst: 'waves',    sound: 'share_tea', line: 'Fizzy fragrant ripples swirled across the Hinoki tub!', sel: '.spot-bath_tub' },

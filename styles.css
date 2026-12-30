@@ -9999,17 +9999,32 @@ html.is-reduced-motion .flight-transition-overlay.is-flying .flight-transition__
 
 .special-card__head {
   position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
   min-width: 0;
 }
 
 .special-card__head .sticker-cutout {
   flex-shrink: 0;
+  order: 1;
 }
 
-.special-card__name {
-  flex: 1 1 auto;
+.special-card__head .fav-pin-btn {
+  order: 2;
+}
+
+.special-card__name,
+.special-card__title,
+.special-card h3 {
+  flex: 1 0 100%;
+  order: 3;
   min-width: 0;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+  text-wrap: balance;
 }
 
 .special-card__badge {
@@ -10349,6 +10364,120 @@ html[data-view="ipad-landscape"] .room-map-btn,
 html[data-view="ipad-landscape"] .room-pennant {
   padding: 5px 8px !important;
   font-size: 10.5px !important;
+}
+
+@media (min-width: 720px) and (max-width: 960px) {
+  .top-awning {
+    left: 10px !important;
+    right: 10px !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+  .top-awning .awning-canopy {
+    gap: 5px !important;
+  }
+  .room-nav-strip {
+    gap: 4px !important;
+    max-width: calc(100vw - 24px);
+  }
+  .room-pennants {
+    gap: 4px !important;
+    padding: 3px 3px 5px 2px;
+    max-width: calc(100vw - 24px);
+  }
+  .room-pennant,
+  .room-pennant:nth-child(even) {
+    padding: 4px 7px !important;
+    font-size: 11px !important;
+    gap: 3px !important;
+  }
+  .room-map-btn {
+    padding: 4px 7.5px !important;
+    font-size: 11px !important;
+    gap: 3px !important;
+  }
+  .room-pennant svg,
+  .room-map-btn svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+  .top-hud-right {
+    gap: 4px !important;
+  }
+  .top-hud-right .dream-jar-medallion svg {
+    width: 44px;
+    height: 38px;
+  }
+  .top-hud-right .coin-pill {
+    padding: 5px 8px !important;
+    font-size: 11.5px !important;
+    gap: 4px;
+  }
+  .top-hud-right .lighting-chip {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+html[data-view="ipad-portrait"] .top-awning {
+  left: 10px !important;
+  right: 10px !important;
+  max-width: calc(100% - 20px) !important;
+}
+
+html[data-view="ipad-portrait"] .top-awning .awning-canopy {
+  gap: 5px !important;
+}
+
+html[data-view="ipad-portrait"] .room-nav-strip {
+  gap: 4px !important;
+  max-width: calc(100vw - 24px);
+}
+
+html[data-view="ipad-portrait"] .room-pennants {
+  gap: 4px !important;
+  padding: 3px 3px 5px 2px;
+  max-width: calc(100vw - 24px);
+}
+
+html[data-view="ipad-portrait"] .room-pennant,
+html[data-view="ipad-portrait"] .room-pennant:nth-child(even) {
+  padding: 4px 7px !important;
+  font-size: 11px !important;
+  gap: 3px !important;
+}
+
+html[data-view="ipad-portrait"] .room-map-btn {
+  padding: 4px 7.5px !important;
+  font-size: 11px !important;
+  gap: 3px !important;
+}
+
+html[data-view="ipad-portrait"] .room-pennant svg,
+html[data-view="ipad-portrait"] .room-map-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+html[data-view="ipad-portrait"] .top-hud-right {
+  gap: 4px !important;
+}
+
+html[data-view="ipad-portrait"] .top-hud-right .dream-jar-medallion svg {
+  width: 44px;
+  height: 38px;
+}
+
+html[data-view="ipad-portrait"] .top-hud-right .coin-pill {
+  padding: 5px 8px !important;
+  font-size: 11.5px !important;
+  gap: 4px;
+}
+
+html[data-view="ipad-portrait"] .top-hud-right .lighting-chip {
+  width: 32px;
+  height: 32px;
 }
 
 .mobile-room-menu {
