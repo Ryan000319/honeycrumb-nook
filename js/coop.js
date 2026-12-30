@@ -359,13 +359,13 @@ export function getRoomSeats(roomId, state) {
         id: 'seat_living_sofa',
         label: 'Cinema Sectional Sofa',
         roomId: 'living',
-        depthY: 374,
-        scale: 0.60,
+        depthY: 356,
+        scale: 0.62,
         activityPose: 'watch_tv',
         approach: { x: 201, y: 398 },
         slots: [
-          { x: 172, y: 342, facing: 1 },
-          { x: 230, y: 342, facing: -1 },
+          { x: 174, y: 344, facing: 1 },
+          { x: 226, y: 344, facing: -1 },
         ],
       },
     };
@@ -434,7 +434,7 @@ export function getRoomSeats(roomId, state) {
         id: 'seat_bath_tub',
         label: 'Hinoki Soaking Tub',
         roomId: 'bath',
-        depthY: 372,
+        depthY: 352,
         scale: 0.58,
         activityPose: 'bath_soak',
         approach: { x: 258, y: 396 },
@@ -6153,6 +6153,12 @@ export function createCoopController(config = {}) {
         ensureRafRunning();
         return;
       }
+      if (actionId === 'sofa_arm' || actionId === 'sofa_lean' || actionId === 'sofa_kiss' || actionId === 'sofa_normal') {
+        const whoRole = msg?.who === 'you' || msg?.who === 'her' ? msg.who : getPartnerWho();
+        triggerSofaCuddlePose(actionId.replace('sofa_', ''), { fromRemote: true, who: whoRole });
+        ensureRafRunning();
+        return;
+      }
       triggerCoopAction(actionId, {
         fromRemote: true,
         x: msg?.x ?? msg?.payload?.x,
@@ -6473,6 +6479,10 @@ export function createCoopController(config = {}) {
       clearTimeout(furnitureWalkTimer);
       furnitureWalkTimer = null;
     }
+    if (sofaKissSettleTimer) {
+      clearTimeout(sofaKissSettleTimer);
+      sofaKissSettleTimer = null;
+    }
     if (botJoinTimer) {
       clearTimeout(botJoinTimer);
       botJoinTimer = null;
@@ -6667,6 +6677,7 @@ export function createCoopController(config = {}) {
     actor.facing = slot.facing;
     actor.moving = false;
     actor.pose = 'seated';
+    actor.activityPose = seat.activityPose || null;
     actor.expression = 'happy';
 
     if (who === getPartnerWho()) {
@@ -6693,6 +6704,7 @@ export function createCoopController(config = {}) {
     actor.seatDepthY = null;
     actor.seatScale = null;
     actor.pose = 'idle';
+    actor.activityPose = null;
     if (seat?.approach) {
       const safe = clampToWalkMesh(roomId, seat.approach.x, seat.approach.y, st);
       actor.x = safe.x;
@@ -6794,6 +6806,81 @@ export function createCoopController(config = {}) {
         }
       }, joinDelay);
     }
+    return true;
+  }
+
+  let sofaKissSettleTimer = null;
+
+  function triggerSofaCuddlePose(kind = 'arm', opts = {}) {
+    if (getActiveRoomId() !== 'living') return false;
+    const fromRemote = Boolean(opts.fromRemote);
+    const who = opts.who === 'you' || opts.who === 'her' ? opts.who : getMyWho();
+    const otherWho = who === 'you' ? 'her' : 'you';
+    const actor = actors[who];
+    if (!actor) return false;
+
+    if (actor.seatId !== 'seat_living_sofa') {
+      if (fromRemote) {
+        const seats = getRoomSeats('living', safeGetState());
+        const seat = seats.seat_living_sofa;
+        const mySlot = resolveOccupiedSeatSlot(actors[otherWho], seat, otherWho);
+        applySeatPoseInPlace(who, 'seat_living_sofa', actors[otherWho]?.seatId === 'seat_living_sofa' ? (mySlot === 0 ? 1 : 0) : 1, 'living');
+      } else {
+        sitOnSeat('seat_living_sofa', { silent: true, immediateBotJoin: !isLiveHumanPeerConnected() });
+      }
+    }
+
+    const norm = kind === 'kiss' || kind === 'lean' || kind === 'arm' ? kind : 'normal';
+    const targetPose =
+      norm === 'normal'
+        ? 'watch_tv'
+        : actor.activityPose === `watch_tv_${norm}` && !fromRemote && norm !== 'kiss'
+          ? 'watch_tv'
+          : `watch_tv_${norm}`;
+
+    actor.activityPose = targetPose;
+    swapActorSvgSeated(who, true, targetPose);
+
+    if (sofaKissSettleTimer) {
+      clearTimeout(sofaKissSettleTimer);
+      sofaKissSettleTimer = null;
+    }
+
+    if (norm === 'kiss' && targetPose === 'watch_tv_kiss') {
+      spawnBurstAtRoomPoint((actors.you.x + actors.her.x) * 0.5, actor.y - 44, 'hearts');
+      playSoundCue('kiss');
+      if (!fromRemote) {
+        onToast?.('Sweet cheek kiss on the sofa!', { icon: 'heart', tone: 'rose', duration: 2000 });
+      }
+      if (!isLiveHumanPeerConnected() && actors[otherWho]?.seatId === 'seat_living_sofa') {
+        actors[otherWho].activityPose = 'watch_tv_lean';
+        swapActorSvgSeated(otherWho, true, 'watch_tv_lean');
+      }
+      sofaKissSettleTimer = scheduleTimeout(() => {
+        sofaKissSettleTimer = null;
+        if (destroyed || actors[who]?.seatId !== 'seat_living_sofa') return;
+        actors[who].activityPose = 'watch_tv_lean';
+        swapActorSvgSeated(who, true, 'watch_tv_lean');
+      }, 3200);
+    } else if (targetPose === 'watch_tv_arm') {
+      spawnBurstAtRoomPoint((actors.you.x + actors.her.x) * 0.5, actor.y - 40, 'hearts');
+      playSoundCue('hug');
+      if (!fromRemote) onToast?.('Arm wrapped cozy around your partner!', { icon: 'heart', tone: 'rose', duration: 1900 });
+      if (!isLiveHumanPeerConnected() && actors[otherWho]?.seatId === 'seat_living_sofa') {
+        actors[otherWho].activityPose = 'watch_tv_lean';
+        swapActorSvgSeated(otherWho, true, 'watch_tv_lean');
+      }
+    } else if (targetPose === 'watch_tv_lean') {
+      spawnBurstAtRoomPoint((actors.you.x + actors.her.x) * 0.5, actor.y - 42, 'hearts');
+      playSoundCue('heart');
+      if (!fromRemote) onToast?.('Leaning cozy on their shoulder!', { icon: 'heart', tone: 'butter', duration: 1900 });
+    }
+
+    if (!fromRemote) {
+      const actionKey = targetPose === 'watch_tv' ? 'sofa_normal' : `sofa_${norm}`;
+      emitNetCoopAction(actionKey, who, Math.round(actor.x), Math.round(actor.y), { seatId: 'seat_living_sofa' });
+    }
+    ensureRafRunning();
     return true;
   }
 
@@ -6951,20 +7038,28 @@ export function createCoopController(config = {}) {
     bakery_wall:     { x: 82,  y: 102, burst: 'hearts',   sound: 'heart',   line: 'Our favorite Polaroid memories swayed softly.', sel: '.spot-spot_wall' },
     bakery_window:   { x: 214, y: 102, burst: 'sparkles', sound: 'share_tea', line: 'A gentle morning breeze drifted through the window!', sel: '.spot-spot_window' },
     bakery_bowls:    { x: 62,  y: 396, burst: 'hearts',   sound: 'pop',     line: 'Refilled fresh water and crunchy treats for the pets!', sel: '[data-prop-id="bakery_bowls"]' },
+    bakery_espresso: { x: 86,  y: 240, burst: 'tea',      sound: 'share_tea', line: 'Steamed velvety oat milk for a tiny heart latte!', sel: '.bakery-espresso-prop' },
+    bakery_chalkboard: { x: 24, y: 152, burst: 'sparkles', sound: 'wave',   line: 'Today special: Fresh strawberry scones and warm hugs!', sel: '.bakery-chalkboard-prop' },
     living_tv:       { x: 204, y: 120, burst: 'sparkles', sound: 'curious', line: 'Cinema screen flickered to life! Popcorn ready?', sel: '.spot-living_tv' },
-    living_fireplace:{ x: 370, y: 184, burst: 'lantern',  sound: 'pop',     line: 'Crackling embers warmed the whole living room!', sel: '.spot-living_fireplace' },
+    living_fireplace:{ x: 200, y: 242, burst: 'lantern',  sound: 'pop',     line: 'Crackling embers warmed the whole living room!', sel: '.spot-living_fireplace' },
+    living_vinyl:    { x: 283, y: 240, burst: 'music',    sound: 'wave',    line: 'Flipped through our favorite cozy lo-fi vinyl records!', sel: '[data-prop-id="living_vinyl"]' },
+    living_petbed:   { x: 54,  y: 408, burst: 'hearts',   sound: 'heart',   line: 'Fluffed the soft pet cushion for cozy afternoon naps!', sel: '.living-petbed-prop' },
     living_window:   { x: 58,  y: 112, burst: 'sparkles', sound: 'share_tea', line: 'Soft daylight drifted across the bay window bench.', sel: '.living-window' },
     kitchen_fridge:  { x: 64,  y: 174, burst: 'hearts',   sound: 'pop',     line: 'Peeked at our cute sticky notes on the fridge!', sel: '.spot-kitchen_fridge' },
     kitchen_range:   { x: 202, y: 174, burst: 'tea',      sound: 'share_tea', line: 'Something delicious is simmering on the stove!', sel: '.spot-kitchen_range' },
     kitchen_window:  { x: 334, y: 116, burst: 'petals',   sound: 'curious', line: 'Fresh basil and rosemary swayed on the windowsill.', sel: '.kitchen-window' },
     office_clock:    { x: 200, y: 194, burst: 'sparkles', sound: 'high_five', line: 'Ready for a cozy focused work session together!', sel: '.office-focus-clock' },
+    office_board:    { x: 50,  y: 106, burst: 'hearts',   sound: 'heart',   line: 'Pinned reminder: We make the sweetest team!', sel: '[data-prop-id="office_board"]' },
     office_window:   { x: 200, y: 116, burst: 'sparkles', sound: 'wave',    line: 'Peaceful studio sky right outside our window.', sel: '.spot-office_window' },
     bath_candles:    { x: 346, y: 148, burst: 'lantern',  sound: 'heart',   line: 'Scented spa candles filled the bath with warm light.', sel: '.bath-candles' },
+    bath_diffuser:   { x: 342, y: 174, burst: 'petals',   sound: 'curious', line: () => ['Aroma diffuser: Warm Hinoki Cedar!', 'Aroma diffuser: Sweet Yuzu Citrus!', 'Aroma diffuser: Soft Sakura Mist!', 'Aroma diffuser: Calm Lavender Breeze!'][Math.floor(Math.random() * 4)], sel: '.bath-diffuser-prop' },
     bath_tub:        { x: 262, y: 326, burst: 'waves',    sound: 'share_tea', line: 'Fizzy fragrant ripples swirled across the Hinoki tub!', sel: '.spot-bath_tub' },
     bath_vanity:     { x: 96,  y: 174, burst: 'sparkles', sound: 'pop',     line: 'Matching twin toothbrushes lined up neat and cozy!', sel: '.spot-bath_vanity' },
     garden_pergola:  { x: 204, y: 66,  burst: 'petals',   sound: 'yay',     line: 'Blossom petals floated lazily down from the pergola!', sel: '.spot-patio_pergola' },
+    garden_watering_can: { x: 54, y: 428, burst: 'waves', sound: 'share_tea', line: 'Misted the garden terrace with cool sunlit water!', sel: '[data-prop-id="garden_watering_can"]' },
     garden_nursery:  { x: 324, y: 374, burst: 'petals',   sound: 'yay',     line: 'Fresh dewdrops sparkled on our garden flower sprouts!', sel: '.garden-nursery' },
     loft_skylight:   { x: 204, y: 76,  burst: 'aurora',   sound: 'yay',     line: 'A shooting star blinked overhead! Make a quiet wish.', sel: '.spot-loft_skylight' },
+    loft_telescope:  { x: 262, y: 162, burst: 'aurora',   sound: 'yay',     line: () => ['Spotted the Twin Hearts constellation!', 'A tiny shooting star zipped across the moon!', 'Stargazing together makes every night glow.'][Math.floor(Math.random() * 3)], sel: '.loft-telescope-prop' },
     paris_eiffel:    { x: 200, y: 238, burst: 'sparkles', sound: 'yay',     line: 'The Eiffel lights twinkled just for us!', sel: '.paris-eiffel-prop' },
     beach_sandcastle:{ x: 200, y: 274, burst: 'waves',    sound: 'share_tea', line: 'A tiny wave splashed our sandcastle moat!', sel: '.beach-sandcastle-prop' },
     kyoto_shrine:    { x: 200, y: 240, burst: 'petals',   sound: 'high_five', line: 'Ding! Our wish echoed gently over the cherry trees.', sel: '.kyoto-shrine-prop' },
@@ -7095,8 +7190,8 @@ export function createCoopController(config = {}) {
       const svg = resolveRoomSvg();
       const layer = ensureOverlayLayer();
       if (!svg || !layer) return null;
-      const tl = projectRoomPointCached(svg, layer, 68, 42);
-      const br = projectRoomPointCached(svg, layer, 332, 190);
+      const tl = projectRoomPointCached(svg, layer, 20, 20);
+      const br = projectRoomPointCached(svg, layer, 380, 216);
       if (!tl || !br) return null;
       return {
         left: tl.x,
@@ -7105,6 +7200,7 @@ export function createCoopController(config = {}) {
         height: Math.max(0, br.y - tl.y),
       };
     },
+    triggerSofaCuddlePose,
     findWalkPath,
     getDailyDuetStatus() {
       const dd = getDailyDuetsBucket();

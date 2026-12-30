@@ -3023,7 +3023,7 @@ export function renderGardenDioramaBody({
 
     ${petStageShell}
 
-    <!-- 6. All foreground furniture & props cleanly layered BEFORE #room-depth-stage -->
+    <!-- 6. Flat floor decals, stepping stones & hotspots strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
       <!--Stepping-stone garden path & glowing lantern accents-->
       <g class="garden-cozy-details" pointer-events="none">
@@ -3033,38 +3033,40 @@ export function renderGardenDioramaBody({
         <circle cx="170" cy="288" r="3.5" fill="#FFE69A" stroke="${INK}" stroke-width="1.1"/>
         <circle cx="242" cy="296" r="2.8" fill="#FFB8D0" stroke="${INK}" stroke-width="1.1"/>
       </g>
-      ${gardenGramophone}
-      ${wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', tiers.patio_picnic, mode, uid))}
-      ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.garden, 196, 354, {
-        roomId: 'garden',
-        interactive: showInteractiveOverlays,
-      })}
-      ${renderGardenNurseryPlots(state, showInteractiveOverlays)}
+      ${tiers.patio_picnic === 0 ? wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', 0, mode, uid)) : ''}
       ${showInteractiveOverlays ? `
-        <ellipse cx="158" cy="368" rx="82" ry="34" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_picnic" role="button" tabindex="0" aria-label="Sit on Picnic Spot" style="cursor:pointer"/>
+        ${tiers.patio_picnic === 0 ? `<ellipse cx="158" cy="368" rx="82" ry="34" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_picnic" role="button" tabindex="0" aria-label="Sit on Picnic Spot" style="cursor:pointer"/>
         <g data-action="furniture-game" data-game-id="bentoPack" data-prop-id="garden_bento" role="button" tabindex="0" aria-label="Picnic Basket: Pack Bento" style="cursor:pointer">
           <circle cx="114" cy="362" r="20" fill="transparent"/>
           <circle cx="102" cy="348" r="7.5" fill="#FFE27A" stroke="${INK}" stroke-width="1.5" pointer-events="none"/>
           <path d="M102 344.5 L103 347 L105.5 348 L103 349 L102 351.5 L101 349 L98.5 348 L101 347 Z" fill="#FFFDF7" pointer-events="none"/>
+        </g>` : ''}
+        <!--Cottage Love Mailbox (opens Daily Question Jar)-->
+        <g class="room-prop garden-mailbox-prop" transform="translate(26, 260)" data-action="open-question-jar" role="button" tabindex="0" aria-label="Love Mailbox: Open Question Jar" style="cursor:pointer">
+          <rect x="-3" y="0" width="6" height="18" rx="2" fill="#9A6842" stroke="${INK}" stroke-width="1.5"/>
+          <rect x="-11" y="-12" width="22" height="14" rx="5" fill="#F6B8C8" stroke="${INK}" stroke-width="1.7"/>
+          <rect x="8" y="-16" width="3" height="9" rx="1" fill="#E87A88"/>
+        </g>
+        <!--Solar Fairy Lantern (toggles room dim)-->
+        <g class="room-prop garden-lanterns-prop" transform="translate(248, 336)" data-action="toggle-room-dim" role="button" tabindex="0" aria-label="Fairy Lantern: Toggle Evening Dim" style="cursor:pointer">
+          <circle cx="0" cy="-6" r="10" fill="#FFE488" fill-opacity="0.28"/>
+          <rect x="-5" y="-11" width="10" height="11" rx="3" fill="#FFF3B2" stroke="${INK}" stroke-width="1.4"/>
         </g>
         <g transform="translate(46, 302)" data-action="furniture-game" data-game-id="durian" data-prop-id="garden_fruit" role="button" tabindex="0" aria-label="Garden Fruit Crate: Play Durian Drop" style="cursor:pointer">
           <rect x="-18" y="-12" width="36" height="24" rx="5" fill="#DFAA74" stroke="${INK}" stroke-width="1.8"/>
           <circle cx="-6" cy="-12" r="6" fill="#E87A88" stroke="${INK}" stroke-width="1.4"/>
           <circle cx="7" cy="-13" r="6.5" fill="#BCC855" stroke="${INK}" stroke-width="1.4"/>
         </g>
-        <!-- Acorn Slingshot Stump (garden_sling -> acornSling, shifted cleanly to (48, 396) clear of Nursery) -->
+        <!-- Acorn Slingshot Stump (garden_sling -> acornSling) -->
         <g class="room-game-prop garden-sling-prop" transform="translate(48, 396)" data-action="furniture-game" data-game-id="acornSling" data-prop-id="garden_sling" role="button" tabindex="0" aria-label="Acorn Slingshot Stump: Play Picnic Acorn Slingshot" style="cursor:pointer">
           <rect x="-24" y="-26" width="48" height="44" fill="transparent"/>
           <ellipse cx="0" cy="11" rx="22" ry="6.5" fill="${SHADOW}"/>
-          <!-- Mini mossy oak stump -->
           <path d="M-16 10 L-13 -4 L13 -4 L16 10 C10 13 -10 13 -16 10 Z" fill="#C48854" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
           <ellipse cx="0" cy="-4" rx="13.5" ry="5" fill="#F2D2A2" stroke="${INK}" stroke-width="1.8"/>
           <ellipse cx="0" cy="-4" rx="7.5" ry="2.6" fill="none" stroke="#C8935E" stroke-width="1.1"/>
-          <!-- Hand-inked Y-fork wooden slingshot + rose elastic band -->
           <path d="M-2 -4 L-2 -14 L-9 -24 M-2 -14 L6 -24" fill="none" stroke="${INK}" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
           <path d="M-2 -4 L-2 -14 L-9 -24 M-2 -14 L6 -24" fill="none" stroke="#DF9D62" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
           <path d="M-9 -23 Q-1 -19 6 -23" fill="none" stroke="#F07D8F" stroke-width="2" stroke-linecap="round"/>
-          <!-- Glossy acorns tucked by stump -->
           <circle cx="10" cy="8" r="4.2" fill="#D59256" stroke="${INK}" stroke-width="1.4"/>
           <path d="M6.5 6.5 Q10 3.5 13.5 6.5 Z" fill="#8C593B" stroke="${INK}" stroke-width="1.2"/>
           <circle cx="16" cy="10" r="3.6" fill="#E3A566" stroke="${INK}" stroke-width="1.3"/>
@@ -3074,15 +3076,17 @@ export function renderGardenDioramaBody({
           </g>
         </g>
       ` : ''}
-      <!-- Lower foreground garden stepping stones, watering can & flower basket (clear below walkBounds maxY) -->
-      <g class="garden-lower-fg" transform="translate(0, 12)" pointer-events="none">
-        <ellipse cx="144" cy="444" rx="44" ry="13" fill="#EFE9DB" stroke="${INK}" stroke-width="1.8"/>
-        <ellipse cx="256" cy="448" rx="48" ry="14" fill="#EFE9DB" stroke="${INK}" stroke-width="1.8"/>
-        <rect x="34" y="426" width="32" height="22" rx="6" fill="#89C4B8" stroke="${INK}" stroke-width="1.8"/>
-        <path d="M66 432 L82 422" stroke="#89C4B8" stroke-width="4" stroke-linecap="round"/>
-        <rect x="316" y="426" width="44" height="24" rx="8" fill="#D9A16C" stroke="${INK}" stroke-width="1.8"/>
-        <circle cx="328" cy="422" r="7" fill="#F8A8B8" stroke="${INK}" stroke-width="1.3"/>
-        <circle cx="342" cy="419" r="8" fill="#FFE680" stroke="${INK}" stroke-width="1.3"/>
+      <!-- Lower foreground garden stepping stones, watering can & flower basket -->
+      <g class="garden-lower-fg" transform="translate(0, 12)">
+        <ellipse cx="144" cy="444" rx="44" ry="13" fill="#EFE9DB" stroke="${INK}" stroke-width="1.8" pointer-events="none"/>
+        <ellipse cx="256" cy="448" rx="48" ry="14" fill="#EFE9DB" stroke="${INK}" stroke-width="1.8" pointer-events="none"/>
+        <g data-action="room-prop" data-prop-id="garden_watering_can" role="button" tabindex="0" aria-label="Brass Watering Can" style="cursor:pointer">
+          <rect x="34" y="426" width="32" height="22" rx="6" fill="#89C4B8" stroke="${INK}" stroke-width="1.8"/>
+          <path d="M66 432 L82 422" stroke="#89C4B8" stroke-width="4" stroke-linecap="round"/>
+        </g>
+        <rect x="316" y="426" width="44" height="24" rx="8" fill="#D9A16C" stroke="${INK}" stroke-width="1.8" pointer-events="none"/>
+        <circle cx="328" cy="422" r="7" fill="#F8A8B8" stroke="${INK}" stroke-width="1.3" pointer-events="none"/>
+        <circle cx="342" cy="419" r="8" fill="#FFE680" stroke="${INK}" stroke-width="1.3" pointer-events="none"/>
       </g>
       ${gardenGiftParcel}
     </g>
@@ -3090,8 +3094,50 @@ export function renderGardenDioramaBody({
     <!-- 6a. Chalk anchors (Decor mode only, above furniture and below avatars) -->
     ${chalkAnchorsMarkup}
 
-    <!-- 7. Strict Actors-On-Top dynamic Y-depth stage (ONLY living actors: you, her, pets) -->
-    ${buildSortedDepthStage(actors)}
+    <!-- 7. Y-SORTED DEPTH STAGE: Avatars smoothly pass behind & in front of garden props! -->
+    ${buildSortedDepthStage([
+      ...actors,
+      {
+        depthY: 318,
+        markup: `<g class="depth-furniture-prop room-game-prop garden-birdbath-prop" data-depth-y="318" transform="translate(222, 304)" ${showInteractiveOverlays ? 'data-action="furniture-game" data-game-id="creekHop" data-prop-id="garden_birdbath" role="button" tabindex="0" aria-label="Stone Birdbath: Play Creek Hop" style="cursor:pointer"' : 'pointer-events="none"'}>
+          <ellipse cx="0" cy="14" rx="14" ry="4" fill="${SHADOW}"/>
+          <rect x="-3.5" y="0" width="7" height="14" rx="2" fill="#DED7C8" stroke="${INK}" stroke-width="1.5"/>
+          <ellipse cx="0" cy="-1" rx="14" ry="5.5" fill="#ECE6D8" stroke="${INK}" stroke-width="1.6"/>
+          <ellipse cx="0" cy="-1" rx="10" ry="3" fill="#9CE0F2"/>
+          <circle cx="-4" cy="-6" r="3.4" fill="#82C4F2" stroke="${INK}" stroke-width="1.2"/>
+        </g>`,
+      },
+      {
+        depthY: 364,
+        markup: `<g class="depth-furniture-prop" data-depth-y="364">${gardenGramophone}</g>`,
+      },
+      ...(tiers.patio_picnic >= 1
+        ? [
+            {
+              depthY: 382,
+              markup: `<g class="depth-furniture-prop" data-depth-y="382">
+                ${wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', tiers.patio_picnic, mode, uid))}
+                ${showInteractiveOverlays ? `<ellipse cx="158" cy="368" rx="82" ry="34" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_picnic" role="button" tabindex="0" aria-label="Sit on Picnic Spot" style="cursor:pointer"/>
+                <g data-action="furniture-game" data-game-id="bentoPack" data-prop-id="garden_bento" role="button" tabindex="0" aria-label="Picnic Basket: Pack Bento" style="cursor:pointer">
+                  <circle cx="114" cy="362" r="20" fill="transparent"/>
+                  <circle cx="102" cy="348" r="7.5" fill="#FFE27A" stroke="${INK}" stroke-width="1.5" pointer-events="none"/>
+                  <path d="M102 344.5 L103 347 L105.5 348 L103 349 L102 351.5 L101 349 L98.5 348 L101 347 Z" fill="#FFFDF7" pointer-events="none"/>
+                </g>` : ''}
+                ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.garden, 196, 354, { roomId: 'garden', interactive: showInteractiveOverlays })}
+                ${showInteractiveOverlays ? `<g class="room-game-prop garden-chess-prop" transform="translate(158, 350)" data-action="furniture-game" data-game-id="cozyChess" data-prop-id="garden_chess" role="button" tabindex="0" aria-label="Garden Chess Set: Play Pastry Chess" style="cursor:pointer">
+                  <rect x="-9" y="-4" width="18" height="7" rx="1.2" fill="#FFF8EC" stroke="${INK}" stroke-width="1.1"/>
+                  <rect x="-9" y="-4" width="4.5" height="3.5" fill="#8C5B3E"/><rect x="0" y="-4" width="4.5" height="3.5" fill="#8C5B3E"/>
+                  <rect x="-4.5" y="-0.5" width="4.5" height="3.5" fill="#8C5B3E"/><rect x="4.5" y="-0.5" width="4.5" height="3.5" fill="#8C5B3E"/>
+                </g>` : ''}
+              </g>`,
+            },
+          ]
+        : []),
+      {
+        depthY: 394,
+        markup: `<g class="depth-furniture-prop" data-depth-y="394">${renderGardenNurseryPlots(state, showInteractiveOverlays)}</g>`,
+      },
+    ])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
 
     <!-- 8. GPU-composited Studio Ghibli Garden living atmosphere layer -->
@@ -4089,7 +4135,7 @@ export function renderLoftDioramaBody({
 
     ${petStageShell}
 
-    <!-- 6. All foreground furniture cleanly layered BEFORE #room-depth-stage -->
+    <!-- 6. Flat rugs & back details strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
       <!--Loft fairy-light canopy & stargazing map detail-->
       <g class="loft-cozy-details" pointer-events="none">
@@ -4103,22 +4149,54 @@ export function renderLoftDioramaBody({
         <circle cx="52" cy="122" r="2.1" fill="#FFFDF7"/>
         <circle cx="58" cy="111" r="1.5" fill="#FF9EB2"/>
       </g>
-      ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.loft, 146, 146, {
-        roomId: 'loft',
-        interactive: showInteractiveOverlays,
-      })}
-      ${wrapSpot('loft_bed', renderLoftSpotArt('loft_bed', tiers.loft_bed, mode, uid, loftState))}
+      ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.loft, 146, 146, { roomId: 'loft', interactive: showInteractiveOverlays })}
       ${showInteractiveOverlays ? `
-        <rect x="156" y="330" width="176" height="62" rx="16" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_bed" role="button" tabindex="0" aria-label="Sit on Loft Bed" style="cursor:pointer"/>
-        <!-- Cloud Hop Plush Cushion Stack (loft_cloud -> cloudHop) -->
-        <g class="room-game-prop loft-cloud-prop" transform="translate(68, 344)" data-action="furniture-game" data-game-id="cloudHop" data-prop-id="loft_cloud" role="button" tabindex="0" aria-label="Cloud Pillow Stack: Play Cloud Hop Bunny" style="cursor:pointer">
+        <!--Brass Stargazing Telescope (loft_telescope)-->
+        <g class="room-prop loft-telescope-prop" transform="translate(262, 162)" data-action="room-prop" data-prop-id="loft_telescope" role="button" tabindex="0" aria-label="Stargazing Telescope" style="cursor:pointer">
+          <line x1="0" y1="-2" x2="-8" y2="12" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="0" y1="-2" x2="8" y2="12" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+          <g transform="translate(0, -6) rotate(-28)">
+            <rect x="-12" y="-3" width="24" height="6" rx="2" fill="#E8B85C" stroke="${INK}" stroke-width="1.5"/>
+          </g>
+        </g>
+        <!--Bedside Crescent Moon Lamp (toggles room dim)-->
+        <g class="room-prop loft-moon-lamp-prop" transform="translate(362, 344)" data-action="toggle-room-dim" role="button" tabindex="0" aria-label="Moon Lamp: Toggle Room Dim" style="cursor:pointer">
+          <circle cx="0" cy="-6" r="12" fill="#FFE8A3" fill-opacity="0.34"/>
+          <circle cx="0" cy="-6" r="7" fill="${state?.roomDim ? '#FFE08A' : '#FFF8D6'}" stroke="${INK}" stroke-width="1.6"/>
+        </g>
+        <!--Starry Candy Jar (loft_candy -> candySwap)-->
+        <g class="room-game-prop loft-candy-prop" transform="translate(114, 294)" data-action="furniture-game" data-game-id="candySwap" data-prop-id="loft_candy" role="button" tabindex="0" aria-label="Starry Candy Jar: Play Candy Swap" style="cursor:pointer">
+          <rect x="-8" y="-10" width="16" height="14" rx="4" fill="#FCE0EC" stroke="${INK}" stroke-width="1.5"/>
+          <circle cx="-3" cy="-2" r="2.2" fill="#FFE27A"/><circle cx="3" cy="-1" r="2.2" fill="#9CE0B4"/>
+        </g>
+      ` : ''}
+      <!-- Lower foreground cozy runner rug, glowing floor lantern & vinyl crate -->
+      <g class="loft-lower-fg" transform="translate(0, 12)">
+        <ellipse cx="200" cy="448" rx="116" ry="15" fill="#E8D8F2" stroke="${INK}" stroke-width="2" stroke-dasharray="6 4" pointer-events="none"/>
+        <circle cx="52" cy="438" r="15" fill="#FFE8A3" stroke="${INK}" stroke-width="1.8" pointer-events="none"/>
+        <circle cx="52" cy="438" r="24" fill="#FFE88A" fill-opacity="0.22" pointer-events="none"/>
+        <g data-action="tap-jukebox" role="button" tabindex="0" aria-label="Vinyl Record Crate: Open Jukebox" style="cursor:pointer">
+          <rect x="316" y="424" width="48" height="28" rx="6" fill="#B87E52" stroke="${INK}" stroke-width="1.8"/>
+          <line x1="326" y1="424" x2="326" y2="412" stroke="#F4A8B8" stroke-width="4" stroke-linecap="round"/>
+          <line x1="338" y1="424" x2="338" y2="410" stroke="#9CE3E6" stroke-width="4" stroke-linecap="round"/>
+          <line x1="350" y1="424" x2="350" y2="414" stroke="#FFE680" stroke-width="4" stroke-linecap="round"/>
+        </g>
+      </g>
+    </g>
+
+    <!-- 6a. Chalk anchors (Decor mode only, above furniture and below avatars) -->
+    ${chalkAnchorsMarkup}
+
+    <!-- 7. Y-SORTED DEPTH STAGE: Avatars smoothly pass behind & in front of cloud cushion & bed! -->
+    ${buildSortedDepthStage([
+      ...actors,
+      {
+        depthY: 354,
+        markup: `<g class="depth-furniture-prop room-game-prop loft-cloud-prop" data-depth-y="354" transform="translate(68, 344)" ${showInteractiveOverlays ? 'data-action="furniture-game" data-game-id="cloudHop" data-prop-id="loft_cloud" role="button" tabindex="0" aria-label="Cloud Pillow Stack: Play Cloud Hop Bunny" style="cursor:pointer"' : 'pointer-events="none"'}>
           <rect x="-28" y="-28" width="56" height="48" fill="transparent"/>
           <ellipse cx="0" cy="12" rx="25" ry="7.5" fill="${SHADOW}"/>
-          <!-- Bottom quilted pastel-sky cloud floor pillow -->
           <path d="M-22 8 C-25 0 -17 -6 -8 -5 C-2 -11 10 -11 15 -4 C23 -4 26 4 21 10 C15 14 -15 14 -22 8 Z" fill="#BCE4FA" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-          <!-- Upper puffy cream cloud pillow -->
           <path d="M-16 0 C-18 -7 -10 -12 -3 -10 C2 -16 12 -15 15 -9 C21 -8 21 -1 16 2 C9 5 -9 5 -16 0 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
-          <!-- Cute miniature floppy-ear cloud bunny plush perched on top -->
           <ellipse cx="-4" cy="-16" rx="2.6" ry="5.5" transform="rotate(-16 -4 -16)" fill="#FFF4E8" stroke="${INK}" stroke-width="1.4"/>
           <ellipse cx="4" cy="-16" rx="2.6" ry="5.5" transform="rotate(16 4 -16)" fill="#FFF4E8" stroke="${INK}" stroke-width="1.4"/>
           <circle cx="0" cy="-10" r="6" fill="#FFF9F0" stroke="${INK}" stroke-width="1.6"/>
@@ -4126,29 +4204,22 @@ export function renderLoftDioramaBody({
           <circle cx="2.1" cy="-10.2" r="0.95" fill="${INK}"/>
           <circle cx="-3.6" cy="-8.8" r="1.2" fill="#FF9EB2" opacity="0.8"/>
           <circle cx="3.6" cy="-8.8" r="1.2" fill="#FF9EB2" opacity="0.8"/>
-          <g transform="translate(18, -15)" pointer-events="none">
-            <circle cx="0" cy="0" r="7" fill="#A8E0FA" stroke="${INK}" stroke-width="1.4"/>
-            <path d="M0 -3.2 L0.9 -0.9 L3.2 0 L0.9 0.9 L0 3.2 L-0.9 0.9 L-3.2 0 L-0.9 -0.9 Z" fill="#FFFDF7"/>
-          </g>
-        </g>
-      ` : ''}
-      <!-- Lower foreground cozy runner rug, glowing floor lantern & vinyl crate (clear below walkBounds maxY) -->
-      <g class="loft-lower-fg" transform="translate(0, 12)" pointer-events="none">
-        <ellipse cx="200" cy="448" rx="116" ry="15" fill="#E8D8F2" stroke="${INK}" stroke-width="2" stroke-dasharray="6 4"/>
-        <circle cx="52" cy="438" r="15" fill="#FFE8A3" stroke="${INK}" stroke-width="1.8"/>
-        <circle cx="52" cy="438" r="24" fill="#FFE88A" fill-opacity="0.22"/>
-        <rect x="316" y="424" width="48" height="28" rx="6" fill="#B87E52" stroke="${INK}" stroke-width="1.8"/>
-        <line x1="326" y1="424" x2="326" y2="412" stroke="#F4A8B8" stroke-width="4" stroke-linecap="round"/>
-        <line x1="338" y1="424" x2="338" y2="410" stroke="#9CE3E6" stroke-width="4" stroke-linecap="round"/>
-        <line x1="350" y1="424" x2="350" y2="414" stroke="#FFE680" stroke-width="4" stroke-linecap="round"/>
-      </g>
-    </g>
-
-    <!-- 6a. Chalk anchors (Decor mode only, above furniture and below avatars) -->
-    ${chalkAnchorsMarkup}
-
-    <!-- 7. Strict Actors-On-Top dynamic Y-depth stage (ONLY living actors: you, her, pets) -->
-    ${buildSortedDepthStage(actors)}
+          ${showInteractiveOverlays ? `<g transform="translate(18, -15)" pointer-events="none"><circle cx="0" cy="0" r="7" fill="#A8E0FA" stroke="${INK}" stroke-width="1.4"/><path d="M0 -3.2 L0.9 -0.9 L3.2 0 L0.9 0.9 L0 3.2 L-0.9 0.9 L-3.2 0 L-0.9 -0.9 Z" fill="#FFFDF7"/></g>` : ''}
+        </g>`,
+      },
+      {
+        depthY: 372,
+        markup: `<g class="depth-furniture-prop" data-depth-y="372">
+          ${wrapSpot('loft_bed', renderLoftSpotArt('loft_bed', tiers.loft_bed, mode, uid, loftState))}
+          ${showInteractiveOverlays ? `<rect x="156" y="330" width="176" height="62" rx="16" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_bed" role="button" tabindex="0" aria-label="Sit on Loft Bed" style="cursor:pointer"/>` : ''}
+          ${showInteractiveOverlays ? `<g class="room-game-prop loft-chess-prop" transform="translate(122, 392)" data-action="furniture-game" data-game-id="cozyChess" data-prop-id="loft_chess" role="button" tabindex="0" aria-label="Loft Game Trunk: Play Pastry Chess" style="cursor:pointer">
+            <rect x="-15" y="-6" width="30" height="14" rx="3" fill="#DFAA74" stroke="${INK}" stroke-width="1.6"/>
+            <rect x="-9" y="-9" width="18" height="6" rx="1.2" fill="#FFF8EC" stroke="${INK}" stroke-width="1.1"/>
+            <rect x="-9" y="-9" width="4.5" height="3" fill="#8C5B3E"/><rect x="0" y="-9" width="4.5" height="3" fill="#8C5B3E"/>
+          </g>` : ''}
+        </g>`,
+      },
+    ])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
 
     <!-- 8. GPU-composited Studio Ghibli Loft living atmosphere layer -->

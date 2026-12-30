@@ -1,11 +1,68 @@
-// Second Home v13: Room-Only WebRTC Peer-to-Peer Voice Chat Controller
+// Second Home v20: Room-Only WebRTC Peer-to-Peer Voice Chat Controller
 // Audio flows peer-to-peer between people inside the SAME roomCode via CoupleRoomDO WS signaling.
+// v20 fixes: hardware-processed mic track sent directly over WebRTC (no silent MediaStreamDestination
+// or 0.04 software gate), safe Unified Plan ontrack fallback, autoplay unlock prompt, true Perfect
+// Negotiation rollback without mutating remote SDP, robust join/ack handshake + 6s watchdog, and
+// expanded STUN + optional Cloudflare Calls TURN credentials via /api/voice/ice.
 // Strict Rules: ZERO em-dashes, ZERO en-dashes, ZERO raw Unicode emojis.
 
-const ICE_SERVERS = [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+const DEFAULT_ICE_SERVERS = [
   { urls: ['stun:stun.cloudflare.com:3478'] },
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+  { urls: ['stun:global.stun.twilio.com:3478'] },
 ];
+
+const ICE_CACHE_TTL_MS = 10 * 60 * 1000;
+let cachedIceServers = null;
+let cachedIceAt = 0;
+
+async function resolveIceServers() {
+  const now = Date.now();
+  if (cachedIceServers && now - cachedIceAt < ICE_CACHE_TTL_MS) {
+    return cachedIceServers;
+  }
+  const hasHttpOrigin =
+    typeof window !== 'undefined' &&
+    window.location &&
+    (window.location.protocol === 'https:' || window.location.protocol === 'http:');
+  if (!hasHttpOrigin || typeof fetch !== 'function') {
+    return DEFAULT_ICE_SERVERS;
+  }
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 1500) : null;
+  try {
+    const res = await fetch('/api/voice/ice', {
+      method: 'GET',
+      cache: 'no-store',
+      signal: ctrl ? ctrl.signal : undefined,
+    });
+    if (res && res.ok) {
+      const json = await res.json();
+      if (json && Array.isArray(json.iceServers) && json.iceServers.length > 0) {
+        const merged = [...json.iceServers];
+        const seen = new Set(
+          merged.flatMap((s) => (Array.isArray(s.urls) ? s.urls : [s.urls])).filter(Boolean),
+        );
+        for (const def of DEFAULT_ICE_SERVERS) {
+          const urls = Array.isArray(def.urls) ? def.urls : [def.urls];
+          const missing = urls.filter((u) => !seen.has(u));
+          if (missing.length > 0) {
+            merged.push({ urls: missing });
+            missing.forEach((u) => seen.add(u));
+          }
+        }
+        cachedIceServers = merged;
+        cachedIceAt = now;
+        return merged;
+      }
+    }
+  } catch (err) {
+    console.warn('[voice] /api/voice/ice fallback to default STUN', err?.message || err);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  return DEFAULT_ICE_SERVERS;
+}
 
 export function createRoomVoiceController({
   getState,
@@ -24,38 +81,35 @@ export function createRoomVoiceController({
     partnerMuted: false,
     localSpeaking: false,
     partnerSpeaking: false,
+    remoteTrackActive: false,
+    remoteAudioBlocked: false,
     roomCode: '',
     errorMsg: '',
   };
 
   let pc = null;
   let localStream = null;
-  let processedStream = null;
   let remoteStream = null;
   let remoteAudioEl = null;
   let audioCtx = null;
   let localAnalyser = null;
   let localData = null;
-  let noiseGateGain = null;
-  let dspSourceNode = null;
-  let dspHpNode = null;
-  let dspLpNode = null;
-  let dspPresenceNode = null;
-  let dspCompNode = null;
-  let dspDestNode = null;
+  let analyserSource = null;
   let speakingTimer = null;
   let speakingTimerIntervalMs = 0;
   let meterLowBin = 1;
   let meterHighBin = 24;
   let meterNoiseFloor = 8;
-  let meterGateOpen = true;
   let meterLastSpeechAt = 0;
   let meterLastActive = false;
   let iceRestartTimer = null;
+  let connectWatchdogTimer = null;
+  let watchdogRetried = false;
   let iceRestartAttempts = 0;
   let makingOffer = false;
   let ignoreOffer = false;
   let pendingIceCandidates = [];
+  let audioUnlockBound = false;
   let unsubscribeSignal = null;
   let unsubscribeSnapshot = null;
   let unsubscribePresence = null;
@@ -83,12 +137,86 @@ export function createRoomVoiceController({
       el.id = 'room-voice-remote-audio';
       el.autoplay = true;
       el.playsInline = true;
+      el.muted = false;
+      el.volume = 1.0;
       el.setAttribute('playsinline', '');
+      el.setAttribute('autoplay', '');
       el.style.display = 'none';
       document.body.appendChild(el);
+    } else {
+      el.autoplay = true;
+      el.playsInline = true;
+      el.muted = false;
+      el.volume = 1.0;
     }
     remoteAudioEl = el;
     return el;
+  }
+
+  function detachAudioUnlockListener() {
+    if (!audioUnlockBound || typeof document === 'undefined') return;
+    document.removeEventListener('pointerdown', handleAudioUnlockPointer, true);
+    audioUnlockBound = false;
+  }
+
+  function handleAudioUnlockPointer() {
+    detachAudioUnlockListener();
+    const audio = ensureRemoteAudioEl();
+    if (!audio || !remoteStream) return;
+    audio.muted = false;
+    audio.volume = 1.0;
+    if (audio.srcObject !== remoteStream) {
+      audio.srcObject = remoteStream;
+    }
+    const p = audio.play?.();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        voiceState.remoteAudioBlocked = false;
+        emit();
+      }).catch((err) => {
+        console.warn('[voice] remote audio unlock retry failed', err?.name || err);
+      });
+    }
+  }
+
+  function attachAudioUnlockListener() {
+    if (audioUnlockBound || typeof document === 'undefined') return;
+    document.addEventListener('pointerdown', handleAudioUnlockPointer, true);
+    audioUnlockBound = true;
+  }
+
+  function playRemoteStream(stream) {
+    if (!stream) return;
+    remoteStream = stream;
+    const audio = ensureRemoteAudioEl();
+    if (!audio) return;
+    audio.muted = false;
+    audio.volume = 1.0;
+    if (audio.srcObject !== stream) {
+      audio.srcObject = stream;
+    }
+    const p = audio.play?.();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        if (voiceState.remoteAudioBlocked) {
+          voiceState.remoteAudioBlocked = false;
+          emit();
+        }
+        detachAudioUnlockListener();
+      }).catch((err) => {
+        console.warn('[voice] remote audio play blocked', err?.name || err);
+        if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') {
+          voiceState.remoteAudioBlocked = true;
+          attachAudioUnlockListener();
+          onToast?.('Tap anywhere to hear your partner!', {
+            icon: 'micOn',
+            tone: 'rose',
+            duration: 4000,
+          });
+          emit();
+        }
+      });
+    }
   }
 
   function setIosAudioSessionForCapture(active) {
@@ -166,10 +294,9 @@ export function createRoomVoiceController({
       return await media.getUserMedia({
         audio: {
           echoCancellation: true,
-          noiseSuppression: true,
+          noiseSuppression: Boolean(voiceState.noiseCancel),
           autoGainControl: true,
           channelCount: 1,
-          sampleRate: 48000,
         },
         video: false,
       });
@@ -191,76 +318,34 @@ export function createRoomVoiceController({
     }
   }
 
-  function tuneOpusSdp(sdp) {
-    if (typeof sdp !== 'string' || !sdp.includes('opus/48000')) return sdp;
-    const match = sdp.match(/a=rtpmap:(\d+)\s+opus\/48000/i);
-    if (!match) return sdp;
-    const pt = match[1];
-    const targetParams = {
-      minptime: '10',
-      useinbandfec: '1',
-      usedtx: '1',
-      maxaveragebitrate: '36000',
-      stereo: '0',
-      'sprop-stereo': '0',
-    };
-    const eol = sdp.includes('\r\n') ? '\r\n' : '\n';
-    const lines = sdp.split(eol);
-    const fmtpPrefix = `a=fmtp:${pt} `;
-    let foundFmtp = false;
-    for (let i = 0; i < lines.length; i += 1) {
-      if (lines[i].startsWith(fmtpPrefix)) {
-        const kv = new Map();
-        const existing = lines[i].slice(fmtpPrefix.length).split(';');
-        for (const part of existing) {
-          const idx = part.indexOf('=');
-          if (idx > 0) {
-            kv.set(part.slice(0, idx).trim().toLowerCase(), part.slice(idx + 1).trim());
-          }
-        }
-        for (const [k, v] of Object.entries(targetParams)) kv.set(k.toLowerCase(), v);
-        lines[i] = fmtpPrefix + Array.from(kv.entries()).map(([k, v]) => `${k}=${v}`).join(';');
-        foundFmtp = true;
-        break;
-      }
+  async function applyAudioBitrateCap(sender) {
+    if (!sender || typeof sender.getParameters !== 'function' || typeof sender.setParameters !== 'function') {
+      return;
     }
-    if (!foundFmtp) {
-      const rtpmapIdx = lines.findIndex((l) => l.startsWith(`a=rtpmap:${pt} `));
-      if (rtpmapIdx >= 0) {
-        const added = fmtpPrefix + Object.entries(targetParams).map(([k, v]) => `${k}=${v}`).join(';');
-        lines.splice(rtpmapIdx + 1, 0, added);
-      }
+    try {
+      const params = sender.getParameters() || {};
+      const enc = Array.isArray(params.encodings) && params.encodings.length > 0
+        ? params.encodings.map((e, i) => (i === 0 ? { ...e, maxBitrate: 36000 } : e))
+        : [{ maxBitrate: 36000 }];
+      await sender.setParameters({ ...params, encodings: enc });
+    } catch (err) {
+      console.warn('[voice] setParameters skipped', err?.name || err);
     }
-    const hasPtime = lines.some((l) => l.startsWith('a=ptime:'));
-    if (!hasPtime) {
-      const fmtpIdx = lines.findIndex((l) => l.startsWith(fmtpPrefix));
-      if (fmtpIdx >= 0) {
-        lines.splice(fmtpIdx + 1, 0, 'a=ptime:20');
-      }
-    }
-    return lines.join(eol);
   }
 
-  function getActiveOutboundTrack() {
-    if (voiceState.noiseCancel && processedStream && audioCtx && audioCtx.state === 'running') {
-      const pt = processedStream.getAudioTracks()[0];
-      if (pt) return pt;
-    }
-    return localStream?.getAudioTracks()[0] || null;
-  }
-
-  async function replaceOutboundTrack() {
-    if (!pc) return;
-    const nextTrack = getActiveOutboundTrack();
-    if (!nextTrack) return;
-    nextTrack.enabled = !voiceState.muted;
-    const senders = typeof pc.getSenders === 'function' ? pc.getSenders() : [];
-    const audioSender = senders.find((s) => s.track && s.track.kind === 'audio');
-    if (audioSender && typeof audioSender.replaceTrack === 'function') {
-      try {
-        await audioSender.replaceTrack(nextTrack);
-      } catch {
-        // Fallback silently; outbound track remains on previous working track
+  function applyNoiseConstraintToLocalTracks() {
+    if (!localStream) return;
+    for (const track of localStream.getAudioTracks()) {
+      if (typeof track.applyConstraints === 'function') {
+        track
+          .applyConstraints({
+            noiseSuppression: Boolean(voiceState.noiseCancel),
+            echoCancellation: true,
+            autoGainControl: true,
+          })
+          .catch((err) => {
+            console.warn('[voice] applyConstraints skipped', err?.name || err);
+          });
       }
     }
   }
@@ -272,11 +357,37 @@ export function createRoomVoiceController({
     }
   }
 
+  function clearConnectWatchdog() {
+    if (connectWatchdogTimer) {
+      clearTimeout(connectWatchdogTimer);
+      connectWatchdogTimer = null;
+    }
+  }
+
+  function scheduleConnectWatchdog(conn) {
+    clearConnectWatchdog();
+    if (!conn || destroyed || !voiceState.joined || !voiceState.partnerInVoice) return;
+    if (watchdogRetried) return;
+    connectWatchdogTimer = setTimeout(() => {
+      connectWatchdogTimer = null;
+      if (destroyed || pc !== conn || !voiceState.joined || !voiceState.partnerInVoice) return;
+      if (conn.connectionState === 'connected' && voiceState.remoteTrackActive) return;
+      watchdogRetried = true;
+      console.warn('[voice] connecting watchdog triggered renegotiation');
+      if (!isPolite()) {
+        attemptIceRestart(conn);
+      } else {
+        sendSig('mute', { muted: voiceState.muted, isAck: true });
+      }
+    }, 6000);
+  }
+
   function surfaceIceFailureError() {
     clearIceRestartTimer();
+    clearConnectWatchdog();
     const wasError = voiceState.status === 'error';
     voiceState.status = 'error';
-    voiceState.errorMsg = 'Voice connection failed after retry. Tap Mic to reconnect or switch networks.';
+    voiceState.errorMsg = 'Voice connection failed after retry. Tap Voice to reconnect or switch networks.';
     if (!wasError) {
       onToast?.(voiceState.errorMsg, { icon: 'micOff', tone: 'rose', duration: 3600 });
     }
@@ -292,16 +403,16 @@ export function createRoomVoiceController({
     iceRestartAttempts += 1;
     makingOffer = true;
     try {
-      const offer = await conn.createOffer({ offerToReceiveAudio: true, iceRestart: true });
+      const offer = await conn.createOffer({ iceRestart: true });
       if (destroyed || !voiceState.joined || pc !== conn) return;
-      const tuned = { type: offer.type, sdp: tuneOpusSdp(offer.sdp) };
-      await conn.setLocalDescription(tuned);
+      await conn.setLocalDescription(offer);
       if (destroyed || !voiceState.joined || pc !== conn) return;
-      const sdp = serializeDesc(conn.localDescription) || tuned;
+      const sdp = serializeDesc(conn.localDescription) || serializeDesc(offer);
       if (sdp) {
         sendSig('offer', { sdp });
       }
-    } catch {
+    } catch (err) {
+      console.warn('[voice] ICE restart offer failed', err?.name || err);
       if (iceRestartAttempts >= 2 && voiceState.joined && voiceState.partnerInVoice && pc === conn) {
         surfaceIceFailureError();
       }
@@ -333,8 +444,8 @@ export function createRoomVoiceController({
     for (const candidate of queued) {
       try {
         await conn.addIceCandidate(candidate);
-      } catch {
-        // Ignore stale candidate errors
+      } catch (err) {
+        console.warn('[voice] queued ICE candidate failed', err?.name || err);
       }
     }
   }
@@ -343,15 +454,16 @@ export function createRoomVoiceController({
     if (!conn || makingOffer || conn.signalingState !== 'stable') return;
     makingOffer = true;
     try {
-      const offer = await conn.createOffer({ offerToReceiveAudio: true });
-      const tuned = { type: offer.type, sdp: tuneOpusSdp(offer.sdp) };
-      await conn.setLocalDescription(tuned);
-      const sdp = serializeDesc(conn.localDescription) || tuned;
+      const offer = await conn.createOffer();
+      if (destroyed || !voiceState.joined || pc !== conn) return;
+      await conn.setLocalDescription(offer);
+      const sdp = serializeDesc(conn.localDescription) || serializeDesc(offer);
       if (sdp) {
         sendSig('offer', { sdp });
       }
-    } catch {
-      // Ignore transient negotiation race
+      scheduleConnectWatchdog(conn);
+    } catch (err) {
+      console.warn('[voice] createOffer failed', err?.name || err);
     } finally {
       makingOffer = false;
     }
@@ -366,15 +478,6 @@ export function createRoomVoiceController({
       });
     } catch {
       // Safe offline no-op
-    }
-  }
-
-  function setGateGainOnce(targetGain, timeConstant = 0.04) {
-    if (!noiseGateGain || !audioCtx) return;
-    try {
-      noiseGateGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, timeConstant);
-    } catch {
-      // Ignore audio param error
     }
   }
 
@@ -404,7 +507,6 @@ export function createRoomVoiceController({
         count += 1;
       }
       const avg = count > 0 ? sum / count : 0;
-      // Track ambient noise floor slowly downward and gently upward when quiet
       if (avg < meterNoiseFloor) {
         meterNoiseFloor = meterNoiseFloor * 0.85 + avg * 0.15;
       } else if (avg < meterNoiseFloor + 10) {
@@ -416,17 +518,6 @@ export function createRoomVoiceController({
       const isVoice = avg > openThreshold;
       if (isVoice) {
         meterLastSpeechAt = now;
-        if (!meterGateOpen) {
-          meterGateOpen = true;
-        }
-      } else if (meterGateOpen && now - meterLastSpeechAt > 200) {
-        meterGateOpen = false;
-      }
-
-      if (noiseGateGain && audioCtx) {
-        const targetGain = !voiceState.noiseCancel ? 1.0 : (meterGateOpen ? 1.0 : 0.04);
-        const tc = meterGateOpen ? 0.012 : 0.14;
-        noiseGateGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, tc);
       }
 
       const active = isVoice || (now - meterLastSpeechAt < 180);
@@ -450,7 +541,6 @@ export function createRoomVoiceController({
     }
     if (voiceState.muted) {
       stopSpeakingTimer();
-      setGateGainOnce(0.0, 0.04);
       if (meterLastActive || voiceState.localSpeaking) {
         meterLastActive = false;
         voiceState.localSpeaking = false;
@@ -462,12 +552,9 @@ export function createRoomVoiceController({
     }
     if (isHidden) {
       stopSpeakingTimer();
-      if (voiceState.partnerInVoice) {
-        setGateGainOnce(1.0, 0.04);
-      }
       return;
     }
-    const desiredMs = voiceState.partnerInVoice ? 35 : 120;
+    const desiredMs = voiceState.partnerInVoice ? 65 : 140;
     if (speakingTimer && speakingTimerIntervalMs === desiredMs) {
       return;
     }
@@ -483,18 +570,10 @@ export function createRoomVoiceController({
 
   function stopLocalMedia() {
     clearIceRestartTimer();
+    clearConnectWatchdog();
     stopSpeakingTimer();
     meterLastActive = false;
-    meterGateOpen = true;
     meterLastSpeechAt = 0;
-    if (processedStream) {
-      try {
-        for (const t of processedStream.getTracks()) t.stop();
-      } catch {
-        // Ignore stop errors
-      }
-      processedStream = null;
-    }
     if (localStream) {
       try {
         for (const t of localStream.getTracks()) {
@@ -505,30 +584,17 @@ export function createRoomVoiceController({
       }
       localStream = null;
     }
-    const dspNodes = [
-      dspSourceNode,
-      dspHpNode,
-      dspLpNode,
-      dspPresenceNode,
-      noiseGateGain,
-      dspCompNode,
-      dspDestNode,
-      localAnalyser,
-    ];
-    for (const node of dspNodes) {
-      try {
-        node?.disconnect?.();
-      } catch {
-        // Ignore disconnect errors
-      }
+    try {
+      analyserSource?.disconnect?.();
+    } catch {
+      // Ignore disconnect errors
     }
-    dspSourceNode = null;
-    dspHpNode = null;
-    dspLpNode = null;
-    dspPresenceNode = null;
-    noiseGateGain = null;
-    dspCompNode = null;
-    dspDestNode = null;
+    try {
+      localAnalyser?.disconnect?.();
+    } catch {
+      // Ignore disconnect errors
+    }
+    analyserSource = null;
     if (audioCtx) {
       try {
         audioCtx.onstatechange = null;
@@ -548,10 +614,15 @@ export function createRoomVoiceController({
 
   function closePeerConnection() {
     clearIceRestartTimer();
+    clearConnectWatchdog();
+    watchdogRetried = false;
     iceRestartAttempts = 0;
     makingOffer = false;
     ignoreOffer = false;
     pendingIceCandidates = [];
+    voiceState.remoteTrackActive = false;
+    voiceState.remoteAudioBlocked = false;
+    detachAudioUnlockListener();
     if (pc) {
       try {
         pc.onicecandidate = null;
@@ -575,6 +646,8 @@ export function createRoomVoiceController({
     remoteStream = null;
   }
 
+  // Strictly READ-ONLY sidechain analyser for the speaking indicator.
+  // Never placed in the outbound WebRTC audio path so hardware AEC/NS/AGC stays reliable on iOS & Android.
   async function setupSpeakingMonitor(stream, expectedToken) {
     try {
       const AC = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
@@ -586,90 +659,19 @@ export function createRoomVoiceController({
         ctxRef = new AC();
       }
       audioCtx = ctxRef;
-      ctxRef.onstatechange = () => {
-        if (destroyed || audioCtx !== ctxRef) return;
-        if (ctxRef.state === 'running' && voiceState.joined && pc) {
-          replaceOutboundTrack();
-        }
-      };
 
       const src = ctxRef.createMediaStreamSource(stream);
-      dspSourceNode = src;
-
-      // Studio Voice Noise Cancellation Chain:
-      // 85Hz high-pass -> 7.6kHz low-pass -> +2.5dB presence -> soft adaptive gate -> gentle compressor
-      const hasDsp =
-        typeof ctxRef.createBiquadFilter === 'function' &&
-        typeof ctxRef.createGain === 'function' &&
-        typeof ctxRef.createDynamicsCompressor === 'function';
+      analyserSource = src;
 
       localAnalyser = ctxRef.createAnalyser();
       localAnalyser.fftSize = 256;
       localAnalyser.smoothingTimeConstant = 0.5;
       localData = new Uint8Array(localAnalyser.frequencyBinCount);
 
-      if (hasDsp) {
-        const hp = ctxRef.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.value = 85;
-        hp.Q.value = 0.7;
-        dspHpNode = hp;
+      src.connect(localAnalyser);
 
-        const lp = ctxRef.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 7600;
-        lp.Q.value = 0.7;
-        dspLpNode = lp;
-
-        const presence = ctxRef.createBiquadFilter();
-        presence.type = 'peaking';
-        presence.frequency.value = 2800;
-        presence.Q.value = 1.1;
-        presence.gain.value = 2.5;
-        dspPresenceNode = presence;
-
-        const gate = ctxRef.createGain();
-        gate.gain.value = 1.0;
-        noiseGateGain = gate;
-
-        const comp = ctxRef.createDynamicsCompressor();
-        comp.threshold.value = -24;
-        comp.knee.value = 18;
-        comp.ratio.value = 3.5;
-        comp.attack.value = 0.005;
-        comp.release.value = 0.12;
-        dspCompNode = comp;
-
-        src.connect(hp);
-        hp.connect(lp);
-        lp.connect(presence);
-        presence.connect(localAnalyser);
-        presence.connect(gate);
-        gate.connect(comp);
-
-        if (typeof ctxRef.createMediaStreamDestination === 'function') {
-          const dest = ctxRef.createMediaStreamDestination();
-          comp.connect(dest);
-          dspDestNode = dest;
-          processedStream = dest.stream;
-        }
-      } else {
-        src.connect(localAnalyser);
-      }
-
-      // Resume AudioContext with a 600ms timeout guard BEFORE createPeerConnection selects the outbound track
       if (ctxRef.state !== 'running' && typeof ctxRef.resume === 'function') {
-        await new Promise((resolve) => {
-          let settled = false;
-          const finish = () => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            resolve();
-          };
-          const timer = setTimeout(finish, 600);
-          Promise.resolve(ctxRef.resume()).then(finish, finish);
-        });
+        Promise.resolve(ctxRef.resume()).catch(() => {});
       }
 
       if (destroyed || expectedToken !== joinToken || audioCtx !== ctxRef) {
@@ -681,13 +683,12 @@ export function createRoomVoiceController({
       meterLowBin = Math.max(1, Math.floor(120 / binHz));
       meterHighBin = Math.min(localData.length - 1, Math.ceil(4000 / binHz));
       meterNoiseFloor = 8;
-      meterGateOpen = true;
       meterLastSpeechAt = 0;
       meterLastActive = false;
 
       syncSpeakingMeterSchedule();
-    } catch {
-      // Optional DSP & speaking meter; ignore if unsupported
+    } catch (err) {
+      console.warn('[voice] speaking meter skipped', err?.name || err);
     }
   }
 
@@ -698,6 +699,8 @@ export function createRoomVoiceController({
 
     if (cs === 'connected' || (cs !== 'failed' && cs !== 'closed' && (ics === 'connected' || ics === 'completed'))) {
       clearIceRestartTimer();
+      clearConnectWatchdog();
+      watchdogRetried = false;
       iceRestartAttempts = 0;
       voiceState.status = 'connected';
       voiceState.errorMsg = '';
@@ -749,6 +752,7 @@ export function createRoomVoiceController({
 
     if (cs === 'closed' || ics === 'closed') {
       clearIceRestartTimer();
+      clearConnectWatchdog();
       if (voiceState.joined) {
         voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
         emit();
@@ -758,36 +762,31 @@ export function createRoomVoiceController({
 
     if ((cs === 'connecting' || ics === 'checking') && voiceState.status !== 'connected' && voiceState.status !== 'error') {
       voiceState.status = 'connecting';
+      scheduleConnectWatchdog(conn);
       emit();
     }
   }
 
-  function createPeerConnection() {
+  function createPeerConnection(iceServers = DEFAULT_ICE_SERVERS) {
     if (pc) return pc;
     const RTCPC = (typeof window !== 'undefined' && window.RTCPeerConnection) || globalThis.RTCPeerConnection;
     if (typeof RTCPC !== 'function') {
       throw new Error('Voice chat is not supported in this browser.');
     }
     const conn = new RTCPC({
-      iceServers: ICE_SERVERS,
+      iceServers: Array.isArray(iceServers) && iceServers.length > 0 ? iceServers : DEFAULT_ICE_SERVERS,
       iceCandidatePoolSize: 4,
       bundlePolicy: 'max-bundle',
       rtcpMuxPolicy: 'require',
     });
     pc = conn;
 
-    const outTrack = getActiveOutboundTrack();
-    if (outTrack) {
-      outTrack.enabled = !voiceState.muted;
-      const outStream =
-        voiceState.noiseCancel && processedStream && audioCtx && audioCtx.state === 'running'
-          ? processedStream
-          : localStream;
-      conn.addTrack(outTrack, outStream);
-    } else if (localStream) {
-      for (const track of localStream.getTracks()) {
-        conn.addTrack(track, localStream);
-      }
+    // Send raw hardware-processed microphone track directly (echoCancellation + noiseSuppression + autoGainControl)
+    const audioTracks = localStream ? localStream.getAudioTracks() : [];
+    for (const track of audioTracks) {
+      track.enabled = !voiceState.muted;
+      const sender = conn.addTrack(track, localStream);
+      applyAudioBitrateCap(sender);
     }
 
     conn.onicecandidate = (evt) => {
@@ -797,7 +796,8 @@ export function createRoomVoiceController({
     };
 
     conn.ontrack = (evt) => {
-      if (evt?.receiver) {
+      if (!evt?.track) return;
+      if (evt.receiver) {
         try {
           if ('playoutDelayHint' in evt.receiver) evt.receiver.playoutDelayHint = 0.055;
           if ('jitterBufferTarget' in evt.receiver) evt.receiver.jitterBufferTarget = 55;
@@ -805,16 +805,18 @@ export function createRoomVoiceController({
           // Ignore unsupported latency hint
         }
       }
-      const stream = evt?.streams?.[0] || remoteStream;
-      if (stream) {
-        remoteStream = stream;
-        const audio = ensureRemoteAudioEl();
-        if (audio) {
-          audio.srcObject = stream;
-          audio.play?.().catch(() => {});
+      const stream = (evt.streams && evt.streams[0]) || new MediaStream([evt.track]);
+      voiceState.remoteTrackActive = true;
+      evt.track.onended = () => {
+        if (pc === conn) {
+          voiceState.remoteTrackActive = false;
+          emit();
         }
-      }
+      };
+      playRemoteStream(stream);
       clearIceRestartTimer();
+      clearConnectWatchdog();
+      watchdogRetried = false;
       iceRestartAttempts = 0;
       voiceState.status = 'connected';
       voiceState.errorMsg = '';
@@ -834,6 +836,22 @@ export function createRoomVoiceController({
   }
 
   let joinToken = 0;
+  let activeIceServers = DEFAULT_ICE_SERVERS;
+
+  function primeRemoteAudioElement() {
+    const audio = ensureRemoteAudioEl();
+    if (!audio) return;
+    audio.muted = false;
+    audio.volume = 1.0;
+    try {
+      const p = audio.play?.();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+    } catch {
+      // Safe no-op before stream attached
+    }
+  }
 
   async function join() {
     if (destroyed) return false;
@@ -853,8 +871,13 @@ export function createRoomVoiceController({
     }
 
     try {
+      // Prime remote audio element inside user gesture so autoplay never mutes partner
+      primeRemoteAudioElement();
       setIosAudioSessionForCapture(true);
-      const stream = await acquireMicStream(media);
+      const [stream, resolvedIce] = await Promise.all([
+        acquireMicStream(media),
+        resolveIceServers(),
+      ]);
 
       if (destroyed || myToken !== joinToken) {
         for (const t of stream.getTracks()) t.stop();
@@ -862,31 +885,20 @@ export function createRoomVoiceController({
         return false;
       }
 
+      activeIceServers = resolvedIce;
       localStream = stream;
       voiceState.joined = true;
       voiceState.muted = false;
       voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
-      ensureRemoteAudioEl();
       sound?.setVoiceDucking?.(true);
       sound?.unlock?.();
 
-      await setupSpeakingMonitor(stream, myToken);
-
-      if (destroyed || myToken !== joinToken) {
-        stopLocalMedia();
-        closePeerConnection();
-        voiceState.joined = false;
-        voiceState.muted = false;
-        voiceState.status = 'idle';
-        setIosAudioSessionForCapture(false);
-        sound?.setVoiceDucking?.(false);
-        return false;
-      }
+      setupSpeakingMonitor(stream, myToken);
 
       sendSig('join', { muted: false });
 
       if (voiceState.partnerInVoice && !isPolite()) {
-        const conn = createPeerConnection();
+        const conn = createPeerConnection(activeIceServers);
         await startOfferIfNeeded(conn);
       }
 
@@ -909,6 +921,7 @@ export function createRoomVoiceController({
         }
         return false;
       }
+      console.warn('[voice] join failed', err?.name || err);
       stopLocalMedia();
       closePeerConnection();
       setIosAudioSessionForCapture(false);
@@ -929,11 +942,6 @@ export function createRoomVoiceController({
     for (const track of localStream.getTracks()) {
       track.enabled = !nextMuted;
     }
-    if (processedStream) {
-      for (const track of processedStream.getTracks()) {
-        track.enabled = !nextMuted;
-      }
-    }
     if (nextMuted && voiceState.localSpeaking) {
       meterLastActive = false;
       voiceState.localSpeaking = false;
@@ -950,9 +958,7 @@ export function createRoomVoiceController({
     const next = Boolean(enabled);
     if (voiceState.noiseCancel === next) return next;
     voiceState.noiseCancel = next;
-    if (voiceState.joined) {
-      replaceOutboundTrack();
-    }
+    applyNoiseConstraintToLocalTracks();
     emit();
     return next;
   }
@@ -1019,11 +1025,12 @@ export function createRoomVoiceController({
       }
     } else if (voiceState.joined) {
       voiceState.status = 'connecting';
-      const conn = createPeerConnection();
+      const conn = createPeerConnection(activeIceServers);
       if (!isPolite()) {
         startOfferIfNeeded(conn);
       } else {
         sendSig('mute', { muted: voiceState.muted, isAck: true });
+        scheduleConnectWatchdog(conn);
       }
     }
     syncSpeakingMeterSchedule();
@@ -1055,6 +1062,15 @@ export function createRoomVoiceController({
     }
   }
 
+  async function ensureImpoliteOfferIfNeeded() {
+    if (!voiceState.joined || isPolite()) return;
+    if (!pc || (pc.connectionState !== 'connected' && pc.signalingState === 'stable')) {
+      voiceState.status = 'connecting';
+      const conn = createPeerConnection(activeIceServers);
+      await startOfferIfNeeded(conn);
+    }
+  }
+
   async function handleSignal(raw) {
     if (destroyed) return;
     const data = raw?.payload || raw;
@@ -1062,7 +1078,6 @@ export function createRoomVoiceController({
     const kind = String(data.kind || '').toLowerCase();
     const senderRoom = typeof data.roomCode === 'string' ? data.roomCode.trim().toUpperCase() : '';
     const myRoom = getRoomCode();
-    // Enforce strict room isolation on client as well as Durable Object
     if (senderRoom && myRoom && senderRoom !== myRoom) return;
 
     const partnerWho = getRole() === 'you' ? 'her' : 'you';
@@ -1072,16 +1087,16 @@ export function createRoomVoiceController({
       voiceState.partnerMuted = Boolean(data.muted);
       syncSpeakingMeterSchedule();
       if (voiceState.joined) {
-        voiceState.status = 'connecting';
-        const conn = createPeerConnection();
         if (!isPolite()) {
-          await startOfferIfNeeded(conn);
+          await ensureImpoliteOfferIfNeeded();
         } else {
-          // Acknowledge so an impolite partner joining after us learns we are in voice and initiates the offer
+          voiceState.status = 'connecting';
+          const conn = createPeerConnection(activeIceServers);
           sendSig('mute', { muted: voiceState.muted, isAck: true });
+          scheduleConnectWatchdog(conn);
         }
       } else {
-        onToast?.('Your partner joined Room Voice! Tap Mic to talk.', {
+        onToast?.('Your partner joined Room Voice! Tap Voice to talk.', {
           icon: 'micOn',
           tone: 'rose',
           duration: 3200,
@@ -1110,10 +1125,8 @@ export function createRoomVoiceController({
     if (kind === 'mute') {
       const isAck = data.isAck === true;
       if (!voiceState.partnerInVoice && !isAck) {
-        // Ignore delayed mute packets after a partner has already left voice
         return;
       }
-      const wasPartnerInVoice = voiceState.partnerInVoice;
       if (isAck) {
         voiceState.partnerInVoice = true;
       }
@@ -1122,10 +1135,8 @@ export function createRoomVoiceController({
         voiceState.partnerSpeaking = false;
         onSpeakingChange?.(partnerWho, false);
       }
-      if (!wasPartnerInVoice && voiceState.partnerInVoice && voiceState.joined && !isPolite()) {
-        voiceState.status = 'connecting';
-        const conn = createPeerConnection();
-        await startOfferIfNeeded(conn);
+      if (isAck && voiceState.joined && !isPolite()) {
+        await ensureImpoliteOfferIfNeeded();
       }
       syncSpeakingMeterSchedule();
       emit();
@@ -1147,23 +1158,27 @@ export function createRoomVoiceController({
     if (kind === 'offer' && data.sdp) {
       voiceState.partnerInVoice = true;
       syncSpeakingMeterSchedule();
-      const conn = createPeerConnection();
+      const conn = createPeerConnection(activeIceServers);
       const offerCollision = makingOffer || conn.signalingState !== 'stable';
       ignoreOffer = !isPolite() && offerCollision;
       if (ignoreOffer) return;
       try {
-        const remoteOffer = { type: data.sdp.type || 'offer', sdp: tuneOpusSdp(data.sdp.sdp) };
+        // Proper Perfect Negotiation rollback for polite peer (never mutate incoming remote SDP)
+        if (offerCollision && isPolite() && conn.signalingState !== 'stable') {
+          await conn.setLocalDescription({ type: 'rollback' });
+        }
+        const remoteOffer = { type: data.sdp.type || 'offer', sdp: data.sdp.sdp };
         await conn.setRemoteDescription(remoteOffer);
         await flushPendingIce(conn);
         const answer = await conn.createAnswer();
-        const tunedAns = { type: answer.type, sdp: tuneOpusSdp(answer.sdp) };
-        await conn.setLocalDescription(tunedAns);
-        const sdp = serializeDesc(conn.localDescription) || tunedAns;
+        await conn.setLocalDescription(answer);
+        const sdp = serializeDesc(conn.localDescription) || serializeDesc(answer);
         if (sdp) {
           sendSig('answer', { sdp });
         }
-      } catch {
-        // Ignore transient SDP errors
+        scheduleConnectWatchdog(conn);
+      } catch (err) {
+        console.warn('[voice] handle offer failed', err?.name || err);
       }
       return;
     }
@@ -1172,11 +1187,11 @@ export function createRoomVoiceController({
       voiceState.partnerInVoice = true;
       syncSpeakingMeterSchedule();
       try {
-        const remoteAnswer = { type: data.sdp.type || 'answer', sdp: tuneOpusSdp(data.sdp.sdp) };
+        const remoteAnswer = { type: data.sdp.type || 'answer', sdp: data.sdp.sdp };
         await pc.setRemoteDescription(remoteAnswer);
         await flushPendingIce(pc);
-      } catch {
-        // Ignore stale answer errors
+      } catch (err) {
+        console.warn('[voice] handle answer failed', err?.name || err);
       }
       return;
     }
@@ -1190,9 +1205,9 @@ export function createRoomVoiceController({
       }
       try {
         await pc.addIceCandidate(data.candidate);
-      } catch {
+      } catch (err) {
         if (!ignoreOffer) {
-          // Ignore benign candidate race
+          console.warn('[voice] addIceCandidate failed', err?.name || err);
         }
       }
     }
@@ -1223,6 +1238,7 @@ export function createRoomVoiceController({
       destroyed = true;
       joinToken += 1;
       leave({ silent: true });
+      detachAudioUnlockListener();
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }

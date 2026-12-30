@@ -388,6 +388,7 @@ export function createDefaultHouseState() {
         queue: [],
       },
       fireplaceOn: true,
+      cinemaDim: false,
       blanketColor: 'cream',
       updatedAt: 0,
     },
@@ -504,6 +505,7 @@ export function sanitizeHouseState(rawHouse) {
       queue: cleanQueue,
     },
     fireplaceOn: typeof rl.fireplaceOn === 'boolean' ? rl.fireplaceOn : true,
+    cinemaDim: typeof rl.cinemaDim === 'boolean' ? rl.cinemaDim : false,
     blanketColor: HOUSE_BLANKET_COLORS.includes(rl.blanketColor) ? rl.blanketColor : 'cream',
     updatedAt: safeNonNegInt(rl.updatedAt, 0),
   };
@@ -692,6 +694,7 @@ export function mergeHouseState(localHouse, incomingHouse) {
   const living = {
     tv: cloneValue(useIncTv ? b.living.tv : a.living.tv),
     fireplaceOn: useIncLiving ? b.living.fireplaceOn : a.living.fireplaceOn,
+    cinemaDim: useIncLiving ? b.living.cinemaDim : a.living.cinemaDim,
     blanketColor: useIncLiving ? b.living.blanketColor : a.living.blanketColor,
     updatedAt: Math.max(a.living.updatedAt, b.living.updatedAt),
   };
@@ -1076,6 +1079,7 @@ export function createDefaultState() {
     partnerBotEnabled: true,
     formatPref: 'auto',
     lighting: 'day',
+    roomDim: false,
     settings: {
       sfxVolume: 0.85,
       musicVolume: 0.7,
@@ -1265,6 +1269,7 @@ export function createDefaultState() {
         caption: 'Morning sunbeams in our new nook',
         dateLabel: 'Day 1',
         lighting: 'day',
+    roomDim: false,
       },
     ],
     chatLog: [
@@ -1326,6 +1331,7 @@ function sanitizeLoadedState(raw) {
         : base.partnerBotEnabled,
     formatPref: FORMAT_MODES.includes(raw.formatPref) ? raw.formatPref : 'auto',
     lighting: LIGHTING_CYCLE.includes(raw.lighting) ? raw.lighting : 'day',
+    roomDim: Boolean(raw.roomDim),
     settings: {
       sfxVolume: Number.isFinite(raw.settings?.sfxVolume ?? raw.settings?.sfxVol)
         ? Math.max(0, Math.min(1, raw.settings.sfxVolume ?? raw.settings.sfxVol))
@@ -4393,6 +4399,13 @@ export function toggleLivingFireplace(state, { now = Date.now() } = {}) {
   state.house.living.fireplaceOn = !state.house.living.fireplaceOn;
   state.house.living.updatedAt = now;
   return { ok: true, fireplaceOn: state.house.living.fireplaceOn };
+}
+
+export function toggleLivingCinemaDim(state, forceVal = null, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  state.house.living.cinemaDim = typeof forceVal === 'boolean' ? forceVal : !state.house.living.cinemaDim;
+  state.house.living.updatedAt = now;
+  return { ok: true, cinemaDim: state.house.living.cinemaDim, updatedAt: now };
 }
 
 export function cycleLivingBlanketColor(state, nextColor = null, { now = Date.now() } = {}) {

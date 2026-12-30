@@ -172,12 +172,37 @@ export function ensureAvatarMotionStyles() {
       0%, 100% { transform: translateX(0px) rotate(0deg); }
       50% { transform: translateX(1.6px) rotate(1.5deg); }
     }
+    @keyframes hc-act-tv-lean {
+      0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+      50% { transform: translate(1.2px, 0.5px) rotate(1.8deg); }
+    }
+    @keyframes hc-act-tv-kiss {
+      0%, 100% { transform: scale(1) translate(0px, 0px); }
+      45% { transform: scale(1.04) translate(2px, -1px); }
+    }
+    @keyframes hc-act-kiss-heart {
+      0% { transform: translate(0px, 4px) scale(0.75); opacity: 0.45; }
+      50% { transform: translate(2px, -4px) scale(1.08); opacity: 1; }
+      100% { transform: translate(3px, -10px) scale(0.88); opacity: 0; }
+    }
     .chibi-activity-anim {
       transform-box: fill-box;
       transform-origin: 50% 85%;
     }
-    .chibi-activity-anim.is-activity-watch_tv {
+    .chibi-activity-anim.is-activity-watch_tv,
+    .chibi-activity-anim.is-activity-watch_tv_arm {
       animation: hc-act-tv-bob 4.2s ease-in-out infinite;
+    }
+    .chibi-activity-anim.is-activity-watch_tv_lean {
+      animation: hc-act-tv-lean 3.2s ease-in-out infinite;
+    }
+    .chibi-activity-anim.is-activity-watch_tv_kiss {
+      animation: hc-act-tv-kiss 1.8s ease-in-out infinite;
+    }
+    .chibi-tv-kiss-pop {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: hc-act-kiss-heart 1.6s ease-in-out infinite;
     }
     .chibi-activity-anim.is-activity-bath_soak {
       animation: hc-act-soak-float 3.4s ease-in-out infinite;
@@ -3937,37 +3962,96 @@ export function renderChibiAvatar(look, options = {}) {
     `
     : '';
 
-  const tvGlowOverlay = normActivity === 'watch_tv'
+  const isWatchTvRear =
+    normActivity === 'watch_tv' ||
+    normActivity === 'watch_tv_arm' ||
+    normActivity === 'watch_tv_lean' ||
+    normActivity === 'watch_tv_kiss';
+  const tvGlowOverlay = isWatchTvRear
     ? `<ellipse cx="60" cy="40" rx="28" ry="12" fill="#C9E6FF" fill-opacity="0.28" pointer-events="none"/>`
     : '';
+
+  const outfitBackFill = escapeXml(
+    resolved.outfit?.includes('sage') ? '#A8CFA0'
+      : resolved.outfit?.includes('blue') ? '#9EC4E8'
+      : resolved.outfit?.includes('star') ? '#7B88C4'
+      : who === 'her' ? '#F6B8C8' : '#8EBAA6'
+  );
+  const hairBackFill = escapeXml(hc.main);
+  const hairHiFill = escapeXml(hc.hi || '#FFF8E8');
+  const skinMainFill = escapeXml(skin.main);
+
+  // Local +x ALWAYS points toward partner on the sofa (slot 0 facing:1 unflipped; slot 1 facing:-1 flipped around center).
+  const rearArmAroundMarkup = normActivity === 'watch_tv_arm' || normActivity === 'watch_tv_kiss'
+    ? `
+      <g class="chibi-rear-arm-around">
+        <!--Cozy arm draped behind partner's shoulders-->
+        <path d="M74 82 Q100 71 124 81 Q127 87 120 92 Q99 85 75 93 Z" fill="${outfitBackFill}" stroke="#3B2820" stroke-width="2.4" stroke-linejoin="round"/>
+        <circle cx="122" cy="86" r="6.8" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.1"/>
+        <path d="M88 79 Q104 75 117 81" fill="none" stroke="#FFFDF7" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+      </g>
+    `
+    : '';
+  const rearHeadTransform =
+    normActivity === 'watch_tv_kiss'
+      ? ' transform="translate(15 1) rotate(18 60 86)"'
+      : normActivity === 'watch_tv_lean'
+        ? ' transform="translate(8 2) rotate(14 60 86)"'
+        : '';
+  const rearKissPopMarkup =
+    normActivity === 'watch_tv_kiss'
+      ? `
+        <g transform="translate(101 44)" pointer-events="none">
+          <g class="chibi-tv-kiss-pop">
+            <path d="${heartPath(0, 0, 1.05)}" fill="#FF6E92" stroke="#3B2820" stroke-width="1.6" stroke-linejoin="round"/>
+            <ellipse cx="-2.2" cy="-2" rx="1.1" ry="0.7" transform="rotate(-25 -2.2 -2)" fill="#FFF8F9" opacity="0.9"/>
+          </g>
+        </g>
+        <g transform="translate(112 31)" pointer-events="none">
+          <path d="M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1 Z" fill="#FFE27A" stroke="#3B2820" stroke-width="1.1"/>
+        </g>
+      `
+      : normActivity === 'watch_tv_lean' || normActivity === 'watch_tv_arm'
+        ? `
+          <g transform="translate(96 34)" pointer-events="none">
+            <g class="chibi-cuddle-heart-1">
+              <path d="${heartPath(0, 0, 0.72)}" fill="#F48AA4" stroke="#3B2820" stroke-width="1.4" stroke-linejoin="round"/>
+            </g>
+          </g>
+        `
+        : '';
 
   // True rear-facing cozy back-of-head pose when watching the Living Room Plasma TV
   const watchTvRearMarkup = `
     <g class="chibi-seated-offset" transform="translate(0 5)">
-      <g class="chibi-activity-anim is-activity-watch_tv">
+      <g class="chibi-activity-anim is-activity-${normActivity}">
         <g class="chibi-breathe-wrap">
+          ${rearArmAroundMarkup}
           <!--Cozy rounded shoulders & back of outfit facing UP toward the Plasma TV-->
-          <rect x="34" y="76" width="52" height="36" rx="16" fill="${escapeXml(resolved.outfit?.includes('sage') ? '#A8CFA0' : resolved.outfit?.includes('blue') ? '#9EC4E8' : who === 'her' ? '#F6B8C8' : '#8EBAA6')}" stroke="#3B2820" stroke-width="2.6"/>
+          <rect x="34" y="76" width="52" height="36" rx="16" fill="${outfitBackFill}" stroke="#3B2820" stroke-width="2.6"/>
           <path d="M40 86 Q60 94 80 86" fill="none" stroke="#FFFDF7" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
-          <circle cx="34" cy="96" r="8" fill="${escapeXml(skin.main)}" stroke="#3B2820" stroke-width="2.2"/>
-          <circle cx="86" cy="96" r="8" fill="${escapeXml(skin.main)}" stroke="#3B2820" stroke-width="2.2"/>
+          <circle cx="34" cy="96" r="8" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.2"/>
+          ${normActivity === 'watch_tv_arm' || normActivity === 'watch_tv_kiss' ? '' : `<circle cx="86" cy="96" r="8" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.2"/>`}
           <!--Cozy back-of-head silhouette with hair shine & rim glow from the big TV-->
-          <ellipse cx="32" cy="60" rx="5.5" ry="6.5" fill="${escapeXml(skin.main)}" stroke="#3B2820" stroke-width="2.1"/>
-          <ellipse cx="88" cy="60" rx="5.5" ry="6.5" fill="${escapeXml(skin.main)}" stroke="#3B2820" stroke-width="2.1"/>
-          <path d="M32 60 C32 32 88 32 88 60 C88 80 76 90 60 90 C44 90 32 80 32 60 Z" fill="${escapeXml(hc.main)}" stroke="#3B2820" stroke-width="2.8" stroke-linejoin="round"/>
-          ${renderHairBack(resolved.hair, hc, resolved.hat)}
-          <!--Re-draw solid crown so hair reads cleanly from behind-->
-          <path d="M33 58 C33 33 87 33 87 58 C87 78 75 87 60 87 C45 87 33 78 33 58 Z" fill="${escapeXml(hc.main)}" stroke="#3B2820" stroke-width="2.4"/>
-          <path d="M44 48 Q60 40 76 48" fill="none" stroke="${escapeXml(hc.hi || '#FFF8E8')}" stroke-width="3.6" stroke-linecap="round" opacity="0.62"/>
-          ${tvGlowOverlay}
-          ${renderHat(resolved.hat)}
+          <g class="chibi-rear-head-lean"${rearHeadTransform}>
+            <ellipse cx="32" cy="60" rx="5.5" ry="6.5" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.1"/>
+            <ellipse cx="88" cy="60" rx="5.5" ry="6.5" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.1"/>
+            <path d="M32 60 C32 32 88 32 88 60 C88 80 76 90 60 90 C44 90 32 80 32 60 Z" fill="${hairBackFill}" stroke="#3B2820" stroke-width="2.8" stroke-linejoin="round"/>
+            ${renderHairBack(resolved.hair, hc, resolved.hat)}
+            <!--Re-draw solid crown so hair reads cleanly from behind-->
+            <path d="M33 58 C33 33 87 33 87 58 C87 78 75 87 60 87 C45 87 33 78 33 58 Z" fill="${hairBackFill}" stroke="#3B2820" stroke-width="2.4"/>
+            <path d="M44 48 Q60 40 76 48" fill="none" stroke="${hairHiFill}" stroke-width="3.6" stroke-linecap="round" opacity="0.62"/>
+            ${tvGlowOverlay}
+            ${renderHat(resolved.hat)}
+          </g>
         </g>
       </g>
+      ${rearKissPopMarkup}
       ${cuddleHeartsMarkup}
     </g>
   `;
 
-  const bodyRigMarkup = normActivity === 'watch_tv' && seated
+  const bodyRigMarkup = isWatchTvRear && seated
     ? watchTvRearMarkup
     : seated
     ? `

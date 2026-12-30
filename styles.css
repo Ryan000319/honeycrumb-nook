@@ -11235,6 +11235,24 @@ html[data-power-mode="cool"] .coop-hand-link__heart,
 /* ==========================================================================
    V19: Living Room In-Room Plasma TV Overlay & Discord-Style YouTube Browser
    ========================================================================== */
+.living-cinema-dim-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 30%, rgba(16, 12, 30, 0.22) 0%, rgba(12, 8, 26, 0.62) 62%, rgba(9, 6, 20, 0.72) 100%);
+  transition: opacity 0.28s ease;
+}
+.living-cinema-dim-veil.is-cinema {
+  background: radial-gradient(ellipse 68% 42% at 50% 28%, rgba(16, 12, 30, 0.06) 0%, rgba(12, 8, 26, 0.62) 68%, rgba(9, 6, 20, 0.76) 100%);
+}
+.living-cinema-dim-veil.is-on {
+  opacity: 1;
+}
+.living-cinema-dim-veil[hidden] {
+  display: none !important;
+}
 .living-tv-stage-overlay {
   position: absolute;
   z-index: 6;
@@ -11243,6 +11261,12 @@ html[data-power-mode="cool"] .coop-hand-link__heart,
   flex-direction: column;
   border-radius: 6px;
   overflow: visible;
+  transition: transform 0.22s ease;
+}
+.living-tv-stage-overlay.is-theater {
+  transform: scale(1.06);
+  transform-origin: center top;
+  z-index: 7;
 }
 .living-tv-stage-overlay[hidden] {
   display: none !important;
@@ -11295,11 +11319,16 @@ html[data-power-mode="cool"] .coop-hand-link__heart,
 .sh-inline-tv-bar {
   position: absolute;
   left: 50%;
-  top: calc(100% + 5px);
+  top: calc(100% + 4px);
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 3px;
+  max-width: calc(100vw - 12px);
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 3px 6px;
   background: #FFF8EB;
   border: 2px solid #3B2820;
@@ -11308,19 +11337,29 @@ html[data-power-mode="cool"] .coop-hand-link__heart,
   white-space: nowrap;
   z-index: 8;
 }
+.sh-inline-tv-bar::-webkit-scrollbar {
+  display: none;
+}
 .sh-tv-pill {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   color: #3B2820;
   background: #FFFDF7;
   border: 1.6px solid #3B2820;
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 2px 7px;
   cursor: pointer;
   line-height: 1.25;
+  flex-shrink: 0;
 }
 .sh-tv-pill--primary {
   background: #FAD2DC;
+}
+.sh-tv-pill--cuddle {
+  background: #FFE5EE;
+}
+.sh-tv-pill.is-active {
+  background: #D2C0F0;
 }
 .hf-yt-browser {
   display: flex;

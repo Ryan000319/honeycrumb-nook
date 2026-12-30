@@ -1,7 +1,7 @@
 # Second Home (Project Rules for Agents)
 
 ## Overview
-- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v19 / 5.6.0** (7 unlocked full house rooms with cozy depth & rich interactive props, huge wall-mounted Living Room Plasma TV with in-app YouTube search & rear-facing sofa pose, smooth A* walk-mesh movement & 65ms 2-snapshot remote interpolation, simplified single top bar & unified 6-tab dock, bulletproof Host/Partner identity with 4-digit PIN & multi-device tokens, 10 painted travel destinations, 23 co-op mini-games including Cute Cozy Chess, 10 Jukebox vinyl tracks, 10 watercolor pets, Couple Cozy Rank, City Set Crests, noise-cancelled Room Voice).
+- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v20 / 5.7.0** (7 richly furnished house rooms with Y-sorted visual depth occlusion behind furniture, giant wall-wide Living Room Plasma TV with built-in console fireplace & synced Cinema Dim Lights, true rear-facing sofa with Arm Around / Lean In / Cheek Kiss cuddle poses, fixed 2-way hardware-WebRTC Room Voice chat, smooth A* walk-mesh movement & 65ms 2-snapshot remote interpolation, simplified single top bar & unified 6-tab dock, bulletproof Host/Partner identity with 4-digit PIN & multi-device tokens, 10 painted travel destinations, 23 co-op mini-games including Cute Cozy Chess, 10 Jukebox vinyl tracks, 10 watercolor pets, Couple Cozy Rank, City Set Crests).
 - **Repository:** `https://github.com/Ryan000319/honeycrumb-nook` (`main` branch).
 - **Live URL:** `https://honeycrumb-nook.honeycrumb.workers.dev` (Cloudflare Workers + Durable Objects SQLite persistence).
 - **Local Preview:** Run `python3 -u scripts/dev-server.py` (serves `http://127.0.0.1:8766` with `Cache-Control: no-store, must-revalidate`).
@@ -16,11 +16,11 @@
 - **Crystal-clear vibrant cozy pastel cel-art** across all 7 house rooms (`bakery`, `living`, `kitchen`, `office`, `garden`, `loft`, `bath`) with clean architectural gradients, layered depth, and bright sunlit lighting.
 - **NO smudgy raster overlays:** Do NOT re-add `*-backdrop.webp`, `assets/skies/*` full-bleed `<image>` layers, `.paper-grain-overlay` speckles, or muddy `sepia` / dimming viewport filters.
 - **Cute Cozy Comic UI:** Preserve `#3B2820` warm espresso comic outlines (`2px` buttons/pills, `2.5px` cards/drawers/modals), crisp solid offset ink shadows (`2px 3px 0 #3B2820`, `4px 5px 0 #3B2820`), lightweight CSS Ben-Day halftone accents, tilted sticker badges, tactile `:active` press squish, manga headers, comic speech bubbles, and comic pop-word bursts.
-- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v19` / `?v=19`).
+- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v20` / `?v=20`).
 
 ## Z-Order & Animation Invariants
-- **Strict actors-on-top z-order:** In `js/art-room.js` (Bakery), `js/art-room-scenes.js` (Garden, Loft), `js/art-house-rooms.js` (Living, Kitchen, Office, Bath), and `js/art-travel.js` (10 travel destinations), ALWAYS render `#room-furniture-stage` immediately **before** `#room-depth-stage`.
-- `#room-depth-stage` (`buildSortedDepthStage(actors)`) must contain **ONLY** living actors (`you`, `her`, and active `pets`) so characters never clip behind or underneath tables, counters, poufs, benches, beds, desks, tubs, or the jukebox.
+- **Y-sorted foreground depth occlusion (v20):** In `js/art-room.js` (Bakery), `js/art-room-scenes.js` (Garden, Loft), `js/art-house-rooms.js` (Living, Kitchen, Office, Bath), and `js/art-travel.js` (10 travel destinations), ALWAYS render `#room-furniture-stage` (flat rugs, shadows, mats, back-wall items) immediately **before** `#room-depth-stage`.
+- `#room-depth-stage` (`buildSortedDepthStage([...actors, ...depthFurniture])`) dynamically Y-sorts living actors (`you`, `her`, active `pets`) together with freestanding 3D `.depth-furniture-prop` elements carrying `data-depth-y="..."` so avatars naturally walk behind and in front of furniture. Specifically, `living_sofa_back` sits at `data-depth-y="366"` in front of seated rear-view `seat_living_sofa` avatars (`depthY: 356`), and `bath_tub_front` sits at `data-depth-y="362"` in front of soaking `seat_bath_tub` avatars (`depthY: 352`).
 - **Cute tucked seated pose:** Keep seated avatars in the lowered tucked pose (bent knees, side-by-side inward-turned shoes, alternating happy toe-wiggles, cuddle-lean with rising pastel comic hearts). Keep seat pairs widened (`56px` to `88px`) and use `resolveOccupiedSeatSlot` in `js/coop.js` so partners take opposite slots even after POV switches.
 - **ZERO SVG vs CSS transform conflicts:** Never attach a CSS `animation` that modifies `transform` to an SVG `<g>` element that already has an inline `transform="..."` attribute. Wrap animated limbs, hair, tails, ears, and breathing bodies in isolated inner `<g>` elements.
 
@@ -52,7 +52,7 @@ Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-
 - `js/coop.js`: 60fps walking, sitting slots across 7 rooms + 10 destinations, duets, companion bot, Join Partner chip, speech bubbles, viewport clamping.
 - `js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`, `js/minigames-arcade.js`, `js/minigames-arcade-b.js`, `js/minigames-chess.js`, `js/minigames-juice.js`: 23 canvas mini-games (including Cozy Pastry Chess).
 - `js/audio.js`, `js/net.js`, `js/voice.js`, `js/state.js`, `js/catalog.js`, `js/rewards.js`, `js/couple-qol.js`, `js/v3-ui.js`, `js/icons.js`.
-- `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app (`5.6.0`), `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
+- `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app (`5.7.0`), `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
 - `worker.js`, `wrangler.jsonc`, `.assetsignore`: Cloudflare Worker + `CoupleRoomDO` SQLite Durable Object (Host/Partner auth, 7-room sync, 6 house WS events) + iOS AASA/AltStore/APNs endpoints.
 
 ## Checks Before Pushing or Deploying

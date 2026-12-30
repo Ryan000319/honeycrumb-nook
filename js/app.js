@@ -5686,6 +5686,20 @@ async function handleAction(action, target) {
       break;
     }
 
+    case 'toggle-room-dim': {
+      sound.woodClick();
+      state.roomDim = !state.roomDim;
+      persist({ sync: true });
+      houseFeatures?.syncCinemaDimVeil?.();
+      if (state.ui.settingsOpen) renderSettingsPopover();
+      showToast(state.roomDim ? 'Room lights softly dimmed!' : 'Room lights back to bright!', {
+        icon: state.roomDim ? 'moon' : 'sun',
+        tone: state.roomDim ? 'lavender' : 'butter',
+        duration: 1600,
+      });
+      break;
+    }
+
     case 'toggle-mute': {
       sound.unlock?.();
       const muted = sound.toggleMute();
@@ -6000,6 +6014,7 @@ async function handleAction(action, target) {
     /* --- 7-Room House Features & Bulletproof Identity Modals --- */
     case 'open-living-tv':
     case 'toggle-fireplace':
+    case 'toggle-cinema-dim':
     case 'cycle-blanket-color':
     case 'open-fridge':
     case 'open-cooking':
@@ -9179,6 +9194,7 @@ function bootControllers() {
     onRoleClaimed: (res) => handleRoleClaimedResult(res),
     getTvScreenRect: () => coopCtrl?.getLivingTvScreenRect?.() || null,
     sitOnSofa: (seatId) => coopCtrl?.sitOnSeat?.(seatId || 'seat_living_sofa', { silent: true }),
+    triggerSofaCuddle: (kind) => coopCtrl?.triggerSofaCuddlePose?.(kind),
     onModalStateChange: () => {
       syncScenePauseState();
       renderIosInstallPill();

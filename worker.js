@@ -1400,10 +1400,14 @@ function mergeHouseState(prevHouseRaw, nextHouseRaw, options = {}) {
   const fireplaceOn = typeof livingWinner.fireplaceOn === "boolean"
     ? livingWinner.fireplaceOn
     : (typeof livingFallback.fireplaceOn === "boolean" ? livingFallback.fireplaceOn : true);
+  const cinemaDim = typeof livingWinner.cinemaDim === "boolean"
+    ? livingWinner.cinemaDim
+    : (typeof livingFallback.cinemaDim === "boolean" ? livingFallback.cinemaDim : false);
 
   const mergedLiving = {
     tv: mergedTv,
     fireplaceOn,
+    cinemaDim,
     blanketColor,
     updatedAt: Math.max(prevLivingUpd, nextLivingUpd),
   };
@@ -2085,7 +2089,7 @@ export default {
         {
           ok: true,
           mode: "pwa",
-          version: "5.6.0",
+          version: "5.7.0",
           minIosVersion: "16.0",
           bundleId,
           appStoreUrl: "",
@@ -2142,6 +2146,51 @@ export default {
           status: 200,
           headers: CORS_NO_STORE_HEADERS,
         }
+      );
+    }
+
+    if (url.pathname === "/api/voice/ice") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const defaultServers = [
+        { urls: ["stun:stun.cloudflare.com:3478"] },
+        { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun2.l.google.com:19302"] },
+        { urls: ["stun:global.stun.twilio.com:3478"] },
+      ];
+      if (env.CF_TURN_TOKEN_ID && env.CF_TURN_API_TOKEN) {
+        try {
+          const turnRes = await fetch(
+            `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.CF_TURN_TOKEN_ID)}/credentials/generate`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${env.CF_TURN_API_TOKEN}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ ttl: 3600 }),
+            }
+          );
+          if (turnRes.ok) {
+            const turnJson = await turnRes.json();
+            if (turnJson?.iceServers) {
+              const list = Array.isArray(turnJson.iceServers) ? turnJson.iceServers : [turnJson.iceServers];
+              return Response.json(
+                { ok: true, iceServers: [...list, ...defaultServers] },
+                { status: 200, headers: CORS_NO_STORE_HEADERS }
+              );
+            }
+          }
+        } catch {
+          // Fall back cleanly to default STUN list
+        }
+      }
+      return Response.json(
+        { ok: true, iceServers: defaultServers },
+        { status: 200, headers: CORS_NO_STORE_HEADERS }
       );
     }
 
@@ -3721,6 +3770,51 @@ export class CoupleRoomDO extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/voice/ice") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const defaultServers = [
+        { urls: ["stun:stun.cloudflare.com:3478"] },
+        { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun2.l.google.com:19302"] },
+        { urls: ["stun:global.stun.twilio.com:3478"] },
+      ];
+      if (env.CF_TURN_TOKEN_ID && env.CF_TURN_API_TOKEN) {
+        try {
+          const turnRes = await fetch(
+            `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.CF_TURN_TOKEN_ID)}/credentials/generate`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${env.CF_TURN_API_TOKEN}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ ttl: 3600 }),
+            }
+          );
+          if (turnRes.ok) {
+            const turnJson = await turnRes.json();
+            if (turnJson?.iceServers) {
+              const list = Array.isArray(turnJson.iceServers) ? turnJson.iceServers : [turnJson.iceServers];
+              return Response.json(
+                { ok: true, iceServers: [...list, ...defaultServers] },
+                { status: 200, headers: CORS_NO_STORE_HEADERS }
+              );
+            }
+          }
+        } catch {
+          // Fall back cleanly to default STUN list
+        }
+      }
+      return Response.json(
+        { ok: true, iceServers: defaultServers },
+        { status: 200, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
     if (url.pathname === "/api/youtube/search" || url.pathname === "/api/youtube/trending") {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return Response.json(
@@ -4384,6 +4478,14 @@ export class CoupleRoomDO extends DurableObject {
       livingPatch = {
         ...existingLiving,
         fireplaceOn,
+        updatedAt,
+      };
+    } else if (action === "dim") {
+      const cinemaDim = Boolean(data.cinemaDim);
+      outPayload.cinemaDim = cinemaDim;
+      livingPatch = {
+        ...existingLiving,
+        cinemaDim,
         updatedAt,
       };
     } else if (action === "blanket") {

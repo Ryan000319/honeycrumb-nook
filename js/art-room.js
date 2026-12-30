@@ -2433,41 +2433,39 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
 
     ${petStageShell}
 
-    <!-- 3. All foreground furniture & props cleanly layered BEFORE #room-depth-stage -->
+    <!-- 3. Flat floor decals, rugs & hotspots strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
-      <!--Cozy Bakery pennant bunting & chalkboard specials detail-->
+      <!--Cozy Bakery pennant bunting, chalkboard specials & espresso shelf detail-->
       <g class="bakery-cozy-details" pointer-events="none">
         <path d="M18 32 Q120 48 220 34 Q306 46 382 32" fill="none" stroke="${INK}" stroke-width="1.3" opacity="0.5"/>
         <polygon points="44,36 56,38 49,49" fill="#FAD2DC" stroke="${INK}" stroke-width="1.2"/>
         <polygon points="84,41 96,42 89,53" fill="#FFE69A" stroke="${INK}" stroke-width="1.2"/>
         <polygon points="304,41 316,40 310,51" fill="#B8DFB0" stroke="${INK}" stroke-width="1.2"/>
         <polygon points="344,37 356,36 350,47" fill="#A8D8FF" stroke="${INK}" stroke-width="1.2"/>
-        <!--Glass dome cake stand accent on far corner-->
-        <ellipse cx="144" cy="249" rx="11" ry="3.5" fill="#FFFDF7" stroke="${INK}" stroke-width="1.3"/>
-        <path d="M135 248 Q144 231 153 248" fill="#E8F6FF" fill-opacity="0.55" stroke="${INK}" stroke-width="1.3"/>
-        <circle cx="144" cy="244" r="3.5" fill="#FFB2C6"/>
       </g>
-      ${renderBakeryFloorFig()}
-      ${spotGroup('spot_counter', counterAndGift)}
-      ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.bakery, 158, 246, {
-        roomId: 'bakery',
-        interactive: showInteractiveOverlays,
-      })}
+      <!--Chalkboard Daily Specials Menu (bakery_chalkboard)-->
       ${showInteractiveOverlays ? `
-        <g class="bakery-counter-hotspots">
-          ${renderBakeryServiceBell()}
-          <rect x="34" y="214" width="54" height="52" rx="12" fill="transparent" data-action="furniture-game" data-game-id="matchaPour" data-prop-id="bakery_kettle" role="button" tabindex="0" aria-label="Brew Tea Kettle: Matcha Pour" style="cursor:pointer"/>
-          <rect x="118" y="262" width="44" height="40" rx="10" fill="transparent" data-action="furniture-game" data-game-id="pancake" data-prop-id="bakery_pancake" role="button" tabindex="0" aria-label="Pastry Counter: Pancake Stack" style="cursor:pointer"/>
-          <g transform="translate(40, 218)" pointer-events="none">
-            <circle cx="0" cy="0" r="7.5" fill="#C9E3B6" stroke="${INK}" stroke-width="1.5"/>
-            <path d="M0 -3.5 L1 -1 L3.5 0 L1 1 L0 3.5 L-1 1 L-3.5 0 L-1 -1 Z" fill="#FFFDF7"/>
-          </g>
+        <g class="room-prop bakery-chalkboard-prop" transform="translate(24, 152)" data-action="room-prop" data-prop-id="bakery_chalkboard" role="button" tabindex="0" aria-label="Daily Specials Chalkboard" style="cursor:pointer">
+          <rect x="-18" y="-22" width="36" height="44" rx="4" fill="#3F4B43" stroke="#D59A62" stroke-width="3.2"/>
+          <rect x="-18" y="-22" width="36" height="44" rx="4" fill="none" stroke="${INK}" stroke-width="1.6"/>
+          <line x1="-10" y1="-10" x2="10" y2="-10" stroke="#FFE285" stroke-width="2" stroke-linecap="round"/>
+          <line x1="-10" y1="-2" x2="8" y2="-2" stroke="#FFFDF7" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="-10" y1="6" x2="11" y2="6" stroke="#FAD2DC" stroke-width="1.6" stroke-linecap="round"/>
         </g>
       ` : ''}
-      ${spotGroup('spot_lounge', renderSpotLoungeArt(tiers.spot_lounge, lighting))}
-      ${renderBakeryJukeboxProp(activeTrackId, uid)}
+      ${renderBakeryFloorFig()}
       ${showInteractiveOverlays ? `
-        <ellipse cx="258" cy="358" rx="88" ry="38" fill="transparent" data-action="sit-seat" data-seat-id="seat_bakery_lounge" role="button" tabindex="0" aria-label="Sit Together in Lounge" style="cursor:pointer"/>
+        <!-- Tropical Fruit Basket lower-left (bakery_durian -> durian) -->
+        <g class="room-game-prop bakery-durian-prop" transform="translate(202, 396)" data-action="furniture-game" data-game-id="durian" data-prop-id="bakery_durian" role="button" tabindex="0" aria-label="Fruit Basket: Play Tropical Durian Drop" style="cursor:pointer">
+          <ellipse cx="0" cy="8" rx="18" ry="5" fill="${SHADOW}"/>
+          <rect x="-15" y="-4" width="30" height="12" rx="4" fill="#DFAA74" stroke="${INK}" stroke-width="1.6"/>
+          <circle cx="-5" cy="-5" r="4.5" fill="#E87A88" stroke="${INK}" stroke-width="1.2"/>
+          <circle cx="5" cy="-6" r="5" fill="#BCC855" stroke="${INK}" stroke-width="1.2"/>
+          <g transform="translate(12, -10)" pointer-events="none">
+            <circle cx="0" cy="0" r="6" fill="#FFE27A" stroke="${INK}" stroke-width="1.3"/>
+            <path d="M0 -2.8 L0.7 -0.7 L2.8 0 L0.7 0.7 L0 2.8 L-0.7 0.7 L-2.8 0 L-0.7 -0.7 Z" fill="#FFFDF7"/>
+          </g>
+        </g>
         <!-- Honey-Oak 3-Tile Cafe Tray (bakery_tiles -> tiles) -->
         <g class="room-game-prop bakery-tiles-prop" transform="translate(128, 396)" data-action="furniture-game" data-game-id="tiles" data-prop-id="bakery_tiles" role="button" tabindex="0" aria-label="Cafe Tile Tray: Play Bakery 3-Tile Tray" style="cursor:pointer">
           <rect x="-24" y="-18" width="48" height="34" fill="transparent"/>
@@ -2506,10 +2504,8 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         <g class="room-game-prop bakery-mouse-prop" transform="translate(368, 392)" data-action="furniture-game" data-game-id="mouseBoop" data-prop-id="bakery_mouse" role="button" tabindex="0" aria-label="Biscuit Tin Mouse: Play Biscuit Mouse Boop" style="cursor:pointer">
           <rect x="-22" y="-20" width="44" height="36" fill="transparent"/>
           <ellipse cx="0" cy="10" rx="18" ry="5.5" fill="${SHADOW}"/>
-          <!-- Warm golden muffin tin -->
           <path d="M-15 0 L-12 10 L12 10 L15 0 Z" fill="#D59A62" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
           <ellipse cx="0" cy="0" rx="15" ry="5.2" fill="#F2C88E" stroke="${INK}" stroke-width="1.8"/>
-          <!-- Peeking round-ear biscuit mouse -->
           <circle cx="-6" cy="-8" r="4.2" fill="#E8B986" stroke="${INK}" stroke-width="1.5"/>
           <circle cx="-6" cy="-8" r="2" fill="#F9B4C0"/>
           <circle cx="6" cy="-8" r="4.2" fill="#E8B986" stroke="${INK}" stroke-width="1.5"/>
@@ -2524,15 +2520,13 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
           </g>
         </g>
       ` : ''}
-      <!-- Cozy lower foreground grounding props (grounded clear below walkBounds maxY) -->
+      <!-- Cozy lower foreground grounding props -->
       <g class="bakery-lower-fg" transform="translate(0, 12)">
-        <!-- Woven pastel welcome mat -->
         <g pointer-events="none">
           <ellipse cx="200" cy="450" rx="76" ry="18" fill="#F8E2C8" stroke="${INK}" stroke-width="2.1"/>
           <ellipse cx="200" cy="450" rx="60" ry="12" fill="none" stroke="#E88A98" stroke-width="2" stroke-dasharray="6 4"/>
           <path d="M196 452 C191 448 187 444 187 439.5 C187 437 189 435.5 191.5 435.5 C193.2 435.5 194.8 436.6 196 438.2 C197.2 436.6 198.8 435.5 200.5 435.5 C203 435.5 205 437 205 439.5 C205 444 201 448 196 452 Z" fill="#F295A4" stroke="${INK}" stroke-width="1.3" transform="translate(4, 2) scale(0.92)"/>
         </g>
-        <!-- Ceramic pet bowls lower-left -->
         <g transform="translate(62, 444)" data-action="room-prop" data-prop-id="bakery_bowls" role="button" tabindex="0" aria-label="Pet Snack and Water Bowls" style="cursor:pointer">
           <ellipse cx="0" cy="8" rx="34" ry="8" fill="${SHADOW}"/>
           <path d="M-28 4 L-24 -6 L-6 -6 L-2 4 Z" fill="#F7C2CC" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
@@ -2540,7 +2534,6 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
           <path d="M4 4 L8 -6 L26 -6 L30 4 Z" fill="#A8D8EE" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
           <ellipse cx="17" cy="-6" rx="9" ry="3.2" fill="#DDF4FA" stroke="${INK}" stroke-width="1.4"/>
         </g>
-        <!-- Sunlit plush floor cushion & potted sprout lower-right -->
         <g transform="translate(334, 442)" pointer-events="none">
           <ellipse cx="0" cy="10" rx="30" ry="7" fill="${SHADOW}"/>
           <ellipse cx="-6" cy="2" rx="22" ry="11" fill="#C9E3B6" stroke="${INK}" stroke-width="2"/>
@@ -2555,8 +2548,59 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     <!-- 3a. Chalk anchor badges (Decor mode only, above furniture and below avatars) -->
     ${bakeryChalk}
 
-    <!-- 4. Strict Actors-On-Top dynamic Y-depth stage (ONLY living actors: you, her, pets) -->
-    ${buildSortedDepthStage(actors)}
+    <!-- 4. Y-SORTED DEPTH STAGE: Avatars smoothly walk behind & in front of Bakery counter, lounge, jukebox & chess table! -->
+    ${buildSortedDepthStage([
+      ...actors,
+      {
+        depthY: 312,
+        markup: `<g class="depth-furniture-prop" data-depth-y="312">
+          ${spotGroup('spot_counter', counterAndGift)}
+          <!--Glass Pastry Showcase Dome (bakery_display -> blockBake)-->
+          <g class="room-game-prop bakery-display-prop" transform="translate(144, 246)" ${showInteractiveOverlays ? 'data-action="furniture-game" data-game-id="blockBake" data-prop-id="bakery_display" role="button" tabindex="0" aria-label="Pastry Display Case: Play Block Bake" style="cursor:pointer"' : 'pointer-events="none"'}>
+            <ellipse cx="0" cy="3" rx="11" ry="3.5" fill="#FFFDF7" stroke="${INK}" stroke-width="1.3"/>
+            <path d="M-9 2 Q0 -15 9 2" fill="#E8F6FF" fill-opacity="0.65" stroke="${INK}" stroke-width="1.3"/>
+            <circle cx="0" cy="-2" r="3.5" fill="#FFB2C6"/>
+          </g>
+          <!--Brass Espresso Machine (bakery_espresso)-->
+          ${showInteractiveOverlays ? `<g class="room-prop bakery-espresso-prop" transform="translate(86, 240)" data-action="room-prop" data-prop-id="bakery_espresso" role="button" tabindex="0" aria-label="Brass Espresso Machine" style="cursor:pointer">
+            <rect x="-10" y="-12" width="20" height="16" rx="3" fill="#E5B25D" stroke="${INK}" stroke-width="1.6"/>
+            <rect x="-6" y="-8" width="12" height="5" rx="1" fill="#5C4033"/>
+          </g>` : ''}
+          ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.bakery, 158, 246, { roomId: 'bakery', interactive: showInteractiveOverlays })}
+          ${showInteractiveOverlays ? `
+            <g class="bakery-counter-hotspots">
+              ${renderBakeryServiceBell()}
+              <rect x="34" y="214" width="54" height="52" rx="12" fill="transparent" data-action="furniture-game" data-game-id="matchaPour" data-prop-id="bakery_kettle" role="button" tabindex="0" aria-label="Brew Tea Kettle: Matcha Pour" style="cursor:pointer"/>
+              <rect x="118" y="262" width="44" height="40" rx="10" fill="transparent" data-action="furniture-game" data-game-id="pancake" data-prop-id="bakery_pancake" role="button" tabindex="0" aria-label="Pastry Counter: Pancake Stack" style="cursor:pointer"/>
+              <g transform="translate(40, 218)" pointer-events="none">
+                <circle cx="0" cy="0" r="7.5" fill="#C9E3B6" stroke="${INK}" stroke-width="1.5"/>
+                <path d="M0 -3.5 L1 -1 L3.5 0 L1 1 L0 3.5 L-1 1 L-3.5 0 L-1 -1 Z" fill="#FFFDF7"/>
+              </g>
+            </g>
+          ` : ''}
+        </g>`,
+      },
+      {
+        depthY: 356,
+        markup: `<g class="depth-furniture-prop" data-depth-y="356">${spotGroup('spot_lounge', renderSpotLoungeArt(tiers.spot_lounge, lighting))}${showInteractiveOverlays ? `<ellipse cx="258" cy="358" rx="88" ry="38" fill="transparent" data-action="sit-seat" data-seat-id="seat_bakery_lounge" role="button" tabindex="0" aria-label="Sit Together in Lounge" style="cursor:pointer"/>` : ''}</g>`,
+      },
+      {
+        depthY: 386,
+        markup: `<g class="depth-furniture-prop" data-depth-y="386">${renderBakeryJukeboxProp(activeTrackId, uid)}</g>`,
+      },
+      {
+        depthY: 392,
+        markup: `<g class="depth-furniture-prop room-game-prop bakery-chess-prop" data-depth-y="392" transform="translate(342, 342)" ${showInteractiveOverlays ? 'data-action="furniture-game" data-game-id="cozyChess" data-prop-id="bakery_chess_table" role="button" tabindex="0" aria-label="Bistro Chess Table: Play Pastry Chess" style="cursor:pointer"' : 'pointer-events="none"'}>
+          <ellipse cx="0" cy="14" rx="22" ry="5.5" fill="${SHADOW}"/>
+          <rect x="-3.5" y="-2" width="7" height="16" rx="2" fill="#9A6842" stroke="${INK}" stroke-width="1.6"/>
+          <ellipse cx="0" cy="-4" rx="20" ry="8.5" fill="#FFF6E6" stroke="${INK}" stroke-width="1.9"/>
+          <rect x="-10" y="-8" width="20" height="8" rx="1.5" fill="#F2E4CC" stroke="${INK}" stroke-width="1.1"/>
+          <rect x="-10" y="-8" width="5" height="4" fill="#8C5B3E"/><rect x="0" y="-8" width="5" height="4" fill="#8C5B3E"/>
+          <rect x="-5" y="-4" width="5" height="4" fill="#8C5B3E"/><rect x="5" y="-4" width="5" height="4" fill="#8C5B3E"/>
+          ${showInteractiveOverlays ? `<g transform="translate(15, -12)" pointer-events="none"><circle cx="0" cy="0" r="6.5" fill="#C9E3B6" stroke="${INK}" stroke-width="1.4"/><path d="M0 -3 L0.8 -0.8 L3 0 L0.8 0.8 L0 3 L-0.8 0.8 L-3 0 L-0.8 -0.8 Z" fill="#FFFDF7"/></g>` : ''}
+        </g>`,
+      },
+    ])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
 
     <!-- 5. GPU-composited Studio Ghibli living atmosphere layer -->

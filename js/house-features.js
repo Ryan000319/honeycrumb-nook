@@ -39,6 +39,7 @@ import {
   buyOrSelectBathBomb,
   soakInSpaTub,
   toggleLivingFireplace,
+  toggleLivingCinemaDim,
   cycleLivingBlanketColor,
   toggleBathCandles,
   cycleBathRubberDuck,
@@ -2131,6 +2132,10 @@ export function createHouseFeaturesController(ctx = {}) {
       livingTvStageEl.remove();
       livingTvStageEl = null;
     }
+    if (cinemaDimVeilEl) {
+      cinemaDimVeilEl.remove();
+      cinemaDimVeilEl = null;
+    }
     if (featureOverlayEl) {
       featureOverlayEl.hidden = true;
       featureOverlayEl.replaceChildren();
@@ -2195,7 +2200,7 @@ export function createHouseFeaturesController(ctx = {}) {
     }
   }
 
-  function buildYoutubeEmbedUrl(vid, { autoplay = 0, startSec = 0, standard = false } = {}) {
+  function buildYoutubeEmbedUrl(vid, { autoplay = 0, startSec = 0, standard = true } = {}) {
     const base = standard ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com';
     const hasHttpOrigin =
       typeof window !== 'undefined' &&
@@ -2229,9 +2234,10 @@ export function createHouseFeaturesController(ctx = {}) {
     } else if (data.event === 'onError') {
       const code = Number(data.info || 150);
       if ([2, 5, 100, 101, 150, 152, 153].includes(code)) {
-        if (!tvUseStandardOrigin) {
-          // Automatic retry on www.youtube.com before showing error notice
-          tvUseStandardOrigin = true;
+        if (!tvTriedAltOrigin) {
+          // Automatic retry on alternate YouTube embed origin before showing error notice
+          tvTriedAltOrigin = true;
+          tvUseStandardOrigin = !tvUseStandardOrigin;
           tvMountedVideoId = '';
           inlineTvMountedVid = '';
           const tv = ensureHouseState(getState()).living.tv;
@@ -2295,9 +2301,12 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   let livingTvStageEl = null;
+  let cinemaDimVeilEl = null;
+  let inlineTvTheater = false;
   let inlineTvMountedVid = '';
-  let inlineTvStandard = false;
-  let tvUseStandardOrigin = false;
+  let inlineTvStandard = true;
+  let tvUseStandardOrigin = true;
+  let tvTriedAltOrigin = false;
   let inlineTvMuted = false;
   let ytSearchResults = [];
   let ytSearchCategory = 'lofi';
@@ -2400,6 +2409,42 @@ export function createHouseFeaturesController(ctx = {}) {
     }).join('')}</div>`;
   }
 
+  function ensureCinemaDimVeil() {
+    if (typeof document === 'undefined') return null;
+    if (cinemaDimVeilEl && cinemaDimVeilEl.isConnected) return cinemaDimVeilEl;
+    const host = document.getElementById('coop-overlay') || document.getElementById('diorama-viewport');
+    if (!host) return null;
+    let el = document.getElementById('living-cinema-dim-veil');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'living-cinema-dim-veil';
+      el.className = 'living-cinema-dim-veil';
+      el.setAttribute('aria-hidden', 'true');
+      el.hidden = true;
+      host.appendChild(el);
+    }
+    cinemaDimVeilEl = el;
+    return el;
+  }
+
+  function syncCinemaDimVeil() {
+    const state = getState();
+    const houseLiving = ensureHouseState(state).living;
+    const isLivingDim = state?.activeRoomId === 'living' && !state?.activeDestinationId && Boolean(houseLiving.cinemaDim);
+    const isGeneralDim = Boolean(state?.roomDim);
+    const active = !destroyed && (isLivingDim || isGeneralDim);
+    const el = ensureCinemaDimVeil();
+    if (!el) return;
+    if (!active) {
+      el.classList.remove('is-on');
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    el.classList.toggle('is-cinema', isLivingDim);
+    el.classList.add('is-on');
+  }
+
   function ensureLivingTvStageOverlay() {
     if (typeof document === 'undefined') return null;
     if (livingTvStageEl && livingTvStageEl.isConnected) return livingTvStageEl;
@@ -2419,8 +2464,12 @@ export function createHouseFeaturesController(ctx = {}) {
         <div class="sh-inline-tv-bar" role="toolbar" aria-label="Living Room TV Controls">
           <button type="button" class="sh-tv-pill sh-tv-pill--primary" data-tv-inline="browse">Browse</button>
           <button type="button" class="sh-tv-pill" data-tv-inline="toggle">Play</button>
-          <button type="button" class="sh-tv-pill" data-tv-inline="sync">Sync</button>
+          <button type="button" class="sh-tv-pill" data-tv-inline="dim">Dim</button>
+          <button type="button" class="sh-tv-pill" data-tv-inline="theater">Wide</button>
           <button type="button" class="sh-tv-pill" data-tv-inline="mute">Mute</button>
+          <button type="button" class="sh-tv-pill sh-tv-pill--cuddle" data-tv-inline="sofa-arm" title="Put arm around partner">Arm</button>
+          <button type="button" class="sh-tv-pill sh-tv-pill--cuddle" data-tv-inline="sofa-lean" title="Lean head on partner">Lean</button>
+          <button type="button" class="sh-tv-pill sh-tv-pill--cuddle" data-tv-inline="sofa-kiss" title="Kiss partner on the cheek">Kiss</button>
           <button type="button" class="sh-tv-pill" data-tv-inline="react">Heart</button>
           <button type="button" class="sh-tv-pill" data-tv-inline="full">Big</button>
         </div>
@@ -2436,6 +2485,15 @@ export function createHouseFeaturesController(ctx = {}) {
         if (act === 'browse' || act === 'full') {
           openLivingTvModal();
           if (act === 'browse' && !ytSearchFetchedOnce) runYouTubeSearch({ category: ytSearchCategory });
+        } else if (act === 'dim') {
+          toggleLivingCinemaDimAction();
+        } else if (act === 'theater') {
+          inlineTvTheater = !inlineTvTheater;
+          el.classList.toggle('is-theater', inlineTvTheater);
+          actBtn.textContent = inlineTvTheater ? 'Fit' : 'Wide';
+        } else if (act === 'sofa-arm' || act === 'sofa-lean' || act === 'sofa-kiss') {
+          const kind = act.replace('sofa-', '');
+          ctx.triggerSofaCuddle?.(kind);
         } else if (act === 'quick-cat') {
           ytSearchCategory = actBtn.dataset.cat || 'lofi';
           openLivingTvModal();
@@ -2475,6 +2533,7 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function syncLivingTvStageOverlay() {
+    syncCinemaDimVeil();
     const state = getState();
     const shouldShow =
       !destroyed &&
@@ -2503,10 +2562,17 @@ export function createHouseFeaturesController(ctx = {}) {
     el.style.width = `${rect.width.toFixed(1)}px`;
     el.style.height = `${rect.height.toFixed(1)}px`;
 
-    const tv = ensureHouseState(state).living.tv;
+    const houseLiving = ensureHouseState(state).living;
+    const tv = houseLiving.tv;
     const media = el.querySelector('#sh-inline-tv-media');
     const toggleBtn = el.querySelector('[data-tv-inline="toggle"]');
     if (toggleBtn) toggleBtn.textContent = tv.playing ? 'Pause' : 'Play';
+    const dimBtn = el.querySelector('[data-tv-inline="dim"]');
+    if (dimBtn) {
+      const isDim = Boolean(houseLiving.cinemaDim);
+      dimBtn.textContent = isDim ? 'Lights' : 'Dim';
+      dimBtn.classList.toggle('is-active', isDim);
+    }
     if (!media) return;
 
     if (!tv.videoId) {
@@ -2744,6 +2810,10 @@ export function createHouseFeaturesController(ctx = {}) {
             </div>
           </div>
           <div class="hf-head-actions">
+            <button type="button" class="hf-btn hf-btn--sm ${house.living.cinemaDim ? 'hf-btn--lavender' : ''}" data-hf-action="tv-toggle-dim" aria-pressed="${Boolean(house.living.cinemaDim)}">
+              ${icon('moon', 14)}
+              <span>${house.living.cinemaDim ? 'Lights On' : 'Dim Lights'}</span>
+            </button>
             <button type="button" class="hf-btn hf-btn--sm ${house.living.fireplaceOn ? 'hf-btn--butter' : ''}" data-hf-action="tv-toggle-fireplace" aria-pressed="${Boolean(house.living.fireplaceOn)}">
               ${icon('fireplace', 14)}
               <span>${house.living.fireplaceOn ? 'Hearth On' : 'Hearth Off'}</span>
@@ -2918,6 +2988,13 @@ export function createHouseFeaturesController(ctx = {}) {
     }
     for (const btn of featureOverlayEl.querySelectorAll('[data-hf-action="tv-seek"], [data-hf-action="tv-resync"]')) {
       btn.disabled = !tv.videoId;
+    }
+    const dimBtn = featureOverlayEl.querySelector('[data-hf-action="tv-toggle-dim"]');
+    if (dimBtn) {
+      const isDim = Boolean(house.living.cinemaDim);
+      dimBtn.setAttribute('aria-pressed', String(isDim));
+      dimBtn.className = `hf-btn hf-btn--sm ${isDim ? 'hf-btn--lavender' : ''}`;
+      dimBtn.innerHTML = `${icon('moon', 14)}<span>${isDim ? 'Lights On' : 'Dim Lights'}</span>`;
     }
     const fireBtn = featureOverlayEl.querySelector('[data-hf-action="tv-toggle-fireplace"]');
     if (fireBtn) {
@@ -4376,6 +4453,27 @@ export function createHouseFeaturesController(ctx = {}) {
      Quick Prop Actions (Callable Directly from Diorama or Inside Modals)
      -------------------------------------------------------------------------- */
 
+  function toggleLivingCinemaDimAction(forceVal = null) {
+    const state = getState();
+    const res = toggleLivingCinemaDim(state, forceVal);
+    playSfx('woodClick', 'pop');
+    sendHouseEvent('tv_sync', {
+      action: 'dim',
+      cinemaDim: res.cinemaDim,
+      updatedAt: res.updatedAt,
+    });
+    persist({ sync: true });
+    renderRoom();
+    syncLivingTvStageOverlay();
+    if (activeModal?.kind === 'living_tv') patchLivingTvModalDynamicDom();
+    showToast(res.cinemaDim ? 'Cinema lights dimmed for movie night!' : 'Living room lights brightened!', {
+      icon: res.cinemaDim ? 'moon' : 'sun',
+      tone: res.cinemaDim ? 'lavender' : 'butter',
+      duration: 1800,
+    });
+    return res;
+  }
+
   function toggleFireplace() {
     const state = getState();
     const res = toggleLivingFireplace(state);
@@ -4497,6 +4595,7 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function loadLivingTvVideo(videoId, title = '', { playing = true } = {}) {
+    tvTriedAltOrigin = false;
     const state = getState();
     const house = ensureHouseState(state);
     const now = Date.now();
@@ -4571,6 +4670,9 @@ export function createHouseFeaturesController(ctx = {}) {
         break;
 
       /* ----- Living Room TV ----- */
+      case 'tv-toggle-dim':
+        toggleLivingCinemaDimAction();
+        break;
       case 'tv-toggle-fireplace':
         toggleFireplace();
         break;
@@ -5345,6 +5447,9 @@ export function createHouseFeaturesController(ctx = {}) {
         if (act === 'fireplace' && typeof data.fireplaceOn === 'boolean') {
           house.living.fireplaceOn = data.fireplaceOn;
           house.living.updatedAt = Math.max(Number(house.living.updatedAt || 0), ts);
+        } else if (act === 'dim' && typeof data.cinemaDim === 'boolean') {
+          house.living.cinemaDim = data.cinemaDim;
+          house.living.updatedAt = Math.max(Number(house.living.updatedAt || 0), ts);
         } else if (act === 'blanket' && HOUSE_BLANKET_COLORS.includes(data.blanketColor)) {
           house.living.blanketColor = data.blanketColor;
           house.living.updatedAt = Math.max(Number(house.living.updatedAt || 0), ts);
@@ -5578,6 +5683,9 @@ export function createHouseFeaturesController(ctx = {}) {
       case 'toggle-fireplace':
         toggleFireplace();
         return true;
+      case 'toggle-cinema-dim':
+        toggleLivingCinemaDimAction();
+        return true;
       case 'cycle-blanket-color':
         cycleBlanketColor();
         return true;
@@ -5687,6 +5795,10 @@ export function createHouseFeaturesController(ctx = {}) {
       livingTvStageEl.remove();
       livingTvStageEl = null;
     }
+    if (cinemaDimVeilEl) {
+      cinemaDimVeilEl.remove();
+      cinemaDimVeilEl = null;
+    }
     if (featureOverlayEl) {
       featureOverlayEl.removeEventListener('click', onFeatureOverlayClick);
       featureOverlayEl.removeEventListener('submit', onFeatureOverlaySubmit);
@@ -5734,6 +5846,8 @@ export function createHouseFeaturesController(ctx = {}) {
     // 7-Room House Feature Modals & Quick Props
     openLivingTvModal,
     syncLivingTvStageOverlay,
+    syncCinemaDimVeil,
+    toggleLivingCinemaDim: toggleLivingCinemaDimAction,
     toggleFireplace,
     cycleBlanketColor,
     openDeskDesignerModal,

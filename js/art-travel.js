@@ -1197,11 +1197,19 @@ export function renderTravelDioramaBody({
     ${cfg.extraTop ? cfg.extraTop(mode) : ''}
     ${petStageShell}
     <g id="room-furniture-stage" class="room-furniture-stage">
-      ${cfg.furniture(showInteractive, state, mode)}
       ${renderTravelPostbox(cfg, state, showInteractive)}
-      ${renderTravelGramophone(cfg, state, showInteractive)}
     </g>
-    ${buildSortedDepthStage(actors)}
+    ${buildSortedDepthStage([
+      ...actors,
+      {
+        depthY: 314,
+        markup: `<g class="depth-furniture-prop" data-depth-y="314">${cfg.furniture(showInteractive, state, mode)}</g>`,
+      },
+      {
+        depthY: 386,
+        markup: `<g class="depth-furniture-prop" data-depth-y="386">${renderTravelGramophone(cfg, state, showInteractive)}</g>`,
+      },
+    ])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
   `;
 }

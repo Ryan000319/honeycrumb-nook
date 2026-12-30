@@ -1,16 +1,16 @@
-// Second Home v19 Service Worker: lightweight shell & runtime asset cache.
+// Second Home v20 Service Worker: lightweight shell & runtime asset cache.
 // Always bypasses /api/*, /.well-known/*, /ios/altstore.json, and WebSocket upgrades.
 
-const CACHE_NAME = 'second-home-v19';
-const ASSETS_CACHE = 'second-home-assets-v19';
+const CACHE_NAME = 'second-home-v20';
+const ASSETS_CACHE = 'second-home-assets-v20';
 const SHELL_FETCH_TIMEOUT_MS = 3500;
 
 const SHELL_URLS = [
   './',
   './index.html',
   './ios-download.html',
-  './styles.css?v=19',
-  './js/app.js?v=19',
+  './styles.css?v=20',
+  './js/app.js?v=20',
   './js/art-travel.js',
   './js/art-house-rooms.js',
   './js/house-features.js',

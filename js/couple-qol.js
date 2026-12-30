@@ -2387,6 +2387,10 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
             ${safeIcon(lightingIcon, 15)}
             <span>${escapeHtml(lightingText)}</span>
           </button>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" style="flex:1; min-height:36px; padding:6px 10px; ${state.roomDim ? 'background:#E1D5F8;' : ''}" data-action="toggle-room-dim" aria-pressed="${Boolean(state.roomDim)}">
+            ${safeIcon('moon', 15)}
+            <span>${state.roomDim ? 'Lights Dim' : 'Dim Lights'}</span>
+          </button>
           <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" style="flex:1; min-height:36px; padding:6px 10px;" data-action="toggle-mute" aria-pressed="${isMuted}">
             ${safeIcon(isMuted ? 'soundOff' : 'soundOn', 15)}
             <span>${isMuted ? 'Muted' : 'Sound On'}</span>
