@@ -38,14 +38,27 @@ export function createRoomVoiceController({
   let localData = null;
   let noiseGateGain = null;
   let dspSourceNode = null;
+  let dspHpNode = null;
+  let dspLpNode = null;
+  let dspPresenceNode = null;
+  let dspCompNode = null;
   let dspDestNode = null;
   let speakingTimer = null;
+  let speakingTimerIntervalMs = 0;
+  let meterLowBin = 1;
+  let meterHighBin = 24;
+  let meterNoiseFloor = 8;
+  let meterGateOpen = true;
+  let meterLastSpeechAt = 0;
+  let meterLastActive = false;
   let iceRestartTimer = null;
   let iceRestartAttempts = 0;
   let makingOffer = false;
   let ignoreOffer = false;
   let pendingIceCandidates = [];
   let unsubscribeSignal = null;
+  let unsubscribeSnapshot = null;
+  let unsubscribePresence = null;
   let destroyed = false;
 
   const getRole = () => (getState?.()?.activePov === 'her' ? 'her' : 'you');
@@ -79,14 +92,32 @@ export function createRoomVoiceController({
   }
 
   function setIosAudioSessionForCapture(active) {
+    const nextActive = Boolean(active);
     try {
-      sound?.setAudioSessionForVoice?.(active);
+      if (typeof window !== 'undefined') {
+        if (typeof window.__shSetVoiceAudioSession === 'function') {
+          window.__shSetVoiceAudioSession(nextActive);
+        } else if (
+          window.SecondHomeNative?.isNative &&
+          typeof window.webkit?.messageHandlers?.secondHome?.postMessage === 'function'
+        ) {
+          window.webkit.messageHandlers.secondHome.postMessage({
+            type: 'voiceAudioSession',
+            payload: { active: nextActive },
+          });
+        }
+      }
+    } catch {
+      // Ignore missing native voice audio session bridge errors
+    }
+    try {
+      sound?.setAudioSessionForVoice?.(nextActive);
     } catch {
       // Ignore missing sound bridge errors
     }
     try {
       if (typeof navigator !== 'undefined' && navigator.audioSession) {
-        if (active) {
+        if (nextActive) {
           try {
             navigator.audioSession.type = 'play-and-record';
           } catch {
@@ -241,9 +272,23 @@ export function createRoomVoiceController({
     }
   }
 
+  function surfaceIceFailureError() {
+    clearIceRestartTimer();
+    const wasError = voiceState.status === 'error';
+    voiceState.status = 'error';
+    voiceState.errorMsg = 'Voice connection failed after retry. Tap Mic to reconnect or switch networks.';
+    if (!wasError) {
+      onToast?.(voiceState.errorMsg, { icon: 'micOff', tone: 'rose', duration: 3600 });
+    }
+    emit();
+  }
+
   async function attemptIceRestart(conn) {
-    if (!conn || destroyed || !voiceState.joined || !voiceState.partnerInVoice) return;
-    if (iceRestartAttempts >= 2) return;
+    if (!conn || destroyed || !voiceState.joined || !voiceState.partnerInVoice || pc !== conn) return;
+    if (iceRestartAttempts >= 2) {
+      surfaceIceFailureError();
+      return;
+    }
     iceRestartAttempts += 1;
     makingOffer = true;
     try {
@@ -252,12 +297,14 @@ export function createRoomVoiceController({
       const tuned = { type: offer.type, sdp: tuneOpusSdp(offer.sdp) };
       await conn.setLocalDescription(tuned);
       if (destroyed || !voiceState.joined || pc !== conn) return;
-      const sdp = serializeDesc(conn.localDescription || tuned);
+      const sdp = serializeDesc(conn.localDescription) || tuned;
       if (sdp) {
-        sendSig('offer', { sdp: { type: sdp.type, sdp: tuneOpusSdp(sdp.sdp) } });
+        sendSig('offer', { sdp });
       }
     } catch {
-      // Ignore transient ICE restart failure
+      if (iceRestartAttempts >= 2 && voiceState.joined && voiceState.partnerInVoice && pc === conn) {
+        surfaceIceFailureError();
+      }
     } finally {
       makingOffer = false;
     }
@@ -299,9 +346,9 @@ export function createRoomVoiceController({
       const offer = await conn.createOffer({ offerToReceiveAudio: true });
       const tuned = { type: offer.type, sdp: tuneOpusSdp(offer.sdp) };
       await conn.setLocalDescription(tuned);
-      const sdp = serializeDesc(conn.localDescription || tuned);
+      const sdp = serializeDesc(conn.localDescription) || tuned;
       if (sdp) {
-        sendSig('offer', { sdp: { type: sdp.type, sdp: tuneOpusSdp(sdp.sdp) } });
+        sendSig('offer', { sdp });
       }
     } catch {
       // Ignore transient negotiation race
@@ -322,12 +369,124 @@ export function createRoomVoiceController({
     }
   }
 
-  function stopLocalMedia() {
-    clearIceRestartTimer();
+  function setGateGainOnce(targetGain, timeConstant = 0.04) {
+    if (!noiseGateGain || !audioCtx) return;
+    try {
+      noiseGateGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, timeConstant);
+    } catch {
+      // Ignore audio param error
+    }
+  }
+
+  function stopSpeakingTimer() {
     if (speakingTimer) {
       clearInterval(speakingTimer);
       speakingTimer = null;
+      speakingTimerIntervalMs = 0;
     }
+  }
+
+  function tickSpeakingMeter() {
+    if (destroyed || !voiceState.joined || voiceState.muted || !localAnalyser || !localData) {
+      stopSpeakingTimer();
+      return;
+    }
+    if (typeof document !== 'undefined' && document.hidden) {
+      stopSpeakingTimer();
+      return;
+    }
+    try {
+      localAnalyser.getByteFrequencyData(localData);
+      let sum = 0;
+      let count = 0;
+      for (let i = meterLowBin; i <= meterHighBin; i += 1) {
+        sum += localData[i];
+        count += 1;
+      }
+      const avg = count > 0 ? sum / count : 0;
+      // Track ambient noise floor slowly downward and gently upward when quiet
+      if (avg < meterNoiseFloor) {
+        meterNoiseFloor = meterNoiseFloor * 0.85 + avg * 0.15;
+      } else if (avg < meterNoiseFloor + 10) {
+        meterNoiseFloor = Math.min(28, meterNoiseFloor * 0.992 + avg * 0.008);
+      }
+
+      const now = Date.now();
+      const openThreshold = Math.max(15, meterNoiseFloor * 1.85 + 6);
+      const isVoice = avg > openThreshold;
+      if (isVoice) {
+        meterLastSpeechAt = now;
+        if (!meterGateOpen) {
+          meterGateOpen = true;
+        }
+      } else if (meterGateOpen && now - meterLastSpeechAt > 200) {
+        meterGateOpen = false;
+      }
+
+      if (noiseGateGain && audioCtx) {
+        const targetGain = !voiceState.noiseCancel ? 1.0 : (meterGateOpen ? 1.0 : 0.04);
+        const tc = meterGateOpen ? 0.012 : 0.14;
+        noiseGateGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, tc);
+      }
+
+      const active = isVoice || (now - meterLastSpeechAt < 180);
+      if (active !== meterLastActive) {
+        meterLastActive = active;
+        voiceState.localSpeaking = active;
+        onSpeakingChange?.(getRole(), active);
+        sendSig('speaking', { active });
+        emit();
+      }
+    } catch {
+      // Ignore analyser errors
+    }
+  }
+
+  function syncSpeakingMeterSchedule() {
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    if (destroyed || !voiceState.joined || !localAnalyser || !localData) {
+      stopSpeakingTimer();
+      return;
+    }
+    if (voiceState.muted) {
+      stopSpeakingTimer();
+      setGateGainOnce(0.0, 0.04);
+      if (meterLastActive || voiceState.localSpeaking) {
+        meterLastActive = false;
+        voiceState.localSpeaking = false;
+        onSpeakingChange?.(getRole(), false);
+        sendSig('speaking', { active: false });
+        emit();
+      }
+      return;
+    }
+    if (isHidden) {
+      stopSpeakingTimer();
+      if (voiceState.partnerInVoice) {
+        setGateGainOnce(1.0, 0.04);
+      }
+      return;
+    }
+    const desiredMs = voiceState.partnerInVoice ? 35 : 120;
+    if (speakingTimer && speakingTimerIntervalMs === desiredMs) {
+      return;
+    }
+    stopSpeakingTimer();
+    speakingTimerIntervalMs = desiredMs;
+    speakingTimer = setInterval(tickSpeakingMeter, desiredMs);
+  }
+
+  function handleVisibilityChange() {
+    if (destroyed) return;
+    syncSpeakingMeterSchedule();
+  }
+
+  function stopLocalMedia() {
+    clearIceRestartTimer();
+    stopSpeakingTimer();
+    meterLastActive = false;
+    meterGateOpen = true;
+    meterLastSpeechAt = 0;
     if (processedStream) {
       try {
         for (const t of processedStream.getTracks()) t.stop();
@@ -346,26 +505,41 @@ export function createRoomVoiceController({
       }
       localStream = null;
     }
-    try {
-      dspSourceNode?.disconnect?.();
-      noiseGateGain?.disconnect?.();
-      dspDestNode?.disconnect?.();
-    } catch {
-      // Ignore disconnect errors
+    const dspNodes = [
+      dspSourceNode,
+      dspHpNode,
+      dspLpNode,
+      dspPresenceNode,
+      noiseGateGain,
+      dspCompNode,
+      dspDestNode,
+      localAnalyser,
+    ];
+    for (const node of dspNodes) {
+      try {
+        node?.disconnect?.();
+      } catch {
+        // Ignore disconnect errors
+      }
     }
     dspSourceNode = null;
+    dspHpNode = null;
+    dspLpNode = null;
+    dspPresenceNode = null;
     noiseGateGain = null;
+    dspCompNode = null;
     dspDestNode = null;
     if (audioCtx) {
       try {
+        audioCtx.onstatechange = null;
         audioCtx.close?.();
       } catch {
         // Ignore close errors
       }
       audioCtx = null;
-      localAnalyser = null;
-      localData = null;
     }
+    localAnalyser = null;
+    localData = null;
     if (voiceState.localSpeaking) {
       voiceState.localSpeaking = false;
       onSpeakingChange?.(getRole(), false);
@@ -384,6 +558,7 @@ export function createRoomVoiceController({
         pc.ontrack = null;
         pc.onnegotiationneeded = null;
         pc.onconnectionstatechange = null;
+        pc.oniceconnectionstatechange = null;
         pc.close();
       } catch {
         // Ignore close errors
@@ -400,58 +575,70 @@ export function createRoomVoiceController({
     remoteStream = null;
   }
 
-  function setupSpeakingMonitor(stream) {
+  async function setupSpeakingMonitor(stream, expectedToken) {
     try {
       const AC = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
       if (!AC || !stream) return;
+      let ctxRef;
       try {
-        audioCtx = new AC({ latencyHint: 'interactive' });
+        ctxRef = new AC({ latencyHint: 'interactive' });
       } catch {
-        audioCtx = new AC();
+        ctxRef = new AC();
       }
-      audioCtx.resume?.().catch(() => {});
-      const src = audioCtx.createMediaStreamSource(stream);
+      audioCtx = ctxRef;
+      ctxRef.onstatechange = () => {
+        if (destroyed || audioCtx !== ctxRef) return;
+        if (ctxRef.state === 'running' && voiceState.joined && pc) {
+          replaceOutboundTrack();
+        }
+      };
+
+      const src = ctxRef.createMediaStreamSource(stream);
       dspSourceNode = src;
 
       // Studio Voice Noise Cancellation Chain:
       // 85Hz high-pass -> 7.6kHz low-pass -> +2.5dB presence -> soft adaptive gate -> gentle compressor
       const hasDsp =
-        typeof audioCtx.createBiquadFilter === 'function' &&
-        typeof audioCtx.createGain === 'function' &&
-        typeof audioCtx.createDynamicsCompressor === 'function';
+        typeof ctxRef.createBiquadFilter === 'function' &&
+        typeof ctxRef.createGain === 'function' &&
+        typeof ctxRef.createDynamicsCompressor === 'function';
 
-      localAnalyser = audioCtx.createAnalyser();
+      localAnalyser = ctxRef.createAnalyser();
       localAnalyser.fftSize = 256;
       localAnalyser.smoothingTimeConstant = 0.5;
       localData = new Uint8Array(localAnalyser.frequencyBinCount);
 
       if (hasDsp) {
-        const hp = audioCtx.createBiquadFilter();
+        const hp = ctxRef.createBiquadFilter();
         hp.type = 'highpass';
         hp.frequency.value = 85;
         hp.Q.value = 0.7;
+        dspHpNode = hp;
 
-        const lp = audioCtx.createBiquadFilter();
+        const lp = ctxRef.createBiquadFilter();
         lp.type = 'lowpass';
         lp.frequency.value = 7600;
         lp.Q.value = 0.7;
+        dspLpNode = lp;
 
-        const presence = audioCtx.createBiquadFilter();
+        const presence = ctxRef.createBiquadFilter();
         presence.type = 'peaking';
         presence.frequency.value = 2800;
         presence.Q.value = 1.1;
         presence.gain.value = 2.5;
+        dspPresenceNode = presence;
 
-        const gate = audioCtx.createGain();
+        const gate = ctxRef.createGain();
         gate.gain.value = 1.0;
         noiseGateGain = gate;
 
-        const comp = audioCtx.createDynamicsCompressor();
+        const comp = ctxRef.createDynamicsCompressor();
         comp.threshold.value = -24;
         comp.knee.value = 18;
         comp.ratio.value = 3.5;
         comp.attack.value = 0.005;
         comp.release.value = 0.12;
+        dspCompNode = comp;
 
         src.connect(hp);
         hp.connect(lp);
@@ -460,8 +647,8 @@ export function createRoomVoiceController({
         presence.connect(gate);
         gate.connect(comp);
 
-        if (typeof audioCtx.createMediaStreamDestination === 'function') {
-          const dest = audioCtx.createMediaStreamDestination();
+        if (typeof ctxRef.createMediaStreamDestination === 'function') {
+          const dest = ctxRef.createMediaStreamDestination();
           comp.connect(dest);
           dspDestNode = dest;
           processedStream = dest.stream;
@@ -470,82 +657,108 @@ export function createRoomVoiceController({
         src.connect(localAnalyser);
       }
 
-      const sr = audioCtx.sampleRate || 48000;
+      // Resume AudioContext with a 600ms timeout guard BEFORE createPeerConnection selects the outbound track
+      if (ctxRef.state !== 'running' && typeof ctxRef.resume === 'function') {
+        await new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve();
+          };
+          const timer = setTimeout(finish, 600);
+          Promise.resolve(ctxRef.resume()).then(finish, finish);
+        });
+      }
+
+      if (destroyed || expectedToken !== joinToken || audioCtx !== ctxRef) {
+        return;
+      }
+
+      const sr = ctxRef.sampleRate || 48000;
       const binHz = sr / localAnalyser.fftSize;
-      const lowBin = Math.max(1, Math.floor(120 / binHz));
-      const highBin = Math.min(localData.length - 1, Math.ceil(4000 / binHz));
+      meterLowBin = Math.max(1, Math.floor(120 / binHz));
+      meterHighBin = Math.min(localData.length - 1, Math.ceil(4000 / binHz));
+      meterNoiseFloor = 8;
+      meterGateOpen = true;
+      meterLastSpeechAt = 0;
+      meterLastActive = false;
 
-      let noiseFloor = 8;
-      let gateOpen = true;
-      let lastSpeechAt = 0;
-      let lastActive = false;
-
-      speakingTimer = setInterval(() => {
-        if (!voiceState.joined || voiceState.muted || !localAnalyser || !localData) {
-          if (noiseGateGain && audioCtx) {
-            try {
-              noiseGateGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.04);
-            } catch {
-              // Ignore audio param error
-            }
-          }
-          if (lastActive) {
-            lastActive = false;
-            voiceState.localSpeaking = false;
-            onSpeakingChange?.(getRole(), false);
-            sendSig('speaking', { active: false });
-            emit();
-          }
-          return;
-        }
-        try {
-          localAnalyser.getByteFrequencyData(localData);
-          let sum = 0;
-          let count = 0;
-          for (let i = lowBin; i <= highBin; i += 1) {
-            sum += localData[i];
-            count += 1;
-          }
-          const avg = count > 0 ? sum / count : 0;
-          // Track ambient noise floor slowly downward and gently upward when quiet
-          if (avg < noiseFloor) {
-            noiseFloor = noiseFloor * 0.85 + avg * 0.15;
-          } else if (avg < noiseFloor + 10) {
-            noiseFloor = Math.min(28, noiseFloor * 0.992 + avg * 0.008);
-          }
-
-          const now = Date.now();
-          const openThreshold = Math.max(15, noiseFloor * 1.85 + 6);
-          const isVoice = avg > openThreshold;
-          if (isVoice) {
-            lastSpeechAt = now;
-            if (!gateOpen) {
-              gateOpen = true;
-            }
-          } else if (gateOpen && now - lastSpeechAt > 200) {
-            gateOpen = false;
-          }
-
-          if (noiseGateGain && audioCtx) {
-            const targetGain = !voiceState.noiseCancel ? 1.0 : (gateOpen ? 1.0 : 0.04);
-            const tc = gateOpen ? 0.012 : 0.14;
-            noiseGateGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, tc);
-          }
-
-          const active = isVoice || (now - lastSpeechAt < 180);
-          if (active !== lastActive) {
-            lastActive = active;
-            voiceState.localSpeaking = active;
-            onSpeakingChange?.(getRole(), active);
-            sendSig('speaking', { active });
-            emit();
-          }
-        } catch {
-          // Ignore analyser errors
-        }
-      }, 30);
+      syncSpeakingMeterSchedule();
     } catch {
       // Optional DSP & speaking meter; ignore if unsupported
+    }
+  }
+
+  function handlePeerConnectionState(conn) {
+    if (destroyed || pc !== conn) return;
+    const cs = conn.connectionState || '';
+    const ics = conn.iceConnectionState || '';
+
+    if (cs === 'connected' || (cs !== 'failed' && cs !== 'closed' && (ics === 'connected' || ics === 'completed'))) {
+      clearIceRestartTimer();
+      iceRestartAttempts = 0;
+      voiceState.status = 'connected';
+      voiceState.errorMsg = '';
+      emit();
+      return;
+    }
+
+    if (cs === 'failed' || ics === 'failed') {
+      if (voiceState.joined && voiceState.partnerInVoice) {
+        if (iceRestartAttempts < 2) {
+          voiceState.status = 'connecting';
+          emit();
+          if (!iceRestartTimer) {
+            iceRestartTimer = setTimeout(() => {
+              iceRestartTimer = null;
+              attemptIceRestart(conn);
+            }, 550 * (iceRestartAttempts + 1));
+          }
+        } else {
+          surfaceIceFailureError();
+        }
+      } else {
+        voiceState.status = voiceState.joined ? 'waiting' : 'idle';
+        emit();
+      }
+      return;
+    }
+
+    if (cs === 'disconnected' || ics === 'disconnected') {
+      if (voiceState.joined) {
+        voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
+        emit();
+        if (voiceState.partnerInVoice && !iceRestartTimer) {
+          iceRestartTimer = setTimeout(() => {
+            iceRestartTimer = null;
+            if (destroyed || pc !== conn || !voiceState.joined || !voiceState.partnerInVoice) return;
+            if (conn.connectionState === 'disconnected' || conn.iceConnectionState === 'disconnected') {
+              if (iceRestartAttempts < 2) {
+                attemptIceRestart(conn);
+              } else {
+                surfaceIceFailureError();
+              }
+            }
+          }, 3500);
+        }
+      }
+      return;
+    }
+
+    if (cs === 'closed' || ics === 'closed') {
+      clearIceRestartTimer();
+      if (voiceState.joined) {
+        voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
+        emit();
+      }
+      return;
+    }
+
+    if ((cs === 'connecting' || ics === 'checking') && voiceState.status !== 'connected' && voiceState.status !== 'error') {
+      voiceState.status = 'connecting';
+      emit();
     }
   }
 
@@ -566,7 +779,11 @@ export function createRoomVoiceController({
     const outTrack = getActiveOutboundTrack();
     if (outTrack) {
       outTrack.enabled = !voiceState.muted;
-      conn.addTrack(outTrack, voiceState.noiseCancel && processedStream ? processedStream : localStream);
+      const outStream =
+        voiceState.noiseCancel && processedStream && audioCtx && audioCtx.state === 'running'
+          ? processedStream
+          : localStream;
+      conn.addTrack(outTrack, outStream);
     } else if (localStream) {
       for (const track of localStream.getTracks()) {
         conn.addTrack(track, localStream);
@@ -582,8 +799,8 @@ export function createRoomVoiceController({
     conn.ontrack = (evt) => {
       if (evt?.receiver) {
         try {
-          if ('playoutDelayHint' in evt.receiver) evt.receiver.playoutDelayHint = 0.025;
-          if ('jitterBufferTarget' in evt.receiver) evt.receiver.jitterBufferTarget = 25;
+          if ('playoutDelayHint' in evt.receiver) evt.receiver.playoutDelayHint = 0.055;
+          if ('jitterBufferTarget' in evt.receiver) evt.receiver.jitterBufferTarget = 55;
         } catch {
           // Ignore unsupported latency hint
         }
@@ -600,6 +817,7 @@ export function createRoomVoiceController({
       clearIceRestartTimer();
       iceRestartAttempts = 0;
       voiceState.status = 'connected';
+      voiceState.errorMsg = '';
       emit();
     };
 
@@ -609,45 +827,8 @@ export function createRoomVoiceController({
       }
     };
 
-    conn.onconnectionstatechange = () => {
-      const cs = conn.connectionState;
-      if (cs === 'connected') {
-        clearIceRestartTimer();
-        iceRestartAttempts = 0;
-        voiceState.status = 'connected';
-        voiceState.errorMsg = '';
-        emit();
-      } else if (cs === 'connecting') {
-        voiceState.status = 'connecting';
-        emit();
-      } else if (cs === 'failed') {
-        voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
-        emit();
-        if (voiceState.joined && voiceState.partnerInVoice && iceRestartAttempts < 2) {
-          clearIceRestartTimer();
-          iceRestartTimer = setTimeout(() => attemptIceRestart(conn), 550 * (iceRestartAttempts + 1));
-        }
-      } else if (cs === 'disconnected') {
-        if (voiceState.joined) {
-          voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
-          emit();
-          if (voiceState.partnerInVoice && iceRestartAttempts < 2 && !iceRestartTimer) {
-            iceRestartTimer = setTimeout(() => {
-              iceRestartTimer = null;
-              if (conn.connectionState === 'disconnected') {
-                attemptIceRestart(conn);
-              }
-            }, 3500);
-          }
-        }
-      } else if (cs === 'closed') {
-        clearIceRestartTimer();
-        if (voiceState.joined) {
-          voiceState.status = voiceState.partnerInVoice ? 'connecting' : 'waiting';
-          emit();
-        }
-      }
-    };
+    conn.onconnectionstatechange = () => handlePeerConnectionState(conn);
+    conn.oniceconnectionstatechange = () => handlePeerConnectionState(conn);
 
     return conn;
   }
@@ -688,13 +869,28 @@ export function createRoomVoiceController({
       ensureRemoteAudioEl();
       sound?.setVoiceDucking?.(true);
       sound?.unlock?.();
-      setupSpeakingMonitor(stream);
+
+      await setupSpeakingMonitor(stream, myToken);
+
+      if (destroyed || myToken !== joinToken) {
+        stopLocalMedia();
+        closePeerConnection();
+        voiceState.joined = false;
+        voiceState.muted = false;
+        voiceState.status = 'idle';
+        setIosAudioSessionForCapture(false);
+        sound?.setVoiceDucking?.(false);
+        return false;
+      }
+
       sendSig('join', { muted: false });
 
       if (voiceState.partnerInVoice && !isPolite()) {
         const conn = createPeerConnection();
         await startOfferIfNeeded(conn);
       }
+
+      syncSpeakingMeterSchedule();
 
       onToast?.(`Joined voice for Room ${roomCode}! Only people here can hear you.`, {
         icon: 'micOn',
@@ -704,6 +900,15 @@ export function createRoomVoiceController({
       emit();
       return true;
     } catch (err) {
+      if (destroyed || myToken !== joinToken) {
+        stopLocalMedia();
+        closePeerConnection();
+        if (destroyed || !voiceState.joined) {
+          setIosAudioSessionForCapture(false);
+          sound?.setVoiceDucking?.(false);
+        }
+        return false;
+      }
       stopLocalMedia();
       closePeerConnection();
       setIosAudioSessionForCapture(false);
@@ -730,10 +935,12 @@ export function createRoomVoiceController({
       }
     }
     if (nextMuted && voiceState.localSpeaking) {
+      meterLastActive = false;
       voiceState.localSpeaking = false;
       onSpeakingChange?.(getRole(), false);
       sendSig('speaking', { active: false });
     }
+    syncSpeakingMeterSchedule();
     sendSig('mute', { muted: nextMuted });
     emit();
     return nextMuted;
@@ -755,6 +962,7 @@ export function createRoomVoiceController({
   }
 
   function leave({ silent = false } = {}) {
+    joinToken += 1;
     const wasJoined = voiceState.joined;
     voiceState.joined = false;
     voiceState.muted = false;
@@ -774,6 +982,7 @@ export function createRoomVoiceController({
   }
 
   function onRoomChanged() {
+    joinToken += 1;
     const partnerWho = getRole() === 'you' ? 'her' : 'you';
     if (voiceState.partnerSpeaking) {
       voiceState.partnerSpeaking = false;
@@ -782,6 +991,68 @@ export function createRoomVoiceController({
     voiceState.partnerInVoice = false;
     voiceState.partnerMuted = false;
     leave({ silent: true });
+  }
+
+  function hydratePartnerVoiceFromPeers(peersObj) {
+    if (destroyed || !peersObj || typeof peersObj !== 'object') return;
+    const partnerWho = getRole() === 'you' ? 'her' : 'you';
+    let partnerPeer = null;
+    if (Array.isArray(peersObj)) {
+      partnerPeer = peersObj.find((p) => p && p.role === partnerWho && p.online !== false) || null;
+    } else if (peersObj[partnerWho] && peersObj[partnerWho].online !== false) {
+      partnerPeer = peersObj[partnerWho];
+    }
+
+    const nextInVoice = Boolean(partnerPeer && partnerPeer.extra && partnerPeer.extra.inVoice === true);
+    if (nextInVoice === voiceState.partnerInVoice) return;
+
+    voiceState.partnerInVoice = nextInVoice;
+    if (!nextInVoice) {
+      voiceState.partnerMuted = false;
+      if (voiceState.partnerSpeaking) {
+        voiceState.partnerSpeaking = false;
+        onSpeakingChange?.(partnerWho, false);
+      }
+      closePeerConnection();
+      if (voiceState.joined) {
+        voiceState.status = 'waiting';
+      }
+    } else if (voiceState.joined) {
+      voiceState.status = 'connecting';
+      const conn = createPeerConnection();
+      if (!isPolite()) {
+        startOfferIfNeeded(conn);
+      } else {
+        sendSig('mute', { muted: voiceState.muted, isAck: true });
+      }
+    }
+    syncSpeakingMeterSchedule();
+    emit();
+  }
+
+  function handleSnapshot(snap) {
+    if (destroyed || !snap) return;
+    const peers = snap.peers || snap.peerList || snap.payload?.peers;
+    if (peers) {
+      hydratePartnerVoiceFromPeers(peers);
+    }
+  }
+
+  function handlePresence(evt) {
+    if (destroyed || !evt) return;
+    const partnerWho = getRole() === 'you' ? 'her' : 'you';
+    const peers = evt.peers || evt.payload?.peers;
+    if (peers) {
+      hydratePartnerVoiceFromPeers(peers);
+      return;
+    }
+    if (evt.role === partnerWho) {
+      if (evt.online === false || evt.status === 'offline') {
+        hydratePartnerVoiceFromPeers({ [partnerWho]: null });
+      } else if (evt.extra && typeof evt.extra.inVoice === 'boolean') {
+        hydratePartnerVoiceFromPeers({ [partnerWho]: { online: true, extra: evt.extra } });
+      }
+    }
   }
 
   async function handleSignal(raw) {
@@ -799,6 +1070,7 @@ export function createRoomVoiceController({
     if (kind === 'join') {
       voiceState.partnerInVoice = true;
       voiceState.partnerMuted = Boolean(data.muted);
+      syncSpeakingMeterSchedule();
       if (voiceState.joined) {
         voiceState.status = 'connecting';
         const conn = createPeerConnection();
@@ -806,7 +1078,7 @@ export function createRoomVoiceController({
           await startOfferIfNeeded(conn);
         } else {
           // Acknowledge so an impolite partner joining after us learns we are in voice and initiates the offer
-          sendSig('mute', { muted: voiceState.muted });
+          sendSig('mute', { muted: voiceState.muted, isAck: true });
         }
       } else {
         onToast?.('Your partner joined Room Voice! Tap Mic to talk.', {
@@ -830,23 +1102,32 @@ export function createRoomVoiceController({
       if (voiceState.joined) {
         voiceState.status = 'waiting';
       }
+      syncSpeakingMeterSchedule();
       emit();
       return;
     }
 
     if (kind === 'mute') {
+      const isAck = data.isAck === true;
+      if (!voiceState.partnerInVoice && !isAck) {
+        // Ignore delayed mute packets after a partner has already left voice
+        return;
+      }
       const wasPartnerInVoice = voiceState.partnerInVoice;
-      voiceState.partnerInVoice = true;
+      if (isAck) {
+        voiceState.partnerInVoice = true;
+      }
       voiceState.partnerMuted = Boolean(data.muted);
       if (voiceState.partnerMuted && voiceState.partnerSpeaking) {
         voiceState.partnerSpeaking = false;
         onSpeakingChange?.(partnerWho, false);
       }
-      if (!wasPartnerInVoice && voiceState.joined && !isPolite()) {
+      if (!wasPartnerInVoice && voiceState.partnerInVoice && voiceState.joined && !isPolite()) {
         voiceState.status = 'connecting';
         const conn = createPeerConnection();
         await startOfferIfNeeded(conn);
       }
+      syncSpeakingMeterSchedule();
       emit();
       return;
     }
@@ -865,6 +1146,7 @@ export function createRoomVoiceController({
 
     if (kind === 'offer' && data.sdp) {
       voiceState.partnerInVoice = true;
+      syncSpeakingMeterSchedule();
       const conn = createPeerConnection();
       const offerCollision = makingOffer || conn.signalingState !== 'stable';
       ignoreOffer = !isPolite() && offerCollision;
@@ -876,9 +1158,9 @@ export function createRoomVoiceController({
         const answer = await conn.createAnswer();
         const tunedAns = { type: answer.type, sdp: tuneOpusSdp(answer.sdp) };
         await conn.setLocalDescription(tunedAns);
-        const sdp = serializeDesc(conn.localDescription || tunedAns);
+        const sdp = serializeDesc(conn.localDescription) || tunedAns;
         if (sdp) {
-          sendSig('answer', { sdp: { type: sdp.type, sdp: tuneOpusSdp(sdp.sdp) } });
+          sendSig('answer', { sdp });
         }
       } catch {
         // Ignore transient SDP errors
@@ -888,6 +1170,7 @@ export function createRoomVoiceController({
 
     if (kind === 'answer' && data.sdp && pc) {
       voiceState.partnerInVoice = true;
+      syncSpeakingMeterSchedule();
       try {
         const remoteAnswer = { type: data.sdp.type || 'answer', sdp: tuneOpusSdp(data.sdp.sdp) };
         await pc.setRemoteDescription(remoteAnswer);
@@ -917,6 +1200,14 @@ export function createRoomVoiceController({
 
   if (net && typeof net.on === 'function') {
     unsubscribeSignal = net.on('voice_signal', handleSignal);
+    unsubscribeSnapshot = net.on('snapshot', handleSnapshot);
+    unsubscribePresence = net.on('presence', handlePresence);
+    if (net.peers) {
+      hydratePartnerVoiceFromPeers(net.peers);
+    }
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
   }
 
   return {
@@ -930,10 +1221,22 @@ export function createRoomVoiceController({
     handleSignal,
     destroy() {
       destroyed = true;
+      joinToken += 1;
       leave({ silent: true });
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
       if (typeof unsubscribeSignal === 'function') {
         unsubscribeSignal();
         unsubscribeSignal = null;
+      }
+      if (typeof unsubscribeSnapshot === 'function') {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      if (typeof unsubscribePresence === 'function') {
+        unsubscribePresence();
+        unsubscribePresence = null;
       }
     },
   };

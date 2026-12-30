@@ -23,6 +23,7 @@ public struct SecondHomeWebView: UIViewRepresentable {
 
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
         webView.isOpaque = true
         webView.backgroundColor = UIColor(red: 1.0, green: 0.984, blue: 0.949, alpha: 1.0)
         webView.scrollView.backgroundColor = webView.backgroundColor
@@ -48,18 +49,51 @@ public struct SecondHomeWebView: UIViewRepresentable {
         // State flows via bridge messages to avoid reloading the WebView
     }
 
+    @MainActor
     public static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
-        Task { @MainActor in
-            coordinator.bridge.teardown(userContentController: uiView.configuration.userContentController)
-        }
         uiView.stopLoading()
+        uiView.navigationDelegate = nil
+        uiView.uiDelegate = nil
+        if coordinator.bridge.webView === uiView {
+            coordinator.bridge.webView = nil
+        }
+        coordinator.bridge.teardown(userContentController: uiView.configuration.userContentController)
     }
 
-    public final class Coordinator: NSObject, WKNavigationDelegate {
+    public final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         let bridge: WebGameBridge
 
         init(bridge: WebGameBridge) {
             self.bridge = bridge
+        }
+
+        private static let allowedMediaSubframeDomains: [String] = [
+            "youtube-nocookie.com",
+            "youtube.com",
+            "googlevideo.com",
+        ]
+
+        private static func isAllowedMediaSubframeHost(_ host: String) -> Bool {
+            let normalized = host.lowercased()
+            return allowedMediaSubframeDomains.contains { domain in
+                normalized == domain || normalized.hasSuffix(".\(domain)")
+            }
+        }
+
+        public func webView(
+            _ webView: WKWebView,
+            requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+            initiatedByFrame frame: WKFrameInfo,
+            type: WKMediaCaptureType,
+            decisionHandler: @escaping (WKPermissionDecision) -> Void
+        ) {
+            if frame.isMainFrame,
+               origin.`protocol`.lowercased() == LocalAssetSchemeHandler.scheme,
+               type == .microphone {
+                decisionHandler(.grant)
+                return
+            }
+            decisionHandler(.deny)
         }
 
         public func webView(
@@ -71,17 +105,34 @@ public struct SecondHomeWebView: UIViewRepresentable {
                 decisionHandler(.cancel)
                 return
             }
-            if url.scheme == LocalAssetSchemeHandler.scheme {
+            let scheme = (url.scheme ?? "").lowercased()
+            let absStr = url.absoluteString.lowercased()
+
+            if scheme == LocalAssetSchemeHandler.scheme || absStr == "about:blank" || absStr == "about:srcdoc" {
                 decisionHandler(.allow)
                 return
             }
-            // Route external links (App Store, GitHub, AltStore) cleanly to iOS
-            if navigationAction.navigationType == .linkActivated {
-                UIApplication.shared.open(url)
+
+            // Route external user-activated links (or target=_blank popups) cleanly to iOS Safari
+            if navigationAction.navigationType == .linkActivated || navigationAction.targetFrame == nil {
+                if scheme == "http" || scheme == "https" {
+                    UIApplication.shared.open(url)
+                }
                 decisionHandler(.cancel)
                 return
             }
-            decisionHandler(.allow)
+
+            // Explicitly allow Living Room YouTube Cinema embeds inside subframes
+            if navigationAction.targetFrame?.isMainFrame == false,
+               scheme == "https",
+               let host = url.host,
+               Self.isAllowedMediaSubframeHost(host) {
+                decisionHandler(.allow)
+                return
+            }
+
+            // Block unexpected external main-frame redirects or untrusted subframes inside WKWebView
+            decisionHandler(.cancel)
         }
     }
 }

@@ -26,6 +26,8 @@
   <true/>
   <key>NSSupportsLiveActivitiesFrequentUpdates</key>
   <false/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Second Home uses your microphone only when you turn on Room Voice to chat live with your partner inside the same room.</string>
   <key>SecondHomeAPIBaseURL</key>
   <string>https://honeycrumb-nook.honeycrumb.workers.dev</string>
   <key>SecondHomeAppGroup</key>

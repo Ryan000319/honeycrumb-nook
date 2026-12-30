@@ -27,7 +27,7 @@ struct SecondHomeApp: App {
         .onChange(of: scenePhase) { _, nextPhase in
             switch nextPhase {
             case .active:
-                AppDelegate.configureAudioSession()
+                AppDelegate.restoreAudioSessionForForeground()
                 ThermalPowerManager.shared.refresh()
                 bridge.sendLifecycle(phase: "active")
                 if let pendingRoom = AppGroupStore.shared.consumePendingRoomId() {
@@ -37,11 +37,18 @@ struct SecondHomeApp: App {
                 bridge.sendLifecycle(phase: "inactive")
             case .background:
                 bridge.sendLifecycle(phase: "background")
+                AppDelegate.deactivateAudioSessionForBackground()
             @unknown default:
                 break
             }
         }
     }
+
+    private static let knownRoomIds: Set<String> = [
+        "bakery", "living", "kitchen", "office", "garden", "loft", "bath",
+        "dest_paris", "dest_beach", "dest_kyoto", "dest_alps", "dest_santorini",
+        "dest_aurora", "dest_venice", "dest_seoul", "dest_tuscany", "dest_maldives",
+    ]
 
     private func handleIncomingURL(_ url: URL) {
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -52,8 +59,12 @@ struct SecondHomeApp: App {
         )
 
         var roomCode = query["room"]
-        var roomId = query["roomid"]
+        var roomId = query["roomid"]?.lowercased()
         var action: String? = query["action"]
+
+        if let queryRoomId = roomId, !Self.knownRoomIds.contains(queryRoomId) {
+            roomId = nil
+        }
 
         if url.scheme?.lowercased() == "secondhome" {
             let host = (url.host ?? "").lowercased()
@@ -65,10 +76,16 @@ struct SecondHomeApp: App {
             } else if host == "cuddle" {
                 action = "cuddle"
             } else if host == "room" {
-                if ["bakery", "garden", "loft"].contains(pathRoom) {
+                if Self.knownRoomIds.contains(pathRoom) {
                     roomId = pathRoom
                 } else if pathRoom.count >= 4 {
                     roomCode = pathRoom.uppercased()
+                }
+            } else if host == "travel" {
+                if Self.knownRoomIds.contains(pathRoom) {
+                    roomId = pathRoom
+                } else if Self.knownRoomIds.contains("dest_\(pathRoom)") {
+                    roomId = "dest_\(pathRoom)"
                 }
             }
         }

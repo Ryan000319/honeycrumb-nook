@@ -795,6 +795,33 @@ function renderHairBack(hairId, hc, hatId = 'hat_none') {
         </g>
       `;
 
+    case 'hair_tuscany_updo':
+      return `
+        <g class="hair-back hair-tuscany-updo">
+          ${underFullHat ? '' : `
+            <!-- Warm braided Tuscan crown bun & trailing sage-olive ribbons -->
+            <g class="chibi-hair-breeze">
+              <path d="M 43 24 C 41 11, 50 4, 60 4 C 70 4, 79 11, 77 24 C 73 29, 47 29, 43 24 Z"
+                fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+              <path d="M 49 12 Q 55 8 61 12 Q 67 8 71 13 M 48 18 Q 56 14 63 18 Q 69 15 72 19"
+                fill="none" stroke="${hc.hi}" stroke-width="2.2" stroke-linecap="round" opacity="0.82" />
+              <!-- Gently fluttering olive-sage ribbon tails -->
+              <path d="M 75 21 C 85 26, 90 36, 92 48 L 85 45 C 83 36, 79 29, 73 25 Z"
+                fill="#88B46E" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+              <path d="M 77 23 C 89 29, 96 39, 98 52 L 92 49 C 90 39, 84 31, 76 26 Z"
+                fill="#A2CA86" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
+            </g>
+          `}
+          <!-- Soft swept-up Mediterranean nape & subtle face-framing curls -->
+          <path d="M 26 43 C 20 53, 20 68, 28 77 C 37 83, 83 83, 92 77 C 100 68, 100 53, 94 43 C 86 24, 34 24, 26 43 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 26 73 C 22 79, 25 86, 30 85 C 27 81, 29 77, 32 76"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 94 73 C 98 79, 95 86, 90 85 C 93 81, 91 77, 88 76"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+      `;
+
     case 'hair_fluffy_crop':
     default:
       return `
@@ -1206,6 +1233,39 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
         </g>
       `;
 
+    case 'hair_tuscany_updo':
+      return `
+        <g class="hair-front hair-tuscany-updo">
+          <!-- Swept Mediterranean curtain waves framing face -->
+          <path d="M 22 61
+            C 20 40, 35 23, 60 23
+            C 85 23, 100 40, 98 61
+            C 97 67, 94 72, 90 74
+            C 92 64, 90 54, 85 48
+            C 77 54, 67 52, 60 45
+            C 53 52, 43 54, 35 48
+            C 30 54, 28 64, 30 74
+            C 26 72, 23 67, 22 61 Z"
+            fill="${hc.fill}" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- Center part & glossy wave highlights -->
+          <path d="M 60 30 Q 60 38 60 45" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity="0.58" />
+          <path d="M 35 41 C 42 33, 50 32, 56 35 M 64 35 C 70 32, 78 33, 85 41"
+            fill="none" stroke="${hc.hi}" stroke-width="3.0" stroke-linecap="round" opacity="0.82" />
+          ${underFullHat ? '' : `
+            <!-- Woven olive-sage headband ribbon across braided crown -->
+            <path d="M 34 32 Q 60 22 86 32" fill="none" stroke="#88B46E" stroke-width="5.2" stroke-linecap="round" />
+            <path d="M 34 32 Q 60 22 86 32" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
+            <path d="M 43 28.8 Q 60 24.4 77 28.8" fill="none" stroke="#C5E2AD" stroke-width="1.6" stroke-dasharray="4 3" stroke-linecap="round" />
+            <!-- Cute olive ribbon side bow & golden leaf pin -->
+            <g transform="translate(76, 26) rotate(16)">
+              <path d="M 0 0 C -5 -5, -10 -2, -8 2 C -6 5, -2 3, 0 1 Z" fill="#9BC47F" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" />
+              <path d="M 0 0 C 5 -5, 10 -2, 8 2 C 6 5, 2 3, 0 1 Z" fill="#9BC47F" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" />
+              <circle cx="0" cy="0.5" r="2.6" fill="#FFE27A" stroke="${INK}" stroke-width="1.4" />
+            </g>
+          `}
+        </g>
+      `;
+
     case 'hair_fluffy_crop':
     default:
       return `
@@ -1287,6 +1347,18 @@ function getFootwearPalette(outfitId) {
       return { shoeMain: '#C48A5A', shoeShade: '#9B6840', sockFill: '#FFF8EC', solePad: '#F2D898', cuffColor: '#FFD648' };
     case 'out_maldives_sarong':
       return { shoeMain: '#F4C690', shoeShade: '#D4A068', sockFill: '#FFF9EE', solePad: '#7EE8E0', cuffColor: '#7EE8E0' };
+    case 'out_santorini_captain':
+      return { shoeMain: '#F6FAFF', shoeShade: '#D4E4F7', sockFill: '#DCEBFB', solePad: '#E8CFA8', cuffColor: '#3B78C8' };
+    case 'out_aurora_puffer':
+      return { shoeMain: '#768EA8', shoeShade: '#546A82', sockFill: '#FFFDF7', solePad: '#D8F5EC', cuffColor: '#FFFDF7' };
+    case 'out_venice_velvet':
+      return { shoeMain: '#5C3340', shoeShade: '#3E1F2A', sockFill: '#FFF7E8', solePad: '#F2D29B', cuffColor: '#E8BC62' };
+    case 'out_seoul_street':
+      return { shoeMain: '#FFF9F0', shoeShade: '#E2D4C4', sockFill: '#E3D4FA', solePad: '#FFACC2', cuffColor: '#B59AF0' };
+    case 'out_tuscany_apron':
+      return { shoeMain: '#B97848', shoeShade: '#8F5932', sockFill: '#FFF8EC', solePad: '#F2D898', cuffColor: '#8EB462' };
+    case 'out_maldives_linen':
+      return { shoeMain: '#E8BE88', shoeShade: '#C89B64', sockFill: '#FFF9EE', solePad: '#84E8E0', cuffColor: '#FF9E94' };
     default:
       return { shoeMain: '#8D5B43', shoeShade: '#704531', sockFill: '#FFF8EE', solePad: '#EED6BC', cuffColor: '' };
   }
@@ -1523,6 +1595,12 @@ function getSleevePalette(outfitId) {
     case 'out_seoul_hanbok': return { fill: '#FAD4DE', shade: '#E2B6C4', cuff: '#8ED0BA' };
     case 'out_tuscany_linen': return { fill: '#F8EAC8', shade: '#E2D0A4', cuff: '#E8A84E' };
     case 'out_maldives_sarong': return { fill: '#7EE8E0', shade: '#5CCEC8', cuff: '#FFF4DA' };
+    case 'out_santorini_captain': return { fill: '#3B6CB8', shade: '#2A5092', cuff: '#FFE07A' };
+    case 'out_aurora_puffer': return { fill: '#9BE4D8', shade: '#78C7BA', cuff: '#FFFDF7' };
+    case 'out_venice_velvet': return { fill: '#B8526B', shade: '#923B52', cuff: '#FFF5E4' };
+    case 'out_seoul_street': return { fill: '#FFF7EB', shade: '#EAE0D0', cuff: '#B59AF0' };
+    case 'out_tuscany_apron': return { fill: '#FFF7E4', shade: '#EFE2C4', cuff: '#8EB462' };
+    case 'out_maldives_linen': return { fill: '#FFF9EE', shade: '#EFE3CE', cuff: '#FF9E94' };
     case 'out_cream_knit':
     default:
       return { fill: '#FFF3DF', shade: '#EFDBBE', cuff: '#F2DCBC' };
@@ -1639,6 +1717,12 @@ function getPantsPalette(outfitId) {
     case 'out_seoul_hanbok': return { main: '#8ED0BA', shade: '#6EB49D', cuff: '#FFF9EE' };
     case 'out_tuscany_linen': return { main: '#C49A6C', shade: '#A47C50', cuff: '#F8EAC8' };
     case 'out_maldives_sarong': return { main: '#F4CE90', shade: '#D6AE70', cuff: '#7EE8E0' };
+    case 'out_santorini_captain': return { main: '#F8FBFF', shade: '#D8E6F5', cuff: '#3B6CB8' };
+    case 'out_aurora_puffer': return { main: '#485A78', shade: '#34435C', cuff: '#9BE4D8' };
+    case 'out_venice_velvet': return { main: '#4A3648', shade: '#352434', cuff: '#E8BC62' };
+    case 'out_seoul_street': return { main: '#4C536B', shade: '#383E52', cuff: '#FFF7EB' };
+    case 'out_tuscany_apron': return { main: '#C77A58', shade: '#A35E40', cuff: '#F6E5C0' };
+    case 'out_maldives_linen': return { main: '#84E2DC', shade: '#62C4BE', cuff: '#FFF9EE' };
     case 'out_cream_knit':
     default:
       return { main: '#8A7968', shade: '#6E5F50', cuff: '#B19F8D' };
@@ -2218,6 +2302,236 @@ function renderOutfitTorso(outfitId, style = 'feminine', seated = false) {
                     : `<path d="M 46 86 Q 60 95 74 86" fill="none" stroke="${accC}" stroke-width="4.5" stroke-linecap="round"/>`;
       return `<g class="outfit-torso ${outfitId}">${bodyMarkup}${motifArt}</g>`;
     }
+
+    case 'out_santorini_captain':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-santorini-captain">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#3B6CB8')}
+            <!-- Sunlit gold shoulder epaulettes -->
+            <rect x="40" y="84.5" width="9" height="3.8" rx="1.6" fill="#FFE07A" stroke="${INK}" stroke-width="1.3" />
+            <rect x="71" y="84.5" width="9" height="3.8" rx="1.6" fill="#FFE07A" stroke="${INK}" stroke-width="1.3" />
+            <!-- Crisp white sailor tee V-neck & Aegean sky neckerchief -->
+            <path d="M 49 85 L 60 97 L 71 85 Z" fill="#F8FBFF" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M 55 91 L 60 96 L 65 91 L 62.5 100 L 57.5 100 Z" fill="#82C4F8" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" />
+            <!-- Double-breasted brass captain buttons -->
+            <circle cx="53.5" cy="100" r="1.8" fill="#FFE07A" stroke="${INK}" stroke-width="1.1" />
+            <circle cx="66.5" cy="100" r="1.8" fill="#FFE07A" stroke="${INK}" stroke-width="1.1" />
+            <circle cx="53.5" cy="106.5" r="1.8" fill="#FFE07A" stroke="${INK}" stroke-width="1.1" />
+            <circle cx="66.5" cy="106.5" r="1.8" fill="#FFE07A" stroke="${INK}" stroke-width="1.1" />
+            <line x1="40" y1="110.2" x2="80" y2="110.2" stroke="#FFE07A" stroke-width="2" stroke-linecap="round" />
+          </g>
+        `;
+      }
+      return `
+        <g class="outfit-torso out-santorini-captain">
+          <path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z"
+            fill="#3B6CB8" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- White sailor collar with Aegean stripe -->
+          <path d="M 43 85.5 L 51 96 L 60 91 L 69 96 L 77 85.5 Z" fill="#F8FBFF" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+          <path d="M 55 91.5 L 60 98 L 65 91.5" fill="none" stroke="#82C4F8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- Gold captain buttons & pleated white nautical hem band -->
+          <circle cx="54" cy="102.5" r="1.9" fill="#FFE07A" stroke="${INK}" stroke-width="1.1" />
+          <circle cx="66" cy="102.5" r="1.9" fill="#FFE07A" stroke="${INK}" stroke-width="1.1" />
+          <circle cx="54" cy="109.5" r="1.9" fill="#FFE07A" stroke="${INK}" stroke-width="1.1" />
+          <circle cx="66" cy="109.5" r="1.9" fill="#FFE07A" stroke="${INK}" stroke-width="1.1" />
+          <path d="M 35 119.5 Q 60 123 85 119.5 L 86 123.5 C 74 127, 46 127, 34 123.5 Z"
+            fill="#F8FBFF" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" />
+          <path d="M 36.5 118 Q 60 121.2 83.5 118" fill="none" stroke="#FFE07A" stroke-width="1.8" stroke-linecap="round" />
+        </g>
+      `;
+
+    case 'out_aurora_puffer':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-aurora-puffer">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#9BE4D8')}
+            <!-- Quilted down puffer horizontal baffle seams -->
+            <path d="M 40 94.5 Q 60 96.5 80 94.5 M 39.5 102.5 Q 60 104.5 80.5 102.5"
+              fill="none" stroke="#64B3A6" stroke-width="1.8" stroke-linecap="round" />
+            <!-- Soft lavender center zip placket -->
+            <rect x="57.4" y="89" width="5.2" height="22.8" rx="1.8" fill="#CBB8F5" stroke="${INK}" stroke-width="1.5" />
+            <!-- Fluffy cream arctic sherpa collar -->
+            <path d="M 41 87 C 44 82, 51 82, 55 86.5 C 58 83, 62 83, 65 86.5 C 69 82, 76 82, 79 87 C 76 92, 44 92, 41 87 Z"
+              fill="#FFFDF7" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+            <!-- Glowing aurora star patch & handwarmer pockets -->
+            ${renderSparkle(48.5, 98.5, 3.2, '#FFE680', INK, 0.9)}
+            <path d="M 42.5 105.5 L 51 108.5 M 77.5 105.5 L 69 108.5" stroke="#538D85" stroke-width="1.8" stroke-linecap="round" />
+          </g>
+        `;
+      }
+      return `
+        <g class="outfit-torso out-aurora-puffer">
+          <path d="M 42 85 C 36 97, 33 114, 33.5 123.5 C 46 127.2, 74 127.2, 86.5 123.5 C 87 114, 84 97, 78 85 Z"
+            fill="#9BE4D8" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- Quilted horizontal arctic baffles -->
+          <path d="M 38.5 97 Q 60 100 81.5 97 M 36 107.5 Q 60 110.5 84 107.5"
+            fill="none" stroke="#64B3A6" stroke-width="1.9" stroke-linecap="round" />
+          <rect x="57.4" y="90" width="5.2" height="31" rx="2" fill="#CBB8F5" stroke="${INK}" stroke-width="1.6" />
+          <!-- Fluffy snow-cream sherpa collar & hem trim -->
+          <path d="M 41 87.5 C 44 82, 51 82, 55 87 C 58 83, 62 83, 65 87 C 69 82, 76 82, 79 87.5 C 76 93, 44 93, 41 87.5 Z"
+            fill="#FFFDF7" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
+          <path d="M 34 119.5 Q 42 123.5 49 121 Q 60 124.5 71 121 Q 78 123.5 86 119.5 L 86.5 123.5 C 74 127.2, 46 127.2, 33.5 123.5 Z"
+            fill="#FFFDF7" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" />
+          ${renderSparkle(48, 102.5, 3.6, '#FFE680', INK, 0.9)}
+          ${renderSparkle(72.5, 113, 2.8, '#FFF4C2', null, 0)}
+        </g>
+      `;
+
+    case 'out_venice_velvet':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-venice-velvet">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#B8526B')}
+            <!-- Cream ruffled Venetian jabot collar -->
+            <path d="M 49 85 L 60 96 L 71 85 Z" fill="#FFF7EB" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M 55.5 91 Q 60 95.5 64.5 91 Q 60 100 55.5 91 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="1.4" />
+            <!-- Antique gold brocade frog clasps -->
+            <path d="M 51 98 L 69 98 M 50 104 L 70 104" stroke="#F0C665" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="51" cy="98" r="1.6" fill="#FFE696" stroke="${INK}" stroke-width="0.9" />
+            <circle cx="69" cy="98" r="1.6" fill="#FFE696" stroke="${INK}" stroke-width="0.9" />
+            <circle cx="50" cy="104" r="1.6" fill="#FFE696" stroke="${INK}" stroke-width="0.9" />
+            <circle cx="70" cy="104" r="1.6" fill="#FFE696" stroke="${INK}" stroke-width="0.9" />
+            <!-- Venetian canal-teal waist sash -->
+            <rect x="39" y="107.8" width="42" height="4.4" rx="1.6" fill="#5DB6B0" stroke="${INK}" stroke-width="1.5" />
+          </g>
+        `;
+      }
+      return `
+        <g class="outfit-torso out-venice-velvet">
+          <path d="M 43 85 C 37 97, 33 114, 33 123.8 C 46 127.4, 74 127.4, 87 123.8 C 87 114, 83 97, 77 85 Z"
+            fill="#B8526B" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- Cream Venetian lace bodice panel with gold lacing -->
+          <path d="M 50 85.5 L 70 85.5 L 67 109 L 53 109 Z" fill="#FFF7EB" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round" />
+          <path d="M 54 91 L 66 95 M 66 91 L 54 95 M 54.5 98 L 65.5 102 M 65.5 98 L 54.5 102"
+            stroke="#E5B24E" stroke-width="1.6" stroke-linecap="round" />
+          <!-- Gold-trimmed waist ribbon & scalloped cream petticoat hem -->
+          <path d="M 38 106.5 Q 60 110 82 106.5" fill="none" stroke="#5DB6B0" stroke-width="4.2" stroke-linecap="round" />
+          <path d="M 38 106.5 Q 60 110 82 106.5" fill="none" stroke="#F2CA6E" stroke-width="1.5" stroke-linecap="round" />
+          <circle cx="60" cy="108.5" r="2.6" fill="#FFE27A" stroke="${INK}" stroke-width="1.2" />
+          <path d="M 34 120.2 Q 40.5 123.8 47 121.2 Q 53.5 124.2 60 121.4 Q 66.5 124.2 73 121.2 Q 79.5 123.8 86 120.2 L 87 123.8 C 74 127.4, 46 127.4, 33 123.8 Z"
+            fill="#FFF7EB" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'out_seoul_street':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-seoul-street">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#C3AEF5')}
+            <!-- Striped Seoul varsity collar & rib-knit hem -->
+            <path d="M 46 85 Q 60 91 74 85" fill="#FFF7EB" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+            <rect x="38.8" y="108.5" width="42.4" height="3.8" rx="1.2" fill="#FFF7EB" stroke="${INK}" stroke-width="1.5" />
+            <line x1="39.5" y1="110.4" x2="80.5" y2="110.4" stroke="#FF9AB6" stroke-width="1.5" />
+            <!-- Varsity snap placket & mint chenille badge -->
+            <line x1="60" y1="90.5" x2="60" y2="108.5" stroke="${INK}" stroke-width="1.6" />
+            <circle cx="60" cy="95" r="1.5" fill="#FFFDF7" stroke="${INK}" stroke-width="1" />
+            <circle cx="60" cy="101.5" r="1.5" fill="#FFFDF7" stroke="${INK}" stroke-width="1" />
+            <rect x="44" y="94.5" width="9" height="9" rx="2.5" fill="#9EE5C8" stroke="${INK}" stroke-width="1.4" />
+            <path d="M 46.8 97.5 Q 48.5 96.2 50.2 97.5 Q 48.5 99 46.8 100.5 Q 48.5 101.8 50.2 100.5"
+              fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" />
+            <!-- Mini diagonal streetwear cross-body strap -->
+            <path d="M 73 85.5 L 47 108.2" fill="none" stroke="#4C536B" stroke-width="3" stroke-linecap="round" opacity="0.82" />
+          </g>
+        `;
+      }
+      return `
+        <g class="outfit-torso out-seoul-street">
+          <!-- Cropped pastel-lilac Hongdae varsity bomber top -->
+          <path d="M 43 85 C 40 93, 38 101, 38 107 L 82 107 C 82 101, 80 93, 77 85 Z"
+            fill="#C3AEF5" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+          <!-- Inner cream tee strip & tiny berry heart -->
+          <rect x="53.5" y="85.5" width="13" height="21" fill="#FFF9F0" stroke="${INK}" stroke-width="1.7" />
+          ${renderHeart(60, 96.5, 0.56, '#FF8AA8', 1.1)}
+          <!-- Pleated charcoal-indigo Seoul street skirt with pastel-pink stripe -->
+          <path d="M 38 106.5 L 82 106.5 L 86.5 123.5 C 74 127, 46 127, 33.5 123.5 Z"
+            fill="#4C536B" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+          <path d="M 48 107.5 L 46 124.2 M 60 107.5 L 60 125.5 M 72 107.5 L 74 124.2"
+            stroke="#343A4E" stroke-width="1.7" stroke-linecap="round" />
+          <path d="M 35 119.5 Q 60 122.6 85 119.5" fill="none" stroke="#FFACC2" stroke-width="2.2" stroke-linecap="round" />
+          <!-- Cream varsity ribbon waist trim -->
+          <rect x="38" y="104.5" width="44" height="3.8" rx="1.2" fill="#FFF7EB" stroke="${INK}" stroke-width="1.5" />
+        </g>
+      `;
+
+    case 'out_tuscany_apron':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-tuscany-apron">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#FFF7E4')}
+            <!-- Sun-warmed olive-sage vineyard canvas apron -->
+            <path d="M 45.5 93.5 L 74.5 93.5 L 76.8 119.2 L 43.2 119.2 Z"
+              fill="#8EB462" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
+            <path d="M 48 85.5 L 47.2 94.5 M 72 85.5 L 72.8 94.5" fill="none" stroke="#B67242" stroke-width="3.4" stroke-linecap="round" />
+            <path d="M 48 85.5 L 47.2 94.5 M 72 85.5 L 72.8 94.5" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" />
+            <!-- Terracotta pocket & golden Tuscan sunflower badge -->
+            <line x1="44.2" y1="105.5" x2="75.8" y2="105.5" stroke="#B67242" stroke-width="2.2" />
+            <rect x="50.5" y="108.5" width="19" height="7.5" rx="2" fill="#D9825E" stroke="${INK}" stroke-width="1.6" />
+            <circle cx="60" cy="99.5" r="3.4" fill="#FFD648" stroke="${INK}" stroke-width="1.1" />
+            <circle cx="60" cy="99.5" r="1.5" fill="#7A4C2C" />
+          </g>
+        `;
+      }
+      return `
+        <g class="outfit-torso out-tuscany-apron">
+          <!-- Buttercream peasant blouse under olive-sage pinafore vineyard dress -->
+          <path d="M 43 85 C 37 97, 34 114, 34 123.5 C 46 127, 74 127, 86 123.5 C 86 114, 83 97, 77 85 Z"
+            fill="#FFF7E4" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <path d="M 45 94.5 L 75 94.5 C 81 105, 85 115, 85.5 123.5 C 74 127, 46 127, 34.5 123.5 C 35 115, 39 105, 45 94.5 Z"
+            fill="#8EB462" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
+          <path d="M 47.5 85.5 L 47 96 M 72.5 85.5 L 73 96" fill="none" stroke="#8EB462" stroke-width="4.4" stroke-linecap="round" />
+          <path d="M 47.5 85.5 L 47 96 M 72.5 85.5 L 73 96" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" />
+          <!-- Terracotta waist ribbon & sunny sunflower pocket -->
+          <path d="M 39.5 104.5 Q 60 108 80.5 104.5" fill="none" stroke="#D9825E" stroke-width="3.8" stroke-linecap="round" />
+          <path d="M 52 110 L 68 110 L 68 117.5 C 68 120.5, 52 120.5, 52 117.5 Z"
+            fill="#FFF7E4" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" />
+          <circle cx="60" cy="114.5" r="3.2" fill="#FFD648" stroke="${INK}" stroke-width="1.1" />
+          <circle cx="60" cy="114.5" r="1.4" fill="#7A4C2C" />
+          <path d="M 48 85.5 Q 54 91.5 60 88.5 Q 66 91.5 72 85.5" fill="#FFFDF7" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
+        </g>
+      `;
+
+    case 'out_maldives_linen':
+      if (isBoxy) {
+        return `
+          <g class="outfit-torso out-maldives-linen">
+            ${pantsMarkup}
+            ${renderTopSilhouette(style, '#FFF9EE')}
+            <!-- Breezy open resort collar & coral weave stripes -->
+            <path d="M 49 85 L 60 95 L 71 85" fill="#84E2DC" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round" />
+            <line x1="46" y1="88" x2="46" y2="110.5" stroke="#FFB8AE" stroke-width="2" opacity="0.65" />
+            <line x1="74" y1="88" x2="74" y2="110.5" stroke="#FFB8AE" stroke-width="2" opacity="0.65" />
+            <!-- Coconut wood buttons & lagoon chest pocket -->
+            <line x1="60" y1="95" x2="60" y2="111.5" stroke="#DEC9AE" stroke-width="1.5" />
+            <circle cx="60" cy="99" r="1.6" fill="#A6744C" stroke="${INK}" stroke-width="0.9" />
+            <circle cx="60" cy="105.5" r="1.6" fill="#A6744C" stroke="${INK}" stroke-width="0.9" />
+            <rect x="66.5" y="96.5" width="9.5" height="7.5" rx="2" fill="#84E2DC" stroke="${INK}" stroke-width="1.4" />
+            <path d="M 40 110.2 Q 50 108 60 110.2 Q 70 112.4 80 110.2" fill="none" stroke="#FF9E94" stroke-width="1.8" stroke-linecap="round" />
+          </g>
+        `;
+      }
+      return `
+        <g class="outfit-torso out-maldives-linen">
+          <!-- Tiered sea-salt cream & coral-shell resort linen maxi dress -->
+          <path d="M 43 85 C 37 97, 32 115, 31 124.5 C 46 127.6, 74 127.6, 89 124.5 C 88 115, 83 97, 77 85 Z"
+            fill="#FFF9EE" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- Coral-blush lower tiered skirt panel -->
+          <path d="M 35.5 107.5 Q 60 110.5 84.5 107.5 L 88.5 124.2 C 74 127.5, 46 127.5, 31.5 124.2 Z"
+            fill="#FFB8AE" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
+          <!-- Woven lagoon-aqua waist cord & dainty shell charm -->
+          <path d="M 36.5 106.5 Q 60 110 83.5 106.5" fill="none" stroke="#62D4CC" stroke-width="3.6" stroke-linecap="round" />
+          <path d="M 48 86 Q 60 93 72 86" fill="none" stroke="#FF9E94" stroke-width="2.2" stroke-linecap="round" />
+          <circle cx="60" cy="92.2" r="2.8" fill="#FFE68C" stroke="${INK}" stroke-width="1.2" />
+          <!-- Scalloped seafoam lagoon wave hem -->
+          <path d="M 33.5 121.5 Q 40 118.8 46.5 121.5 Q 53 124.2 60 121.5 Q 67 118.8 73.5 121.5 Q 80 124.2 86.5 121.5"
+            fill="none" stroke="#84E8E0" stroke-width="2.2" stroke-linecap="round" />
+        </g>
+      `;
 
     case 'out_cream_knit':
     default:

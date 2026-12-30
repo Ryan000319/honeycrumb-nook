@@ -1,6 +1,7 @@
-// Second Home v3: Shared State, Persistence, Tri-Room Progression & Co-Op Sync
+// Second Home v3: Shared State, Persistence, Full 7-Room House & Co-Op Sync
 // Safe localStorage persistence under key `second_home_v3` (with automatic v1/v2 migration).
 
+import * as Catalog from './catalog.js';
 import {
   ECONOMY_CONFIG,
   ROOMS_CATALOG,
@@ -13,6 +14,7 @@ import {
   PET_ACCESSORIES,
   JUKEBOX_TRACKS,
   CLAW_PLUSHIES,
+  MINIGAMES_CATALOG,
   getRoomConfig,
   getSpotConfig,
   getSpotTierConfig,
@@ -30,10 +32,840 @@ export const LEGACY_STORAGE_KEY = 'honeycrumb_nook_v2';
 export const LIGHTING_CYCLE = ['day', 'golden', 'dusk'];
 export const FORMAT_MODES = ['auto', 'desktop', 'ipad', 'iphone'];
 
+export const ALL_HOUSE_ROOM_IDS = [
+  'bakery',
+  'living',
+  'kitchen',
+  'office',
+  'garden',
+  'loft',
+  'bath',
+];
+
+const FALLBACK_ROOM_DEFAULTS = {
+  living: {
+    id: 'living',
+    name: 'Living Room',
+    defaultWallId: 'wall_cottage_brick',
+    defaultFloorId: 'floor_warm_oak',
+    defaultSkyId: 'sky_meadow',
+    defaultSceneSpotId: 'living_sofa',
+    spotIds: ['living_tv', 'living_fireplace', 'living_sofa'],
+  },
+  kitchen: {
+    id: 'kitchen',
+    name: 'Home Kitchen',
+    defaultWallId: 'wall_butter_gingham',
+    defaultFloorId: 'floor_terracotta_check',
+    defaultSkyId: 'sky_meadow',
+    defaultSceneSpotId: 'kitchen_island',
+    spotIds: ['kitchen_fridge', 'kitchen_range', 'kitchen_island'],
+  },
+  office: {
+    id: 'office',
+    name: 'Couple Studio',
+    defaultWallId: 'wall_sage_botanical',
+    defaultFloorId: 'floor_white_birch',
+    defaultSkyId: 'sky_rainy',
+    defaultSceneSpotId: 'office_nook',
+    spotIds: ['office_window', 'office_bookcase', 'office_nook'],
+  },
+  bath: {
+    id: 'bath',
+    name: 'Hinoki Spa Bath',
+    defaultWallId: 'wall_honey_plaster',
+    defaultFloorId: 'floor_white_birch',
+    defaultSkyId: 'sky_sakura',
+    defaultSceneSpotId: 'bath_tub',
+    spotIds: ['bath_vanity', 'bath_window', 'bath_tub'],
+  },
+};
+
+const FALLBACK_NEW_SPOT_IDS = [
+  'living_tv', 'living_fireplace', 'living_sofa',
+  'kitchen_fridge', 'kitchen_range', 'kitchen_island',
+  'office_window', 'office_bookcase', 'office_nook',
+  'bath_vanity', 'bath_window', 'bath_tub',
+];
+
 export const MATERIAL_META = {
   berries: { key: 'berries', label: 'Berries', icon: 'berries', gameId: 'durian', gameName: 'Play Durian Drop' },
   yarn:    { key: 'yarn',    label: 'Yarn',    icon: 'yarn',    gameId: 'tiles',  gameName: 'Play 3-Tile Tray' },
   oak:     { key: 'oak',     label: 'Oak',     icon: 'oak',     gameId: 'pantry', gameName: 'Play Pantry Sort' },
+};
+
+const FALLBACK_GAME_IDS = [
+  'durian',
+  'tiles',
+  'pantry',
+  'teaMerge',
+  'plushieClaw',
+  'pancake',
+  'blockBake',
+  'bobaPop',
+  'bentoPack',
+  'kayaToast',
+  'matchaPour',
+  'lanternFish',
+  'candySwap',
+  'paperGlide',
+  'acornSling',
+  'citrusSlice',
+  'cloudHop',
+  'mouseBoop',
+  'memoryPair',
+  'creekHop',
+  'pegDrop',
+  'teacupChime',
+];
+
+export const ALL_GAME_IDS = Array.isArray(MINIGAMES_CATALOG) && MINIGAMES_CATALOG.length > 0
+  ? [...new Set([...MINIGAMES_CATALOG.map((g) => g.id), ...FALLBACK_GAME_IDS])]
+  : [...FALLBACK_GAME_IDS];
+
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+// Precomputed module-level validation Sets and destination exclusives cache
+const VALID_GAME_IDS = new Set(ALL_GAME_IDS);
+const VALID_ROOM_IDS = new Set([...ALL_HOUSE_ROOM_IDS, ...ROOMS_CATALOG.map((r) => r.id)]);
+const VALID_SPOT_IDS = new Set([...ROOM_SPOTS.map((s) => s.id), ...FALLBACK_NEW_SPOT_IDS]);
+const VALID_WALL_IDS = new Set(WALLPAPERS.map((w) => w.id));
+const VALID_FLOOR_IDS = new Set(FLOORINGS.map((f) => f.id));
+const VALID_SKY_IDS = new Set(SKY_VIEWS.map((s) => s.id));
+const VALID_PET_IDS = new Set(PETS_CATALOG.map((p) => p.id));
+const VALID_PET_ACC_IDS = new Set(PET_ACCESSORIES.map((a) => a.id));
+const VALID_TRACK_IDS = new Set(JUKEBOX_TRACKS.map((t) => t.id));
+const VALID_PLUSH_IDS = new Set(CLAW_PLUSHIES.map((p) => p.id));
+const VALID_DEST_IDS = new Set(TRAVEL_DESTINATIONS.map((d) => d.id));
+const VALID_BUCKET_IDS = new Set((TRAVEL_BUCKET_LIST || []).map((b) => b.id));
+const VALID_CLOSET_IDS = new Set([
+  ...(CLOSET_CATALOG.faces || []),
+  ...(CLOSET_CATALOG.hairs || []),
+  ...(CLOSET_CATALOG.outfits || []),
+  ...(CLOSET_CATALOG.hats || []),
+  ...(CLOSET_CATALOG.props || []),
+].map((i) => i.id));
+
+const DEST_EXCLUSIVES_MAP = new Map(
+  TRAVEL_DESTINATIONS.map((d) => [d.id, getDestinationExclusives(d.id)]),
+);
+const ALL_DEST_EXCLUSIVES = TRAVEL_DESTINATIONS.flatMap((d) => DEST_EXCLUSIVES_MAP.get(d.id) || []);
+
+/* ==========================================================================
+   Full 7-Room House Catalog Defaults & Helpers (Reconciled #44 / #46 / #47)
+   ========================================================================== */
+
+export const HOUSE_BLANKET_COLORS = ['cream', 'rose', 'sage', 'butter', 'lavender'];
+export const HOUSE_NOTE_COLORS = ['butter', 'rose', 'matcha', 'sky', 'cream'];
+export const HOUSE_DUCK_COLORS = ['butter', 'rose', 'mint', 'sky', 'lavender'];
+export const OFFICE_DESK_SLOTS = ['desk', 'mat', 'tech', 'keyboard', 'lamp', 'drink', 'buddy', 'wall'];
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+const DEFAULT_DESK_LOOK = {
+  you: {
+    desk: 'oak',
+    mat: 'linen',
+    tech: 'pastel_monitor',
+    keyboard: 'cream_mech',
+    lamp: 'brass_banker',
+    drink: 'matcha_mug',
+    buddy: 'succulent',
+    wall: 'headphones_polaroids',
+    updatedAt: 0,
+  },
+  her: {
+    desk: 'cream',
+    mat: 'sakura',
+    tech: 'cozy_laptop',
+    keyboard: 'berry_keys',
+    lamp: 'mushroom_glow',
+    drink: 'boba_cup',
+    buddy: 'mini_plush',
+    wall: 'fairy_postcards',
+    updatedAt: 0,
+  },
+};
+
+const FREE_DESK_STARTER_IDS = [
+  'oak', 'linen', 'pastel_monitor', 'cream_mech', 'brass_banker', 'matcha_mug', 'succulent', 'headphones_polaroids',
+  'cream', 'sakura', 'cozy_laptop', 'berry_keys', 'mushroom_glow', 'boba_cup', 'mini_plush', 'fairy_postcards',
+];
+
+const FALLBACK_DESK_ITEMS_BY_SLOT = {
+  desk: [
+    { id: 'oak', name: 'Warm Oak Desk', coins: 0 },
+    { id: 'cream', name: 'Cream Lacquer Desk', coins: 0 },
+    { id: 'walnut', name: 'Walnut Studio Desk', coins: 40 },
+    { id: 'blush', name: 'Blush Maple Desk', coins: 45 },
+    { id: 'sage', name: 'Sage Cottage Desk', coins: 45 },
+  ],
+  mat: [
+    { id: 'linen', name: 'Oat Linen Mat', coins: 0 },
+    { id: 'sakura', name: 'Sakura Felt Mat', coins: 0 },
+    { id: 'matcha_grid', name: 'Matcha Grid Mat', coins: 25 },
+    { id: 'starry', name: 'Starlight Felt Mat', coins: 30 },
+    { id: 'peach_check', name: 'Peach Check Mat', coins: 25 },
+  ],
+  tech: [
+    { id: 'pastel_monitor', name: 'Pastel Monitor', coins: 0 },
+    { id: 'cozy_laptop', name: 'Cozy Laptop', coins: 0 },
+    { id: 'dual_monitors', name: 'Dual Studio Monitors', coins: 65 },
+    { id: 'retro_mac', name: 'Retro Cream Desktop', coins: 55 },
+    { id: 'art_tablet', name: 'Artist Pen Display', coins: 60 },
+  ],
+  keyboard: [
+    { id: 'cream_mech', name: 'Cream Mechanical', coins: 0 },
+    { id: 'berry_keys', name: 'Berry Keycaps', coins: 0 },
+    { id: 'mint_keys', name: 'Mint Pastel Keys', coins: 30 },
+    { id: 'midnight_glow', name: 'Starlight Glow Board', coins: 40 },
+  ],
+  lamp: [
+    { id: 'brass_banker', name: 'Brass Banker Lamp', coins: 0 },
+    { id: 'mushroom_glow', name: 'Mushroom Glow Lamp', coins: 0 },
+    { id: 'lightbar', name: 'Warm Monitor Lightbar', coins: 35 },
+    { id: 'sunset_lamp', name: 'Golden Sunset Lamp', coins: 45 },
+  ],
+  drink: [
+    { id: 'matcha_mug', name: 'Warm Matcha Mug', coins: 0 },
+    { id: 'boba_cup', name: 'Brown Sugar Boba', coins: 0 },
+    { id: 'iced_coffee', name: 'Iced Oat Latte', coins: 25 },
+    { id: 'cat_teacup', name: 'Calico Cat Teacup', coins: 30 },
+    { id: 'berry_smoothie', name: 'Berry Smoothie', coins: 25 },
+  ],
+  buddy: [
+    { id: 'succulent', name: 'Potted Succulent', coins: 0 },
+    { id: 'mini_plush', name: 'Mini Toast Plush', coins: 0 },
+    { id: 'monstera', name: 'Baby Monstera', coins: 30 },
+    { id: 'lucky_cat', name: 'Lucky Bakery Cat', coins: 40 },
+    { id: 'couple_frame', name: 'Framed Couple Photo', coins: 35 },
+  ],
+  wall: [
+    { id: 'headphones_polaroids', name: 'Headphones & Polaroids', coins: 0 },
+    { id: 'fairy_postcards', name: 'Fairy Light Postcards', coins: 0 },
+    { id: 'notes_calendar', name: 'Pinboard & Calendar', coins: 35 },
+    { id: 'mini_vinyls', name: 'Mini Vinyl Shelf', coins: 45 },
+  ],
+};
+
+const FALLBACK_GARDEN_FLOWERS = [
+  { id: 'flower_tulip',          name: 'Butter Tulip',      seedCoins: 15, harvestCoins: 34, material: 'berries', growthRate: 1.0 },
+  { id: 'flower_sunflower',      name: 'Honey Sunflower',   seedCoins: 18, harvestCoins: 40, material: 'oak',     growthRate: 1.0 },
+  { id: 'flower_lavender',       name: 'Cloud Lavender',    seedCoins: 20, harvestCoins: 42, material: 'yarn',    growthRate: 1.0 },
+  { id: 'flower_strawberry',     name: 'Berry Blossom',     seedCoins: 22, harvestCoins: 45, material: 'berries', growthRate: 1.0 },
+  { id: 'flower_sakura_bonsai',  name: 'Sakura Bonsai',     seedCoins: 30, harvestCoins: 60, material: 'oak',     growthRate: 0.9 },
+  { id: 'flower_matcha_tea',     name: 'Matcha Tea Sprout', seedCoins: 24, harvestCoins: 50, material: 'berries', growthRate: 1.0 },
+  { id: 'flower_hydrangea',      name: 'Blue Hydrangea',    seedCoins: 25, harvestCoins: 52, material: 'yarn',    growthRate: 0.95 },
+  { id: 'flower_peach_rose',     name: 'Peach Cream Rose',  seedCoins: 26, harvestCoins: 55, material: 'yarn',    growthRate: 0.95 },
+  { id: 'flower_jasmine',        name: 'Moonlit Jasmine',   seedCoins: 28, harvestCoins: 58, material: 'berries', growthRate: 0.9 },
+  { id: 'flower_marigold',       name: 'Golden Marigold',   seedCoins: 16, harvestCoins: 36, material: 'oak',     growthRate: 1.1 },
+  { id: 'flower_clover',         name: 'Lucky Four-Clover', seedCoins: 14, harvestCoins: 32, material: 'berries', growthRate: 1.15 },
+  { id: 'flower_rainbow_orchid', name: 'Rainbow Orchid',    seedCoins: 38, harvestCoins: 76, material: 'yarn',    growthRate: 0.85 },
+];
+
+const FALLBACK_KITCHEN_RECIPES = [
+  { id: 'recipe_strawberry_stack', name: 'Strawberry Pancake Stack', coins: 22, servings: 4 },
+  { id: 'recipe_cozy_ramen',       name: 'Cozy Miso Ramen',          coins: 28, servings: 4 },
+  { id: 'recipe_matcha_tiramisu',  name: 'Matcha Tiramisu',          coins: 26, servings: 4 },
+  { id: 'recipe_honey_bento',      name: 'Honey Glaze Bento',        coins: 24, servings: 4 },
+  { id: 'recipe_sunday_pasta',     name: 'Sunday Cream Pasta',       coins: 25, servings: 4 },
+  { id: 'recipe_kaya_toast',       name: 'Kaya Toast Platter',       coins: 18, servings: 4 },
+  { id: 'recipe_berry_tart',       name: 'Warm Berry Tart',          coins: 24, servings: 4 },
+  { id: 'recipe_warm_dumplings',   name: 'Steaming Soup Dumplings',  coins: 26, servings: 4 },
+];
+
+const FALLBACK_BATH_BOMBS = [
+  { id: 'bomb_sakura',    name: 'Sakura Petal Soak',  coins: 0 },
+  { id: 'bomb_yuzu',      name: 'Yuzu Honey Soak',    coins: 0 },
+  { id: 'bomb_lavender',  name: 'Lavender Mist Bomb', coins: 25 },
+  { id: 'bomb_matcha',    name: 'Matcha Milk Soak',   coins: 25 },
+  { id: 'bomb_ocean',     name: 'Ocean Mint Fizz',    coins: 30 },
+  { id: 'bomb_starlight', name: 'Starlight Rose Bomb', coins: 35 },
+];
+
+function getDeskCatalogMap() {
+  const live = Catalog.OFFICE_DESK_CATALOG;
+  if (live && typeof live === 'object') return live;
+  return FALLBACK_DESK_ITEMS_BY_SLOT;
+}
+
+function getAllValidDeskItemIds() {
+  const map = getDeskCatalogMap();
+  const ids = new Set(FREE_DESK_STARTER_IDS);
+  for (const slot of OFFICE_DESK_SLOTS) {
+    const arr = Array.isArray(map[slot]) ? map[slot] : (FALLBACK_DESK_ITEMS_BY_SLOT[slot] || []);
+    for (const item of arr) {
+      if (item && typeof item.id === 'string') ids.add(item.id);
+    }
+  }
+  return ids;
+}
+
+function findDeskItem(slot, itemId) {
+  if (!OFFICE_DESK_SLOTS.includes(slot)) return null;
+  const map = getDeskCatalogMap();
+  const list = Array.isArray(map[slot]) ? map[slot] : (FALLBACK_DESK_ITEMS_BY_SLOT[slot] || []);
+  return list.find((i) => i && i.id === itemId) || null;
+}
+
+function getGardenFlowersList() {
+  return Array.isArray(Catalog.GARDEN_FLOWERS) && Catalog.GARDEN_FLOWERS.length > 0
+    ? Catalog.GARDEN_FLOWERS
+    : FALLBACK_GARDEN_FLOWERS;
+}
+
+function findGardenFlower(flowerId) {
+  return getGardenFlowersList().find((f) => f && f.id === flowerId) || null;
+}
+
+function getKitchenRecipesList() {
+  return Array.isArray(Catalog.KITCHEN_RECIPES) && Catalog.KITCHEN_RECIPES.length > 0
+    ? Catalog.KITCHEN_RECIPES
+    : FALLBACK_KITCHEN_RECIPES;
+}
+
+function findKitchenRecipe(recipeId) {
+  return getKitchenRecipesList().find((r) => r && r.id === recipeId) || null;
+}
+
+function getBathBombsList() {
+  return Array.isArray(Catalog.BATH_BOMBS) && Catalog.BATH_BOMBS.length > 0
+    ? Catalog.BATH_BOMBS
+    : FALLBACK_BATH_BOMBS;
+}
+
+function findBathBomb(bombId) {
+  return getBathBombsList().find((b) => b && b.id === bombId) || null;
+}
+
+function getAllKnownRoomDefaults() {
+  const byId = new Map();
+  for (const room of ROOMS_CATALOG) {
+    byId.set(room.id, room);
+  }
+  for (const id of ALL_HOUSE_ROOM_IDS) {
+    if (!byId.has(id) && FALLBACK_ROOM_DEFAULTS[id]) {
+      byId.set(id, FALLBACK_ROOM_DEFAULTS[id]);
+    }
+  }
+  return ALL_HOUSE_ROOM_IDS.map((id) => byId.get(id)).filter(Boolean);
+}
+
+function getAllKnownSpotIds() {
+  return [...new Set([...ROOM_SPOTS.map((s) => s.id), ...FALLBACK_NEW_SPOT_IDS])];
+}
+
+export function computeGardenStage(pts) {
+  const v = Math.max(0, Math.min(100, Math.floor(Number(pts) || 0)));
+  if (v >= 100) return 3;
+  if (v >= 66) return 2;
+  if (v >= 33) return 1;
+  return 0;
+}
+
+export function createDefaultHouseState() {
+  const plots = Array.from({ length: 6 }, (_, idx) => ({
+    id: `plot_${idx}`,
+    seedId: idx === 0 ? 'flower_tulip' : null,
+    plantedAt: idx === 0 ? 1 : 0,
+    stage: idx === 0 ? 1 : 0,
+    growthPts: idx === 0 ? 40 : 0,
+    lastWateredAt: 0,
+    lastWateredBy: '',
+    partnerWateredAt: 0,
+    bloomCount: 0,
+    updatedAt: 0,
+  }));
+
+  return {
+    living: {
+      tv: {
+        videoId: '',
+        title: '',
+        playing: false,
+        positionSec: 0,
+        updatedAt: 0,
+        updatedBy: 'you',
+        queue: [],
+      },
+      fireplaceOn: true,
+      blanketColor: 'cream',
+      updatedAt: 0,
+    },
+    office: {
+      desks: {
+        you: { ...DEFAULT_DESK_LOOK.you },
+        her: { ...DEFAULT_DESK_LOOK.her },
+      },
+      ownedDeskItems: [...new Set(FREE_DESK_STARTER_IDS)],
+      focusTimer: {
+        active: false,
+        mode: 'focus',
+        durationSec: 1500,
+        endsAt: 0,
+        startedBy: 'you',
+        completedCount: 0,
+        lastCompletedEndsAt: 0,
+        updatedAt: 0,
+      },
+    },
+    garden: {
+      plots,
+      seedInventory: {
+        flower_tulip: 2,
+        flower_sunflower: 1,
+        flower_lavender: 1,
+      },
+      bouquets: {
+        living: 'flower_tulip',
+      },
+      pressedFlowers: [],
+      harvestedCount: 0,
+    },
+    kitchen: {
+      counterDish: null,
+      fridgeNotes: [
+        {
+          id: 'note_welcome',
+          text: 'Pick up fresh strawberries for Sunday pancakes!',
+          author: 'her',
+          color: 'butter',
+          done: false,
+          ts: 1,
+        },
+      ],
+      cookedRecipes: [],
+      mealsShared: 0,
+      buffUntil: 0,
+      updatedAt: 0,
+    },
+    bath: {
+      activeBombId: 'bomb_sakura',
+      ownedBombs: ['bomb_sakura', 'bomb_yuzu'],
+      candlesOn: true,
+      rubberDuckColor: 'butter',
+      spaBuffUntil: 0,
+      soakCount: 0,
+      updatedAt: 0,
+    },
+  };
+}
+
+function safeNonNegInt(val, fallback = 0) {
+  return val !== null && val !== undefined && val !== '' && Number.isFinite(Number(val)) && Number(val) >= 0
+    ? Math.floor(Number(val))
+    : fallback;
+}
+
+function cleanHouseText(raw, maxLen = 80) {
+  return String(raw ?? '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+export function sanitizeHouseState(rawHouse) {
+  const base = createDefaultHouseState();
+  if (!rawHouse || typeof rawHouse !== 'object') return base;
+
+  const validDeskIds = getAllValidDeskItemIds();
+  const validFlowerIds = new Set(getGardenFlowersList().map((f) => f.id));
+  const validRecipeIds = new Set(getKitchenRecipesList().map((r) => r.id));
+  const validBombIds = new Set(getBathBombsList().map((b) => b.id));
+  const houseRoomSet = new Set(ALL_HOUSE_ROOM_IDS);
+
+  // 1. Living Room
+  const rl = rawHouse.living && typeof rawHouse.living === 'object' ? rawHouse.living : {};
+  const rtv = rl.tv && typeof rl.tv === 'object' ? rl.tv : {};
+  const rawVid = typeof rtv.videoId === 'string' ? rtv.videoId.trim() : '';
+  const cleanQueue = Array.isArray(rtv.queue)
+    ? rtv.queue
+        .filter((q) => q && typeof q === 'object' && typeof q.videoId === 'string' && YOUTUBE_ID_RE.test(q.videoId.trim()))
+        .slice(0, 12)
+        .map((q, idx) => ({
+          id: typeof q.id === 'string' && q.id.trim() ? q.id.trim().slice(0, 40) : `q_${idx}_${q.videoId.trim()}`,
+          videoId: q.videoId.trim(),
+          title: cleanHouseText(q.title, 80) || 'Cozy Video',
+          addedBy: q.addedBy === 'her' ? 'her' : 'you',
+          addedAt: safeNonNegInt(q.addedAt, 0),
+        }))
+    : [];
+  const living = {
+    tv: {
+      videoId: YOUTUBE_ID_RE.test(rawVid) ? rawVid : '',
+      title: cleanHouseText(rtv.title, 80),
+      playing: Boolean(rtv.playing) && YOUTUBE_ID_RE.test(rawVid),
+      positionSec: Number.isFinite(Number(rtv.positionSec)) && Number(rtv.positionSec) >= 0
+        ? Math.min(86400, Number(rtv.positionSec))
+        : 0,
+      updatedAt: safeNonNegInt(rtv.updatedAt, 0),
+      updatedBy: rtv.updatedBy === 'her' ? 'her' : 'you',
+      queue: cleanQueue,
+    },
+    fireplaceOn: typeof rl.fireplaceOn === 'boolean' ? rl.fireplaceOn : true,
+    blanketColor: HOUSE_BLANKET_COLORS.includes(rl.blanketColor) ? rl.blanketColor : 'cream',
+    updatedAt: safeNonNegInt(rl.updatedAt, 0),
+  };
+
+  // 2. Office Studio
+  const ro = rawHouse.office && typeof rawHouse.office === 'object' ? rawHouse.office : {};
+  const sanitizeDesk = (rawDesk, role) => {
+    const def = DEFAULT_DESK_LOOK[role];
+    const src = rawDesk && typeof rawDesk === 'object' ? rawDesk : {};
+    const out = { updatedAt: safeNonNegInt(src.updatedAt, 0) };
+    for (const slot of OFFICE_DESK_SLOTS) {
+      const candidate = typeof src[slot] === 'string' ? src[slot].trim() : '';
+      out[slot] = candidate && findDeskItem(slot, candidate) ? candidate : def[slot];
+    }
+    return out;
+  };
+  const desks = {
+    you: sanitizeDesk(ro.desks?.you, 'you'),
+    her: sanitizeDesk(ro.desks?.her, 'her'),
+  };
+  const ownedDeskItems = [...new Set([
+    ...FREE_DESK_STARTER_IDS,
+    ...(Array.isArray(ro.ownedDeskItems) ? ro.ownedDeskItems.filter((id) => typeof id === 'string' && validDeskIds.has(id)) : []),
+    ...OFFICE_DESK_SLOTS.map((s) => desks.you[s]),
+    ...OFFICE_DESK_SLOTS.map((s) => desks.her[s]),
+  ])];
+  const rft = ro.focusTimer && typeof ro.focusTimer === 'object' ? ro.focusTimer : {};
+  const durationSec = Math.max(60, Math.min(7200, safeNonNegInt(rft.durationSec, 1500)));
+  const focusTimer = {
+    active: Boolean(rft.active),
+    mode: rft.mode === 'break' ? 'break' : 'focus',
+    durationSec,
+    endsAt: safeNonNegInt(rft.endsAt, 0),
+    startedBy: rft.startedBy === 'her' ? 'her' : 'you',
+    completedCount: safeNonNegInt(rft.completedCount, 0),
+    lastCompletedEndsAt: safeNonNegInt(rft.lastCompletedEndsAt, 0),
+    updatedAt: safeNonNegInt(rft.updatedAt, 0),
+  };
+  const office = { desks, ownedDeskItems, focusTimer };
+
+  // 3. Garden Nursery
+  const rg = rawHouse.garden && typeof rawHouse.garden === 'object' ? rawHouse.garden : {};
+  const rawPlots = Array.isArray(rg.plots) ? rg.plots : [];
+  const plotById = new Map();
+  for (const p of rawPlots) {
+    if (p && typeof p === 'object' && typeof p.id === 'string') plotById.set(p.id, p);
+  }
+  const plots = Array.from({ length: 6 }, (_, idx) => {
+    const id = `plot_${idx}`;
+    const src = plotById.get(id) || rawPlots[idx] || null;
+    if (!src || typeof src !== 'object') {
+      return rawPlots.length === 0 ? { ...base.garden.plots[idx] } : {
+        id,
+        seedId: null,
+        plantedAt: 0,
+        stage: 0,
+        growthPts: 0,
+        lastWateredAt: 0,
+        lastWateredBy: '',
+        partnerWateredAt: 0,
+        bloomCount: 0,
+        updatedAt: 0,
+      };
+    }
+    const seedId = typeof src.seedId === 'string' && validFlowerIds.has(src.seedId) ? src.seedId : null;
+    const growthPts = seedId ? Math.min(100, safeNonNegInt(src.growthPts, 0)) : 0;
+    return {
+      id,
+      seedId,
+      plantedAt: seedId ? safeNonNegInt(src.plantedAt, 1) : 0,
+      stage: seedId ? computeGardenStage(growthPts) : 0,
+      growthPts,
+      lastWateredAt: seedId ? safeNonNegInt(src.lastWateredAt, 0) : 0,
+      lastWateredBy: seedId && (src.lastWateredBy === 'you' || src.lastWateredBy === 'her') ? src.lastWateredBy : '',
+      partnerWateredAt: seedId ? safeNonNegInt(src.partnerWateredAt, 0) : 0,
+      bloomCount: safeNonNegInt(src.bloomCount, 0),
+      updatedAt: safeNonNegInt(src.updatedAt, 0),
+    };
+  });
+  const seedInventory = {};
+  if (rg.seedInventory && typeof rg.seedInventory === 'object') {
+    for (const [k, v] of Object.entries(rg.seedInventory)) {
+      if (FORBIDDEN_KEYS.has(k) || !validFlowerIds.has(k)) continue;
+      const qty = safeNonNegInt(v, 0);
+      if (qty > 0) seedInventory[k] = Math.min(99, qty);
+    }
+  } else {
+    Object.assign(seedInventory, base.garden.seedInventory);
+  }
+  const bouquets = {};
+  if (rg.bouquets && typeof rg.bouquets === 'object') {
+    for (const [roomId, flowerId] of Object.entries(rg.bouquets)) {
+      if (FORBIDDEN_KEYS.has(roomId) || !houseRoomSet.has(roomId)) continue;
+      if (typeof flowerId === 'string' && validFlowerIds.has(flowerId)) {
+        bouquets[roomId] = flowerId;
+      }
+    }
+  } else {
+    Object.assign(bouquets, base.garden.bouquets);
+  }
+  const pressedFlowers = Array.isArray(rg.pressedFlowers)
+    ? [...new Set(rg.pressedFlowers.filter((id) => typeof id === 'string' && validFlowerIds.has(id)))]
+    : [];
+  const garden = {
+    plots,
+    seedInventory,
+    bouquets,
+    pressedFlowers,
+    harvestedCount: safeNonNegInt(rg.harvestedCount, 0),
+  };
+
+  // 4. Kitchen
+  const rk = rawHouse.kitchen && typeof rawHouse.kitchen === 'object' ? rawHouse.kitchen : {};
+  let counterDish = null;
+  if (rk.counterDish && typeof rk.counterDish === 'object' && validRecipeIds.has(rk.counterDish.recipeId)) {
+    const servingsLeft = Math.min(4, safeNonNegInt(rk.counterDish.servingsLeft, 0));
+    if (servingsLeft > 0) {
+      counterDish = {
+        id: typeof rk.counterDish.id === 'string' && rk.counterDish.id ? rk.counterDish.id.slice(0, 48) : `dish_${safeNonNegInt(rk.counterDish.cookedAt, 1)}`,
+        recipeId: rk.counterDish.recipeId,
+        cookedBy: rk.counterDish.cookedBy === 'her' ? 'her' : 'you',
+        cookedAt: safeNonNegInt(rk.counterDish.cookedAt, 0),
+        servingsLeft,
+        eatenBy: Array.isArray(rk.counterDish.eatenBy)
+          ? [...new Set(rk.counterDish.eatenBy.filter((r) => r === 'you' || r === 'her'))]
+          : [],
+      };
+    }
+  }
+  const fridgeNotes = Array.isArray(rk.fridgeNotes)
+    ? rk.fridgeNotes
+        .filter((n) => n && typeof n === 'object' && typeof n.text === 'string' && cleanHouseText(n.text, 90))
+        .slice(0, 12)
+        .map((n, idx) => ({
+          id: typeof n.id === 'string' && n.id.trim() ? n.id.trim().slice(0, 40) : `note_${idx}_${safeNonNegInt(n.ts, 1)}`,
+          text: cleanHouseText(n.text, 90),
+          author: n.author === 'her' ? 'her' : 'you',
+          color: HOUSE_NOTE_COLORS.includes(n.color) ? n.color : 'butter',
+          done: Boolean(n.done),
+          ts: safeNonNegInt(n.ts, 0),
+        }))
+    : [...base.kitchen.fridgeNotes];
+  const cookedRecipes = Array.isArray(rk.cookedRecipes)
+    ? [...new Set(rk.cookedRecipes.filter((id) => typeof id === 'string' && validRecipeIds.has(id)))]
+    : [];
+  const kitchen = {
+    counterDish,
+    fridgeNotes,
+    cookedRecipes,
+    mealsShared: safeNonNegInt(rk.mealsShared, 0),
+    buffUntil: safeNonNegInt(rk.buffUntil, 0),
+    updatedAt: safeNonNegInt(rk.updatedAt, 0),
+  };
+
+  // 5. Spa Bath
+  const rb = rawHouse.bath && typeof rawHouse.bath === 'object' ? rawHouse.bath : {};
+  const ownedBombs = [...new Set([
+    'bomb_sakura',
+    'bomb_yuzu',
+    ...(Array.isArray(rb.ownedBombs) ? rb.ownedBombs.filter((id) => typeof id === 'string' && validBombIds.has(id)) : []),
+  ])];
+  const activeBombId = typeof rb.activeBombId === 'string' && validBombIds.has(rb.activeBombId) && ownedBombs.includes(rb.activeBombId)
+    ? rb.activeBombId
+    : 'bomb_sakura';
+  const bath = {
+    activeBombId,
+    ownedBombs,
+    candlesOn: typeof rb.candlesOn === 'boolean' ? rb.candlesOn : true,
+    rubberDuckColor: HOUSE_DUCK_COLORS.includes(rb.rubberDuckColor) ? rb.rubberDuckColor : 'butter',
+    spaBuffUntil: safeNonNegInt(rb.spaBuffUntil, 0),
+    soakCount: safeNonNegInt(rb.soakCount, 0),
+    updatedAt: safeNonNegInt(rb.updatedAt, 0),
+  };
+
+  return { living, office, garden, kitchen, bath };
+}
+
+export function mergeHouseState(localHouse, incomingHouse) {
+  const a = sanitizeHouseState(localHouse);
+  if (!incomingHouse || typeof incomingHouse !== 'object') return a;
+  const b = sanitizeHouseState(incomingHouse);
+
+  // 1. Living Room (TV LWW by tv.updatedAt; fireplace/blanket LWW by living.updatedAt)
+  const useIncTv = b.living.tv.updatedAt >= a.living.tv.updatedAt;
+  const useIncLiving = b.living.updatedAt >= a.living.updatedAt;
+  const living = {
+    tv: cloneValue(useIncTv ? b.living.tv : a.living.tv),
+    fireplaceOn: useIncLiving ? b.living.fireplaceOn : a.living.fireplaceOn,
+    blanketColor: useIncLiving ? b.living.blanketColor : a.living.blanketColor,
+    updatedAt: Math.max(a.living.updatedAt, b.living.updatedAt),
+  };
+
+  // 2. Office (desks.you and desks.her merged INDEPENDENTLY so partners NEVER clobber each other!)
+  const deskYou = b.office.desks.you.updatedAt > a.office.desks.you.updatedAt
+    ? { ...b.office.desks.you }
+    : (b.office.desks.you.updatedAt === a.office.desks.you.updatedAt && a.office.desks.you.updatedAt === 0
+      ? { ...b.office.desks.you }
+      : { ...a.office.desks.you });
+  const deskHer = b.office.desks.her.updatedAt > a.office.desks.her.updatedAt
+    ? { ...b.office.desks.her }
+    : (b.office.desks.her.updatedAt === a.office.desks.her.updatedAt && a.office.desks.her.updatedAt === 0
+      ? { ...b.office.desks.her }
+      : { ...a.office.desks.her });
+  const useIncTimer = b.office.focusTimer.updatedAt >= a.office.focusTimer.updatedAt;
+  const timerWin = useIncTimer ? b.office.focusTimer : a.office.focusTimer;
+  const office = {
+    desks: { you: deskYou, her: deskHer },
+    ownedDeskItems: [...new Set([...a.office.ownedDeskItems, ...b.office.ownedDeskItems])],
+    focusTimer: {
+      ...timerWin,
+      completedCount: Math.max(a.office.focusTimer.completedCount, b.office.focusTimer.completedCount),
+      lastCompletedEndsAt: Math.max(a.office.focusTimer.lastCompletedEndsAt, b.office.focusTimer.lastCompletedEndsAt),
+    },
+  };
+
+  // 3. Garden (per-plot merge by updatedAt, same-ts tie takes Math.max growth/water, always Math.max bloomCount)
+  const plots = Array.from({ length: 6 }, (_, idx) => {
+    const pa = a.garden.plots[idx];
+    const pb = b.garden.plots[idx];
+    const bloomCount = Math.max(pa.bloomCount, pb.bloomCount);
+    if (pb.updatedAt > pa.updatedAt) {
+      return { ...pb, bloomCount };
+    }
+    if (pa.updatedAt > pb.updatedAt) {
+      return { ...pa, bloomCount };
+    }
+    // Equal updatedAt tie-breaker
+    if (pa.seedId && pb.seedId && pa.seedId === pb.seedId) {
+      const growthPts = Math.max(pa.growthPts, pb.growthPts);
+      const lastWateredAt = Math.max(pa.lastWateredAt, pb.lastWateredAt);
+      const lastWateredBy = pb.lastWateredAt >= pa.lastWateredAt ? (pb.lastWateredBy || pa.lastWateredBy) : (pa.lastWateredBy || pb.lastWateredBy);
+      return {
+        ...pa,
+        growthPts,
+        stage: computeGardenStage(growthPts),
+        lastWateredAt,
+        lastWateredBy,
+        partnerWateredAt: Math.max(pa.partnerWateredAt, pb.partnerWateredAt),
+        bloomCount,
+      };
+    }
+    const win = pb.seedId ? pb : pa;
+    return { ...win, bloomCount };
+  });
+  const garden = {
+    plots,
+    seedInventory: { ...a.garden.seedInventory, ...b.garden.seedInventory },
+    bouquets: { ...a.garden.bouquets, ...b.garden.bouquets },
+    pressedFlowers: [...new Set([...a.garden.pressedFlowers, ...b.garden.pressedFlowers])],
+    harvestedCount: Math.max(a.garden.harvestedCount, b.garden.harvestedCount),
+  };
+
+  // 4. Kitchen (same-dish servings Math.min + union eatenBy; fridgeNotes LWW + 3s brand-new note preservation)
+  const useIncKitchen = b.kitchen.updatedAt >= a.kitchen.updatedAt;
+  let counterDish = null;
+  if (a.kitchen.counterDish && b.kitchen.counterDish && a.kitchen.counterDish.id === b.kitchen.counterDish.id) {
+    const servingsLeft = Math.min(a.kitchen.counterDish.servingsLeft, b.kitchen.counterDish.servingsLeft);
+    if (servingsLeft > 0) {
+      counterDish = {
+        ...a.kitchen.counterDish,
+        servingsLeft,
+        eatenBy: [...new Set([...a.kitchen.counterDish.eatenBy, ...b.kitchen.counterDish.eatenBy])],
+      };
+    }
+  } else {
+    const winDish = useIncKitchen ? b.kitchen.counterDish : a.kitchen.counterDish;
+    counterDish = winDish ? cloneValue(winDish) : null;
+  }
+
+  const primaryNotes = useIncKitchen ? b.kitchen.fridgeNotes : a.kitchen.fridgeNotes;
+  const secondaryNotes = useIncKitchen ? a.kitchen.fridgeNotes : b.kitchen.fridgeNotes;
+  const nowMs = Date.now();
+  const noteById = new Map(primaryNotes.map((n) => [n.id, cloneValue(n)]));
+  for (const n of secondaryNotes) {
+    if (!noteById.has(n.id) && n.ts > 0 && nowMs - n.ts <= 3000) {
+      noteById.set(n.id, cloneValue(n));
+    }
+  }
+  const fridgeNotes = [...noteById.values()]
+    .sort((x, y) => Number(y.ts || 0) - Number(x.ts || 0))
+    .slice(0, 12);
+
+  const kitchen = {
+    counterDish,
+    fridgeNotes,
+    cookedRecipes: [...new Set([...a.kitchen.cookedRecipes, ...b.kitchen.cookedRecipes])],
+    mealsShared: Math.max(a.kitchen.mealsShared, b.kitchen.mealsShared),
+    buffUntil: Math.max(a.kitchen.buffUntil, b.kitchen.buffUntil),
+    updatedAt: Math.max(a.kitchen.updatedAt, b.kitchen.updatedAt),
+  };
+
+  // 5. Spa Bath
+  const useIncBath = b.bath.updatedAt >= a.bath.updatedAt;
+  const bath = {
+    activeBombId: useIncBath ? b.bath.activeBombId : a.bath.activeBombId,
+    ownedBombs: [...new Set([...a.bath.ownedBombs, ...b.bath.ownedBombs])],
+    candlesOn: useIncBath ? b.bath.candlesOn : a.bath.candlesOn,
+    rubberDuckColor: useIncBath ? b.bath.rubberDuckColor : a.bath.rubberDuckColor,
+    spaBuffUntil: Math.max(a.bath.spaBuffUntil, b.bath.spaBuffUntil),
+    soakCount: Math.max(a.bath.soakCount, b.bath.soakCount),
+    updatedAt: Math.max(a.bath.updatedAt, b.bath.updatedAt),
+  };
+
+  return { living, office, garden, kitchen, bath };
+}
+
+const FALLBACK_CREST_TRACK_BY_DEST = {
+  dest_tuscany: 'track_bossa',
+  dest_beach: 'track_bossa',
+  dest_seoul: 'track_matcha_lofi',
+  dest_kyoto: 'track_kyoto_koto',
+  dest_aurora: 'track_starlight_waltz',
+  dest_maldives: 'track_seaside_uke',
+  dest_santorini: 'track_seaside_uke',
+  dest_paris: 'track_paris_accordion',
+  dest_venice: 'track_paris_accordion',
+};
+
+const HAS_CATALOG_CREST_TRACKS = JUKEBOX_TRACKS.some(
+  (t) => Array.isArray(t?.crestDestIds) && t.crestDestIds.length > 0,
+);
+
+const DEST_CREST_TRACK_MAP = new Map();
+for (const dest of TRAVEL_DESTINATIONS) {
+  let track = null;
+  if (HAS_CATALOG_CREST_TRACKS) {
+    track = JUKEBOX_TRACKS.find(
+      (t) => Array.isArray(t?.crestDestIds) && t.crestDestIds.includes(dest.id),
+    ) || null;
+  } else {
+    const fallbackId = FALLBACK_CREST_TRACK_BY_DEST[dest.id];
+    if (fallbackId && VALID_TRACK_IDS.has(fallbackId)) {
+      track = JUKEBOX_TRACKS.find((t) => t.id === fallbackId) || null;
+    }
+  }
+  if (track) DEST_CREST_TRACK_MAP.set(dest.id, track);
+}
+
+// Partner benchmark scores aligned with v17 numeric starThresholds across all 22 games
+export const DEFAULT_PARTNER_BENCHMARKS = {
+  durian:      { herBest: 680, herLabel: 'Coconut' },
+  tiles:       { herBest: 620, herLabel: '36 tiles' },
+  pantry:      { herBest: 720, herLabel: '6 boxes' },
+  teaMerge:    { herBest: 720, herLabel: 'Berry Scone' },
+  plushieClaw: { herBest: 460, herLabel: '2 plushies' },
+  pancake:     { herBest: 760, herLabel: '7 stack' },
+  blockBake:   { herBest: 420, herLabel: '' },
+  bobaPop:     { herBest: 480, herLabel: '' },
+  bentoPack:   { herBest: 520, herLabel: '' },
+  kayaToast:   { herBest: 460, herLabel: '' },
+  matchaPour:  { herBest: 380, herLabel: '' },
+  lanternFish: { herBest: 300, herLabel: '' },
+  candySwap:   { herBest: 620, herLabel: '' },
+  paperGlide:  { herBest: 380, herLabel: '' },
+  acornSling:  { herBest: 680, herLabel: '' },
+  citrusSlice: { herBest: 480, herLabel: '' },
+  cloudHop:    { herBest: 580, herLabel: '' },
+  mouseBoop:   { herBest: 520, herLabel: '' },
+  memoryPair:  { herBest: 480, herLabel: '' },
+  creekHop:    { herBest: 420, herLabel: '' },
+  pegDrop:     { herBest: 500, herLabel: '' },
+  teacupChime: { herBest: 720, herLabel: '' },
 };
 
 const ALL_FREE_CLOSET_IDS = [
@@ -45,12 +877,105 @@ const ALL_FREE_CLOSET_IDS = [
   'out_baker_apron',
 ];
 
-const ALL_FREE_WALL_IDS = WALLPAPERS.filter((w) => w.coins === 0).map((w) => w.id);
-const ALL_FREE_FLOOR_IDS = FLOORINGS.filter((f) => f.coins === 0).map((f) => f.id);
-const ALL_FREE_SKY_IDS = SKY_VIEWS.filter((s) => s.coins === 0).map((s) => s.id);
+const KNOWN_ROOM_DEFAULTS = getAllKnownRoomDefaults();
+const ALL_FREE_WALL_IDS = [
+  ...new Set([
+    ...WALLPAPERS.filter((w) => w.coins === 0).map((w) => w.id),
+    ...KNOWN_ROOM_DEFAULTS.map((r) => r.defaultWallId).filter((id) => VALID_WALL_IDS.has(id)),
+  ]),
+];
+const ALL_FREE_FLOOR_IDS = [
+  ...new Set([
+    ...FLOORINGS.filter((f) => f.coins === 0).map((f) => f.id),
+    ...KNOWN_ROOM_DEFAULTS.map((r) => r.defaultFloorId).filter((id) => VALID_FLOOR_IDS.has(id)),
+  ]),
+];
+const ALL_FREE_SKY_IDS = [
+  ...new Set([
+    ...SKY_VIEWS.filter((s) => s.coins === 0).map((s) => s.id),
+    ...KNOWN_ROOM_DEFAULTS.map((r) => r.defaultSkyId).filter((id) => VALID_SKY_IDS.has(id)),
+  ]),
+];
 const ALL_FREE_PET_IDS = PETS_CATALOG.filter((p) => p.coins === 0).map((p) => p.id);
 const ALL_FREE_PET_ACC_IDS = PET_ACCESSORIES.filter((a) => a.coins === 0).map((a) => a.id);
 const ALL_FREE_TRACK_IDS = JUKEBOX_TRACKS.filter((t) => t.coins === 0).map((t) => t.id);
+
+function cloneValue(val) {
+  if (val === null || typeof val !== 'object') return val;
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(val);
+    } catch {
+      // Fallback below
+    }
+  }
+  return JSON.parse(JSON.stringify(val));
+}
+
+function createDefaultMinigameRecord(gameId) {
+  const seed = DEFAULT_PARTNER_BENCHMARKS[gameId] || { herBest: 360, herLabel: '' };
+  return {
+    youBest: 0,
+    herBest: seed.herBest,
+    youLabel: gameId === 'durian' ? 'Mangosteen' : gameId === 'teaMerge' ? 'Warm Teacup' : '',
+    herLabel: seed.herLabel || '',
+    bestStars: 0,
+    plays: 0,
+    bestCombo: 0,
+    lastPlayedAt: 0,
+  };
+}
+
+function createDefaultMinigames() {
+  const records = {};
+  for (const gameId of ALL_GAME_IDS) {
+    records[gameId] = createDefaultMinigameRecord(gameId);
+  }
+  return {
+    records,
+    durianHerBest: 'Coconut',
+    durianYourBest: 'Mangosteen',
+    durianHerScore: DEFAULT_PARTNER_BENCHMARKS.durian.herBest,
+    durianYourScore: 0,
+    tilesHerBest: DEFAULT_PARTNER_BENCHMARKS.tiles.herBest,
+    tilesYourBest: 0,
+    pantryHerBest: DEFAULT_PARTNER_BENCHMARKS.pantry.herBest,
+    pantryYourBest: 0,
+    teaMergeHerBest: 'Berry Scone',
+    teaMergeYourBest: 'Warm Teacup',
+    teaMergeHerScore: DEFAULT_PARTNER_BENCHMARKS.teaMerge.herBest,
+    teaMergeYourScore: 0,
+    plushieClawHerBest: DEFAULT_PARTNER_BENCHMARKS.plushieClaw.herBest,
+    plushieClawYourBest: 0,
+    pancakeHerBest: DEFAULT_PARTNER_BENCHMARKS.pancake.herBest,
+    pancakeYourBest: 0,
+  };
+}
+
+function computeDreamJarCoinCost(jar) {
+  if (!jar || typeof jar !== 'object') return 0;
+  if (jar.kind === 'room' && jar.roomId && VALID_ROOM_IDS.has(jar.roomId)) {
+    return Number(getRoomConfig(jar.roomId)?.unlockCoins || 0);
+  }
+  const spotId = VALID_SPOT_IDS.has(jar.spotId) ? jar.spotId : 'spot_window';
+  const tier = Number.isInteger(jar.targetTier) ? Math.max(1, jar.targetTier) : 1;
+  const cfg = getSpotTierConfig(spotId, tier);
+  return Number(cfg?.cost?.coins || 60);
+}
+
+function sortAndCapVouchers(list, cap = 40) {
+  if (!Array.isArray(list)) return [];
+  const active = [];
+  const redeemed = [];
+  for (const v of list) {
+    if (!v || typeof v !== 'object') continue;
+    if (v.redeemed) redeemed.push(v);
+    else active.push(v);
+  }
+  active.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  redeemed.sort((a, b) => Number(b.redeemedAt || b.createdAt || 0) - Number(a.redeemedAt || a.createdAt || 0));
+  return [...active, ...redeemed].slice(0, cap);
+}
 
 function createFallbackRoomCode() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -116,16 +1041,16 @@ export function createInitialUI() {
 
 export function createDefaultState() {
   const spots = {};
-  for (const spot of ROOM_SPOTS) {
-    spots[spot.id] = { unlockedTier: 0, activeTier: 0, tier: 0 };
+  for (const spotId of getAllKnownSpotIds()) {
+    spots[spotId] = { unlockedTier: 0, activeTier: 0, tier: 0 };
   }
 
   const roomStyles = {};
-  for (const room of ROOMS_CATALOG) {
+  for (const room of getAllKnownRoomDefaults()) {
     roomStyles[room.id] = {
-      wallId: room.defaultWallId,
-      floorId: room.defaultFloorId,
-      skyId: room.defaultSkyId,
+      wallId: VALID_WALL_IDS.has(room.defaultWallId) ? room.defaultWallId : (ALL_FREE_WALL_IDS[0] || 'wall_warm_plaster'),
+      floorId: VALID_FLOOR_IDS.has(room.defaultFloorId) ? room.defaultFloorId : (ALL_FREE_FLOOR_IDS[0] || 'floor_honey_oak'),
+      skyId: VALID_SKY_IDS.has(room.defaultSkyId) ? room.defaultSkyId : (ALL_FREE_SKY_IDS[0] || 'sky_meadow'),
     };
   }
 
@@ -159,6 +1084,7 @@ export function createDefaultState() {
       reducedMotion: false,
       powerMode: 'auto',
       hapticsEnabled: true,
+      voiceNoiseCancel: true,
     },
     cozyDays: 1,
     restedBonusGames: 0,
@@ -170,7 +1096,8 @@ export function createDefaultState() {
       oak: ECONOMY_CONFIG.starterMaterials.oak,
     },
     activeRoomId: 'bakery',
-    unlockedRooms: ['bakery'],
+    unlockedRooms: [...ALL_HOUSE_ROOM_IDS],
+    house: createDefaultHouseState(),
     travel: {
       activeDestId: null,
       expiresAt: 0,
@@ -200,6 +1127,7 @@ export function createDefaultState() {
       roomId: null,
       spotId: 'spot_window',
       targetTier: 1,
+      coinCost: computeDreamJarCoinCost({ kind: 'spot', spotId: 'spot_window', targetTier: 1 }),
       youCoins: 0,
       herCoins: 20,
       materialsAdded: { berries: 0, yarn: 0, oak: 0 },
@@ -236,6 +1164,7 @@ export function createDefaultState() {
       dayKey: '',
       promptId: '',
       answers: { you: '', her: '' },
+      botRepliedRole: null,
       revealed: false,
       rewardClaimed: false,
       history: [],
@@ -266,9 +1195,10 @@ export function createDefaultState() {
         dateKey: '',
         dayKey: '',
         quests: [],
-        counts: { played: 0, feverOrCombo: 0, coopOrHeart: 0 },
+        counts: {},
         claimedParcel: false,
       },
+      claimedStarMilestones: [],
       claimedMilestones: [],
       harmonyPoints: 0,
       cozyDays: 1,
@@ -276,8 +1206,17 @@ export function createDefaultState() {
       restedBonusGames: 0,
       pondLog: [],
       latteStamps: [],
-      claimedStarMilestones: [],
       crumbStamps: 0,
+      capsuleCranks: 0,
+      weeklyStamps: {
+        weekKey: '',
+        days: [],
+        claimedChest: false,
+      },
+      dailyDuets: {
+        dateKey: '',
+        ids: [],
+      },
     },
     pets: {
       activeId: 'pet_cat',
@@ -338,24 +1277,7 @@ export function createDefaultState() {
         timeLabel: 'Now',
       },
     ],
-    minigames: {
-      durianHerBest: 'Coconut',
-      durianYourBest: 'Mangosteen',
-      durianHerScore: 680,
-      durianYourScore: 0,
-      tilesHerBest: 36,
-      tilesYourBest: 0,
-      pantryHerBest: 6,
-      pantryYourBest: 0,
-      teaMergeHerBest: 'Berry Scone',
-      teaMergeYourBest: 'Warm Teacup',
-      teaMergeHerScore: 480,
-      teaMergeYourScore: 0,
-      plushieClawHerBest: 2,
-      plushieClawYourBest: 0,
-      pancakeHerBest: 7,
-      pancakeYourBest: 0,
-    },
+    minigames: createDefaultMinigames(),
     demoScenarioIndex: 0,
     ui: createInitialUI(),
   };
@@ -365,18 +1287,10 @@ function sanitizeLoadedState(raw) {
   const base = createDefaultState();
   if (!raw || typeof raw !== 'object') return base;
 
-  const validRoomIds = new Set(ROOMS_CATALOG.map((r) => r.id));
-  const validWallIds = new Set(WALLPAPERS.map((w) => w.id));
-  const validFloorIds = new Set(FLOORINGS.map((f) => f.id));
-  const validSkyIds = new Set(SKY_VIEWS.map((s) => s.id));
-  const validPetIds = new Set(PETS_CATALOG.map((p) => p.id));
-  const validPetAccIds = new Set(PET_ACCESSORIES.map((a) => a.id));
-  const validTrackIds = new Set(JUKEBOX_TRACKS.map((t) => t.id));
-  const validPlushIds = new Set(CLAW_PLUSHIES.map((p) => p.id));
-
-  const cleanPlayerName = typeof raw.playerName === 'string' && raw.playerName.trim()
-    ? raw.playerName.trim().slice(0, 18)
-    : '';
+  const rawPlayerName = (typeof raw.playerName === 'string' && raw.playerName.trim())
+    ? raw.playerName
+    : (typeof raw.youName === 'string' && raw.youName.trim() ? raw.youName : '');
+  const cleanPlayerName = rawPlayerName ? rawPlayerName.trim().slice(0, 18) : '';
   const isLegacySave = !Number.isInteger(raw.version) || raw.version < 3;
   const onboardingCompleted = isLegacySave
     ? Boolean(raw.onboarding?.completed || cleanPlayerName)
@@ -428,6 +1342,7 @@ function sanitizeLoadedState(raw) {
       reducedMotion: typeof raw.settings?.reducedMotion === 'boolean' ? raw.settings.reducedMotion : base.settings.reducedMotion,
       powerMode: ['auto', 'balanced', 'saver'].includes(raw.settings?.powerMode) ? raw.settings.powerMode : base.settings.powerMode,
       hapticsEnabled: typeof raw.settings?.hapticsEnabled === 'boolean' ? raw.settings.hapticsEnabled : base.settings.hapticsEnabled,
+      voiceNoiseCancel: typeof raw.settings?.voiceNoiseCancel === 'boolean' ? raw.settings.voiceNoiseCancel : true,
     },
     cozyDays: Number.isFinite(raw.cozyDays) && raw.cozyDays >= 1 ? Math.floor(raw.cozyDays) : base.cozyDays,
     restedBonusGames: Number.isFinite(raw.restedBonusGames) && raw.restedBonusGames >= 0 ? Math.floor(raw.restedBonusGames) : base.restedBonusGames,
@@ -441,83 +1356,136 @@ function sanitizeLoadedState(raw) {
     demoScenarioIndex: Number.isInteger(raw.demoScenarioIndex) ? ((raw.demoScenarioIndex % 4) + 4) % 4 : 0,
   };
 
-  // Unlocked rooms and active room
+  // Couple Cozy Rank & Favorite Mini-Games (preserved cleanly across load/import/sync)
+  const rawRank = raw.coupleRank && typeof raw.coupleRank === 'object' ? raw.coupleRank : {};
+  const rawClaimedLevels = Array.isArray(rawRank.claimedLevels) ? rawRank.claimedLevels : [];
+  merged.coupleRank = {
+    xp: Number.isFinite(Number(rawRank.xp)) && Number(rawRank.xp) >= 0 ? Math.floor(Number(rawRank.xp)) : 0,
+    claimedLevels: [...new Set(
+      rawClaimedLevels
+        .map((lv) => Math.floor(Number(lv)))
+        .filter((lv) => Number.isInteger(lv) && lv >= 2 && lv <= 20),
+    )].sort((a, b) => a - b),
+  };
+
+  merged.favoriteGames = Array.isArray(raw.favoriteGames)
+    ? [...new Set(raw.favoriteGames.filter((id) => typeof id === 'string' && VALID_GAME_IDS.has(id)))].slice(0, 12)
+    : [];
+
+  // All 7 house rooms are unlocked immediately for couples
   const unlockedRooms = Array.isArray(raw.unlockedRooms)
-    ? [...new Set(['bakery', ...raw.unlockedRooms.filter((id) => validRoomIds.has(id))])]
-    : ['bakery'];
+    ? [...new Set([...ALL_HOUSE_ROOM_IDS, ...raw.unlockedRooms.filter((id) => VALID_ROOM_IDS.has(id))])]
+    : [...ALL_HOUSE_ROOM_IDS];
   merged.unlockedRooms = unlockedRooms;
-  merged.activeRoomId = validRoomIds.has(raw.activeRoomId) && unlockedRooms.includes(raw.activeRoomId)
+  merged.activeRoomId = VALID_ROOM_IDS.has(raw.activeRoomId) && unlockedRooms.includes(raw.activeRoomId)
     ? raw.activeRoomId
     : 'bakery';
 
-  // Room styles
+  // Full 7-room house interactive state
+  merged.house = sanitizeHouseState(raw.house);
+
+  // Room styles across all 7 rooms
   merged.roomStyles = { ...base.roomStyles };
   if (raw.roomStyles && typeof raw.roomStyles === 'object') {
-    for (const room of ROOMS_CATALOG) {
+    for (const room of getAllKnownRoomDefaults()) {
       const savedStyle = raw.roomStyles[room.id];
+      const baseStyle = base.roomStyles[room.id];
       if (savedStyle && typeof savedStyle === 'object') {
         merged.roomStyles[room.id] = {
-          wallId: validWallIds.has(savedStyle.wallId) ? savedStyle.wallId : room.defaultWallId,
-          floorId: validFloorIds.has(savedStyle.floorId) ? savedStyle.floorId : room.defaultFloorId,
-          skyId: validSkyIds.has(savedStyle.skyId) ? savedStyle.skyId : room.defaultSkyId,
+          wallId: VALID_WALL_IDS.has(savedStyle.wallId) ? savedStyle.wallId : baseStyle.wallId,
+          floorId: VALID_FLOOR_IDS.has(savedStyle.floorId) ? savedStyle.floorId : baseStyle.floorId,
+          skyId: VALID_SKY_IDS.has(savedStyle.skyId) ? savedStyle.skyId : baseStyle.skyId,
         };
       }
     }
   }
 
   merged.ownedWalls = Array.isArray(raw.ownedWalls)
-    ? [...new Set([...ALL_FREE_WALL_IDS, ...raw.ownedWalls.filter((id) => validWallIds.has(id))])]
+    ? [...new Set([...ALL_FREE_WALL_IDS, ...raw.ownedWalls.filter((id) => VALID_WALL_IDS.has(id))])]
     : base.ownedWalls;
   merged.ownedFloors = Array.isArray(raw.ownedFloors)
-    ? [...new Set([...ALL_FREE_FLOOR_IDS, ...raw.ownedFloors.filter((id) => validFloorIds.has(id))])]
+    ? [...new Set([...ALL_FREE_FLOOR_IDS, ...raw.ownedFloors.filter((id) => VALID_FLOOR_IDS.has(id))])]
     : base.ownedFloors;
   merged.ownedSkies = Array.isArray(raw.ownedSkies)
-    ? [...new Set([...ALL_FREE_SKY_IDS, ...raw.ownedSkies.filter((id) => validSkyIds.has(id))])]
+    ? [...new Set([...ALL_FREE_SKY_IDS, ...raw.ownedSkies.filter((id) => VALID_SKY_IDS.has(id))])]
     : base.ownedSkies;
 
-  // Spots across all 3 rooms
+  // Spots across all 7 rooms (12 classic + 12 new house spots)
+  const spotCatalogById = new Map(ROOM_SPOTS.map((s) => [s.id, s]));
   merged.spots = {};
-  for (const spot of ROOM_SPOTS) {
-    const saved = raw.spots?.[spot.id];
-    const maxTier = spot.tiers.length - 1;
+  for (const spotId of getAllKnownSpotIds()) {
+    const saved = raw.spots?.[spotId];
+    const catalogSpot = spotCatalogById.get(spotId);
+    const maxTier = catalogSpot && Array.isArray(catalogSpot.tiers) ? catalogSpot.tiers.length - 1 : 3;
     const unlockedTier = Number.isInteger(saved?.unlockedTier)
       ? Math.max(0, Math.min(maxTier, saved.unlockedTier))
       : 0;
     const activeTier = Number.isInteger(saved?.activeTier)
       ? Math.max(0, Math.min(unlockedTier, saved.activeTier))
       : unlockedTier;
-    merged.spots[spot.id] = { unlockedTier, activeTier, tier: activeTier };
+    merged.spots[spotId] = { unlockedTier, activeTier, tier: activeTier };
   }
 
-  const activeRoomCfg = getRoomConfig(merged.activeRoomId);
-  merged.activeSceneSpotId = ROOM_SPOTS.some((s) => s.id === raw.activeSceneSpotId && s.roomId === merged.activeRoomId)
+  const activeRoomMeta = ROOMS_CATALOG.find((r) => r.id === merged.activeRoomId)
+    || FALLBACK_ROOM_DEFAULTS[merged.activeRoomId]
+    || getRoomConfig('bakery');
+  const activeRoomSpotIds = Array.isArray(activeRoomMeta.spots)
+    ? activeRoomMeta.spots.map((s) => s.id)
+    : (Array.isArray(activeRoomMeta.spotIds) ? activeRoomMeta.spotIds : []);
+  merged.activeSceneSpotId = activeRoomSpotIds.includes(raw.activeSceneSpotId)
     ? raw.activeSceneSpotId
-    : activeRoomCfg.defaultSceneSpotId;
+    : (activeRoomMeta.defaultSceneSpotId || 'spot_lounge');
 
-  // Dream Jar (spot or room)
+  // Dream Jar (spot goals; legacy room jars auto-refund coins/materials and repin to next spot!)
   if (raw.dreamJar && typeof raw.dreamJar === 'object') {
-    const isRoomKind = raw.dreamJar.kind === 'room' && validRoomIds.has(raw.dreamJar.roomId);
-    if (isRoomKind && !merged.unlockedRooms.includes(raw.dreamJar.roomId)) {
-      merged.dreamJar = {
-        kind: 'room',
-        roomId: raw.dreamJar.roomId,
-        spotId: 'spot_window',
-        targetTier: 1,
-        youCoins: Number.isFinite(raw.dreamJar.youCoins) ? Math.max(0, Math.floor(raw.dreamJar.youCoins)) : 0,
-        herCoins: Number.isFinite(raw.dreamJar.herCoins) ? Math.max(0, Math.floor(raw.dreamJar.herCoins)) : 0,
-        materialsAdded: { berries: 0, yarn: 0, oak: 0 },
-      };
-    } else if (ROOM_SPOTS.some((s) => s.id === raw.dreamJar.spotId)) {
-      const sp = getSpotConfig(raw.dreamJar.spotId);
-      const unlocked = merged.spots[sp.id].unlockedTier;
+    const isLegacyRoomJar = raw.dreamJar.kind === 'room';
+    if (isLegacyRoomJar) {
+      const refundYou = Number.isFinite(raw.dreamJar.youCoins) ? Math.max(0, Math.floor(raw.dreamJar.youCoins)) : 0;
+      const refundHer = Number.isFinite(raw.dreamJar.herCoins) ? Math.max(0, Math.floor(raw.dreamJar.herCoins)) : 0;
+      const totalRefund = refundYou + refundHer;
+      if (totalRefund > 0) {
+        merged.coins += totalRefund;
+      }
+      if (raw.dreamJar.materialsAdded && typeof raw.dreamJar.materialsAdded === 'object') {
+        for (const key of ['berries', 'yarn', 'oak']) {
+          const added = Number.isFinite(raw.dreamJar.materialsAdded[key]) ? Math.max(0, Math.floor(raw.dreamJar.materialsAdded[key])) : 0;
+          if (added > 0) merged.materials[key] = (merged.materials[key] || 0) + added;
+        }
+      }
+      const nextGoal = findNextPinnedGoal(merged);
+      const repinned = nextGoal
+        ? {
+            kind: 'spot',
+            roomId: null,
+            spotId: nextGoal.spotId,
+            targetTier: nextGoal.targetTier,
+            youCoins: 0,
+            herCoins: 0,
+            materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+          }
+        : {
+            kind: 'spot',
+            roomId: null,
+            spotId: 'spot_window',
+            targetTier: 1,
+            youCoins: 0,
+            herCoins: 0,
+            materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+          };
+      repinned.coinCost = computeDreamJarCoinCost(repinned);
+      merged.dreamJar = repinned;
+    } else if (VALID_SPOT_IDS.has(raw.dreamJar.spotId)) {
+      const sp = spotCatalogById.get(raw.dreamJar.spotId);
+      const maxTier = sp && Array.isArray(sp.tiers) ? sp.tiers.length - 1 : 3;
+      const unlocked = merged.spots[raw.dreamJar.spotId]?.unlockedTier ?? 0;
       const targetTier = Math.max(
         1,
-        Math.min(sp.tiers.length - 1, Number.isInteger(raw.dreamJar.targetTier) ? raw.dreamJar.targetTier : unlocked + 1),
+        Math.min(maxTier, Number.isInteger(raw.dreamJar.targetTier) ? raw.dreamJar.targetTier : unlocked + 1),
       );
-      merged.dreamJar = {
+      const nextJar = {
         kind: 'spot',
         roomId: null,
-        spotId: sp.id,
+        spotId: raw.dreamJar.spotId,
         targetTier,
         youCoins: Number.isFinite(raw.dreamJar.youCoins) ? Math.max(0, Math.floor(raw.dreamJar.youCoins)) : 0,
         herCoins: Number.isFinite(raw.dreamJar.herCoins) ? Math.max(0, Math.floor(raw.dreamJar.herCoins)) : 0,
@@ -527,8 +1495,11 @@ function sanitizeLoadedState(raw) {
           oak:     Number.isFinite(raw.dreamJar.materialsAdded?.oak)     ? Math.max(0, Math.floor(raw.dreamJar.materialsAdded.oak))     : 0,
         },
       };
+      nextJar.coinCost = computeDreamJarCoinCost(nextJar);
+      merged.dreamJar = nextJar;
     }
   }
+  merged.dreamJar.coinCost = computeDreamJarCoinCost(merged.dreamJar);
 
   // Avatars & Closet
   for (const who of ['you', 'her']) {
@@ -543,7 +1514,12 @@ function sanitizeLoadedState(raw) {
     }
   }
   if (Array.isArray(raw.ownedCloset)) {
-    merged.ownedCloset = [...new Set([...ALL_FREE_CLOSET_IDS, ...raw.ownedCloset.filter((x) => typeof x === 'string')])];
+    merged.ownedCloset = [
+      ...new Set([
+        ...ALL_FREE_CLOSET_IDS,
+        ...raw.ownedCloset.filter((x) => typeof x === 'string' && VALID_CLOSET_IDS.has(x)),
+      ]),
+    ];
   }
 
   // Moods
@@ -564,6 +1540,9 @@ function sanitizeLoadedState(raw) {
     const dk = typeof raw.questionJar.dateKey === 'string'
       ? raw.questionJar.dateKey
       : (typeof raw.questionJar.dayKey === 'string' ? raw.questionJar.dayKey : '');
+    const botRole = raw.questionJar.botRepliedRole === 'you' || raw.questionJar.botRepliedRole === 'her'
+      ? raw.questionJar.botRepliedRole
+      : null;
     merged.questionJar = {
       dateKey: dk,
       dayKey: dk,
@@ -572,6 +1551,7 @@ function sanitizeLoadedState(raw) {
         you: typeof raw.questionJar.answers?.you === 'string' ? raw.questionJar.answers.you.slice(0, 240) : '',
         her: typeof raw.questionJar.answers?.her === 'string' ? raw.questionJar.answers.her.slice(0, 240) : '',
       },
+      botRepliedRole: botRole,
       revealed: Boolean(raw.questionJar.revealed),
       rewardClaimed: Boolean(raw.questionJar.rewardClaimed),
       history: Array.isArray(raw.questionJar.history) ? raw.questionJar.history.slice(0, 60) : [],
@@ -621,26 +1601,54 @@ function sanitizeLoadedState(raw) {
     };
   }
 
-  // Arcade Meta
+  // Arcade Meta (canonical claimedStarMilestones + mirrored claimedMilestones, dynamic dailyQuests, weeklyStamps, dailyDuets, capsuleCranks)
   if (raw.arcadeMeta && typeof raw.arcadeMeta === 'object') {
     const am = raw.arcadeMeta;
     const cleanStars = {};
     if (am.stars && typeof am.stars === 'object') {
       for (const [k, v] of Object.entries(am.stars)) {
+        if (FORBIDDEN_KEYS.has(k) || !VALID_GAME_IDS.has(k)) continue;
         if (Number.isFinite(v) && v >= 0) cleanStars[k] = Math.min(3, Math.floor(v));
       }
     }
     const cleanBest = {};
     if (am.bestScores && typeof am.bestScores === 'object') {
       for (const [k, v] of Object.entries(am.bestScores)) {
+        if (FORBIDDEN_KEYS.has(k) || !VALID_GAME_IDS.has(k)) continue;
         if (Number.isFinite(v) && v >= 0) cleanBest[k] = Math.floor(v);
       }
     }
     const dq = am.dailyQuests && typeof am.dailyQuests === 'object' ? am.dailyQuests : {};
     const dqDate = typeof dq.dateKey === 'string' ? dq.dateKey : (typeof dq.dayKey === 'string' ? dq.dayKey : '');
-    const claimedArr = Array.isArray(am.claimedMilestones)
-      ? am.claimedMilestones
-      : (Array.isArray(am.claimedStarMilestones) ? am.claimedStarMilestones : []);
+    const cleanDqCounts = {};
+    if (dq.counts && typeof dq.counts === 'object') {
+      for (const [k, v] of Object.entries(dq.counts)) {
+        if (FORBIDDEN_KEYS.has(k)) continue;
+        if (Number.isFinite(Number(v)) && Number(v) >= 0) {
+          cleanDqCounts[k] = Math.floor(Number(v));
+        }
+      }
+    }
+    const rawClaimedStars = [
+      ...(Array.isArray(am.claimedStarMilestones) ? am.claimedStarMilestones : []),
+      ...(Array.isArray(am.claimedMilestones) ? am.claimedMilestones : []),
+    ];
+    const cleanClaimedStars = [...new Set(
+      rawClaimedStars
+        .map((x) => Number(x))
+        .filter((x) => Number.isFinite(x) && x > 0),
+    )].sort((a, b) => a - b);
+
+    const ws = am.weeklyStamps && typeof am.weeklyStamps === 'object' ? am.weeklyStamps : {};
+    const cleanWeeklyDays = Array.isArray(ws.days)
+      ? [...new Set(ws.days.filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort().slice(-7)
+      : [];
+
+    const dd = am.dailyDuets && typeof am.dailyDuets === 'object' ? am.dailyDuets : {};
+    const cleanDuetIds = Array.isArray(dd.ids)
+      ? [...new Set(dd.ids.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 32)))].slice(0, 20)
+      : [];
+
     merged.arcadeMeta = {
       stars: cleanStars,
       bestScores: cleanBest,
@@ -649,43 +1657,48 @@ function sanitizeLoadedState(raw) {
         dateKey: dqDate,
         dayKey: dqDate,
         quests: Array.isArray(dq.quests) ? dq.quests : [],
-        counts: {
-          played: Number.isFinite(dq.counts?.played) ? Math.max(0, Math.floor(dq.counts.played)) : 0,
-          feverOrCombo: Number.isFinite(dq.counts?.feverOrCombo) ? Math.max(0, Math.floor(dq.counts.feverOrCombo)) : 0,
-          coopOrHeart: Number.isFinite(dq.counts?.coopOrHeart) ? Math.max(0, Math.floor(dq.counts.coopOrHeart)) : 0,
-          ...(dq.counts && typeof dq.counts === 'object' ? dq.counts : {}),
-        },
+        counts: cleanDqCounts,
         claimedParcel: Boolean(dq.claimedParcel),
       },
-      claimedMilestones: [...new Set(claimedArr.filter((x) => Number.isFinite(x) || typeof x === 'string'))],
-      claimedStarMilestones: [...new Set(claimedArr.filter((x) => Number.isFinite(x) || typeof x === 'string'))],
+      claimedStarMilestones: [...cleanClaimedStars],
+      claimedMilestones: [...cleanClaimedStars],
       harmonyPoints: Number.isFinite(am.harmonyPoints) && am.harmonyPoints >= 0 ? Math.floor(am.harmonyPoints) : 0,
       cozyDays: Number.isFinite(am.cozyDays) && am.cozyDays >= 1 ? Math.floor(am.cozyDays) : 1,
       lastVisitDay: typeof am.lastVisitDay === 'string' ? am.lastVisitDay : '',
       restedBonusGames: Number.isFinite(am.restedBonusGames) && am.restedBonusGames >= 0 ? Math.floor(am.restedBonusGames) : 0,
-      pondLog: Array.isArray(am.pondLog) ? [...new Set(am.pondLog.filter((x) => typeof x === 'string'))] : [],
-      latteStamps: Array.isArray(am.latteStamps) ? [...new Set(am.latteStamps.filter((x) => typeof x === 'string'))] : [],
+      pondLog: Array.isArray(am.pondLog) ? [...new Set(am.pondLog.filter((x) => typeof x === 'string' && x.trim()))] : [],
+      latteStamps: Array.isArray(am.latteStamps) ? [...new Set(am.latteStamps.filter((x) => typeof x === 'string' && x.trim()))] : [],
       crumbStamps: Number.isFinite(am.crumbStamps) && am.crumbStamps >= 0 ? Math.floor(am.crumbStamps) : 0,
+      capsuleCranks: Number.isFinite(Number(am.capsuleCranks)) && Number(am.capsuleCranks) >= 0 ? Math.floor(Number(am.capsuleCranks)) : 0,
+      weeklyStamps: {
+        weekKey: typeof ws.weekKey === 'string' ? ws.weekKey.slice(0, 12) : '',
+        days: cleanWeeklyDays,
+        claimedChest: Boolean(ws.claimedChest),
+      },
+      dailyDuets: {
+        dateKey: typeof dd.dateKey === 'string' ? dd.dateKey.slice(0, 12) : '',
+        ids: cleanDuetIds,
+      },
     };
   }
 
   // Pets & Accessories (syncs both state.pets and flat aliases, including multi-pet activeIds)
   const rawOwnedPets = Array.isArray(raw.pets?.owned) ? raw.pets.owned : raw.ownedPets;
   merged.ownedPets = Array.isArray(rawOwnedPets)
-    ? [...new Set([...ALL_FREE_PET_IDS, ...rawOwnedPets.filter((id) => validPetIds.has(id))])]
+    ? [...new Set([...ALL_FREE_PET_IDS, ...rawOwnedPets.filter((id) => VALID_PET_IDS.has(id))])]
     : base.ownedPets;
   const rawActiveIds = Array.isArray(raw.pets?.activeIds) ? raw.pets.activeIds : null;
   let activeIds = rawActiveIds
-    ? [...new Set(rawActiveIds.filter((id) => validPetIds.has(id) && merged.ownedPets.includes(id)))].slice(0, 5)
+    ? [...new Set(rawActiveIds.filter((id) => VALID_PET_IDS.has(id) && merged.ownedPets.includes(id)))].slice(0, 5)
     : [];
   const rawActivePet = raw.pets?.activeId || raw.activePetId;
   if (activeIds.length === 0) {
-    const fallbackId = validPetIds.has(rawActivePet) && merged.ownedPets.includes(rawActivePet)
+    const fallbackId = VALID_PET_IDS.has(rawActivePet) && merged.ownedPets.includes(rawActivePet)
       ? rawActivePet
       : (merged.ownedPets[0] || 'pet_cat');
     activeIds = [fallbackId];
   }
-  merged.activePetId = validPetIds.has(rawActivePet) && merged.ownedPets.includes(rawActivePet)
+  merged.activePetId = VALID_PET_IDS.has(rawActivePet) && merged.ownedPets.includes(rawActivePet)
     ? rawActivePet
     : activeIds[0];
   const rawNames = raw.pets?.names || raw.petNames;
@@ -697,13 +1710,13 @@ function sanitizeLoadedState(raw) {
     }
   }
   merged.ownedPetAccessories = Array.isArray(raw.ownedPetAccessories)
-    ? [...new Set([...ALL_FREE_PET_ACC_IDS, ...raw.ownedPetAccessories.filter((id) => validPetAccIds.has(id))])]
+    ? [...new Set([...ALL_FREE_PET_ACC_IDS, ...raw.ownedPetAccessories.filter((id) => VALID_PET_ACC_IDS.has(id))])]
     : base.ownedPetAccessories;
   const rawAccs = raw.pets?.accessories || raw.petAccessories;
   if (rawAccs && typeof rawAccs === 'object') {
     for (const pet of PETS_CATALOG) {
       const acc = rawAccs[pet.id];
-      if (validPetAccIds.has(acc) && merged.ownedPetAccessories.includes(acc)) {
+      if (VALID_PET_ACC_IDS.has(acc) && merged.ownedPetAccessories.includes(acc)) {
         merged.petAccessories[pet.id] = acc;
       }
     }
@@ -729,14 +1742,14 @@ function sanitizeLoadedState(raw) {
   // Jukebox, Vouchers, Plushies, Counter Gift, Partner Trace, Scrapbook, Chat
   const rawTracks = Array.isArray(raw.jukebox?.unlockedTracks) ? raw.jukebox.unlockedTracks : raw.ownedTracks;
   merged.ownedTracks = Array.isArray(rawTracks)
-    ? [...new Set([...ALL_FREE_TRACK_IDS, ...rawTracks.filter((id) => validTrackIds.has(id))])]
+    ? [...new Set([...ALL_FREE_TRACK_IDS, ...rawTracks.filter((id) => VALID_TRACK_IDS.has(id))])]
     : base.ownedTracks;
   const explicitQuiet = Boolean(raw.jukebox?.explicitQuiet);
   const rawActiveTrack = raw.jukebox?.activeTrackId || raw.activeTrackId;
   const wantsStarter = !rawActiveTrack || (rawActiveTrack === 'track_none' && !explicitQuiet);
   merged.activeTrackId = wantsStarter
     ? 'track_lullaby'
-    : (validTrackIds.has(rawActiveTrack) && merged.ownedTracks.includes(rawActiveTrack)
+    : (VALID_TRACK_IDS.has(rawActiveTrack) && merged.ownedTracks.includes(rawActiveTrack)
       ? rawActiveTrack
       : 'track_lullaby');
   merged.jukebox = {
@@ -747,10 +1760,10 @@ function sanitizeLoadedState(raw) {
   };
 
   if (Array.isArray(raw.vouchers)) {
-    merged.vouchers = raw.vouchers.slice(0, 40);
+    merged.vouchers = sortAndCapVouchers(raw.vouchers, 40);
   }
   if (Array.isArray(raw.ownedPlushies)) {
-    merged.ownedPlushies = [...new Set(raw.ownedPlushies.filter((id) => validPlushIds.has(id)))];
+    merged.ownedPlushies = [...new Set(raw.ownedPlushies.filter((id) => VALID_PLUSH_IDS.has(id)))];
   }
   if (raw.counterGift && typeof raw.counterGift === 'object') {
     merged.counterGift = { ...raw.counterGift };
@@ -769,44 +1782,121 @@ function sanitizeLoadedState(raw) {
     merged.chatLog = raw.chatLog.slice(-40);
   }
 
-  // Minigames records
-  if (raw.minigames && typeof raw.minigames === 'object') {
-    const m = raw.minigames;
-    merged.minigames = {
-      ...base.minigames,
-      durianHerBest: typeof m.durianHerBest === 'string' && m.durianHerBest.trim() ? m.durianHerBest.trim().slice(0, 24) : base.minigames.durianHerBest,
-      durianYourBest: typeof m.durianYourBest === 'string' && m.durianYourBest.trim() ? m.durianYourBest.trim().slice(0, 24) : base.minigames.durianYourBest,
-      durianHerScore: Number.isFinite(m.durianHerScore) && m.durianHerScore >= 0 ? Math.floor(m.durianHerScore) : base.minigames.durianHerScore,
-      durianYourScore: Number.isFinite(m.durianYourScore) && m.durianYourScore >= 0 ? Math.floor(m.durianYourScore) : base.minigames.durianYourScore,
-      tilesHerBest: Number.isFinite(m.tilesHerBest) && m.tilesHerBest >= 0 ? Math.floor(m.tilesHerBest) : base.minigames.tilesHerBest,
-      tilesYourBest: Number.isFinite(m.tilesYourBest) && m.tilesYourBest >= 0 ? Math.floor(m.tilesYourBest) : base.minigames.tilesYourBest,
-      pantryHerBest: Number.isFinite(m.pantryHerBest) && m.pantryHerBest >= 0 ? Math.floor(m.pantryHerBest) : base.minigames.pantryHerBest,
-      pantryYourBest: Number.isFinite(m.pantryYourBest) && m.pantryYourBest >= 0 ? Math.floor(m.pantryYourBest) : base.minigames.pantryYourBest,
-      teaMergeHerBest: typeof m.teaMergeHerBest === 'string' && m.teaMergeHerBest.trim() ? m.teaMergeHerBest.trim().slice(0, 24) : base.minigames.teaMergeHerBest,
-      teaMergeYourBest: typeof m.teaMergeYourBest === 'string' && m.teaMergeYourBest.trim() ? m.teaMergeYourBest.trim().slice(0, 24) : base.minigames.teaMergeYourBest,
-      teaMergeHerScore: Number.isFinite(m.teaMergeHerScore) && m.teaMergeHerScore >= 0 ? Math.floor(m.teaMergeHerScore) : base.minigames.teaMergeHerScore,
-      teaMergeYourScore: Number.isFinite(m.teaMergeYourScore) && m.teaMergeYourScore >= 0 ? Math.floor(m.teaMergeYourScore) : base.minigames.teaMergeYourScore,
-      plushieClawHerBest: Number.isFinite(m.plushieClawHerBest) && m.plushieClawHerBest >= 0 ? Math.floor(m.plushieClawHerBest) : base.minigames.plushieClawHerBest,
-      plushieClawYourBest: Number.isFinite(m.plushieClawYourBest) && m.plushieClawYourBest >= 0 ? Math.floor(m.plushieClawYourBest) : base.minigames.plushieClawYourBest,
-      pancakeHerBest: Number.isFinite(m.pancakeHerBest) && m.pancakeHerBest >= 0 ? Math.floor(m.pancakeHerBest) : base.minigames.pancakeHerBest,
-      pancakeYourBest: Number.isFinite(m.pancakeYourBest) && m.pancakeYourBest >= 0 ? Math.floor(m.pancakeYourBest) : base.minigames.pancakeYourBest,
+  // Unified 22-game per-partner score store hydrated from records + legacy 6 fields + arcadeMeta
+  const rawMg = raw.minigames && typeof raw.minigames === 'object' ? raw.minigames : {};
+  const rawRecords = rawMg.records && typeof rawMg.records === 'object' ? rawMg.records : {};
+  const cleanInt = (val, fallback = 0) =>
+    val !== null && val !== undefined && val !== '' && Number.isFinite(Number(val)) && Number(val) >= 0
+      ? Math.floor(Number(val))
+      : fallback;
+  const cleanLbl = (val, fallback = '') =>
+    typeof val === 'string' && val.trim() ? val.trim().slice(0, 24) : fallback;
+
+  const hydratedRecords = {};
+  for (const gameId of ALL_GAME_IDS) {
+    const seed = createDefaultMinigameRecord(gameId);
+    const savedRec = rawRecords[gameId] && typeof rawRecords[gameId] === 'object' ? rawRecords[gameId] : null;
+    const metaBest = cleanInt(merged.arcadeMeta.bestScores?.[gameId], 0);
+    const metaStars = Math.min(3, cleanInt(merged.arcadeMeta.stars?.[gameId], 0));
+
+    let legacyYou = 0;
+    let legacyHer = 0;
+    let legacyYouLabel = '';
+    let legacyHerLabel = '';
+    if (gameId === 'durian') {
+      legacyYou = cleanInt(rawMg.durianYourScore, 0);
+      legacyHer = cleanInt(rawMg.durianHerScore, 0);
+      legacyYouLabel = cleanLbl(rawMg.durianYourBest, '');
+      legacyHerLabel = cleanLbl(rawMg.durianHerBest, '');
+    } else if (gameId === 'tiles') {
+      legacyYou = cleanInt(rawMg.tilesYourBest, 0);
+      legacyHer = cleanInt(rawMg.tilesHerBest, 0);
+    } else if (gameId === 'pantry') {
+      legacyYou = cleanInt(rawMg.pantryYourBest, 0);
+      legacyHer = cleanInt(rawMg.pantryHerBest, 0);
+    } else if (gameId === 'teaMerge') {
+      legacyYou = cleanInt(rawMg.teaMergeYourScore, 0);
+      legacyHer = cleanInt(rawMg.teaMergeHerScore, 0);
+      legacyYouLabel = cleanLbl(rawMg.teaMergeYourBest, '');
+      legacyHerLabel = cleanLbl(rawMg.teaMergeHerBest, '');
+    } else if (gameId === 'plushieClaw') {
+      legacyYou = cleanInt(rawMg.plushieClawYourBest, 0);
+      legacyHer = cleanInt(rawMg.plushieClawHerBest, 0);
+    } else if (gameId === 'pancake') {
+      legacyYou = cleanInt(rawMg.pancakeYourBest, 0);
+      legacyHer = cleanInt(rawMg.pancakeHerBest, 0);
+    }
+
+    let youBest = 0;
+    let herBest = seed.herBest;
+    if (savedRec) {
+      youBest = cleanInt(savedRec.youBest, 0);
+      herBest = savedRec.herBest !== undefined && Number.isFinite(Number(savedRec.herBest)) && Number(savedRec.herBest) > 0
+        ? Math.floor(Number(savedRec.herBest))
+        : seed.herBest;
+    } else {
+      youBest = Math.max(metaBest, legacyYou);
+      if (gameId === 'durian' || gameId === 'teaMerge') {
+        herBest = Math.max(seed.herBest, legacyHer);
+      } else {
+        // Legacy count-based games (tiles:36, pantry:6, plushieClaw:2, pancake:7) upgrade cleanly to v17 score benchmarks
+        herBest = legacyHer >= 100 ? legacyHer : seed.herBest;
+      }
+    }
+
+    const bestStars = Math.min(3, Math.max(cleanInt(savedRec?.bestStars, 0), metaStars));
+    hydratedRecords[gameId] = {
+      youBest,
+      herBest,
+      youLabel: cleanLbl(savedRec?.youLabel, legacyYouLabel || seed.youLabel),
+      herLabel: cleanLbl(savedRec?.herLabel, legacyHerLabel || seed.herLabel),
+      bestStars,
+      plays: cleanInt(savedRec?.plays, youBest > 0 ? 1 : 0),
+      bestCombo: cleanInt(savedRec?.bestCombo, 0),
+      lastPlayedAt: cleanInt(savedRec?.lastPlayedAt, 0),
     };
+
+    if (bestStars > (merged.arcadeMeta.stars[gameId] || 0)) {
+      merged.arcadeMeta.stars[gameId] = bestStars;
+    }
   }
+
+  merged.arcadeMeta.totalStars = Object.values(merged.arcadeMeta.stars).reduce((a, b) => a + b, 0);
+
+  merged.minigames = {
+    records: hydratedRecords,
+    durianHerBest: hydratedRecords.durian.herLabel || base.minigames.durianHerBest,
+    durianYourBest: hydratedRecords.durian.youLabel || base.minigames.durianYourBest,
+    durianHerScore: hydratedRecords.durian.herBest,
+    durianYourScore: hydratedRecords.durian.youBest,
+    tilesHerBest: hydratedRecords.tiles.herBest,
+    tilesYourBest: hydratedRecords.tiles.youBest,
+    pantryHerBest: hydratedRecords.pantry.herBest,
+    pantryYourBest: hydratedRecords.pantry.youBest,
+    teaMergeHerBest: hydratedRecords.teaMerge.herLabel || base.minigames.teaMergeHerBest,
+    teaMergeYourBest: hydratedRecords.teaMerge.youLabel || base.minigames.teaMergeYourBest,
+    teaMergeHerScore: hydratedRecords.teaMerge.herBest,
+    teaMergeYourScore: hydratedRecords.teaMerge.youBest,
+    plushieClawHerBest: hydratedRecords.plushieClaw.herBest,
+    plushieClawYourBest: hydratedRecords.plushieClaw.youBest,
+    pancakeHerBest: hydratedRecords.pancake.herBest,
+    pancakeYourBest: hydratedRecords.pancake.youBest,
+  };
 
   merged.ui = createInitialUI();
   merged.ui.closetWho = merged.activePov;
 
-  // Sanitize couple travel state & auto-clear expired trips
-  const validDestIds = new Set(TRAVEL_DESTINATIONS.map((d) => d.id));
-  const validBucketIds = new Set((TRAVEL_BUCKET_LIST || []).map((b) => b.id));
+  // Sanitize couple travel state & auto-clear expired trips (preserving claimedCitySets!)
   const rawTravel = raw.travel && typeof raw.travel === 'object' ? raw.travel : {};
   const expiresAt = Number.isFinite(rawTravel.expiresAt) ? Math.max(0, Math.floor(rawTravel.expiresAt)) : 0;
   const isExpired = expiresAt > 0 && expiresAt <= Date.now();
-  const activeDestId = !isExpired && validDestIds.has(rawTravel.activeDestId) ? rawTravel.activeDestId : null;
+  const activeDestId = !isExpired && VALID_DEST_IDS.has(rawTravel.activeDestId) ? rawTravel.activeDestId : null;
   const rawVisits = rawTravel.visits && typeof rawTravel.visits === 'object' ? rawTravel.visits : {};
   const visits = {};
   for (const [k, v] of Object.entries(rawVisits)) {
-    if (validDestIds.has(k) && Number.isFinite(v) && v > 0) visits[k] = Math.floor(v);
+    if (!FORBIDDEN_KEYS.has(k) && VALID_DEST_IDS.has(k) && Number.isFinite(v) && v > 0) {
+      visits[k] = Math.floor(v);
+    }
   }
   merged.travel = {
     activeDestId,
@@ -814,12 +1904,15 @@ function sanitizeLoadedState(raw) {
     startedAt: activeDestId && Number.isFinite(rawTravel.startedAt) ? Math.max(0, Math.floor(rawTravel.startedAt)) : 0,
     startedBy: rawTravel.startedBy === 'her' ? 'her' : 'you',
     stamps: Array.isArray(rawTravel.stamps)
-      ? [...new Set(rawTravel.stamps.filter((id) => validDestIds.has(id)))]
+      ? [...new Set(rawTravel.stamps.filter((id) => VALID_DEST_IDS.has(id)))]
       : [],
     tripCount: Number.isFinite(rawTravel.tripCount) && rawTravel.tripCount >= 0 ? Math.floor(rawTravel.tripCount) : 0,
     visits,
     claimedBucket: Array.isArray(rawTravel.claimedBucket)
-      ? [...new Set(rawTravel.claimedBucket.filter((id) => validBucketIds.has(id)))]
+      ? [...new Set(rawTravel.claimedBucket.filter((id) => VALID_BUCKET_IDS.has(id)))]
+      : [],
+    claimedCitySets: Array.isArray(rawTravel.claimedCitySets)
+      ? [...new Set(rawTravel.claimedCitySets.filter((id) => VALID_DEST_IDS.has(id)))]
       : [],
     photoCount: Number.isFinite(rawTravel.photoCount) && rawTravel.photoCount >= 0 ? Math.floor(rawTravel.photoCount) : 0,
     updatedAt: Number.isFinite(rawTravel.updatedAt) && rawTravel.updatedAt >= 0 ? Math.floor(rawTravel.updatedAt) : 0,
@@ -848,20 +1941,34 @@ export function loadState() {
   return createDefaultState();
 }
 
-export function saveState(state) {
+let lastRoomBackupCode = '';
+let lastRoomBackupAt = 0;
+const ROOM_BACKUP_THROTTLE_MS = 15000;
+
+export function saveState(state, { forceRoomBackup = false } = {}) {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const { ui: _ignoredUi, ...persistable } = state;
       const encoded = JSON.stringify(persistable);
       window.localStorage.setItem(STORAGE_KEY, encoded);
       const code = typeof state.roomCode === 'string' ? state.roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
-      if (code.length >= 4) {
+      const now = Date.now();
+      if (
+        code.length >= 4 &&
+        (forceRoomBackup || code !== lastRoomBackupCode || now - lastRoomBackupAt >= ROOM_BACKUP_THROTTLE_MS)
+      ) {
         window.localStorage.setItem(`second_home_room_${code}`, encoded);
+        lastRoomBackupCode = code;
+        lastRoomBackupAt = now;
       }
     }
   } catch {
     // Ignore quota or sandboxed iframe storage errors
   }
+}
+
+export function flushRoomBackup(state) {
+  saveState(state, { forceRoomBackup: true });
 }
 
 export function loadRoomStateForCode(roomCode) {
@@ -890,7 +1997,7 @@ export function createFreshRoomState(prevState, newRoomCode) {
     fresh.playerName = prevState.playerName || '';
     fresh.partnerName = prevState.partnerName || 'Maya';
     if (prevState.avatars) {
-      fresh.avatars = JSON.parse(JSON.stringify(prevState.avatars));
+      fresh.avatars = cloneValue(prevState.avatars);
     }
     fresh.onboarding = {
       ...(prevState.onboarding || {}),
@@ -951,17 +2058,158 @@ export function importSavePayload(jsonStr) {
 }
 
 /* ==========================================================================
+   Unified 22-Game Per-Partner Records Helpers
+   ========================================================================== */
+
+export function getMinigameRecord(state, gameId) {
+  if (!state || typeof state !== 'object') return createDefaultMinigameRecord(gameId);
+  if (!state.minigames || typeof state.minigames !== 'object') {
+    state.minigames = createDefaultMinigames();
+  }
+  if (!state.minigames.records || typeof state.minigames.records !== 'object') {
+    state.minigames.records = {};
+  }
+  if (!state.minigames.records[gameId]) {
+    state.minigames.records[gameId] = createDefaultMinigameRecord(gameId);
+  }
+  return state.minigames.records[gameId];
+}
+
+export function updateMinigameRecord(
+  state,
+  gameId,
+  { who = null, score = 0, label = '', stars = null, bestCombo = 0, now = Date.now() } = {},
+) {
+  if (!state || typeof state !== 'object' || !gameId || !VALID_GAME_IDS.has(gameId)) {
+    return null;
+  }
+  const rec = getMinigameRecord(state, gameId);
+  const actor = who === 'her' ? 'her' : (who === 'you' ? 'you' : (state.activePov === 'her' ? 'her' : 'you'));
+  const numericScore = Math.max(0, Math.floor(Number(score) || 0));
+  const earnedStars = stars !== null && stars !== undefined && stars !== '' && Number.isFinite(Number(stars))
+    ? Math.max(0, Math.min(3, Math.floor(Number(stars))))
+    : 0;
+  const comboVal = Math.max(0, Math.floor(Number(bestCombo) || 0));
+  const cleanLabel = typeof label === 'string' && label.trim() ? label.trim().slice(0, 24) : '';
+  const ts = now !== null && now !== undefined && Number.isFinite(Number(now)) && Number(now) > 0
+    ? Math.floor(Number(now))
+    : Date.now();
+
+  const prevMyBest = actor === 'her' ? Number(rec.herBest || 0) : Number(rec.youBest || 0);
+  const otherBest = actor === 'her' ? Number(rec.youBest || 0) : Number(rec.herBest || 0);
+  const prevCoupleBest = Math.max(Number(rec.youBest || 0), Number(rec.herBest || 0));
+  const prevStars = Number(rec.bestStars || 0);
+
+  const isNewPersonalBest = numericScore > prevMyBest;
+  const isNewCoupleBest = numericScore > prevCoupleBest;
+  const beatPartner = numericScore > 0 && numericScore > otherBest;
+  const beatPartnerDelta = beatPartner ? numericScore - otherBest : 0;
+
+  if (actor === 'her') {
+    if (numericScore > rec.herBest) rec.herBest = numericScore;
+    if (cleanLabel && (numericScore >= prevMyBest || !rec.herLabel)) {
+      rec.herLabel = cleanLabel;
+    }
+  } else {
+    if (numericScore > rec.youBest) rec.youBest = numericScore;
+    if (cleanLabel && (numericScore >= prevMyBest || !rec.youLabel)) {
+      rec.youLabel = cleanLabel;
+    }
+  }
+
+  if (earnedStars > rec.bestStars) rec.bestStars = earnedStars;
+  rec.plays = Math.max(0, Math.floor(Number(rec.plays || 0))) + 1;
+  if (comboVal > rec.bestCombo) rec.bestCombo = comboVal;
+  rec.lastPlayedAt = ts;
+
+  const newStars = Math.max(0, rec.bestStars - prevStars);
+
+  // Mirror to arcadeMeta.bestScores & arcadeMeta.stars
+  if (!state.arcadeMeta || typeof state.arcadeMeta !== 'object') {
+    state.arcadeMeta = createDefaultState().arcadeMeta;
+  }
+  if (!state.arcadeMeta.bestScores || typeof state.arcadeMeta.bestScores !== 'object') {
+    state.arcadeMeta.bestScores = {};
+  }
+  if (!state.arcadeMeta.stars || typeof state.arcadeMeta.stars !== 'object') {
+    state.arcadeMeta.stars = {};
+  }
+  state.arcadeMeta.bestScores[gameId] = Math.max(
+    Number(state.arcadeMeta.bestScores[gameId] || 0),
+    rec.youBest,
+    rec.herBest,
+  );
+  state.arcadeMeta.stars[gameId] = Math.max(
+    Number(state.arcadeMeta.stars[gameId] || 0),
+    rec.bestStars,
+  );
+  state.arcadeMeta.totalStars = Object.values(state.arcadeMeta.stars).reduce(
+    (sum, val) => sum + Math.max(0, Math.min(3, Math.floor(Number(val) || 0))),
+    0,
+  );
+
+  // Mirror legacy fields ONLY for the exact matching legacy 6 game IDs (zero fallback mutation!)
+  const mg = state.minigames;
+  if (gameId === 'durian') {
+    mg.durianYourScore = rec.youBest;
+    mg.durianHerScore = rec.herBest;
+    if (rec.youLabel) mg.durianYourBest = rec.youLabel;
+    if (rec.herLabel) mg.durianHerBest = rec.herLabel;
+  } else if (gameId === 'tiles') {
+    mg.tilesYourBest = rec.youBest;
+    mg.tilesHerBest = rec.herBest;
+  } else if (gameId === 'pantry') {
+    mg.pantryYourBest = rec.youBest;
+    mg.pantryHerBest = rec.herBest;
+  } else if (gameId === 'teaMerge') {
+    mg.teaMergeYourScore = rec.youBest;
+    mg.teaMergeHerScore = rec.herBest;
+    if (rec.youLabel) mg.teaMergeYourBest = rec.youLabel;
+    if (rec.herLabel) mg.teaMergeHerBest = rec.herLabel;
+  } else if (gameId === 'plushieClaw') {
+    mg.plushieClawYourBest = rec.youBest;
+    mg.plushieClawHerBest = rec.herBest;
+  } else if (gameId === 'pancake') {
+    mg.pancakeYourBest = rec.youBest;
+    mg.pancakeHerBest = rec.herBest;
+  }
+
+  return {
+    record: rec,
+    isNewPersonalBest,
+    isNewCoupleBest,
+    beatPartner,
+    beatPartnerDelta,
+    prevMyBest,
+    otherBest,
+    newStars,
+  };
+}
+
+/* ==========================================================================
    Co-Op Durable State Sync Extraction & Merging
    ========================================================================== */
 
 export function extractSyncSnapshot(state) {
+  const dreamJarClone = state.dreamJar ? cloneValue(state.dreamJar) : {
+    kind: 'spot',
+    roomId: null,
+    spotId: 'spot_window',
+    targetTier: 1,
+    youCoins: 0,
+    herCoins: 0,
+    materialsAdded: { berries: 0, yarn: 0, oak: 0 },
+  };
+  dreamJarClone.coinCost = computeDreamJarCoinCost(dreamJarClone);
+
   return {
     lighting: state.lighting,
     coins: state.coins,
     materials: { ...state.materials },
     activeRoomId: state.activeRoomId,
-    unlockedRooms: [...state.unlockedRooms],
-    travel: state.travel ? JSON.parse(JSON.stringify(state.travel)) : {
+    unlockedRooms: [...new Set([...ALL_HOUSE_ROOM_IDS, ...(Array.isArray(state.unlockedRooms) ? state.unlockedRooms : [])])],
+    house: state.house ? cloneValue(state.house) : createDefaultHouseState(),
+    travel: state.travel ? cloneValue(state.travel) : {
       activeDestId: null,
       expiresAt: 0,
       startedAt: 0,
@@ -974,44 +2222,52 @@ export function extractSyncSnapshot(state) {
       photoCount: 0,
       updatedAt: 0,
     },
-    coupleRank: state.coupleRank ? JSON.parse(JSON.stringify(state.coupleRank)) : { xp: 0, claimedLevels: [] },
+    coupleRank: state.coupleRank ? cloneValue(state.coupleRank) : { xp: 0, claimedLevels: [] },
     favoriteGames: Array.isArray(state.favoriteGames) ? [...state.favoriteGames] : [],
-    roomStyles: JSON.parse(JSON.stringify(state.roomStyles)),
+    roomStyles: cloneValue(state.roomStyles),
     ownedWalls: [...state.ownedWalls],
     ownedFloors: [...state.ownedFloors],
     ownedSkies: [...state.ownedSkies],
-    spots: JSON.parse(JSON.stringify(state.spots)),
+    spots: cloneValue(state.spots),
     activeSceneSpotId: state.activeSceneSpotId,
-    dreamJar: JSON.parse(JSON.stringify(state.dreamJar)),
-    avatars: JSON.parse(JSON.stringify(state.avatars)),
+    dreamJar: dreamJarClone,
+    avatars: cloneValue(state.avatars),
     ownedCloset: [...state.ownedCloset],
     roleNames: {
       you: state.playerName || '',
       her: state.partnerName || '',
     },
-    moods: JSON.parse(JSON.stringify(state.moods || { you: { id: 'cozy', note: '', updatedAt: 0 }, her: { id: 'cozy', note: '', updatedAt: 0 } })),
-    questionJar: JSON.parse(JSON.stringify(state.questionJar || {})),
-    calendar: JSON.parse(JSON.stringify(state.calendar || {})),
-    spinnerWheel: JSON.parse(JSON.stringify(state.spinnerWheel || {})),
-    spinner: JSON.parse(JSON.stringify(state.spinner || {})),
-    arcadeMeta: JSON.parse(JSON.stringify(state.arcadeMeta || {})),
+    moods: cloneValue(state.moods || { you: { id: 'cozy', note: '', updatedAt: 0 }, her: { id: 'cozy', note: '', updatedAt: 0 } }),
+    questionJar: cloneValue(state.questionJar || {}),
+    calendar: cloneValue(state.calendar || {}),
+    spinnerWheel: cloneValue(state.spinnerWheel || {}),
+    spinner: cloneValue(state.spinner || {}),
+    arcadeMeta: cloneValue(state.arcadeMeta || {}),
+    minigames: cloneValue(state.minigames || createDefaultMinigames()),
     cozyDays: state.cozyDays || 1,
-    pets: JSON.parse(JSON.stringify(state.pets)),
+    pets: cloneValue(state.pets),
     activePetId: state.pets?.activeId || state.activePetId,
     ownedPets: [...(state.pets?.owned || state.ownedPets)],
     petNames: { ...(state.pets?.names || state.petNames) },
     petAccessories: { ...(state.pets?.accessories || state.petAccessories) },
     ownedPetAccessories: [...state.ownedPetAccessories],
     petCare: { ...state.petCare },
-    jukebox: JSON.parse(JSON.stringify(state.jukebox)),
+    jukebox: cloneValue(state.jukebox),
     ownedTracks: [...(state.jukebox?.unlockedTracks || state.ownedTracks)],
     activeTrackId: state.jukebox?.activeTrackId || state.activeTrackId,
-    vouchers: JSON.parse(JSON.stringify(state.vouchers)),
+    vouchers: cloneValue(state.vouchers),
     ownedPlushies: [...state.ownedPlushies],
-    counterGift: state.counterGift ? JSON.parse(JSON.stringify(state.counterGift)) : null,
+    counterGift: state.counterGift ? cloneValue(state.counterGift) : null,
     partnerTrace: { ...state.partnerTrace },
-    scrapbook: JSON.parse(JSON.stringify(state.scrapbook)),
+    scrapbook: cloneValue(state.scrapbook),
   };
+}
+
+function unionStringArrays(a, b) {
+  return [...new Set([
+    ...(Array.isArray(a) ? a : []),
+    ...(Array.isArray(b) ? b : []),
+  ])];
 }
 
 function mergeArcadeMeta(localMeta, incomingMeta) {
@@ -1020,6 +2276,7 @@ function mergeArcadeMeta(localMeta, incomingMeta) {
   const stars = { ...(local.stars || {}) };
   if (incoming.stars && typeof incoming.stars === 'object') {
     for (const [k, v] of Object.entries(incoming.stars)) {
+      if (FORBIDDEN_KEYS.has(k) || !VALID_GAME_IDS.has(k)) continue;
       if (Number.isFinite(v)) {
         stars[k] = Math.max(stars[k] || 0, Math.min(3, Math.floor(v)));
       }
@@ -1028,31 +2285,377 @@ function mergeArcadeMeta(localMeta, incomingMeta) {
   const bestScores = { ...(local.bestScores || {}) };
   if (incoming.bestScores && typeof incoming.bestScores === 'object') {
     for (const [k, v] of Object.entries(incoming.bestScores)) {
+      if (FORBIDDEN_KEYS.has(k) || !VALID_GAME_IDS.has(k)) continue;
       if (Number.isFinite(v)) {
         bestScores[k] = Math.max(bestScores[k] || 0, Math.floor(v));
       }
     }
   }
-  const pondLog = [...new Set([...(Array.isArray(local.pondLog) ? local.pondLog : []), ...(Array.isArray(incoming.pondLog) ? incoming.pondLog : [])])];
-  const latteStamps = [...new Set([...(Array.isArray(local.latteStamps) ? local.latteStamps : []), ...(Array.isArray(incoming.latteStamps) ? incoming.latteStamps : [])])];
+  const pondLog = unionStringArrays(local.pondLog, incoming.pondLog);
+  const latteStamps = unionStringArrays(local.latteStamps, incoming.latteStamps);
   const claimedStarMilestones = [...new Set([
     ...(Array.isArray(local.claimedStarMilestones) ? local.claimedStarMilestones : []),
+    ...(Array.isArray(local.claimedMilestones) ? local.claimedMilestones : []),
     ...(Array.isArray(incoming.claimedStarMilestones) ? incoming.claimedStarMilestones : []),
-  ])];
+    ...(Array.isArray(incoming.claimedMilestones) ? incoming.claimedMilestones : []),
+  ].map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0))].sort((a, b) => a - b);
+
+  // Merge dailyQuests (union-max counts & OR claimedParcel on matching dateKey)
+  const localDq = local.dailyQuests && typeof local.dailyQuests === 'object' ? local.dailyQuests : null;
+  const incDq = incoming.dailyQuests && typeof incoming.dailyQuests === 'object' ? incoming.dailyQuests : null;
+  const localDqDate = localDq?.dateKey || localDq?.dayKey || '';
+  const incDqDate = incDq?.dateKey || incDq?.dayKey || '';
+  let mergedDailyQuests = localDq ? cloneValue(localDq) : (incDq ? cloneValue(incDq) : { dateKey: '', dayKey: '', quests: [], counts: {}, claimedParcel: false });
+  if (localDq && incDq) {
+    if (localDqDate && incDqDate && localDqDate === incDqDate) {
+      const mergedCounts = {};
+      for (const src of [localDq.counts, incDq.counts]) {
+        if (!src || typeof src !== 'object') continue;
+        for (const [k, v] of Object.entries(src)) {
+          if (FORBIDDEN_KEYS.has(k)) continue;
+          if (Number.isFinite(Number(v)) && Number(v) >= 0) {
+            mergedCounts[k] = Math.max(mergedCounts[k] || 0, Math.floor(Number(v)));
+          }
+        }
+      }
+      mergedDailyQuests = {
+        dateKey: localDqDate,
+        dayKey: localDqDate,
+        quests: Array.isArray(localDq.quests) && localDq.quests.length > 0
+          ? cloneValue(localDq.quests)
+          : (Array.isArray(incDq.quests) ? cloneValue(incDq.quests) : []),
+        counts: mergedCounts,
+        claimedParcel: Boolean(localDq.claimedParcel || incDq.claimedParcel),
+      };
+    } else if (incDqDate > localDqDate) {
+      mergedDailyQuests = cloneValue(incDq);
+    }
+  }
+
+  // Merge weeklyStamps (union days & OR claimedChest on matching weekKey)
+  const localWs = local.weeklyStamps && typeof local.weeklyStamps === 'object' ? local.weeklyStamps : null;
+  const incWs = incoming.weeklyStamps && typeof incoming.weeklyStamps === 'object' ? incoming.weeklyStamps : null;
+  const localWk = localWs?.weekKey || '';
+  const incWk = incWs?.weekKey || '';
+  let mergedWeeklyStamps = localWs ? cloneValue(localWs) : (incWs ? cloneValue(incWs) : { weekKey: '', days: [], claimedChest: false });
+  if (localWs && incWs) {
+    if (localWk && incWk && localWk === incWk) {
+      mergedWeeklyStamps = {
+        weekKey: localWk,
+        days: unionStringArrays(localWs.days, incWs.days).sort().slice(-7),
+        claimedChest: Boolean(localWs.claimedChest || incWs.claimedChest),
+      };
+    } else if (incWk > localWk) {
+      mergedWeeklyStamps = cloneValue(incWs);
+    }
+  }
+
+  // Merge dailyDuets (union ids on matching dateKey)
+  const localDd = local.dailyDuets && typeof local.dailyDuets === 'object' ? local.dailyDuets : null;
+  const incDd = incoming.dailyDuets && typeof incoming.dailyDuets === 'object' ? incoming.dailyDuets : null;
+  const localDdDate = localDd?.dateKey || '';
+  const incDdDate = incDd?.dateKey || '';
+  let mergedDailyDuets = localDd ? cloneValue(localDd) : (incDd ? cloneValue(incDd) : { dateKey: '', ids: [] });
+  if (localDd && incDd) {
+    if (localDdDate && incDdDate && localDdDate === incDdDate) {
+      mergedDailyDuets = {
+        dateKey: localDdDate,
+        ids: unionStringArrays(localDd.ids, incDd.ids).slice(0, 20),
+      };
+    } else if (incDdDate > localDdDate) {
+      mergedDailyDuets = cloneValue(incDd);
+    }
+  }
+
+  const totalStars = Object.values(stars).reduce((sum, val) => sum + Number(val || 0), 0);
 
   return {
     ...local,
     stars,
     bestScores,
+    totalStars,
     harmonyPoints: Math.max(local.harmonyPoints || 0, incoming.harmonyPoints || 0),
     pondLog,
     latteStamps,
-    claimedStarMilestones,
+    claimedStarMilestones: [...claimedStarMilestones],
+    claimedMilestones: [...claimedStarMilestones],
     crumbStamps: Math.max(local.crumbStamps || 0, incoming.crumbStamps || 0),
-    dailyQuests: local.dailyQuests || incoming.dailyQuests,
+    capsuleCranks: Math.max(Number(local.capsuleCranks || 0), Number(incoming.capsuleCranks || 0)),
+    dailyQuests: mergedDailyQuests,
+    weeklyStamps: mergedWeeklyStamps,
+    dailyDuets: mergedDailyDuets,
     cozyDays: Math.max(local.cozyDays || 1, incoming.cozyDays || 1),
     lastVisitDay: local.lastVisitDay || incoming.lastVisitDay || '',
     restedBonusGames: local.restedBonusGames ?? 0,
+  };
+}
+
+function mergeVouchers(localList, incomingList) {
+  const byId = new Map();
+  const ingest = (list) => {
+    if (!Array.isArray(list)) return;
+    for (const v of list) {
+      if (!v || typeof v !== 'object' || typeof v.id !== 'string' || !v.id) continue;
+      const prev = byId.get(v.id);
+      if (!prev) {
+        byId.set(v.id, cloneValue(v));
+      } else {
+        const redeemed = Boolean(prev.redeemed || v.redeemed);
+        const winner = v.redeemed && !prev.redeemed
+          ? v
+          : (prev.redeemed && !v.redeemed
+            ? prev
+            : (Number(v.redeemedAt || 0) >= Number(prev.redeemedAt || 0) ? v : prev));
+        byId.set(v.id, {
+          ...prev,
+          ...v,
+          redeemed,
+          redeemedAt: redeemed ? (winner.redeemedAt || prev.redeemedAt || v.redeemedAt || null) : null,
+          redeemedBy: redeemed ? (winner.redeemedBy || prev.redeemedBy || v.redeemedBy || null) : null,
+          redeemedLabel: redeemed ? (winner.redeemedLabel || prev.redeemedLabel || v.redeemedLabel || 'REDEEMED TOGETHER') : '',
+        });
+      }
+    }
+  };
+  ingest(localList);
+  ingest(incomingList);
+  return sortAndCapVouchers([...byId.values()], 40);
+}
+
+function mergeScrapbook(localList, incomingList) {
+  const byId = new Map();
+  const ingest = (list) => {
+    if (!Array.isArray(list)) return;
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const key = typeof item.id === 'string' && item.id
+        ? item.id
+        : `${item.title || ''}_${item.dateLabel || ''}`;
+      if (!byId.has(key)) {
+        byId.set(key, cloneValue(item));
+      }
+    }
+  };
+  ingest(incomingList);
+  ingest(localList);
+  return [...byId.values()].slice(0, 36);
+}
+
+function mergeQuestionJar(localQ, incomingQ) {
+  if (!incomingQ || typeof incomingQ !== 'object') return localQ;
+  if (!localQ || typeof localQ !== 'object') return cloneValue(incomingQ);
+
+  // Union history by dateKey (cap 60)
+  const histByDate = new Map();
+  const ingestHist = (list) => {
+    if (!Array.isArray(list)) return;
+    for (const entry of list) {
+      if (!entry || typeof entry !== 'object') continue;
+      const dk = typeof entry.dateKey === 'string' && entry.dateKey ? entry.dateKey : '';
+      if (!dk) continue;
+      const prev = histByDate.get(dk);
+      if (!prev) {
+        histByDate.set(dk, cloneValue(entry));
+      } else {
+        histByDate.set(dk, {
+          ...prev,
+          ...entry,
+          you: (entry.you && String(entry.you).trim()) || prev.you || '',
+          her: (entry.her && String(entry.her).trim()) || prev.her || '',
+        });
+      }
+    }
+  };
+  ingestHist(localQ.history);
+  ingestHist(incomingQ.history);
+  const mergedHistory = [...histByDate.values()]
+    .sort((a, b) => String(b.dateKey || '').localeCompare(String(a.dateKey || '')))
+    .slice(0, 60);
+
+  const localDate = localQ.dateKey || localQ.dayKey || '';
+  const incDate = incomingQ.dateKey || incomingQ.dayKey || '';
+
+  if (localDate && incDate && localDate !== incDate) {
+    const winner = incDate > localDate ? cloneValue(incomingQ) : cloneValue(localQ);
+    winner.history = mergedHistory;
+    return winner;
+  }
+
+  const mergedAnswers = { you: '', her: '' };
+  let botRepliedRole = null;
+  for (const role of ['you', 'her']) {
+    const lVal = typeof localQ.answers?.[role] === 'string' ? localQ.answers[role].trim() : '';
+    const iVal = typeof incomingQ.answers?.[role] === 'string' ? incomingQ.answers[role].trim() : '';
+    const lBot = localQ.botRepliedRole === role;
+    const iBot = incomingQ.botRepliedRole === role;
+
+    if (lVal && !lBot && iBot) {
+      mergedAnswers[role] = lVal;
+    } else if (iVal && !iBot && lBot) {
+      mergedAnswers[role] = iVal;
+    } else if (iVal) {
+      mergedAnswers[role] = iVal;
+      if (iBot && (!lVal || lBot)) botRepliedRole = role;
+    } else if (lVal) {
+      mergedAnswers[role] = lVal;
+      if (lBot) botRepliedRole = role;
+    }
+  }
+
+  const dk = incDate || localDate;
+  return {
+    dateKey: dk,
+    dayKey: dk,
+    promptId: incomingQ.promptId || localQ.promptId || '',
+    answers: mergedAnswers,
+    botRepliedRole,
+    revealed: Boolean(localQ.revealed || incomingQ.revealed || (mergedAnswers.you && mergedAnswers.her)),
+    rewardClaimed: Boolean(localQ.rewardClaimed || incomingQ.rewardClaimed),
+    history: mergedHistory,
+  };
+}
+
+function mergeDreamJar(localJar, incomingJar) {
+  if (!incomingJar || typeof incomingJar !== 'object') return localJar;
+  if (!localJar || typeof localJar !== 'object') {
+    const next = cloneValue(incomingJar);
+    next.coinCost = computeDreamJarCoinCost(next);
+    return next;
+  }
+  const sameTarget =
+    (localJar.kind || 'spot') === (incomingJar.kind || 'spot') &&
+    ((localJar.kind === 'room' && localJar.roomId === incomingJar.roomId) ||
+     (localJar.kind !== 'room' && localJar.spotId === incomingJar.spotId && Number(localJar.targetTier || 1) === Number(incomingJar.targetTier || 1)));
+  if (!sameTarget) {
+    const next = cloneValue(incomingJar);
+    next.coinCost = computeDreamJarCoinCost(next);
+    return next;
+  }
+  const next = {
+    ...localJar,
+    ...incomingJar,
+    youCoins: Math.max(Number(localJar.youCoins || 0), Number(incomingJar.youCoins || 0)),
+    herCoins: Math.max(Number(localJar.herCoins || 0), Number(incomingJar.herCoins || 0)),
+    materialsAdded: {
+      berries: Math.max(Number(localJar.materialsAdded?.berries || 0), Number(incomingJar.materialsAdded?.berries || 0)),
+      yarn: Math.max(Number(localJar.materialsAdded?.yarn || 0), Number(incomingJar.materialsAdded?.yarn || 0)),
+      oak: Math.max(Number(localJar.materialsAdded?.oak || 0), Number(incomingJar.materialsAdded?.oak || 0)),
+    },
+  };
+  next.coinCost = computeDreamJarCoinCost(next);
+  return next;
+}
+
+function mergePetCare(localCare, incomingCare) {
+  if (!incomingCare || typeof incomingCare !== 'object') return localCare;
+  if (!localCare || typeof localCare !== 'object') return { ...incomingCare };
+  const localFed = Number(localCare.lastFedAt || 0);
+  const incFed = Number(incomingCare.lastFedAt || 0);
+  const localPet = Number(localCare.lastPetAt || 0);
+  const incPet = Number(incomingCare.lastPetAt || 0);
+  const localLatest = Math.max(localFed, localPet);
+  const incLatest = Math.max(incFed, incPet);
+  return {
+    hunger: incFed > localFed
+      ? incomingCare.hunger
+      : (localFed > incFed ? localCare.hunger : Math.max(Number(localCare.hunger ?? 82), Number(incomingCare.hunger ?? 82))),
+    affection: incPet > localPet
+      ? incomingCare.affection
+      : (localPet > incPet ? localCare.affection : Math.max(Number(localCare.affection ?? 78), Number(incomingCare.affection ?? 78))),
+    lastFedAt: Math.max(localFed, incFed),
+    lastPetAt: Math.max(localPet, incPet),
+    mood: incLatest >= localLatest ? (incomingCare.mood || localCare.mood || 'happy') : (localCare.mood || incomingCare.mood || 'happy'),
+  };
+}
+
+function mergeMinigames(localM, incomingM) {
+  if (!incomingM || typeof incomingM !== 'object') return localM;
+  if (!localM || typeof localM !== 'object') return cloneValue(incomingM);
+  const localRecs = localM.records && typeof localM.records === 'object' ? localM.records : {};
+  const incRecs = incomingM.records && typeof incomingM.records === 'object' ? incomingM.records : {};
+  const records = {};
+  for (const gameId of ALL_GAME_IDS) {
+    const a = localRecs[gameId] || createDefaultMinigameRecord(gameId);
+    const b = incRecs[gameId] && typeof incRecs[gameId] === 'object' ? incRecs[gameId] : null;
+    if (!b) {
+      records[gameId] = { ...a };
+      continue;
+    }
+    const aYou = Math.max(0, Math.floor(Number(a.youBest || 0)));
+    const bYou = Math.max(0, Math.floor(Number(b.youBest || 0)));
+    const aHer = Math.max(0, Math.floor(Number(a.herBest || 0)));
+    const bHer = Math.max(0, Math.floor(Number(b.herBest || 0)));
+    records[gameId] = {
+      youBest: Math.max(aYou, bYou),
+      herBest: Math.max(aHer, bHer),
+      youLabel: bYou > aYou ? (b.youLabel || a.youLabel || '') : (a.youLabel || b.youLabel || ''),
+      herLabel: bHer > aHer ? (b.herLabel || a.herLabel || '') : (a.herLabel || b.herLabel || ''),
+      bestStars: Math.max(Math.min(3, Number(a.bestStars || 0)), Math.min(3, Number(b.bestStars || 0))),
+      plays: Math.max(Number(a.plays || 0), Number(b.plays || 0)),
+      bestCombo: Math.max(Number(a.bestCombo || 0), Number(b.bestCombo || 0)),
+      lastPlayedAt: Math.max(Number(a.lastPlayedAt || 0), Number(b.lastPlayedAt || 0)),
+    };
+  }
+  return {
+    ...localM,
+    ...incomingM,
+    records,
+    durianYourScore: Math.max(Number(localM.durianYourScore || 0), Number(incomingM.durianYourScore || 0), records.durian.youBest),
+    durianHerScore: Math.max(Number(localM.durianHerScore || 0), Number(incomingM.durianHerScore || 0), records.durian.herBest),
+    durianYourBest: records.durian.youLabel || incomingM.durianYourBest || localM.durianYourBest || 'Mangosteen',
+    durianHerBest: records.durian.herLabel || incomingM.durianHerBest || localM.durianHerBest || 'Coconut',
+    tilesYourBest: Math.max(Number(localM.tilesYourBest || 0), Number(incomingM.tilesYourBest || 0), records.tiles.youBest),
+    tilesHerBest: Math.max(Number(localM.tilesHerBest || 0), Number(incomingM.tilesHerBest || 0), records.tiles.herBest),
+    pantryYourBest: Math.max(Number(localM.pantryYourBest || 0), Number(incomingM.pantryYourBest || 0), records.pantry.youBest),
+    pantryHerBest: Math.max(Number(localM.pantryHerBest || 0), Number(incomingM.pantryHerBest || 0), records.pantry.herBest),
+    teaMergeYourScore: Math.max(Number(localM.teaMergeYourScore || 0), Number(incomingM.teaMergeYourScore || 0), records.teaMerge.youBest),
+    teaMergeHerScore: Math.max(Number(localM.teaMergeHerScore || 0), Number(incomingM.teaMergeHerScore || 0), records.teaMerge.herBest),
+    teaMergeYourBest: records.teaMerge.youLabel || incomingM.teaMergeYourBest || localM.teaMergeYourBest || 'Warm Teacup',
+    teaMergeHerBest: records.teaMerge.herLabel || incomingM.teaMergeHerBest || localM.teaMergeHerBest || 'Berry Scone',
+    plushieClawYourBest: Math.max(Number(localM.plushieClawYourBest || 0), Number(incomingM.plushieClawYourBest || 0), records.plushieClaw.youBest),
+    plushieClawHerBest: Math.max(Number(localM.plushieClawHerBest || 0), Number(incomingM.plushieClawHerBest || 0), records.plushieClaw.herBest),
+    pancakeYourBest: Math.max(Number(localM.pancakeYourBest || 0), Number(incomingM.pancakeYourBest || 0), records.pancake.youBest),
+    pancakeHerBest: Math.max(Number(localM.pancakeHerBest || 0), Number(incomingM.pancakeHerBest || 0), records.pancake.herBest),
+  };
+}
+
+function mergeSpots(localSpots, incomingSpots) {
+  if (!incomingSpots || typeof incomingSpots !== 'object') return localSpots;
+  const result = {};
+  for (const spotId of getAllKnownSpotIds()) {
+    const a = localSpots?.[spotId] || { unlockedTier: 0, activeTier: 0, tier: 0 };
+    const b = incomingSpots?.[spotId];
+    if (!b || typeof b !== 'object') {
+      result[spotId] = { ...a };
+      continue;
+    }
+    const unlockedTier = Math.max(Number(a.unlockedTier || 0), Number(b.unlockedTier || 0));
+    const rawActive = Number.isInteger(b.activeTier) ? b.activeTier : (Number.isInteger(a.activeTier) ? a.activeTier : unlockedTier);
+    const activeTier = Math.max(0, Math.min(unlockedTier, rawActive));
+    result[spotId] = { unlockedTier, activeTier, tier: activeTier };
+  }
+  return result;
+}
+
+function mergeCalendar(localCal, incomingCal) {
+  if (!incomingCal || typeof incomingCal !== 'object') return localCal;
+  if (!localCal || typeof localCal !== 'object') return cloneValue(incomingCal);
+  const byId = new Map();
+  const ingest = (list) => {
+    if (!Array.isArray(list)) return;
+    for (const ms of list) {
+      if (!ms || typeof ms !== 'object' || typeof ms.id !== 'string' || !ms.id) continue;
+      byId.set(ms.id, cloneValue(ms));
+    }
+  };
+  ingest(localCal.milestones);
+  ingest(incomingCal.milestones);
+  return {
+    ...localCal,
+    ...incomingCal,
+    startDate: incomingCal.startDate || localCal.startDate || '',
+    anniversaryDate: incomingCal.anniversaryDate || incomingCal.startDate || localCal.anniversaryDate || '',
+    milestones: [...byId.values()].slice(0, 20),
   };
 }
 
@@ -1077,13 +2680,80 @@ export function applySyncSnapshot(state, incoming) {
   const keepUi = state.ui;
   const keepChat = state.chatLog;
   const keepDemoIdx = state.demoScenarioIndex;
+
   const mergedArcadeMeta = incoming.arcadeMeta
     ? mergeArcadeMeta(state.arcadeMeta, incoming.arcadeMeta)
     : state.arcadeMeta;
+  const mergedMinigames = incoming.minigames
+    ? mergeMinigames(state.minigames, incoming.minigames)
+    : state.minigames;
+
+  const unionUnlockedRooms = unionStringArrays(
+    ALL_HOUSE_ROOM_IDS,
+    unionStringArrays(state.unlockedRooms, incoming.unlockedRooms),
+  );
+  const unionOwnedWalls = unionStringArrays(state.ownedWalls, incoming.ownedWalls);
+  const unionOwnedFloors = unionStringArrays(state.ownedFloors, incoming.ownedFloors);
+  const unionOwnedSkies = unionStringArrays(state.ownedSkies, incoming.ownedSkies);
+  const unionOwnedCloset = unionStringArrays(state.ownedCloset, incoming.ownedCloset);
+  const unionOwnedPetAcc = unionStringArrays(state.ownedPetAccessories, incoming.ownedPetAccessories);
+  const unionOwnedPlushies = unionStringArrays(state.ownedPlushies, incoming.ownedPlushies);
+  const unionOwnedPets = unionStringArrays(
+    unionStringArrays(state.ownedPets, state.pets?.owned),
+    unionStringArrays(incoming.ownedPets, incoming.pets?.owned),
+  );
+  const unionOwnedTracks = unionStringArrays(
+    unionStringArrays(state.ownedTracks, state.jukebox?.unlockedTracks),
+    unionStringArrays(incoming.ownedTracks, incoming.jukebox?.unlockedTracks),
+  );
+
+  const mergedPets = {
+    ...(state.pets || {}),
+    ...(incoming.pets && typeof incoming.pets === 'object' ? incoming.pets : {}),
+    owned: unionOwnedPets,
+    names: {
+      ...(state.pets?.names || state.petNames || {}),
+      ...(incoming.petNames || {}),
+      ...(incoming.pets?.names || {}),
+    },
+    accessories: {
+      ...(state.pets?.accessories || state.petAccessories || {}),
+      ...(incoming.petAccessories || {}),
+      ...(incoming.pets?.accessories || {}),
+    },
+  };
+
+  const mergedJukebox = {
+    ...(state.jukebox || {}),
+    ...(incoming.jukebox && typeof incoming.jukebox === 'object' ? incoming.jukebox : {}),
+    unlockedTracks: unionOwnedTracks,
+  };
+
+  const mergedHouse = mergeHouseState(state.house, incoming.house);
 
   const merged = sanitizeLoadedState({
     ...state,
     ...incoming,
+    unlockedRooms: unionUnlockedRooms,
+    house: mergedHouse,
+    ownedWalls: unionOwnedWalls,
+    ownedFloors: unionOwnedFloors,
+    ownedSkies: unionOwnedSkies,
+    ownedCloset: unionOwnedCloset,
+    ownedPetAccessories: unionOwnedPetAcc,
+    ownedPlushies: unionOwnedPlushies,
+    ownedPets: unionOwnedPets,
+    pets: mergedPets,
+    ownedTracks: unionOwnedTracks,
+    jukebox: mergedJukebox,
+    spots: mergeSpots(state.spots, incoming.spots),
+    dreamJar: mergeDreamJar(state.dreamJar, incoming.dreamJar),
+    petCare: mergePetCare(state.petCare, incoming.petCare),
+    vouchers: incoming.vouchers ? mergeVouchers(state.vouchers, incoming.vouchers) : state.vouchers,
+    scrapbook: incoming.scrapbook ? mergeScrapbook(state.scrapbook, incoming.scrapbook) : state.scrapbook,
+    questionJar: mergeQuestionJar(state.questionJar, incoming.questionJar),
+    calendar: mergeCalendar(state.calendar, incoming.calendar),
+    minigames: mergedMinigames,
     travel: incoming.travel && typeof incoming.travel === 'object'
       ? (() => {
           const prevT = state.travel || {};
@@ -1091,27 +2761,25 @@ export function applySyncSnapshot(state, incoming) {
           const prevUpd = Number(prevT.updatedAt || 0);
           const nextUpd = Number(nextT.updatedAt || 0);
           const useIncomingTrip = nextUpd > prevUpd || (nextUpd === prevUpd && Number(nextT.expiresAt || 0) >= Number(prevT.expiresAt || 0));
+          const tripWinner = useIncomingTrip ? nextT : prevT;
           const mergedVisits = { ...(prevT.visits && typeof prevT.visits === 'object' ? prevT.visits : {}) };
           if (nextT.visits && typeof nextT.visits === 'object') {
             for (const [k, v] of Object.entries(nextT.visits)) {
-              if (Number.isFinite(v)) mergedVisits[k] = Math.max(Number(mergedVisits[k] || 0), Math.floor(v));
+              if (!FORBIDDEN_KEYS.has(k) && Number.isFinite(v)) {
+                mergedVisits[k] = Math.max(Number(mergedVisits[k] || 0), Math.floor(v));
+              }
             }
           }
           return {
-            ...(useIncomingTrip ? prevT : nextT),
-            ...(useIncomingTrip ? nextT : prevT),
-            stamps: [...new Set([
-              ...(Array.isArray(prevT.stamps) ? prevT.stamps : []),
-              ...(Array.isArray(nextT.stamps) ? nextT.stamps : []),
-            ])],
-            claimedBucket: [...new Set([
-              ...(Array.isArray(prevT.claimedBucket) ? prevT.claimedBucket : []),
-              ...(Array.isArray(nextT.claimedBucket) ? nextT.claimedBucket : []),
-            ])],
-            claimedCitySets: [...new Set([
-              ...(Array.isArray(prevT.claimedCitySets) ? prevT.claimedCitySets : []),
-              ...(Array.isArray(nextT.claimedCitySets) ? nextT.claimedCitySets : []),
-            ])],
+            ...prevT,
+            ...nextT,
+            activeDestId: tripWinner.activeDestId ?? null,
+            startedAt: tripWinner.startedAt ?? 0,
+            expiresAt: tripWinner.expiresAt ?? 0,
+            startedBy: tripWinner.startedBy || 'you',
+            stamps: unionStringArrays(prevT.stamps, nextT.stamps),
+            claimedBucket: unionStringArrays(prevT.claimedBucket, nextT.claimedBucket),
+            claimedCitySets: unionStringArrays(prevT.claimedCitySets, nextT.claimedCitySets),
             visits: mergedVisits,
             tripCount: Math.max(Number(prevT.tripCount || 0), Number(nextT.tripCount || 0)),
             photoCount: Math.max(Number(prevT.photoCount || 0), Number(nextT.photoCount || 0)),
@@ -1129,7 +2797,7 @@ export function applySyncSnapshot(state, incoming) {
         }
       : (state.coupleRank || { xp: 0, claimedLevels: [] }),
     favoriteGames: Array.isArray(incoming.favoriteGames)
-      ? [...new Set(incoming.favoriteGames.filter((id) => typeof id === 'string' && id.trim().length > 0))].slice(0, 12)
+      ? [...new Set(incoming.favoriteGames.filter((id) => typeof id === 'string' && VALID_GAME_IDS.has(id)))].slice(0, 12)
       : (Array.isArray(state.favoriteGames) ? state.favoriteGames : []),
     version: 3,
     activePov: keepPov,
@@ -1168,25 +2836,26 @@ export function getActiveRoomSpots(state) {
 }
 
 export function isRoomUnlocked(state, roomId) {
-  return state.unlockedRooms.includes(roomId);
+  return ALL_HOUSE_ROOM_IDS.includes(roomId) || Boolean(state?.unlockedRooms?.includes(roomId));
 }
 
 export function getEffectiveRoomStyle(state, roomId = state.activeRoomId) {
-  const room = getRoomConfig(roomId);
-  const base = state.roomStyles?.[room.id] || {
+  const targetId = VALID_ROOM_IDS.has(roomId) ? roomId : (state.activeRoomId || 'bakery');
+  const room = ROOMS_CATALOG.find((r) => r.id === targetId) || FALLBACK_ROOM_DEFAULTS[targetId] || getRoomConfig(targetId);
+  const base = state.roomStyles?.[targetId] || state.roomStyles?.[room.id] || {
     wallId: room.defaultWallId,
     floorId: room.defaultFloorId,
     skyId: room.defaultSkyId,
   };
   const prev = state.ui?.preview;
   if (!prev) return base;
-  if (prev.type === 'wall' && (!prev.roomId || prev.roomId === room.id)) {
+  if (prev.type === 'wall' && (!prev.roomId || prev.roomId === targetId)) {
     return { ...base, wallId: prev.itemId };
   }
-  if (prev.type === 'floor' && (!prev.roomId || prev.roomId === room.id)) {
+  if (prev.type === 'floor' && (!prev.roomId || prev.roomId === targetId)) {
     return { ...base, floorId: prev.itemId };
   }
-  if (prev.type === 'sky' && (!prev.roomId || prev.roomId === room.id)) {
+  if (prev.type === 'sky' && (!prev.roomId || prev.roomId === targetId)) {
     return { ...base, skyId: prev.itemId };
   }
   return base;
@@ -1296,7 +2965,7 @@ export function getDreamJarStatus(state) {
 
   const spot = getSpotConfig(jar.spotId);
   const unlocked = state.spots[spot.id]?.unlockedTier ?? 0;
-  const isAlreadyUnlocked = unlocked >= jar.targetTier;
+  const isAlreadyUnlocked = unlocked >= jar.targetTier || (jar.kind === 'room' && jar.roomId && state.unlockedRooms.includes(jar.roomId));
   const nextGoal = isAlreadyUnlocked
     ? findNextPinnedGoal(state)
     : { kind: 'spot', spotId: spot.id, targetTier: jar.targetTier };
@@ -1322,13 +2991,20 @@ export function getDreamJarStatus(state) {
     };
   }
 
+  // Never leak old jar balances onto an unpinned fallback preview when the pinned target is already unlocked
+  const effectiveYouCoins = isAlreadyUnlocked ? 0 : (jar.youCoins || 0);
+  const effectiveHerCoins = isAlreadyUnlocked ? 0 : (jar.herCoins || 0);
+  const effectiveMats = isAlreadyUnlocked ? {} : (jar.materialsAdded || {});
+
   if (nextGoal.kind === 'room') {
     const room = getRoomConfig(nextGoal.roomId);
     const coinCost = room.unlockCoins || 280;
-    const youCoins = Math.min(coinCost, jar.youCoins || 0);
-    const herCoins = Math.min(Math.max(0, coinCost - youCoins), jar.herCoins || 0);
+    const youCoins = Math.min(coinCost, effectiveYouCoins);
+    const herCoins = Math.min(Math.max(0, coinCost - youCoins), effectiveHerCoins);
     const totalCoins = Math.min(coinCost, youCoins + herCoins);
     const coinsRemaining = Math.max(0, coinCost - totalCoins);
+    const youPercent = coinCost > 0 ? Math.min(100, (youCoins / coinCost) * 100) : 0;
+    const herPercent = coinCost > 0 ? Math.min(100 - youPercent, (herCoins / coinCost) * 100) : 0;
     return {
       isAllMaxed: false,
       kind: 'room',
@@ -1341,8 +3017,8 @@ export function getDreamJarStatus(state) {
       herCoins,
       totalCoins,
       coinsRemaining,
-      youPercent: coinCost > 0 ? Math.min(100, (youCoins / coinCost) * 100) : 0,
-      herPercent: coinCost > 0 ? Math.min(100, (herCoins / coinCost) * 100) : 0,
+      youPercent,
+      herPercent,
       materials: [],
       allMaterialsInJar: true,
       allMaterialsAvailable: true,
@@ -1353,8 +3029,8 @@ export function getDreamJarStatus(state) {
   const activeSpot = getSpotConfig(nextGoal.spotId);
   const tierCfg = getSpotTierConfig(activeSpot.id, nextGoal.targetTier);
   const coinCost = tierCfg.cost.coins;
-  const youCoins = Math.min(coinCost, jar.youCoins || 0);
-  const herCoins = Math.min(Math.max(0, coinCost - youCoins), jar.herCoins || 0);
+  const youCoins = Math.min(coinCost, effectiveYouCoins);
+  const herCoins = Math.min(Math.max(0, coinCost - youCoins), effectiveHerCoins);
   const totalCoins = Math.min(coinCost, youCoins + herCoins);
   const coinsRemaining = Math.max(0, coinCost - totalCoins);
 
@@ -1365,7 +3041,7 @@ export function getDreamJarStatus(state) {
   for (const key of ['berries', 'yarn', 'oak']) {
     const needed = tierCfg.cost[key] || 0;
     if (needed > 0) {
-      const inJar = Math.min(needed, jar.materialsAdded?.[key] || 0);
+      const inJar = Math.min(needed, effectiveMats[key] || 0);
       const inPantry = state.materials[key] || 0;
       const remainingNeeded = Math.max(0, needed - inJar);
       materials.push({
@@ -1496,6 +3172,7 @@ export function pinSpotToDreamJar(state, spotId, targetTier) {
     roomId: null,
     spotId,
     targetTier,
+    coinCost: Number(newCfg.cost.coins || 0),
     youCoins: carriedYou,
     herCoins: carriedHer,
     materialsAdded: { berries: 0, yarn: 0, oak: 0 },
@@ -1504,12 +3181,14 @@ export function pinSpotToDreamJar(state, spotId, targetTier) {
 
 export function pinRoomToDreamJar(state, roomId) {
   const room = getRoomConfig(roomId);
-  const { carriedYou, carriedHer } = carryOverJarPool(state, room.unlockCoins || 280);
+  const coinCost = room.unlockCoins || 280;
+  const { carriedYou, carriedHer } = carryOverJarPool(state, coinCost);
   state.dreamJar = {
     kind: 'room',
     roomId: room.id,
     spotId: room.spots[0]?.id || 'spot_window',
     targetTier: 1,
+    coinCost,
     youCoins: carriedYou,
     herCoins: carriedHer,
     materialsAdded: { berries: 0, yarn: 0, oak: 0 },
@@ -1520,13 +3199,24 @@ export function unlockRoomNow(state, roomId, { free = false } = {}) {
   const room = getRoomConfig(roomId);
   if (!room || state.unlockedRooms.includes(room.id)) return null;
 
+  const roomCost = Number(room.unlockCoins || 0);
   const isPinned = state.dreamJar.kind === 'room' && state.dreamJar.roomId === room.id;
   const jarCoins = isPinned ? (state.dreamJar.youCoins || 0) + (state.dreamJar.herCoins || 0) : 0;
-  const neededFromWallet = Math.max(0, (room.unlockCoins || 0) - jarCoins);
+  const neededFromWallet = Math.max(0, roomCost - jarCoins);
+  const overpayment = isPinned ? Math.max(0, free ? jarCoins : jarCoins - roomCost) : 0;
 
   if (!free) {
     if (state.coins < neededFromWallet) return null;
     state.coins -= neededFromWallet;
+  }
+  if (overpayment > 0) {
+    state.coins += overpayment;
+  }
+  if (isPinned && state.dreamJar?.materialsAdded) {
+    for (const key of ['berries', 'yarn', 'oak']) {
+      const added = Number(state.dreamJar.materialsAdded[key] || 0);
+      if (added > 0) state.materials[key] = (state.materials[key] || 0) + added;
+    }
   }
 
   state.unlockedRooms.push(room.id);
@@ -1541,12 +3231,14 @@ export function unlockRoomNow(state, roomId, { free = false } = {}) {
   if (isPinned) {
     const nextGoal = findNextPinnedGoal(state, room.defaultSceneSpotId);
     if (nextGoal) {
-      state.dreamJar = {
+      const nextJar = {
         ...nextGoal,
         youCoins: 0,
         herCoins: 0,
         materialsAdded: { berries: 0, yarn: 0, oak: 0 },
       };
+      nextJar.coinCost = computeDreamJarCoinCost(nextJar);
+      state.dreamJar = nextJar;
     }
   }
 
@@ -1562,24 +3254,45 @@ export function unlockRoomNow(state, roomId, { free = false } = {}) {
     lighting: state.lighting,
   };
   state.scrapbook.unshift(polaroid);
+  if (state.scrapbook.length > 36) {
+    state.scrapbook = state.scrapbook.slice(0, 36);
+  }
 
   return {
     room,
     spot: getSpotConfig(room.defaultSceneSpotId),
     tierCfg: { name: room.name, sceneTitle: `First Day in ${room.name}` },
     polaroid,
+    refundedCoins: overpayment,
   };
 }
 
 export function applySpotUpgrade(state, spotId, targetTier, { free = false, captionPrefix = '' } = {}) {
   const spot = getSpotConfig(spotId);
   const breakdown = getUpgradeCostBreakdown(state, spotId, targetTier);
+  const spotCost = Number(breakdown.tierCfg?.cost?.coins || 0);
+  const overpayment = breakdown.isPinned
+    ? Math.max(0, free ? breakdown.jarCoins : breakdown.jarCoins - spotCost)
+    : 0;
 
   if (!free) {
     if (!breakdown.canAfford) return null;
     state.coins = Math.max(0, state.coins - breakdown.coinsNeededFromWallet);
     for (const m of breakdown.matChecks) {
       state.materials[m.key] = Math.max(0, state.materials[m.key] - m.stillNeeded);
+    }
+  }
+  if (overpayment > 0) {
+    state.coins += overpayment;
+  }
+  if (breakdown.isPinned && state.dreamJar?.materialsAdded) {
+    for (const key of ['berries', 'yarn', 'oak']) {
+      const inJar = Number(state.dreamJar.materialsAdded[key] || 0);
+      const needed = free ? 0 : Number(breakdown.tierCfg?.cost?.[key] || 0);
+      const matOverflow = Math.max(0, inJar - needed);
+      if (matOverflow > 0) {
+        state.materials[key] = (state.materials[key] || 0) + matOverflow;
+      }
     }
   }
 
@@ -1596,18 +3309,21 @@ export function applySpotUpgrade(state, spotId, targetTier, { free = false, capt
   if (breakdown.isPinned) {
     const nextGoal = findNextPinnedGoal(state, spotId);
     if (nextGoal) {
-      state.dreamJar = {
+      const nextJar = {
         ...nextGoal,
         youCoins: 0,
         herCoins: 0,
         materialsAdded: { berries: 0, yarn: 0, oak: 0 },
       };
+      nextJar.coinCost = computeDreamJarCoinCost(nextJar);
+      state.dreamJar = nextJar;
     } else {
       state.dreamJar = {
         kind: 'spot',
         roomId: null,
         spotId,
         targetTier,
+        coinCost: 0,
         youCoins: 0,
         herCoins: 0,
         materialsAdded: { berries: 0, yarn: 0, oak: 0 },
@@ -1628,8 +3344,11 @@ export function applySpotUpgrade(state, spotId, targetTier, { free = false, capt
     lighting: state.lighting,
   };
   state.scrapbook.unshift(polaroid);
+  if (state.scrapbook.length > 36) {
+    state.scrapbook = state.scrapbook.slice(0, 36);
+  }
 
-  return { spot, tierCfg, polaroid };
+  return { spot, tierCfg, polaroid, refundedCoins: overpayment };
 }
 
 export function appendChatMessage(state, entry) {
@@ -1725,7 +3444,21 @@ export function extendTravelTrip(state, destId) {
 export function returnHomeFromTravel(state) {
   const prev = getActiveDestination(state);
   if (!state.travel) {
-    state.travel = { activeDestId: null, expiresAt: 0, startedAt: 0, startedBy: 'you', stamps: [], tripCount: 0, visits: {}, claimedBucket: [], photoCount: 0, updatedAt: Date.now() };
+    state.travel = {
+      activeDestId: null,
+      expiresAt: 0,
+      startedAt: 0,
+      startedBy: 'you',
+      stamps: [],
+      tripCount: 0,
+      visits: {},
+      claimedBucket: [],
+      claimedCitySets: [],
+      photoCount: 0,
+      updatedAt: Date.now(),
+    };
+  } else if (!Array.isArray(state.travel.claimedCitySets)) {
+    state.travel.claimedCitySets = [];
   }
   state.travel.activeDestId = null;
   state.travel.expiresAt = 0;
@@ -1734,16 +3467,31 @@ export function returnHomeFromTravel(state) {
   return prev;
 }
 
+function buildOwnedSouvenirSets(state) {
+  return {
+    closet: new Set(Array.isArray(state?.ownedCloset) ? state.ownedCloset : []),
+    petAcc: new Set(Array.isArray(state?.ownedPetAccessories) ? state.ownedPetAccessories : []),
+    wall: new Set(Array.isArray(state?.ownedWalls) ? state.ownedWalls : []),
+    floor: new Set(Array.isArray(state?.ownedFloors) ? state.ownedFloors : []),
+    sky: new Set(Array.isArray(state?.ownedSkies) ? state.ownedSkies : []),
+  };
+}
+
+function isSouvenirOwned(ownedSets, item) {
+  if (!item) return false;
+  if (item.kind === 'closet') return ownedSets.closet.has(item.id);
+  if (item.kind === 'petAcc') return ownedSets.petAcc.has(item.id);
+  if (item.kind === 'wall') return ownedSets.wall.has(item.id);
+  if (item.kind === 'floor') return ownedSets.floor.has(item.id);
+  if (item.kind === 'sky') return ownedSets.sky.has(item.id);
+  return false;
+}
+
 export function countOwnedDestinationSouvenirs(state) {
+  const ownedSets = buildOwnedSouvenirSets(state);
   let count = 0;
-  for (const d of TRAVEL_DESTINATIONS) {
-    for (const it of getDestinationExclusives(d.id)) {
-      if (it.kind === 'closet' && state?.ownedCloset?.includes(it.id)) count += 1;
-      else if (it.kind === 'petAcc' && state?.ownedPetAccessories?.includes(it.id)) count += 1;
-      else if (it.kind === 'wall' && state?.ownedWalls?.includes(it.id)) count += 1;
-      else if (it.kind === 'floor' && state?.ownedFloors?.includes(it.id)) count += 1;
-      else if (it.kind === 'sky' && state?.ownedSkies?.includes(it.id)) count += 1;
-    }
+  for (const it of ALL_DEST_EXCLUSIVES) {
+    if (isSouvenirOwned(ownedSets, it)) count += 1;
   }
   return count;
 }
@@ -1757,19 +3505,31 @@ export function getTravelBucketProgress(state, bucket) {
   return 0;
 }
 
+export function getDestinationCrestTrack(destId) {
+  return DEST_CREST_TRACK_MAP.get(destId) || null;
+}
+
 export function getCitySetStatus(state, destId) {
-  const items = getDestinationExclusives(destId);
+  const items = DEST_EXCLUSIVES_MAP.get(destId) || [];
+  const ownedSets = buildOwnedSouvenirSets(state);
   let owned = 0;
   for (const it of items) {
-    if (it.kind === 'closet' && state?.ownedCloset?.includes(it.id)) owned += 1;
-    else if (it.kind === 'petAcc' && state?.ownedPetAccessories?.includes(it.id)) owned += 1;
-    else if (it.kind === 'wall' && state?.ownedWalls?.includes(it.id)) owned += 1;
-    else if (it.kind === 'floor' && state?.ownedFloors?.includes(it.id)) owned += 1;
-    else if (it.kind === 'sky' && state?.ownedSkies?.includes(it.id)) owned += 1;
+    if (isSouvenirOwned(ownedSets, it)) owned += 1;
   }
   const claimed = Array.isArray(state?.travel?.claimedCitySets) && state.travel.claimedCitySets.includes(destId);
-  const complete = items.length > 0 && owned >= Math.min(3, items.length);
-  return { owned, total: items.length, needed: Math.min(3, items.length), complete, claimed, rewardCoins: 50 };
+  const needed = Math.min(3, items.length);
+  const complete = items.length > 0 && owned >= needed;
+  const crestTrack = getDestinationCrestTrack(destId);
+  return {
+    owned,
+    total: items.length,
+    needed,
+    complete,
+    claimed,
+    rewardCoins: 50,
+    crestTrackId: crestTrack?.id || null,
+    crestTrackTitle: crestTrack?.title || crestTrack?.name || '',
+  };
 }
 
 export function claimCitySetReward(state, destId) {
@@ -1781,9 +3541,52 @@ export function claimCitySetReward(state, destId) {
   const prev = Array.isArray(state.travel.claimedCitySets) ? state.travel.claimedCitySets : [];
   state.travel.claimedCitySets = [...new Set([...prev, destId])];
   state.travel.updatedAt = Date.now();
-  state.coins = Math.max(0, Number(state.coins || 0) + status.rewardCoins);
-  addCoupleXp(state, 40);
-  return { ok: true, destination: dest, coins: status.rewardCoins };
+
+  const coinBonus = applyCoupleRankCoinBonus(state, status.rewardCoins);
+  const crestTrack = getDestinationCrestTrack(destId);
+  let unlockedTrackId = null;
+  let unlockedTrack = null;
+  let duplicateTrackCashback = 0;
+
+  if (crestTrack) {
+    if (!Array.isArray(state.ownedTracks)) state.ownedTracks = [...new Set(ALL_FREE_TRACK_IDS)];
+    const alreadyOwned =
+      state.ownedTracks.includes(crestTrack.id) ||
+      (Array.isArray(state.jukebox?.unlockedTracks) && state.jukebox.unlockedTracks.includes(crestTrack.id));
+    if (alreadyOwned) {
+      duplicateTrackCashback = 45;
+    } else {
+      state.ownedTracks.push(crestTrack.id);
+      if (state.jukebox && Array.isArray(state.jukebox.unlockedTracks)) {
+        if (!state.jukebox.unlockedTracks.includes(crestTrack.id)) {
+          state.jukebox.unlockedTracks.push(crestTrack.id);
+        }
+      }
+      unlockedTrackId = crestTrack.id;
+      unlockedTrack = crestTrack;
+    }
+  }
+
+  const totalCoins = coinBonus.totalCoins + duplicateTrackCashback;
+  state.coins = Math.max(0, Number(state.coins || 0) + totalCoins);
+  const xpRes = addCoupleXp(state, 40);
+
+  return {
+    ok: true,
+    destination: dest,
+    coins: totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
+    duplicateTrackCashback,
+    unlockedTrackId,
+    unlockedTrack,
+    xpGained: xpRes?.gained || 40,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || getCoupleRankInfo(state),
+  };
 }
 
 const RANK_TITLES = [
@@ -1832,16 +3635,44 @@ export function getCoupleRankInfo(state) {
   };
 }
 
-export function addCoupleXp(state, amount) {
+export function applyCoupleRankCoinBonus(state, baseCoins) {
+  const safeBase = Math.max(0, Math.round(Number(baseCoins) || 0));
+  const info = getCoupleRankInfo(state);
+  const rankBonusPct = Math.max(0, Math.min(25, Number(info?.coinBonusPct || 0)));
+  const rankBonusCoins = safeBase > 0 && rankBonusPct > 0
+    ? Math.max(1, Math.round((safeBase * rankBonusPct) / 100))
+    : 0;
+  return {
+    baseCoins: safeBase,
+    rankBonusPct,
+    rankBonusCoins,
+    totalCoins: safeBase + rankBonusCoins,
+  };
+}
+
+export function addCoupleXp(state, amount, { ignoreSpaBuff = false, now = Date.now() } = {}) {
   if (!state) return null;
   if (!state.coupleRank || typeof state.coupleRank !== 'object') {
     state.coupleRank = { xp: 0, claimedLevels: [] };
   }
   const prevInfo = getCoupleRankInfo(state);
-  const gain = Math.max(0, Math.round(Number(amount) || 0));
-  state.coupleRank.xp = Math.max(0, Number(state.coupleRank.xp || 0) + gain);
+  const baseGain = Math.max(0, Math.round(Number(amount) || 0));
+  const buffs = ignoreSpaBuff ? null : getActiveHouseBuffs(state, now);
+  const spaBonusXp = buffs?.spaGlowActive && baseGain > 0
+    ? Math.max(1, Math.round((baseGain * buffs.spaGlowXpPct) / 100))
+    : 0;
+  const gain = baseGain + spaBonusXp;
+  state.coupleRank.xp = Math.max(0, Math.floor(Number(state.coupleRank.xp || 0)) + gain);
   const nextInfo = getCoupleRankInfo(state);
-  return { gained: gain, leveledUp: nextInfo.level > prevInfo.level, rank: nextInfo };
+  return {
+    gained: gain,
+    baseGained: baseGain,
+    spaBonusXp,
+    leveledUp: nextInfo.level > prevInfo.level,
+    prevLevel: prevInfo.level,
+    newLevel: nextInfo.level,
+    rank: nextInfo,
+  };
 }
 
 export function claimCoupleRankReward(state, level) {
@@ -1872,9 +3703,24 @@ export function claimTravelBucketReward(state, bucketId) {
   if (progress < bucket.target) return { ok: false, reason: 'incomplete', progress, target: bucket.target };
   state.travel.claimedBucket = [...claimed, bucket.id];
   state.travel.updatedAt = Date.now();
-  const rewardCoins = Number(bucket.coins || 25);
-  state.coins = Math.max(0, Number(state.coins || 0) + rewardCoins);
-  return { ok: true, bucket, coins: rewardCoins };
+  const baseCoins = Number(bucket.coins || 25);
+  const coinBonus = applyCoupleRankCoinBonus(state, baseCoins);
+  state.coins = Math.max(0, Number(state.coins || 0) + coinBonus.totalCoins);
+  const xpAmount = Number(bucket.xp || 30);
+  const xpRes = addCoupleXp(state, xpAmount);
+  return {
+    ok: true,
+    bucket,
+    coins: coinBonus.totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
+    xpGained: xpRes?.gained || xpAmount,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || getCoupleRankInfo(state),
+  };
 }
 
 export function canBuyItemHere(state, item) {
@@ -1882,4 +3728,698 @@ export function canBuyItemHere(state, item) {
   const active = getActiveDestination(state);
   if (active && active.id === item.destinationId) return { allowed: true, destination: active };
   return { allowed: false, destination: getDestinationConfig(item.destinationId) };
+}
+
+/* ==========================================================================
+   Full 7-Room House Buffs & Interactive Room Mutations (v17.5)
+   ========================================================================== */
+
+const HOUSE_BUFF_DURATION_MS = 30 * 60 * 1000;
+const GARDEN_MOISTURE_MS = 4 * 60 * 60 * 1000;
+const GARDEN_COOP_WATER_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+export function ensureHouseState(state) {
+  if (!state || typeof state !== 'object') return createDefaultHouseState();
+  if (!state.house || typeof state.house !== 'object') {
+    state.house = createDefaultHouseState();
+  } else {
+    state.house = sanitizeHouseState(state.house);
+  }
+  return state.house;
+}
+
+export function getActiveHouseBuffs(state, now = Date.now()) {
+  const ts = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+  const wellFedRemainingMs = Math.max(0, Number(state?.house?.kitchen?.buffUntil || 0) - ts);
+  const spaGlowRemainingMs = Math.max(0, Number(state?.house?.bath?.spaBuffUntil || 0) - ts);
+  const wellFedActive = wellFedRemainingMs > 0;
+  const spaGlowActive = spaGlowRemainingMs > 0;
+  return {
+    wellFedActive,
+    wellFedCoinPct: wellFedActive ? 15 : 0,
+    wellFedRemainingMs,
+    spaGlowActive,
+    spaGlowXpPct: spaGlowActive ? 20 : 0,
+    spaGlowRemainingMs,
+  };
+}
+
+export function getEffectivePlotGrowth(plot, now = Date.now()) {
+  if (!plot || typeof plot !== 'object' || !plot.seedId) {
+    return {
+      growthPts: 0,
+      stage: 0,
+      moisturePct: 0,
+      isWatered: false,
+      isReadyToHarvest: false,
+    };
+  }
+  const ts = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+  const basePts = Math.max(0, Math.min(100, Math.floor(Number(plot.growthPts || 0))));
+  const lastWater = Math.max(Number(plot.lastWateredAt || 0), Number(plot.partnerWateredAt || 0));
+
+  let passivePts = 0;
+  let moisturePct = 0;
+  if (lastWater > 0 && ts > lastWater) {
+    const elapsedMs = ts - lastWater;
+    const wetElapsedMs = Math.min(elapsedMs, GARDEN_MOISTURE_MS);
+    const flower = findGardenFlower(plot.seedId);
+    const rate = Number(flower?.growthRate || 1);
+    passivePts = Math.floor((wetElapsedMs / 120000) * rate); // +1 pt per ~2 min while moist
+    moisturePct = Math.max(0, Math.min(100, Math.round(((GARDEN_MOISTURE_MS - wetElapsedMs) / GARDEN_MOISTURE_MS) * 100)));
+  } else if (lastWater > 0 && ts <= lastWater) {
+    moisturePct = 100;
+  }
+
+  const growthPts = Math.max(0, Math.min(100, basePts + passivePts));
+  return {
+    growthPts,
+    stage: computeGardenStage(growthPts),
+    moisturePct,
+    isWatered: moisturePct > 0,
+    isReadyToHarvest: growthPts >= 100,
+  };
+}
+
+/* ---------- Garden Nursery Mutations ---------- */
+
+export function buyGardenSeed(state, flowerId, qty = 1) {
+  ensureHouseState(state);
+  const flower = findGardenFlower(flowerId);
+  if (!flower) return { ok: false, reason: 'invalid_flower' };
+  const count = Math.max(1, Math.min(20, Math.floor(Number(qty) || 1)));
+  const unitCost = Math.max(0, Math.floor(Number(flower.seedCoins ?? flower.coins ?? 15)));
+  const totalCost = unitCost * count;
+  if ((state.coins || 0) < totalCost) {
+    return { ok: false, reason: 'insufficient_coins', cost: totalCost, missing: totalCost - (state.coins || 0) };
+  }
+  state.coins = Math.max(0, (state.coins || 0) - totalCost);
+  const inv = state.house.garden.seedInventory;
+  inv[flower.id] = Math.min(99, (Number(inv[flower.id]) || 0) + count);
+  return {
+    ok: true,
+    flower,
+    qty: count,
+    cost: totalCost,
+    inventoryCount: inv[flower.id],
+    remainingCoins: state.coins,
+  };
+}
+
+export function plantGardenSeed(state, plotId, flowerId, { autoBuy = true, who = null, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const plot = state.house.garden.plots.find((p) => p.id === plotId);
+  if (!plot) return { ok: false, reason: 'invalid_plot' };
+  if (plot.seedId) return { ok: false, reason: 'plot_occupied', plot };
+  const flower = findGardenFlower(flowerId);
+  if (!flower) return { ok: false, reason: 'invalid_flower' };
+
+  const inv = state.house.garden.seedInventory;
+  const owned = Number(inv[flower.id] || 0);
+  let boughtSeed = false;
+  let coinsSpent = 0;
+
+  if (owned > 0) {
+    inv[flower.id] = owned - 1;
+    if (inv[flower.id] <= 0) delete inv[flower.id];
+  } else if (autoBuy) {
+    const cost = Math.max(0, Math.floor(Number(flower.seedCoins ?? flower.coins ?? 15)));
+    if ((state.coins || 0) < cost) {
+      return { ok: false, reason: 'insufficient_coins', cost, missing: cost - (state.coins || 0) };
+    }
+    state.coins = Math.max(0, (state.coins || 0) - cost);
+    boughtSeed = true;
+    coinsSpent = cost;
+  } else {
+    return { ok: false, reason: 'no_seeds', flower };
+  }
+
+  const actor = who === 'her' ? 'her' : (who === 'you' ? 'you' : (state.activePov === 'her' ? 'her' : 'you'));
+  plot.seedId = flower.id;
+  plot.plantedAt = now;
+  plot.growthPts = 10;
+  plot.stage = computeGardenStage(10);
+  plot.lastWateredAt = now;
+  plot.lastWateredBy = actor;
+  plot.partnerWateredAt = 0;
+  plot.updatedAt = now;
+
+  return {
+    ok: true,
+    plot: { ...plot },
+    flower,
+    boughtSeed,
+    coinsSpent,
+    remainingCoins: state.coins,
+  };
+}
+
+export function waterGardenPlot(state, plotId, { who = null, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const plot = state.house.garden.plots.find((p) => p.id === plotId);
+  if (!plot) return { ok: false, reason: 'invalid_plot' };
+  if (!plot.seedId) return { ok: false, reason: 'empty_plot', plot };
+
+  const eff = getEffectivePlotGrowth(plot, now);
+  if (eff.growthPts >= 100) {
+    plot.growthPts = 100;
+    plot.stage = 3;
+    return { ok: false, reason: 'already_bloomed', plot: { ...plot } };
+  }
+
+  const actor = who === 'her' ? 'her' : (who === 'you' ? 'you' : (state.activePov === 'her' ? 'her' : 'you'));
+  const prevWaterAt = Number(plot.lastWateredAt || 0);
+  const prevWaterBy = plot.lastWateredBy || '';
+  const prevPartnerWaterAt = Number(plot.partnerWateredAt || 0);
+
+  const coopWaterBonus = Boolean(
+    prevWaterBy &&
+    prevWaterBy !== actor &&
+    prevWaterAt > 0 &&
+    (now - prevWaterAt) <= GARDEN_COOP_WATER_WINDOW_MS &&
+    (now - prevPartnerWaterAt) > 60 * 1000,
+  );
+
+  const baseWaterGain = 24;
+  const coopExtraGrowth = coopWaterBonus ? 20 : 0;
+  const growthGain = baseWaterGain + coopExtraGrowth;
+
+  plot.growthPts = Math.min(100, eff.growthPts + growthGain);
+  plot.stage = computeGardenStage(plot.growthPts);
+  plot.lastWateredAt = now;
+  plot.lastWateredBy = actor;
+  if (coopWaterBonus) {
+    plot.partnerWateredAt = now;
+  }
+  plot.updatedAt = now;
+
+  let coinBonus = { baseCoins: 0, rankBonusPct: 0, rankBonusCoins: 0, totalCoins: 0 };
+  let xpRes = null;
+  if (coopWaterBonus) {
+    coinBonus = applyCoupleRankCoinBonus(state, 10);
+    state.coins = Math.max(0, Number(state.coins || 0) + coinBonus.totalCoins);
+    xpRes = addCoupleXp(state, 15, { now });
+  } else {
+    xpRes = addCoupleXp(state, 5, { now });
+  }
+
+  return {
+    ok: true,
+    plot: { ...plot },
+    growthGain,
+    coopWaterBonus,
+    bonusCoins: coinBonus.totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
+    xpGained: xpRes?.gained || 0,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
+    readyToHarvest: plot.growthPts >= 100,
+  };
+}
+
+export function fertilizeGardenPlot(state, plotId, { cost = 12, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const plot = state.house.garden.plots.find((p) => p.id === plotId);
+  if (!plot) return { ok: false, reason: 'invalid_plot' };
+  if (!plot.seedId) return { ok: false, reason: 'empty_plot', plot };
+
+  const eff = getEffectivePlotGrowth(plot, now);
+  if (eff.growthPts >= 100) {
+    plot.growthPts = 100;
+    plot.stage = 3;
+    return { ok: false, reason: 'already_bloomed', plot: { ...plot } };
+  }
+
+  const fee = Math.max(0, Math.floor(Number(cost) || 12));
+  if ((state.coins || 0) < fee) {
+    return { ok: false, reason: 'insufficient_coins', cost: fee, missing: fee - (state.coins || 0) };
+  }
+
+  state.coins = Math.max(0, (state.coins || 0) - fee);
+  plot.growthPts = Math.min(100, eff.growthPts + 30);
+  plot.stage = computeGardenStage(plot.growthPts);
+  plot.lastWateredAt = now;
+  plot.updatedAt = now;
+
+  return {
+    ok: true,
+    plot: { ...plot },
+    cost: fee,
+    growthGain: 30,
+    remainingCoins: state.coins,
+    readyToHarvest: plot.growthPts >= 100,
+  };
+}
+
+export function harvestGardenPlot(state, plotId, { bouquetRoomId = null, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const plot = state.house.garden.plots.find((p) => p.id === plotId);
+  if (!plot) return { ok: false, reason: 'invalid_plot' };
+  if (!plot.seedId) return { ok: false, reason: 'empty_plot', plot };
+
+  const eff = getEffectivePlotGrowth(plot, now);
+  if (eff.growthPts < 100) {
+    return { ok: false, reason: 'not_bloomed', growthPts: eff.growthPts, stage: eff.stage };
+  }
+
+  const flower = findGardenFlower(plot.seedId) || FALLBACK_GARDEN_FLOWERS[0];
+  const baseCoins = Math.max(10, Math.floor(Number(flower.harvestCoins || 36)));
+  const coinBonus = applyCoupleRankCoinBonus(state, baseCoins);
+  state.coins = Math.max(0, Number(state.coins || 0) + coinBonus.totalCoins);
+
+  const materialKey = ['berries', 'yarn', 'oak'].includes(flower.material) ? flower.material : 'berries';
+  if (!state.materials || typeof state.materials !== 'object') {
+    state.materials = { berries: 0, yarn: 0, oak: 0 };
+  }
+  state.materials[materialKey] = (Number(state.materials[materialKey]) || 0) + 1;
+
+  const pressed = state.house.garden.pressedFlowers;
+  const isNewPressed = !pressed.includes(flower.id);
+  if (isNewPressed) pressed.push(flower.id);
+
+  state.house.garden.harvestedCount = Number(state.house.garden.harvestedCount || 0) + 1;
+  plot.bloomCount = Number(plot.bloomCount || 0) + 1;
+
+  if (bouquetRoomId && ALL_HOUSE_ROOM_IDS.includes(bouquetRoomId)) {
+    state.house.garden.bouquets[bouquetRoomId] = flower.id;
+  }
+
+  plot.seedId = null;
+  plot.plantedAt = 0;
+  plot.stage = 0;
+  plot.growthPts = 0;
+  plot.lastWateredAt = 0;
+  plot.lastWateredBy = '';
+  plot.partnerWateredAt = 0;
+  plot.updatedAt = now;
+
+  const xpRes = addCoupleXp(state, 20, { now });
+
+  return {
+    ok: true,
+    plot: { ...plot },
+    flower,
+    coins: coinBonus.totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
+    materialKey,
+    isNewPressed,
+    bouquetRoomId: bouquetRoomId && ALL_HOUSE_ROOM_IDS.includes(bouquetRoomId) ? bouquetRoomId : null,
+    xpGained: xpRes?.gained || 20,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
+  };
+}
+
+export function placeRoomBouquet(state, roomId, flowerId) {
+  ensureHouseState(state);
+  if (!ALL_HOUSE_ROOM_IDS.includes(roomId)) {
+    return { ok: false, reason: 'invalid_room' };
+  }
+  if (!flowerId) {
+    delete state.house.garden.bouquets[roomId];
+    return { ok: true, roomId, flowerId: null };
+  }
+  const flower = findGardenFlower(flowerId);
+  if (!flower) return { ok: false, reason: 'invalid_flower' };
+  state.house.garden.bouquets[roomId] = flower.id;
+  return { ok: true, roomId, flowerId: flower.id, flower };
+}
+
+/* ---------- Office Dual-Desk & Focus Timer Mutations ---------- */
+
+export function equipOrBuyDeskItem(state, { ownerRole = null, slot, itemId, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const myRole = state.activePov === 'her' ? 'her' : 'you';
+  if (ownerRole && ownerRole !== myRole) {
+    return { ok: false, reason: 'not_your_desk', myRole, ownerRole };
+  }
+  if (!OFFICE_DESK_SLOTS.includes(slot)) {
+    return { ok: false, reason: 'invalid_slot' };
+  }
+  const item = findDeskItem(slot, itemId);
+  if (!item) return { ok: false, reason: 'invalid_item' };
+
+  const ownedList = state.house.office.ownedDeskItems;
+  const cost = Math.max(0, Math.floor(Number(item.coins || 0)));
+  const alreadyOwned = ownedList.includes(item.id) || cost <= 0;
+  let purchased = false;
+
+  if (!alreadyOwned) {
+    if ((state.coins || 0) < cost) {
+      return { ok: false, reason: 'insufficient_coins', cost, missing: cost - (state.coins || 0), item };
+    }
+    state.coins = Math.max(0, (state.coins || 0) - cost);
+    ownedList.push(item.id);
+    purchased = true;
+  } else if (!ownedList.includes(item.id)) {
+    ownedList.push(item.id);
+  }
+
+  state.house.office.desks[myRole][slot] = item.id;
+  state.house.office.desks[myRole].updatedAt = now;
+
+  return {
+    ok: true,
+    ownerRole: myRole,
+    slot,
+    item,
+    purchased,
+    cost: purchased ? cost : 0,
+    remainingCoins: state.coins,
+    desk: { ...state.house.office.desks[myRole] },
+  };
+}
+
+export function startFocusTimer(state, { mode = 'focus', durationSec = 1500, startedBy = null, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const secs = Math.max(60, Math.min(7200, Math.floor(Number(durationSec) || 1500)));
+  const actor = startedBy === 'her' ? 'her' : (startedBy === 'you' ? 'you' : (state.activePov === 'her' ? 'her' : 'you'));
+  const ft = state.house.office.focusTimer;
+  ft.active = true;
+  ft.mode = mode === 'break' ? 'break' : 'focus';
+  ft.durationSec = secs;
+  ft.endsAt = now + secs * 1000;
+  ft.startedBy = actor;
+  ft.updatedAt = now;
+  return { ok: true, focusTimer: { ...ft } };
+}
+
+export function pauseFocusTimer(state, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const ft = state.house.office.focusTimer;
+  if (ft.active && ft.endsAt > now) {
+    ft.durationSec = Math.max(60, Math.ceil((ft.endsAt - now) / 1000));
+  }
+  ft.active = false;
+  ft.endsAt = 0;
+  ft.updatedAt = now;
+  return { ok: true, focusTimer: { ...ft } };
+}
+
+export function resetFocusTimer(state, { mode = 'focus', durationSec = 1500, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const ft = state.house.office.focusTimer;
+  ft.active = false;
+  ft.mode = mode === 'break' ? 'break' : 'focus';
+  ft.durationSec = Math.max(60, Math.min(7200, Math.floor(Number(durationSec) || 1500)));
+  ft.endsAt = 0;
+  ft.updatedAt = now;
+  return { ok: true, focusTimer: { ...ft } };
+}
+
+export function completeFocusTimer(state, { endsAtToken = null, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const ft = state.house.office.focusTimer;
+  const token = Math.max(0, Math.floor(Number(endsAtToken || ft.endsAt || 0)));
+  if (token > 0 && ft.lastCompletedEndsAt === token) {
+    return { ok: false, reason: 'already_completed', focusTimer: { ...ft } };
+  }
+
+  ft.active = false;
+  ft.endsAt = 0;
+  ft.completedCount = Number(ft.completedCount || 0) + 1;
+  ft.lastCompletedEndsAt = token || now;
+  ft.updatedAt = now;
+
+  const coinBonus = applyCoupleRankCoinBonus(state, 30);
+  state.coins = Math.max(0, Number(state.coins || 0) + coinBonus.totalCoins);
+  const xpRes = addCoupleXp(state, 35, { now });
+
+  return {
+    ok: true,
+    focusTimer: { ...ft },
+    coins: coinBonus.totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
+    xpGained: xpRes?.gained || 35,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
+  };
+}
+
+/* ---------- Kitchen Cooking & Fridge Notes Mutations ---------- */
+
+export function cookKitchenRecipe(state, recipeId, { who = null, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const recipe = findKitchenRecipe(recipeId);
+  if (!recipe) return { ok: false, reason: 'invalid_recipe' };
+
+  const cost = Math.max(0, Math.floor(Number(recipe.coins || 0)));
+  if ((state.coins || 0) < cost) {
+    return { ok: false, reason: 'insufficient_coins', cost, missing: cost - (state.coins || 0), recipe };
+  }
+  if (recipe.materials && typeof recipe.materials === 'object') {
+    for (const key of ['berries', 'yarn', 'oak']) {
+      const need = Math.max(0, Math.floor(Number(recipe.materials[key] || 0)));
+      if (need > (state.materials?.[key] || 0)) {
+        return { ok: false, reason: 'insufficient_materials', missingKey: key, needed: need, recipe };
+      }
+    }
+    for (const key of ['berries', 'yarn', 'oak']) {
+      const need = Math.max(0, Math.floor(Number(recipe.materials[key] || 0)));
+      if (need > 0) state.materials[key] = Math.max(0, (state.materials[key] || 0) - need);
+    }
+  }
+
+  state.coins = Math.max(0, (state.coins || 0) - cost);
+  const actor = who === 'her' ? 'her' : (who === 'you' ? 'you' : (state.activePov === 'her' ? 'her' : 'you'));
+  const servings = Math.max(1, Math.min(4, Math.floor(Number(recipe.servings || 4))));
+  const dish = {
+    id: `dish_${now}_${Math.random().toString(36).slice(2, 6)}`,
+    recipeId: recipe.id,
+    cookedBy: actor,
+    cookedAt: now,
+    servingsLeft: servings,
+    eatenBy: [],
+  };
+
+  state.house.kitchen.counterDish = dish;
+  if (!state.house.kitchen.cookedRecipes.includes(recipe.id)) {
+    state.house.kitchen.cookedRecipes.push(recipe.id);
+  }
+  state.house.kitchen.updatedAt = now;
+
+  const xpRes = addCoupleXp(state, 15, { now });
+
+  return {
+    ok: true,
+    dish: { ...dish },
+    recipe,
+    cost,
+    remainingCoins: state.coins,
+    xpGained: xpRes?.gained || 15,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
+  };
+}
+
+export function eatCounterDish(state, { who = null, now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const dish = state.house.kitchen.counterDish;
+  if (!dish || dish.servingsLeft <= 0) {
+    return { ok: false, reason: 'no_dish' };
+  }
+
+  const actor = who === 'her' ? 'her' : (who === 'you' ? 'you' : (state.activePov === 'her' ? 'her' : 'you'));
+  const other = actor === 'her' ? 'you' : 'her';
+  const prevEaten = Array.isArray(dish.eatenBy) ? dish.eatenBy : [];
+  const sharedMealBonus = prevEaten.includes(other) && !prevEaten.includes(actor);
+
+  const nextEaten = [...new Set([...prevEaten, actor])];
+  const nextServings = Math.max(0, dish.servingsLeft - 1);
+  const dishId = dish.id;
+  const recipeId = dish.recipeId;
+
+  dish.eatenBy = nextEaten;
+  dish.servingsLeft = nextServings;
+  if (nextServings <= 0) {
+    state.house.kitchen.counterDish = null;
+  }
+
+  // Grant Well-Fed 30m buff (+15% mini-game coins) + treat nook pet
+  state.house.kitchen.buffUntil = Math.max(Number(state.house.kitchen.buffUntil || 0), now + HOUSE_BUFF_DURATION_MS);
+  state.house.kitchen.updatedAt = now;
+
+  if (!state.petCare || typeof state.petCare !== 'object') {
+    state.petCare = { hunger: 82, affection: 78, lastFedAt: 0, lastPetAt: 0, mood: 'happy' };
+  }
+  state.petCare.hunger = Math.min(100, Math.max(0, Number(state.petCare.hunger ?? 82) + 15));
+  state.petCare.affection = Math.min(100, Math.max(0, Number(state.petCare.affection ?? 78) + 10));
+  state.petCare.lastFedAt = now;
+  state.petCare.mood = 'happy';
+
+  let coinBonus = { baseCoins: 0, rankBonusPct: 0, rankBonusCoins: 0, totalCoins: 0 };
+  if (sharedMealBonus) {
+    state.house.kitchen.mealsShared = Number(state.house.kitchen.mealsShared || 0) + 1;
+    coinBonus = applyCoupleRankCoinBonus(state, 15);
+    state.coins = Math.max(0, Number(state.coins || 0) + coinBonus.totalCoins);
+  }
+  const xpAmount = sharedMealBonus ? 20 : 10;
+  const xpRes = addCoupleXp(state, xpAmount, { now });
+
+  return {
+    ok: true,
+    dishId,
+    recipeId,
+    servingsLeft: nextServings,
+    sharedMealBonus,
+    bonusCoins: coinBonus.totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
+    buffUntil: state.house.kitchen.buffUntil,
+    xpGained: xpRes?.gained || xpAmount,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
+  };
+}
+
+export function addFridgeNote(state, { text, author = null, color = 'butter', now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const clean = cleanHouseText(text, 90);
+  if (!clean) return { ok: false, reason: 'empty' };
+
+  const writer = author === 'her' ? 'her' : (author === 'you' ? 'you' : (state.activePov === 'her' ? 'her' : 'you'));
+  const note = {
+    id: `note_${now}_${Math.random().toString(36).slice(2, 6)}`,
+    text: clean,
+    author: writer,
+    color: HOUSE_NOTE_COLORS.includes(color) ? color : 'butter',
+    done: false,
+    ts: now,
+  };
+  state.house.kitchen.fridgeNotes.unshift(note);
+  if (state.house.kitchen.fridgeNotes.length > 12) {
+    state.house.kitchen.fridgeNotes = state.house.kitchen.fridgeNotes.slice(0, 12);
+  }
+  state.house.kitchen.updatedAt = now;
+  return { ok: true, note, notes: state.house.kitchen.fridgeNotes };
+}
+
+export function toggleFridgeNote(state, noteId, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const note = state.house.kitchen.fridgeNotes.find((n) => n.id === noteId);
+  if (!note) return { ok: false, reason: 'not_found' };
+  note.done = !note.done;
+  state.house.kitchen.updatedAt = now;
+  return { ok: true, note: { ...note } };
+}
+
+export function deleteFridgeNote(state, noteId, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const before = state.house.kitchen.fridgeNotes.length;
+  state.house.kitchen.fridgeNotes = state.house.kitchen.fridgeNotes.filter((n) => n.id !== noteId);
+  if (state.house.kitchen.fridgeNotes.length === before) {
+    return { ok: false, reason: 'not_found' };
+  }
+  state.house.kitchen.updatedAt = now;
+  return { ok: true, notes: state.house.kitchen.fridgeNotes };
+}
+
+/* ---------- Spa Bath & Living Room Mutations ---------- */
+
+export function buyOrSelectBathBomb(state, bombId, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const bomb = findBathBomb(bombId);
+  if (!bomb) return { ok: false, reason: 'invalid_bomb' };
+
+  const ownedBombs = state.house.bath.ownedBombs;
+  const cost = Math.max(0, Math.floor(Number(bomb.coins || 0)));
+  const alreadyOwned = ownedBombs.includes(bomb.id) || cost <= 0;
+  let purchased = false;
+
+  if (!alreadyOwned) {
+    if ((state.coins || 0) < cost) {
+      return { ok: false, reason: 'insufficient_coins', cost, missing: cost - (state.coins || 0), bomb };
+    }
+    state.coins = Math.max(0, (state.coins || 0) - cost);
+    ownedBombs.push(bomb.id);
+    purchased = true;
+  } else if (!ownedBombs.includes(bomb.id)) {
+    ownedBombs.push(bomb.id);
+  }
+
+  state.house.bath.activeBombId = bomb.id;
+  state.house.bath.updatedAt = now;
+
+  return {
+    ok: true,
+    bomb,
+    purchased,
+    cost: purchased ? cost : 0,
+    remainingCoins: state.coins,
+  };
+}
+
+export function soakInSpaTub(state, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  state.house.bath.spaBuffUntil = Math.max(Number(state.house.bath.spaBuffUntil || 0), now + HOUSE_BUFF_DURATION_MS);
+  state.house.bath.soakCount = Number(state.house.bath.soakCount || 0) + 1;
+  state.house.bath.updatedAt = now;
+
+  const xpRes = addCoupleXp(state, 15, { now });
+
+  return {
+    ok: true,
+    activeBombId: state.house.bath.activeBombId,
+    spaBuffUntil: state.house.bath.spaBuffUntil,
+    soakCount: state.house.bath.soakCount,
+    xpGained: xpRes?.gained || 15,
+    spaBonusXp: xpRes?.spaBonusXp || 0,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
+  };
+}
+
+export function toggleLivingFireplace(state, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  state.house.living.fireplaceOn = !state.house.living.fireplaceOn;
+  state.house.living.updatedAt = now;
+  return { ok: true, fireplaceOn: state.house.living.fireplaceOn };
+}
+
+export function cycleLivingBlanketColor(state, nextColor = null, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const cur = state.house.living.blanketColor || 'cream';
+  const resolved = nextColor && HOUSE_BLANKET_COLORS.includes(nextColor)
+    ? nextColor
+    : HOUSE_BLANKET_COLORS[(HOUSE_BLANKET_COLORS.indexOf(cur) + 1) % HOUSE_BLANKET_COLORS.length];
+  state.house.living.blanketColor = resolved;
+  state.house.living.updatedAt = now;
+  return { ok: true, blanketColor: resolved };
+}
+
+export function toggleBathCandles(state, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  state.house.bath.candlesOn = !state.house.bath.candlesOn;
+  state.house.bath.updatedAt = now;
+  return { ok: true, candlesOn: state.house.bath.candlesOn };
+}
+
+export function cycleBathRubberDuck(state, nextColor = null, { now = Date.now() } = {}) {
+  ensureHouseState(state);
+  const cur = state.house.bath.rubberDuckColor || 'butter';
+  const resolved = nextColor && HOUSE_DUCK_COLORS.includes(nextColor)
+    ? nextColor
+    : HOUSE_DUCK_COLORS[(HOUSE_DUCK_COLORS.indexOf(cur) + 1) % HOUSE_DUCK_COLORS.length];
+  state.house.bath.rubberDuckColor = resolved;
+  state.house.bath.updatedAt = now;
+  return { ok: true, rubberDuckColor: resolved };
 }

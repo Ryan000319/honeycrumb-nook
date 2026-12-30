@@ -4,6 +4,39 @@
 
 import * as Catalog from './catalog.js';
 import { renderIcon as rawRenderIcon } from './icons.js';
+import {
+  ALL_HOUSE_ROOM_IDS,
+  applyCoupleRankCoinBonus,
+  addCoupleXp,
+  getActiveHouseBuffs,
+  getPartnerDisplayName as stateGetPartnerDisplayName,
+} from './state.js';
+
+export function getWellFedBuffInfo(state, now = Date.now()) {
+  const buffs = getActiveHouseBuffs(state, now);
+  const minsLeft = buffs.wellFedActive ? Math.max(1, Math.ceil(buffs.wellFedRemainingMs / 60000)) : 0;
+  return {
+    active: buffs.wellFedActive,
+    coinBonusPct: buffs.wellFedCoinPct,
+    remainingMs: buffs.wellFedRemainingMs,
+    minutesLeft: minsLeft,
+    label: buffs.wellFedActive ? `Well-Fed +${buffs.wellFedCoinPct}% Coins (${minsLeft}m)` : '',
+  };
+}
+
+export function getHouseBuffSummary(state, now = Date.now()) {
+  const buffs = getActiveHouseBuffs(state, now);
+  const wellFedMins = buffs.wellFedActive ? Math.max(1, Math.ceil(buffs.wellFedRemainingMs / 60000)) : 0;
+  const spaGlowMins = buffs.spaGlowActive ? Math.max(1, Math.ceil(buffs.spaGlowRemainingMs / 60000)) : 0;
+  return {
+    ...buffs,
+    wellFedMinutesLeft: wellFedMins,
+    spaGlowMinutesLeft: spaGlowMins,
+    wellFedLabel: buffs.wellFedActive ? `Well-Fed: +${buffs.wellFedCoinPct}% Coins (${wellFedMins}m)` : '',
+    spaGlowLabel: buffs.spaGlowActive ? `Spa Glow: +${buffs.spaGlowXpPct}% Rank XP (${spaGlowMins}m)` : '',
+    houseRoomCount: ALL_HOUSE_ROOM_IDS.length,
+  };
+}
 
 export const ALL_MINIGAME_IDS = [
   'durian',
@@ -55,6 +88,56 @@ const FALLBACK_GAME_NAMES = {
   teacupChime: 'Teacup Chime Duet',
 };
 
+const FALLBACK_GAME_THRESHOLDS = {
+  durian: [250, 650, 1250],
+  tiles: [320, 620, 920],
+  pantry: [350, 720, 1100],
+  teaMerge: [320, 720, 1250],
+  plushieClaw: [180, 460, 820],
+  pancake: [360, 760, 1300],
+  blockBake: [180, 420, 780],
+  bobaPop: [220, 480, 860],
+  bentoPack: [240, 520, 860],
+  kayaToast: [220, 460, 780],
+  matchaPour: [200, 380, 540],
+  lanternFish: [140, 300, 480],
+  candySwap: [280, 620, 1050],
+  paperGlide: [160, 380, 680],
+  acornSling: [320, 680, 1120],
+  citrusSlice: [220, 480, 840],
+  cloudHop: [260, 580, 980],
+  mouseBoop: [240, 520, 860],
+  memoryPair: [220, 480, 780],
+  creekHop: [180, 420, 720],
+  pegDrop: [240, 500, 820],
+  teacupChime: [320, 720, 1200],
+};
+
+const FALLBACK_GAME_CATEGORIES = {
+  durian: 'puzzle',
+  tiles: 'puzzle',
+  pantry: 'puzzle',
+  teaMerge: 'puzzle',
+  plushieClaw: 'cozy',
+  pancake: 'kitchen',
+  blockBake: 'puzzle',
+  bobaPop: 'arcade',
+  bentoPack: 'kitchen',
+  kayaToast: 'kitchen',
+  matchaPour: 'kitchen',
+  lanternFish: 'cozy',
+  candySwap: 'puzzle',
+  paperGlide: 'arcade',
+  acornSling: 'arcade',
+  citrusSlice: 'arcade',
+  cloudHop: 'arcade',
+  mouseBoop: 'cozy',
+  memoryPair: 'puzzle',
+  creekHop: 'arcade',
+  pegDrop: 'cozy',
+  teacupChime: 'kitchen',
+};
+
 const FALLBACK_DAILY_QUESTIONS = [
   { id: 'q01', prompt: 'What small moment made you smile most today?', tag: 'Daily Check-In' },
   { id: 'q02', prompt: 'Which comfort meal sounds perfect for tonight?', tag: 'Food Mood' },
@@ -88,12 +171,14 @@ const FALLBACK_MOODS = [
 ];
 
 const FALLBACK_STAR_MILESTONES = [
-  { stars: 6, coins: 40, materials: { berries: 1, yarn: 0, oak: 0 }, label: 'Warm Apprentice' },
-  { stars: 12, coins: 65, materials: { berries: 1, yarn: 1, oak: 0 }, label: 'Pastry Pair' },
-  { stars: 18, coins: 90, materials: { berries: 1, yarn: 1, oak: 1 }, trackId: 'track_rain', label: 'Rainy Day Champs' },
-  { stars: 24, coins: 120, materials: { berries: 2, yarn: 1, oak: 1 }, label: 'Hearthside Pros' },
-  { stars: 30, coins: 150, materials: { berries: 2, yarn: 2, oak: 2 }, label: 'Bakery Legends' },
-  { stars: 36, coins: 220, materials: { berries: 3, yarn: 3, oak: 3 }, trackId: 'track_cafe', label: 'Golden 36-Star Crown' },
+  { stars: 6,  label: 'Warm Starter',        reward: { coins: 60 } },
+  { stars: 12, label: 'Cafe Regulars',       reward: { coins: 90, trackId: 'track_rain' } },
+  { stars: 18, label: 'Cozy Builders',       reward: { coins: 120, materials: { berries: 2, yarn: 2, oak: 2 } } },
+  { stars: 24, label: 'Golden Bakers',       reward: { coins: 160, trackId: 'track_cafe' } },
+  { stars: 36, label: 'Starlight Masters',   reward: { coins: 240, trackId: 'track_starlight_waltz', materials: { berries: 3, yarn: 3, oak: 3 } } },
+  { stars: 48, label: 'Arcade Sweethearts',  reward: { coins: 340, materials: { berries: 4, yarn: 4, oak: 4 } } },
+  { stars: 60, label: 'Cozy Grandmasters',   reward: { coins: 420, materials: { berries: 5, yarn: 5, oak: 5 } } },
+  { stars: 66, label: 'Second Home Legends', reward: { coins: 500, materials: { berries: 6, yarn: 6, oak: 6 } } },
 ];
 
 export const WHEEL_PRESETS = {
@@ -112,12 +197,36 @@ export const WHEEL_PRESETS = {
     label: 'Movie Pick',
     slices: ['Cozy Anime', 'Rom-Com', 'Mystery', 'Sci-Fi', 'Throwback', 'Documentary'],
   },
+  sweet: {
+    id: 'sweet',
+    label: 'Sweet Craving',
+    slices: ['Matcha Cake', 'Brown Sugar Boba', 'Warm Churros', 'Gelato Cup', 'Strawberry Tart', 'Honey Toast'],
+  },
+  rainy: {
+    id: 'rainy',
+    label: 'Rainy Day',
+    slices: ['Blanket Fort', 'Bake Brownies', 'Puzzle Table', 'Hot Cocoa', 'Vinyl Sway', 'Cozy Co-Op'],
+  },
   custom: {
     id: 'custom',
     label: 'Custom',
     slices: ['Your Pick', 'My Pick', 'Flip a Coin', 'Surprise Me'],
   },
 };
+
+if (Array.isArray(Catalog.SPINNER_PRESETS)) {
+  for (const p of Catalog.SPINNER_PRESETS) {
+    if (!p || !p.id || !Array.isArray(p.slices) || p.slices.length < 2) continue;
+    const key = p.id === 'eat' ? 'food' : p.id;
+    if (!WHEEL_PRESETS[key]) {
+      WHEEL_PRESETS[key] = {
+        id: key,
+        label: p.label || key,
+        slices: [...p.slices],
+      };
+    }
+  }
+}
 
 const WHEEL_PASTELS = [
   '#FAD2CC',
@@ -182,15 +291,33 @@ function getStarMilestonesList() {
     : FALLBACK_STAR_MILESTONES;
 }
 
+function normalizeGameCategory(cat) {
+  const c = String(cat || '').toLowerCase().trim();
+  if (c === 'puzzle' || c === 'puzzles') return 'puzzle';
+  if (c === 'arcade') return 'arcade';
+  if (c === 'kitchen') return 'kitchen';
+  if (c === 'cozy') return 'cozy';
+  return '';
+}
+
 function getGameMeta(gameId) {
   const list = Array.isArray(Catalog.MINIGAMES_CATALOG) ? Catalog.MINIGAMES_CATALOG : [];
   const found = list.find((g) => g.id === gameId);
-  if (found) return found;
+  if (found) {
+    return {
+      ...found,
+      category: normalizeGameCategory(found.category || FALLBACK_GAME_CATEGORIES[gameId]),
+      starThresholds: Array.isArray(found.starThresholds) && found.starThresholds.length === 3
+        ? found.starThresholds
+        : (FALLBACK_GAME_THRESHOLDS[gameId] || [200, 460, 820]),
+    };
+  }
   return {
     id: gameId,
     name: FALLBACK_GAME_NAMES[gameId] || 'Cozy Mini-Game',
     icon: gameId,
-    starThresholds: [120, 280, 480],
+    category: FALLBACK_GAME_CATEGORIES[gameId] || 'cozy',
+    starThresholds: FALLBACK_GAME_THRESHOLDS[gameId] || [200, 460, 820],
   };
 }
 
@@ -224,17 +351,21 @@ function diffDays(fromKey, toKey) {
   return Math.round((b.getTime() - a.getTime()) / 86400000);
 }
 
-function getDefaultPartnerName(state, getPartnerDisplayName) {
-  const otherRole = state?.activePov === 'her' ? 'you' : 'her';
+function resolveRoleName(state, role, getPartnerDisplayName) {
   if (typeof getPartnerDisplayName === 'function') {
     try {
-      const name = cleanText(getPartnerDisplayName(state, otherRole), 24);
+      const name = cleanText(getPartnerDisplayName(state, role), 24);
       if (name) return name;
     } catch {
       // Fallback below
     }
   }
-  return cleanText(state?.partnerName || 'Maya', 24) || 'Maya';
+  return cleanText(stateGetPartnerDisplayName(state, role), 24) || (role === 'her' ? 'Maya' : 'You');
+}
+
+function getDefaultPartnerName(state, getPartnerDisplayName) {
+  const otherRole = state?.activePov === 'her' ? 'you' : 'her';
+  return resolveRoleName(state, otherRole, getPartnerDisplayName);
 }
 
 /* ==========================================================================
@@ -387,7 +518,7 @@ export function ensureCoupleQolStyles() {
         font-size: 12.5px;
         font-weight: 700;
         box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
-        transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.14s ease;
+        transition: transform 0.12s ease, background-color 0.14s ease;
         cursor: pointer;
       }
       :where(.qol-pebble-btn:active) {
@@ -490,7 +621,7 @@ export function ensureCoupleQolStyles() {
         font-weight: 700;
         box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
         cursor: pointer;
-        transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.14s ease;
+        transition: transform 0.12s ease, background-color 0.14s ease;
       }
       :where(.qol-milestone-row) {
         display: flex;
@@ -523,7 +654,7 @@ export function ensureCoupleQolStyles() {
         font-weight: 700;
         box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
         cursor: pointer;
-        transition: transform 0.12s ease, box-shadow 0.12s ease;
+        transition: transform 0.12s ease;
       }
       :where(.qol-nudge-btn:active) {
         transform: translate3d(1.5px, 2px, 0);
@@ -607,6 +738,8 @@ export function ensureCoupleQolStyles() {
         width: 204px;
         height: 204px;
         transition: transform 3.2s cubic-bezier(0.18, 0.86, 0.24, 1);
+      }
+      :where(.qol-wheel-svg.is-spinning) {
         will-change: transform;
       }
       :where(.qol-chip-row) {
@@ -673,6 +806,41 @@ export function ensureCoupleQolStyles() {
       :where(.qol-quest-pill.is-done) {
         background: var(--matcha-soft, #EAF4E2);
       }
+      :where(.qol-weekly-card) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: 14px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
+        contain: layout style;
+      }
+      :where(.qol-weekly-pips) {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      :where(.qol-weekly-pip) {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream, #FBF0DC);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 800;
+        color: var(--ink-soft, #644638);
+      }
+      :where(.qol-weekly-pip.is-filled) {
+        background: var(--butter, #F6CE65);
+        color: var(--ink, #3B2820);
+      }
       :where(.qol-star-track) {
         position: relative;
         height: 12px;
@@ -682,10 +850,12 @@ export function ensureCoupleQolStyles() {
         overflow: hidden;
       }
       :where(.qol-star-fill) {
+        width: 100%;
         height: 100%;
         border-radius: 999px;
         background: linear-gradient(90deg, var(--butter, #F6CE65) 0%, var(--terracotta, #E88765) 100%);
-        transition: width 0.35s ease;
+        transform-origin: left center;
+        transition: transform 0.35s ease;
       }
       :where(.qol-rested-ribbon) {
         display: flex;
@@ -769,7 +939,7 @@ export function ensureCoupleQolStyles() {
 }
 
 /* ==========================================================================
-   Date & Deterministic Rotation Helpers
+   Date, ISO Week & Rotating Quest Helpers
    ========================================================================== */
 
 export function getTodayKey(date = new Date()) {
@@ -780,35 +950,77 @@ export function getTodayKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+export function getWeekKey(date = new Date()) {
+  const base = typeof date === 'string'
+    ? (parseLocalDate(date) || new Date())
+    : (date instanceof Date ? new Date(date.getFullYear(), date.getMonth(), date.getDate()) : new Date(date));
+  const dayNum = (base.getDay() + 6) % 7; // Mon=0 .. Sun=6
+  base.setDate(base.getDate() - dayNum + 3); // Nearest Thursday defines ISO week-year
+  const firstThursday = new Date(base.getFullYear(), 0, 4);
+  const firstDayNum = (firstThursday.getDay() + 6) % 7;
+  firstThursday.setDate(firstThursday.getDate() - firstDayNum + 3);
+  const weekNo = 1 + Math.round((base.getTime() - firstThursday.getTime()) / (7 * 86400000));
+  return `${base.getFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
 export function getDailySpotlightGameId(dateKey = getTodayKey()) {
   const idx = hashString(`hc_spotlight_${dateKey}`) % ALL_MINIGAME_IDS.length;
   return ALL_MINIGAME_IDS[idx];
 }
 
+const ROTATING_DAILY_QUEST_POOL = [
+  { id: 'earn_stars',   title: 'Win 2 Cozy Stars',           target: 2, icon: 'star',    kind: 'general' },
+  { id: 'play_rounds',  title: 'Finish 2 Mini-Games',        target: 2, icon: 'trophy',  kind: 'general' },
+  { id: 'hit_fever',    title: 'Trigger 1 Glow Fever',       target: 1, icon: 'flame',   kind: 'general' },
+  { id: 'coop_or_duet', title: 'Play Co-Op or Share a Duet', target: 1, icon: 'users',   kind: 'general' },
+  { id: 'play_puzzle',  title: 'Play 1 Puzzle Game',         target: 1, icon: 'tiles',   kind: 'genre', category: 'puzzle' },
+  { id: 'play_arcade',  title: 'Play 1 Arcade Game',         target: 1, icon: 'bobaPop', kind: 'genre', category: 'arcade' },
+  { id: 'play_kitchen', title: 'Play 1 Kitchen Game',        target: 1, icon: 'pancake', kind: 'genre', category: 'kitchen' },
+  { id: 'play_cozy',    title: 'Play 1 Cozy Game',           target: 1, icon: 'claw',    kind: 'genre', category: 'cozy' },
+  { id: 'beat_best',    title: 'Set 1 New Personal Best',    target: 1, icon: 'sparkle', kind: 'general' },
+];
+
 function buildDailyQuestsForDate(dateKey) {
   const spotlightId = getDailySpotlightGameId(dateKey);
   const spotMeta = getGameMeta(spotlightId);
-  return [
-    {
-      id: 'play_spotlight',
-      title: `Play ${spotMeta.name}`,
-      target: 1,
-      icon: spotMeta.icon || 'flame',
-      gameId: spotlightId,
-    },
-    {
-      id: 'earn_stars',
-      title: 'Win 2 Cozy Stars',
-      target: 2,
-      icon: 'star',
-    },
-    {
-      id: 'play_rounds',
-      title: 'Finish 2 Mini-Games',
-      target: 2,
-      icon: 'trophy',
-    },
-  ];
+
+  const slot1 = {
+    id: 'play_spotlight',
+    title: `Play ${spotMeta.name}`,
+    target: 1,
+    icon: spotMeta.icon || 'flame',
+    gameId: spotlightId,
+  };
+
+  const slot2Idx = hashString(`hc_dq2_${dateKey}`) % ROTATING_DAILY_QUEST_POOL.length;
+  const slot2Tpl = ROTATING_DAILY_QUEST_POOL[slot2Idx];
+
+  const remainingPool = ROTATING_DAILY_QUEST_POOL.filter((tpl) => {
+    if (tpl.id === slot2Tpl.id) return false;
+    // Keep daily quest cards varied by never pairing two genre quests on the same day
+    if (slot2Tpl.kind === 'genre' && tpl.kind === 'genre') return false;
+    return true;
+  });
+  const slot3Idx = hashString(`hc_dq3_${dateKey}`) % remainingPool.length;
+  const slot3Tpl = remainingPool[slot3Idx] || ROTATING_DAILY_QUEST_POOL[0];
+
+  const cloneQuest = (tpl) => ({
+    id: tpl.id,
+    title: tpl.title,
+    target: tpl.target,
+    icon: tpl.icon,
+    ...(tpl.category ? { category: tpl.category } : {}),
+  });
+
+  return [slot1, cloneQuest(slot2Tpl), cloneQuest(slot3Tpl)];
+}
+
+function buildFreshQuestCounts(quests) {
+  const counts = {};
+  for (const q of quests || []) {
+    if (q && q.id) counts[q.id] = 0;
+  }
+  return counts;
 }
 
 export function getDailyQuestion(state) {
@@ -821,7 +1033,7 @@ export function getDailyQuestion(state) {
     id: raw.id || `q_${idx}`,
     prompt: promptText,
     text: promptText,
-    tag: raw.tag || 'Daily Check-In',
+    tag: raw.tag || raw.category || 'Daily Check-In',
     botReplies: Array.isArray(raw.botReplies) ? raw.botReplies : null,
   };
 }
@@ -833,6 +1045,7 @@ export function getDailyQuestion(state) {
 export function ensureCoupleQolState(state) {
   if (!state || typeof state !== 'object') return state;
   const today = getTodayKey();
+  const thisWeek = getWeekKey(today);
 
   // Cumulative Cozy Days (never resets to 0!) & Rested Morning Bonus
   if (!Number.isFinite(state.cozyDays) || state.cozyDays < 1) {
@@ -860,8 +1073,10 @@ export function ensureCoupleQolState(state) {
   if (!state.questionJar || typeof state.questionJar !== 'object') {
     state.questionJar = {
       dateKey: today,
+      dayKey: today,
       promptId: getDailyQuestion({ questionJar: { dateKey: today } }).id,
       answers: { you: '', her: '' },
+      botRepliedRole: null,
       revealed: false,
       rewardClaimed: false,
       history: [],
@@ -873,24 +1088,37 @@ export function ensureCoupleQolState(state) {
   if (!Array.isArray(state.questionJar.history)) {
     state.questionJar.history = [];
   }
+  if (state.questionJar.botRepliedRole !== 'you' && state.questionJar.botRepliedRole !== 'her') {
+    state.questionJar.botRepliedRole = null;
+  }
   if (state.questionJar.dateKey !== today) {
     const prevPrompt = getDailyQuestion(state);
     const prevYou = cleanText(state.questionJar.answers.you, 240);
     const prevHer = cleanText(state.questionJar.answers.her, 240);
-    if (prevYou && prevHer) {
-      state.questionJar.history.unshift({
+    if (prevYou && prevHer && state.questionJar.dateKey) {
+      const existingIdx = state.questionJar.history.findIndex((h) => h.dateKey === state.questionJar.dateKey);
+      const entry = {
         dateKey: state.questionJar.dateKey,
         prompt: prevPrompt.prompt,
         you: prevYou,
         her: prevHer,
-      });
-      state.questionJar.history = state.questionJar.history.slice(0, 14);
+      };
+      if (existingIdx >= 0) {
+        state.questionJar.history[existingIdx] = entry;
+      } else {
+        state.questionJar.history.unshift(entry);
+      }
+      state.questionJar.history = state.questionJar.history.slice(0, 60);
     }
     state.questionJar.dateKey = today;
+    state.questionJar.dayKey = today;
     state.questionJar.promptId = getDailyQuestion(state).id;
     state.questionJar.answers = { you: '', her: '' };
+    state.questionJar.botRepliedRole = null;
     state.questionJar.revealed = false;
     state.questionJar.rewardClaimed = false;
+  } else {
+    state.questionJar.dayKey = today;
   }
 
   // Moods
@@ -945,16 +1173,25 @@ export function ensureCoupleQolState(state) {
   if (!Number.isFinite(state.settings.musicVolume)) state.settings.musicVolume = 0.7;
   if (typeof state.settings.reducedMotion !== 'boolean') state.settings.reducedMotion = false;
 
-  // Arcade Meta (best scores, 0..3 stars, daily quests, pond & latte logs)
+  // Arcade Meta (best scores, 0..3 stars, rotating daily quests, weekly stamps, daily duets, pond & latte logs)
   if (!state.arcadeMeta || typeof state.arcadeMeta !== 'object') {
     state.arcadeMeta = {};
   }
   const meta = state.arcadeMeta;
   if (!meta.bestScores || typeof meta.bestScores !== 'object') meta.bestScores = {};
   if (!meta.stars || typeof meta.stars !== 'object') meta.stars = {};
-  if (!Array.isArray(meta.claimedMilestones)) meta.claimedMilestones = [];
+
+  // Canonicalize claimedStarMilestones and keep claimedMilestones mirrored
+  const unifiedMilestones = [...new Set([
+    ...(Array.isArray(meta.claimedStarMilestones) ? meta.claimedStarMilestones : []),
+    ...(Array.isArray(meta.claimedMilestones) ? meta.claimedMilestones : []),
+  ].map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0))].sort((a, b) => a - b);
+  meta.claimedStarMilestones = [...unifiedMilestones];
+  meta.claimedMilestones = [...unifiedMilestones];
+
   if (!Number.isFinite(meta.harmonyPoints)) meta.harmonyPoints = 0;
   if (!Number.isFinite(meta.crumbStamps)) meta.crumbStamps = 0;
+  if (!Number.isFinite(Number(meta.capsuleCranks)) || Number(meta.capsuleCranks) < 0) meta.capsuleCranks = 0;
   if (!Array.isArray(meta.pondLog)) meta.pondLog = [];
   if (!Array.isArray(meta.latteStamps)) meta.latteStamps = [];
 
@@ -965,24 +1202,55 @@ export function ensureCoupleQolState(state) {
     totalStars += val;
   }
   meta.totalStars = totalStars;
+  meta.cozyDays = state.cozyDays;
+  meta.lastVisitDay = today;
+  meta.restedBonusGames = state.restedBonusGames;
 
+  // Rotating Daily Quests
   if (!meta.dailyQuests || typeof meta.dailyQuests !== 'object' || meta.dailyQuests.dateKey !== today) {
+    const todaysQuests = buildDailyQuestsForDate(today);
     meta.dailyQuests = {
       dateKey: today,
-      quests: buildDailyQuestsForDate(today),
-      counts: {
-        play_spotlight: 0,
-        earn_stars: 0,
-        play_rounds: 0,
-      },
+      dayKey: today,
+      quests: todaysQuests,
+      counts: buildFreshQuestCounts(todaysQuests),
       claimedParcel: false,
     };
+  } else {
+    meta.dailyQuests.dayKey = today;
+    if (!Array.isArray(meta.dailyQuests.quests) || meta.dailyQuests.quests.length === 0) {
+      meta.dailyQuests.quests = buildDailyQuestsForDate(today);
+    }
+    if (!meta.dailyQuests.counts || typeof meta.dailyQuests.counts !== 'object') {
+      meta.dailyQuests.counts = buildFreshQuestCounts(meta.dailyQuests.quests);
+    } else {
+      for (const q of meta.dailyQuests.quests) {
+        if (q?.id && !Number.isFinite(Number(meta.dailyQuests.counts[q.id]))) {
+          meta.dailyQuests.counts[q.id] = 0;
+        }
+      }
+    }
   }
-  if (!meta.dailyQuests.counts || typeof meta.dailyQuests.counts !== 'object') {
-    meta.dailyQuests.counts = { play_spotlight: 0, earn_stars: 0, play_rounds: 0 };
+
+  // Weekly Couple Stamp Card
+  if (!meta.weeklyStamps || typeof meta.weeklyStamps !== 'object' || meta.weeklyStamps.weekKey !== thisWeek) {
+    meta.weeklyStamps = {
+      weekKey: thisWeek,
+      days: [],
+      claimedChest: false,
+    };
+  } else if (!Array.isArray(meta.weeklyStamps.days)) {
+    meta.weeklyStamps.days = [];
   }
-  if (!Array.isArray(meta.dailyQuests.quests) || meta.dailyQuests.quests.length === 0) {
-    meta.dailyQuests.quests = buildDailyQuestsForDate(today);
+
+  // Daily Duets Variety Tracker
+  if (!meta.dailyDuets || typeof meta.dailyDuets !== 'object' || meta.dailyDuets.dateKey !== today) {
+    meta.dailyDuets = {
+      dateKey: today,
+      ids: [],
+    };
+  } else if (!Array.isArray(meta.dailyDuets.ids)) {
+    meta.dailyDuets.ids = [];
   }
 
   if (!Array.isArray(state.scrapbook)) state.scrapbook = [];
@@ -997,22 +1265,148 @@ function offsetDateKey(dateKey, days) {
 }
 
 /* ==========================================================================
+   Weekly Couple Stamp Card & Daily Duet Helpers
+   ========================================================================== */
+
+export function recordWeeklyStamp(state, dateKey = getTodayKey()) {
+  ensureCoupleQolState(state);
+  const targetDay = typeof dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : getTodayKey();
+  const targetWeek = getWeekKey(targetDay);
+  const ws = state.arcadeMeta.weeklyStamps;
+  if (ws.weekKey !== targetWeek) {
+    ws.weekKey = targetWeek;
+    ws.days = [];
+    ws.claimedChest = false;
+  }
+  let stamped = false;
+  if (!ws.days.includes(targetDay)) {
+    ws.days.push(targetDay);
+    ws.days = [...new Set(ws.days)].sort().slice(-7);
+    stamped = true;
+  }
+  return {
+    stamped,
+    weekKey: ws.weekKey,
+    days: [...ws.days],
+    count: ws.days.length,
+    target: 5,
+    claimedChest: Boolean(ws.claimedChest),
+    canClaim: ws.days.length >= 5 && !ws.claimedChest,
+  };
+}
+
+export function getWeeklyStampStatus(state) {
+  ensureCoupleQolState(state);
+  const ws = state.arcadeMeta.weeklyStamps;
+  const count = Array.isArray(ws.days) ? ws.days.length : 0;
+  return {
+    weekKey: ws.weekKey,
+    days: Array.isArray(ws.days) ? [...ws.days] : [],
+    count,
+    target: 5,
+    maxDays: 7,
+    claimedChest: Boolean(ws.claimedChest),
+    canClaim: count >= 5 && !ws.claimedChest,
+    baseCoins: 120,
+    materials: { berries: 2, yarn: 2, oak: 2 },
+    xp: 50,
+  };
+}
+
+export function claimWeeklyStampChest(state) {
+  ensureCoupleQolState(state);
+  const ws = state.arcadeMeta.weeklyStamps;
+  if (ws.claimedChest) {
+    return { ok: false, reason: 'already_claimed' };
+  }
+  const count = Array.isArray(ws.days) ? ws.days.length : 0;
+  if (count < 5) {
+    return { ok: false, reason: 'not_ready', count, target: 5 };
+  }
+  ws.claimedChest = true;
+
+  const coinBonus = applyCoupleRankCoinBonus(state, 120);
+  state.coins = (Number(state.coins) || 0) + coinBonus.totalCoins;
+  if (!state.materials || typeof state.materials !== 'object') {
+    state.materials = { berries: 0, yarn: 0, oak: 0 };
+  }
+  state.materials.berries = (Number(state.materials.berries) || 0) + 2;
+  state.materials.yarn = (Number(state.materials.yarn) || 0) + 2;
+  state.materials.oak = (Number(state.materials.oak) || 0) + 2;
+
+  const xpRes = addCoupleXp(state, 50);
+
+  return {
+    ok: true,
+    coins: coinBonus.totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
+    materials: { berries: 2, yarn: 2, oak: 2 },
+    xpGained: xpRes?.gained || 50,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
+    weekKey: ws.weekKey,
+  };
+}
+
+export function recordCoopDuetQuestProgress(state, actionId = '') {
+  ensureCoupleQolState(state);
+  const dq = state.arcadeMeta.dailyQuests;
+  dq.counts.coop_or_duet = Number(dq.counts.coop_or_duet || 0) + 1;
+
+  const dd = state.arcadeMeta.dailyDuets;
+  const cleanId = cleanText(actionId, 32);
+  let isNewToday = false;
+  if (cleanId && !dd.ids.includes(cleanId)) {
+    dd.ids.push(cleanId);
+    if (dd.ids.length > 20) dd.ids = dd.ids.slice(-20);
+    isNewToday = true;
+  }
+  const uniqueCount = dd.ids.length;
+  const varietyBonusCoins = isNewToday
+    ? (uniqueCount === 1 ? 5 : uniqueCount === 2 ? 8 : 12)
+    : 5;
+
+  const doneCount = dq.quests.filter((q) => Number(dq.counts[q.id] || 0) >= q.target).length;
+  return {
+    isNewToday,
+    uniqueCount,
+    varietyBonusCoins,
+    unlockedQuestParcel: doneCount >= 2 && !dq.claimedParcel,
+  };
+}
+
+/* ==========================================================================
    Daily Question Jar, Moods & Actions
    ========================================================================== */
 
-export function submitQuestionAnswer(state, text) {
+export function submitQuestionAnswer(state, text, opts = {}) {
   ensureCoupleQolState(state);
   const cleaned = cleanText(text, 220);
   if (!cleaned) {
-    return { revealed: Boolean(state.questionJar.revealed), bonusCoins: 0, partnerReply: '' };
+    return {
+      ok: false,
+      reason: 'empty',
+      revealed: Boolean(state.questionJar.revealed),
+      bonusCoins: 0,
+      partnerReply: '',
+    };
   }
 
   const me = state.activePov === 'her' ? 'her' : 'you';
   const other = me === 'her' ? 'you' : 'her';
+  const replacedBotReply = state.questionJar.botRepliedRole === me;
   state.questionJar.answers[me] = cleaned;
+  if (replacedBotReply) {
+    state.questionJar.botRepliedRole = null;
+  }
 
   let partnerReply = state.questionJar.answers[other] || '';
-  const botAllowed = state.partnerBotEnabled !== false && state.botEnabled !== false;
+  const partnerOnline = Boolean(opts?.partnerOnline ?? state.ui?.netStatus?.partnerOnline);
+  const botAllowed = !partnerOnline && state.partnerBotEnabled !== false && state.botEnabled !== false;
   if (!partnerReply && botAllowed) {
     const q = getDailyQuestion(state);
     const pool = Array.isArray(q.botReplies) && q.botReplies.length > 0
@@ -1021,30 +1415,38 @@ export function submitQuestionAnswer(state, text) {
     const pickIdx = hashString(`${state.questionJar.dateKey}_${q.id}_${cleaned.length}`) % pool.length;
     partnerReply = cleanText(pool[pickIdx], 220);
     state.questionJar.answers[other] = partnerReply;
+    state.questionJar.botRepliedRole = other;
   }
 
-  let revealed = Boolean(state.questionJar.answers.you && state.questionJar.answers.her);
-  let bonusCoins = 0;
+  const revealed = Boolean(state.questionJar.answers.you && state.questionJar.answers.her);
+  let coinBonus = { baseCoins: 0, rankBonusPct: 0, rankBonusCoins: 0, totalCoins: 0 };
+  let xpRes = null;
 
-  if (revealed && !state.questionJar.revealed) {
-    state.questionJar.revealed = true;
+  if (revealed) {
     const promptObj = getDailyQuestion(state);
-
-    if (!state.questionJar.rewardClaimed) {
-      bonusCoins = 20;
-      state.coins = (Number(state.coins) || 0) + bonusCoins;
-      state.questionJar.rewardClaimed = true;
+    if (!state.questionJar.revealed) {
+      state.questionJar.revealed = true;
     }
 
-    const existsInHistory = state.questionJar.history.some((h) => h.dateKey === state.questionJar.dateKey);
-    if (!existsInHistory) {
-      state.questionJar.history.unshift({
-        dateKey: state.questionJar.dateKey,
-        prompt: promptObj.prompt,
-        you: state.questionJar.answers.you,
-        her: state.questionJar.answers.her,
-      });
-      state.questionJar.history = state.questionJar.history.slice(0, 14);
+    if (!state.questionJar.rewardClaimed) {
+      coinBonus = applyCoupleRankCoinBonus(state, 20);
+      state.coins = (Number(state.coins) || 0) + coinBonus.totalCoins;
+      state.questionJar.rewardClaimed = true;
+      xpRes = addCoupleXp(state, 25);
+    }
+
+    const existingIdx = state.questionJar.history.findIndex((h) => h.dateKey === state.questionJar.dateKey);
+    const historyEntry = {
+      dateKey: state.questionJar.dateKey,
+      prompt: promptObj.prompt,
+      you: state.questionJar.answers.you,
+      her: state.questionJar.answers.her,
+    };
+    if (existingIdx >= 0) {
+      state.questionJar.history[existingIdx] = historyEntry;
+    } else {
+      state.questionJar.history.unshift(historyEntry);
+      state.questionJar.history = state.questionJar.history.slice(0, 60);
     }
 
     const keepsakeId = `pol_qjar_${state.questionJar.dateKey}`;
@@ -1059,10 +1461,27 @@ export function submitQuestionAnswer(state, text) {
         dateLabel: `Day ${state.cozyDays || 1}`,
         lighting: state.lighting || 'day',
       });
+      if (state.scrapbook.length > 36) {
+        state.scrapbook = state.scrapbook.slice(0, 36);
+      }
     }
   }
 
-  return { revealed, bonusCoins, partnerReply };
+  return {
+    ok: true,
+    revealed,
+    bonusCoins: coinBonus.totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
+    partnerReply,
+    replacedBotReply,
+    xpGained: xpRes?.gained || 0,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
+  };
 }
 
 export function setCoupleMood(state, moodId, note = undefined) {
@@ -1080,35 +1499,86 @@ export function setCoupleMood(state, moodId, note = undefined) {
 }
 
 /* ==========================================================================
-   Arcade Meta, Daily Quests & Star Milestones
+   Arcade Meta, Strict Star Grading, Daily Quests & Star Milestones
    ========================================================================== */
+
+export function gradeMinigameStars(gameId, score) {
+  const numericScore = Math.max(0, Math.floor(Number(score) || 0));
+  if (numericScore <= 0) return 0;
+  const gameMeta = getGameMeta(gameId);
+  const thresholds = Array.isArray(gameMeta.starThresholds) && gameMeta.starThresholds.length === 3
+    ? gameMeta.starThresholds
+    : (FALLBACK_GAME_THRESHOLDS[gameId] || [200, 460, 820]);
+  if (numericScore >= thresholds[2]) return 3;
+  if (numericScore >= thresholds[1]) return 2;
+  if (numericScore >= thresholds[0]) return 1;
+  return 0;
+}
 
 export function recordMinigameCompletion(
   state,
   gameId,
-  { score = 0, stars = null, hadFever = false, isCoop = false, pondItem = null, pondItems = null, latteStamp = null } = {},
+  {
+    score = 0,
+    stars = null,
+    hadFever = false,
+    isCoop = false,
+    beatBest = null,
+    isNewBest = null,
+    pondItem = null,
+    pondItems = null,
+    latteStamp = null,
+    latteStamps = null,
+    tilesCleared = null,
+    boxesWrapped = null,
+    plushiesWon = null,
+    stack = null,
+    coinSubtotal = null,
+    creditRestedCoins = false,
+  } = {},
 ) {
   ensureCoupleQolState(state);
   const meta = state.arcadeMeta;
-  const numericScore = Math.max(0, Math.floor(Number(score) || 0));
   const gameMeta = getGameMeta(gameId);
 
-  // Best score
-  const prevBest = Number(meta.bestScores[gameId] || 0);
-  const bestUpdated = numericScore > prevBest;
-  if (bestUpdated) meta.bestScores[gameId] = numericScore;
+  const primaryScore = Number(score);
+  const fallbackMetric =
+    Number(tilesCleared) > 0 ? Number(tilesCleared)
+      : Number(boxesWrapped) > 0 ? Number(boxesWrapped)
+        : Number(stack) > 0 ? Number(stack)
+          : Array.isArray(plushiesWon) ? plushiesWon.length
+            : Number(plushiesWon) > 0 ? Number(plushiesWon)
+              : 0;
+  const resolvedRaw = Number.isFinite(primaryScore) && primaryScore > 0 ? primaryScore : fallbackMetric;
+  const numericScore = Math.max(0, Math.floor(Number(resolvedRaw) || 0));
 
-  // Stars (0..3)
+  // Best score (supports both unified per-partner records & arcadeMeta.bestScores)
+  const me = state.activePov === 'her' ? 'her' : 'you';
+  const partnerRec = state.minigames?.records?.[gameId];
+  const prevPersonalBest = partnerRec
+    ? Number(me === 'her' ? partnerRec.herBest || 0 : partnerRec.youBest || 0)
+    : Number(meta.bestScores[gameId] || 0);
+  const prevMetaBest = Number(meta.bestScores[gameId] || 0);
+  const bestUpdated = typeof beatBest === 'boolean'
+    ? beatBest
+    : typeof isNewBest === 'boolean'
+      ? isNewBest
+      : numericScore > prevPersonalBest;
+  if (numericScore > prevMetaBest) {
+    meta.bestScores[gameId] = numericScore;
+  }
+
+  // Strict star grading: score === 0 or < starThresholds[0] ALWAYS returns 0 stars!
+  const thresholds = Array.isArray(gameMeta.starThresholds) && gameMeta.starThresholds.length === 3
+    ? gameMeta.starThresholds
+    : (FALLBACK_GAME_THRESHOLDS[gameId] || [200, 460, 820]);
   let earnedStars = 0;
-  if (Number.isFinite(stars)) {
+  if (numericScore <= 0 || numericScore < thresholds[0]) {
+    earnedStars = 0;
+  } else if (stars !== null && stars !== undefined && stars !== '' && Number.isFinite(Number(stars))) {
     earnedStars = Math.max(0, Math.min(3, Math.floor(Number(stars))));
   } else {
-    const thresholds = Array.isArray(gameMeta.starThresholds) && gameMeta.starThresholds.length === 3
-      ? gameMeta.starThresholds
-      : [100, 260, 450];
-    if (numericScore >= thresholds[2]) earnedStars = 3;
-    else if (numericScore >= thresholds[1]) earnedStars = 2;
-    else if (numericScore >= thresholds[0] || numericScore > 0) earnedStars = 1;
+    earnedStars = gradeMinigameStars(gameId, numericScore);
   }
 
   const prevStars = Number(meta.stars[gameId] || 0);
@@ -1118,7 +1588,7 @@ export function recordMinigameCompletion(
   }
   meta.totalStars = ALL_MINIGAME_IDS.reduce((sum, id) => sum + Number(meta.stars[id] || 0), 0);
 
-  // Daily Quests tracking
+  // Rotating Daily Quests tracking
   const spotlightId = getDailySpotlightGameId(meta.dailyQuests.dateKey);
   const spotlightUsed = gameId === spotlightId;
   const counts = meta.dailyQuests.counts;
@@ -1127,9 +1597,26 @@ export function recordMinigameCompletion(
   if (spotlightUsed) {
     counts.play_spotlight = Number(counts.play_spotlight || 0) + 1;
   }
+  if (hadFever) {
+    counts.hit_fever = Number(counts.hit_fever || 0) + 1;
+  }
+  if (isCoop) {
+    counts.coop_or_duet = Number(counts.coop_or_duet || 0) + 1;
+  }
+  if (bestUpdated && numericScore > 0) {
+    counts.beat_best = Number(counts.beat_best || 0) + 1;
+  }
+  const cat = normalizeGameCategory(gameMeta.category || FALLBACK_GAME_CATEGORIES[gameId]);
+  if (cat === 'puzzle') counts.play_puzzle = Number(counts.play_puzzle || 0) + 1;
+  else if (cat === 'arcade') counts.play_arcade = Number(counts.play_arcade || 0) + 1;
+  else if (cat === 'kitchen') counts.play_kitchen = Number(counts.play_kitchen || 0) + 1;
+  else if (cat === 'cozy') counts.play_cozy = Number(counts.play_cozy || 0) + 1;
 
   const doneCount = meta.dailyQuests.quests.filter((q) => Number(counts[q.id] || 0) >= q.target).length;
   const unlockedQuestParcel = doneCount >= 2 && !meta.dailyQuests.claimedParcel;
+
+  // Weekly Couple Stamp Card (1 stamp per unique day played)
+  const weeklyStamp = recordWeeklyStamp(state);
 
   // Cozy logs & Harmony points
   meta.crumbStamps = Number(meta.crumbStamps || 0) + 1;
@@ -1139,35 +1626,47 @@ export function recordMinigameCompletion(
   if (pondItem) itemsToLog.push(pondItem);
   if (Array.isArray(pondItems)) itemsToLog.push(...pondItems);
   for (const item of itemsToLog) {
-    const key = typeof item === 'string' ? item : item?.id || item?.name;
+    const key = typeof item === 'string' ? item.trim() : item?.id || item?.name;
     if (key && !meta.pondLog.includes(key)) {
       meta.pondLog.push(key);
     }
   }
 
-  if (latteStamp) {
-    const stampKey = typeof latteStamp === 'string' ? latteStamp : latteStamp?.id || latteStamp?.name;
+  // Accept both latteStamps (array) and latteStamp (single string or object)
+  const stampsToLog = [];
+  if (latteStamp) stampsToLog.push(latteStamp);
+  if (Array.isArray(latteStamps)) stampsToLog.push(...latteStamps);
+  for (const stamp of stampsToLog) {
+    const stampKey = typeof stamp === 'string' ? stamp.trim() : stamp?.id || stamp?.name;
     if (stampKey && !meta.latteStamps.includes(stampKey)) {
       meta.latteStamps.push(stampKey);
     }
   }
 
-  // Rested Morning Bonus (+50% coins)
+  // Rested Morning Bonus (+50% from actual subtotal; never silently double-adds into state.coins unless requested)
+  let restedBonusUsed = false;
   let restedBonusCoins = 0;
   if (state.restedBonusGames > 0) {
-    const baseEst = Math.max(16, Math.min(48, Math.round(numericScore / 15) || 20));
-    restedBonusCoins = Math.round(baseEst * 0.5);
-    state.coins = (Number(state.coins) || 0) + restedBonusCoins;
+    restedBonusUsed = true;
     state.restedBonusGames = Math.max(0, state.restedBonusGames - 1);
+    meta.restedBonusGames = state.restedBonusGames;
+    if (Number.isFinite(Number(coinSubtotal)) && Number(coinSubtotal) > 0) {
+      restedBonusCoins = Math.round(Number(coinSubtotal) * 0.5);
+    }
+    if (creditRestedCoins && restedBonusCoins > 0) {
+      state.coins = (Number(state.coins) || 0) + restedBonusCoins;
+    }
   }
 
   return {
     newStars,
     earnedStars,
     bestUpdated,
+    restedBonusUsed,
     restedBonusCoins,
     unlockedQuestParcel,
     spotlightUsed,
+    weeklyStamp,
   };
 }
 
@@ -1182,7 +1681,8 @@ export function claimDailyQuestParcel(state) {
     return { ok: false, reason: 'not_ready', doneCount };
   }
   dq.claimedParcel = true;
-  state.coins = (Number(state.coins) || 0) + 55;
+  const coinBonus = applyCoupleRankCoinBonus(state, 55);
+  state.coins = (Number(state.coins) || 0) + coinBonus.totalCoins;
   if (!state.materials || typeof state.materials !== 'object') {
     state.materials = { berries: 0, yarn: 0, oak: 0 };
   }
@@ -1190,10 +1690,20 @@ export function claimDailyQuestParcel(state) {
   state.materials.yarn = (Number(state.materials.yarn) || 0) + 1;
   state.materials.oak = (Number(state.materials.oak) || 0) + 1;
 
+  const xpRes = addCoupleXp(state, 35);
+
   return {
     ok: true,
-    coins: 55,
+    coins: coinBonus.totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
     materials: { berries: 1, yarn: 1, oak: 1 },
+    xpGained: xpRes?.gained || 35,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
   };
 }
 
@@ -1203,17 +1713,49 @@ export function claimStarMilestone(state, stars) {
   const milestones = getStarMilestonesList();
   const milestone = milestones.find((m) => Number(m.stars) === targetStars);
   if (!milestone) return { ok: false, reason: 'not_found' };
-  if (state.arcadeMeta.claimedMilestones.includes(targetStars)) {
+
+  const claimedSet = new Set([
+    ...(Array.isArray(state.arcadeMeta.claimedStarMilestones) ? state.arcadeMeta.claimedStarMilestones : []),
+    ...(Array.isArray(state.arcadeMeta.claimedMilestones) ? state.arcadeMeta.claimedMilestones : []),
+  ]);
+  if (claimedSet.has(targetStars)) {
     return { ok: false, reason: 'already_claimed' };
   }
   if (state.arcadeMeta.totalStars < targetStars) {
     return { ok: false, reason: 'locked' };
   }
 
-  state.arcadeMeta.claimedMilestones.push(targetStars);
+  claimedSet.add(targetStars);
+  const nextClaimed = [...claimedSet].sort((a, b) => a - b);
+  state.arcadeMeta.claimedStarMilestones = [...nextClaimed];
+  state.arcadeMeta.claimedMilestones = [...nextClaimed];
+
   const reward = milestone.reward && typeof milestone.reward === 'object' ? milestone.reward : milestone;
-  const coins = Number(reward.coins || 0);
-  state.coins = (Number(state.coins) || 0) + coins;
+  const baseCoins = Number(reward.coins || 0);
+  const coinBonus = applyCoupleRankCoinBonus(state, baseCoins);
+
+  let duplicateTrackCashback = 0;
+  let unlockedTrackId = null;
+  if (reward.trackId) {
+    if (!Array.isArray(state.ownedTracks)) state.ownedTracks = ['track_none', 'track_lullaby'];
+    const alreadyOwned =
+      state.ownedTracks.includes(reward.trackId) ||
+      (Array.isArray(state.jukebox?.unlockedTracks) && state.jukebox.unlockedTracks.includes(reward.trackId));
+    if (alreadyOwned) {
+      duplicateTrackCashback = 45;
+    } else {
+      state.ownedTracks.push(reward.trackId);
+      if (state.jukebox && Array.isArray(state.jukebox.unlockedTracks)) {
+        if (!state.jukebox.unlockedTracks.includes(reward.trackId)) {
+          state.jukebox.unlockedTracks.push(reward.trackId);
+        }
+      }
+      unlockedTrackId = reward.trackId;
+    }
+  }
+
+  const totalCoins = coinBonus.totalCoins + duplicateTrackCashback;
+  state.coins = (Number(state.coins) || 0) + totalCoins;
 
   if (reward.materials && typeof reward.materials === 'object') {
     if (!state.materials || typeof state.materials !== 'object') {
@@ -1224,17 +1766,26 @@ export function claimStarMilestone(state, stars) {
     state.materials.oak = (Number(state.materials.oak) || 0) + Number(reward.materials.oak || 0);
   }
 
-  if (reward.trackId) {
-    if (!Array.isArray(state.ownedTracks)) state.ownedTracks = ['track_none'];
-    if (!state.ownedTracks.includes(reward.trackId)) state.ownedTracks.push(reward.trackId);
-    if (state.jukebox && Array.isArray(state.jukebox.unlockedTracks)) {
-      if (!state.jukebox.unlockedTracks.includes(reward.trackId)) {
-        state.jukebox.unlockedTracks.push(reward.trackId);
-      }
-    }
-  }
+  const xpAmount = targetStars >= 36 ? 50 : 30;
+  const xpRes = addCoupleXp(state, xpAmount);
 
-  return { ok: true, milestone, coins, materials: reward.materials || null, trackId: reward.trackId || null };
+  return {
+    ok: true,
+    milestone,
+    coins: totalCoins,
+    baseCoins: coinBonus.baseCoins,
+    rankBonusPct: coinBonus.rankBonusPct,
+    rankBonusCoins: coinBonus.rankBonusCoins,
+    duplicateTrackCashback,
+    materials: reward.materials || null,
+    trackId: reward.trackId || null,
+    unlockedTrackId,
+    xpGained: xpRes?.gained || xpAmount,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
+  };
 }
 
 /* ==========================================================================
@@ -1303,23 +1854,24 @@ export function renderQuestionJarSection(state, getPartnerDisplayName) {
   ensureCoupleQolState(state);
   ensureCoupleQolStyles();
 
-  const partnerName = getDefaultPartnerName(state, getPartnerDisplayName);
   const me = state.activePov === 'her' ? 'her' : 'you';
   const other = me === 'her' ? 'you' : 'her';
+  const youName = resolveRoleName(state, 'you', getPartnerDisplayName);
+  const herName = resolveRoleName(state, 'her', getPartnerDisplayName);
+  const myName = me === 'her' ? herName : youName;
+  const partnerName = other === 'her' ? herName : youName;
+
   const q = getDailyQuestion(state);
   const myAnswer = state.questionJar.answers[me] || '';
   const partnerAnswer = state.questionJar.answers[other] || '';
+  const canReplaceBot = state.questionJar.botRepliedRole === me;
   const isRevealed = Boolean(state.questionJar.revealed && myAnswer && partnerAnswer);
   const recentHistory = (state.questionJar.history || []).slice(0, 3);
-
-  const myName = typeof getPartnerDisplayName === 'function'
-    ? cleanText(getPartnerDisplayName(state, me), 24) || 'You'
-    : 'You';
 
   const slipsHtml = `
     <div class="qol-reveal-grid">
       <div class="qol-answer-slip">
-        <span class="qol-answer-label">${escapeHtml(myName)}</span>
+        <span class="qol-answer-label">${escapeHtml(myName)}${canReplaceBot ? ' (Bot Placeholder)' : ''}</span>
         <span class="qol-answer-text">${myAnswer ? escapeHtml(myAnswer) : 'Waiting for your note...'}</span>
       </div>
       <div class="qol-answer-slip ${isRevealed ? '' : 'is-locked'}">
@@ -1340,7 +1892,7 @@ export function renderQuestionJarSection(state, getPartnerDisplayName) {
         ${recentHistory.map((h) => `
           <div class="qol-history-item">
             <strong>${escapeHtml(h.prompt)}</strong><br>
-            You: ${escapeHtml(h.you)} / ${escapeHtml(partnerName)}: ${escapeHtml(h.her)}
+            ${escapeHtml(youName)}: ${escapeHtml(h.you)} / ${escapeHtml(herName)}: ${escapeHtml(h.her)}
           </div>
         `).join('')}
       </div>
@@ -1358,20 +1910,21 @@ export function renderQuestionJarSection(state, getPartnerDisplayName) {
       </div>
       <div class="qol-prompt">${escapeHtml(q.prompt)}</div>
       ${slipsHtml}
+      ${canReplaceBot ? `<p class="qol-sub">A companion bot filled in earlier. Write your real note below to replace it!</p>` : ''}
       <form class="qol-inline-form" data-form-action="submit-question-jar">
         <input
           class="qol-input"
           type="text"
           name="answer"
           maxlength="220"
-          placeholder="${myAnswer ? 'Update your answer...' : 'Write your answer...'}"
-          value="${escapeHtml(myAnswer)}"
+          placeholder="${canReplaceBot ? 'Write your real answer...' : (myAnswer ? 'Update your answer...' : 'Write your answer...')}"
+          value="${canReplaceBot ? '' : escapeHtml(myAnswer)}"
           aria-label="Your answer to today's question"
           style="font-size:16px;"
         >
         <button type="submit" class="qol-pebble-btn qol-pebble-btn--primary">
-          ${safeIcon(isRevealed ? 'check' : 'sparkle', 16)}
-          <span>${isRevealed ? 'Update' : 'Drop In Jar'}</span>
+          ${safeIcon(isRevealed && !canReplaceBot ? 'check' : 'sparkle', 16)}
+          <span>${canReplaceBot ? 'Replace Note' : (isRevealed ? 'Update' : 'Drop In Jar')}</span>
         </button>
       </form>
       ${historyHtml}
@@ -1666,10 +2219,12 @@ export function renderArcadeMetaStrip(state) {
   const spotlightMeta = getGameMeta(spotlightId);
   const totalStars = Number(meta.totalStars || 0);
   const maxStars = ALL_MINIGAME_IDS.length * 3;
-  const starPct = Math.max(0, Math.min(100, Math.round((totalStars / maxStars) * 100)));
+  const starScale = Math.max(0, Math.min(1, maxStars > 0 ? totalStars / maxStars : 0));
 
   const completedQuests = dq.quests.filter((q) => Number(dq.counts[q.id] || 0) >= q.target).length;
   const canClaimParcel = completedQuests >= 2 && !dq.claimedParcel;
+  const weekly = getWeeklyStampStatus(state);
+  const houseBuffs = getHouseBuffSummary(state);
 
   const questCards = dq.quests.map((q) => {
     const cur = Math.min(q.target, Number(dq.counts[q.id] || 0));
@@ -1685,14 +2240,39 @@ export function renderArcadeMetaStrip(state) {
     `;
   }).join('');
 
-  const readyMilestones = getStarMilestonesList().filter((m) => !meta.claimedMilestones.includes(m.stars) && totalStars >= m.stars);
+  const claimedStarSet = new Set([
+    ...(Array.isArray(meta.claimedStarMilestones) ? meta.claimedStarMilestones : []),
+    ...(Array.isArray(meta.claimedMilestones) ? meta.claimedMilestones : []),
+  ]);
+  const readyMilestones = getStarMilestonesList().filter((m) => !claimedStarSet.has(m.stars) && totalStars >= m.stars);
+
+  const weeklyPipsHtml = Array.from({ length: weekly.target }, (_, idx) => {
+    const filled = idx < weekly.count;
+    return `<span class="qol-weekly-pip ${filled ? 'is-filled' : ''}" aria-hidden="true">${filled ? safeIcon('check', 11) : idx + 1}</span>`;
+  }).join('');
 
   return `
-    <div class="qol-arcade-strip" aria-label="Daily quests and star progress">
+    <div class="qol-arcade-strip" aria-label="Daily quests, weekly stamps, and star progress">
       ${state.restedBonusGames > 0 ? `
         <div class="qol-rested-ribbon">
           ${safeIcon('sparkle', 14)}
           <span>Rested Bonus: ${state.restedBonusGames} game${state.restedBonusGames === 1 ? '' : 's'} at +50% Coins!</span>
+        </div>
+      ` : ''}
+      ${houseBuffs.wellFedActive || houseBuffs.spaGlowActive ? `
+        <div class="qol-head qol-arcade-head" style="flex-wrap:wrap;">
+          ${houseBuffs.wellFedActive ? `
+            <span class="qol-ticket qol-ticket--matcha">
+              ${safeIcon('cake', 13)}
+              <span>${escapeHtml(houseBuffs.wellFedLabel)}</span>
+            </span>
+          ` : ''}
+          ${houseBuffs.spaGlowActive ? `
+            <span class="qol-ticket qol-ticket--rose">
+              ${safeIcon('sparkle', 13)}
+              <span>${escapeHtml(houseBuffs.spaGlowLabel)}</span>
+            </span>
+          ` : ''}
         </div>
       ` : ''}
       <div class="qol-head qol-arcade-head">
@@ -1706,14 +2286,20 @@ export function renderArcadeMetaStrip(state) {
         </span>
       </div>
       <div class="qol-star-track" aria-label="${totalStars} of ${maxStars} stars earned">
-        <div class="qol-star-fill" style="width:${starPct}%;"></div>
+        <div class="qol-star-fill" style="transform:scaleX(${starScale.toFixed(4)});"></div>
       </div>
-      ${canClaimParcel || readyMilestones.length > 0 ? `
+      ${canClaimParcel || weekly.canClaim || readyMilestones.length > 0 ? `
         <div class="qol-arcade-claims">
           ${canClaimParcel ? `
             <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" data-action="claim-daily-quest-parcel">
               ${safeIcon('gift', 14)}
               <span>Open Cozy Parcel!</span>
+            </button>
+          ` : ''}
+          ${weekly.canClaim ? `
+            <button type="button" class="qol-pebble-btn qol-pebble-btn--rose" data-action="claim-weekly-stamp-chest">
+              ${safeIcon('trophy', 14)}
+              <span>Open Weekly Chest!</span>
             </button>
           ` : ''}
           ${readyMilestones.map((m) => `
@@ -1727,14 +2313,21 @@ export function renderArcadeMetaStrip(state) {
         <summary class="qol-arcade-summary">
           <span class="qol-title-row" style="gap:5px;">
             ${safeIcon('quest', 13)}
-            <span>Daily Quests (${completedQuests}/3) &amp; Star Rewards</span>
+            <span>Quests (${completedQuests}/3), Weekly (${Math.min(weekly.count, weekly.target)}/${weekly.target}) &amp; Stars</span>
           </span>
           ${safeIcon('chevronDown', 13)}
         </summary>
         <div class="qol-arcade-details-body">
+          <div class="qol-weekly-card" aria-label="Weekly Couple Stamp Card">
+            <div>
+              <strong style="font-size:11.5px; display:block;">Weekly Stamp Card</strong>
+              <span class="qol-sub" style="font-size:10.5px;">${weekly.claimedChest ? 'Weekly Cozy Chest claimed!' : `Play ${Math.max(0, weekly.target - weekly.count)} more day${weekly.target - weekly.count === 1 ? '' : 's'} for 120c + mats`}</span>
+            </div>
+            <div class="qol-weekly-pips">${weeklyPipsHtml}</div>
+          </div>
           <div class="qol-milestone-row" aria-label="Star Milestones">
             ${getStarMilestonesList().map((m) => {
-              const claimed = meta.claimedMilestones.includes(m.stars);
+              const claimed = claimedStarSet.has(m.stars);
               const ready = !claimed && totalStars >= m.stars;
               if (claimed) {
                 return `<span class="qol-ticket qol-ticket--matcha tabular" style="font-size:10px; padding:2px 7px;">${safeIcon('check', 11)}<span>${m.stars}*</span></span>`;
@@ -1769,6 +2362,8 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
   const lightingIcon = lighting === 'day' ? 'sun' : lighting === 'golden' ? 'sunset' : 'moon';
   const lightingText = lighting === 'day' ? 'Day' : lighting === 'golden' ? 'Golden' : 'Dusk';
   const roomCode = cleanText(state.roomCode || 'COZY', 10);
+  const youDisplayName = stateGetPartnerDisplayName(state, 'you');
+  const herDisplayName = stateGetPartnerDisplayName(state, 'her');
 
   return `
     <div class="qol-paper qol-settings-stack" aria-label="Cottage Settings">
@@ -1850,8 +2445,8 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
       <form id="settings-rename-form" class="qol-rename-form" style="display:flex; flex-direction:column; gap:6px; padding:9px; border-radius:14px; border:2px dashed var(--ink-soft, #644638); background:var(--butter-soft, #FEF5D8);" aria-label="Quick Rename Avatars">
         <span class="qol-sub" style="font-weight:800; color:var(--ink, #3B2820);">Avatar Names</span>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <input type="text" name="youName" class="qol-input" maxlength="18" value="${escapeHtml(state.youName || state.avatars?.you?.name || 'You')}" placeholder="Your name" aria-label="Your avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
-          <input type="text" name="herName" class="qol-input" maxlength="18" value="${escapeHtml(state.partnerName || state.avatars?.her?.name || 'Partner')}" placeholder="Partner name" aria-label="Partner avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
+          <input type="text" name="youName" class="qol-input" maxlength="18" value="${escapeHtml(youDisplayName)}" placeholder="Your name" aria-label="Your avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
+          <input type="text" name="herName" class="qol-input" maxlength="18" value="${escapeHtml(herDisplayName)}" placeholder="Partner name" aria-label="Partner avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
         </div>
         <button type="submit" class="qol-pebble-btn qol-pebble-btn--matcha" style="min-height:36px; padding:5px 10px; font-size:12px;">
           ${safeIcon('check', 13)}
@@ -1940,16 +2535,16 @@ export function renderGuidebookOverlayHtml(state, activeTab = 'walk') {
   const tipsByTab = {
     walk: [
       { icon: 'play', title: 'Tap or Use WASD', text: 'Tap anywhere on the cottage floor to stroll there, or hold WASD / arrow keys.' },
-      { icon: 'roomBakery', title: 'Three Cozy Rooms', text: 'Unlock the Garden Patio and Starlight Loft using your shared Honey Coins.' },
+      { icon: 'roomBakery', title: 'Seven Cozy House Rooms', text: 'Explore all 7 unlocked rooms (Bakery, Living Room, Kitchen, Office, Garden, Loft, and Spa Bath) anytime via the House Map.' },
       { icon: 'calendar', title: 'Wall Calendar & Jar', text: 'Tap the Day Counter or Question Jar on the cottage wall anytime to check milestones and answer today\'s prompt.' },
     ],
     coins: [
       { icon: 'flame', title: 'Daily 2x Spotlight', text: 'One rotating mini-game pays double coins each day. Check the yellow pennant.' },
-      { icon: 'quest', title: 'Cozy Parcel Quests', text: 'Finish any 2 of 3 daily quests for +55 Honey Coins and fresh materials.' },
+      { icon: 'quest', title: 'Cozy Parcel Quests', text: 'Finish any 2 of 3 daily quests for +55 Honey Coins and fresh materials, plus cook in Kitchen for +15% Well-Fed coins.' },
       { icon: 'star', title: '66-Star Milestones', text: 'Earn 1 to 3 stars in all 22 mini-games to unlock coins, materials, and vinyls.' },
     ],
     coop: [
-      { icon: 'users', title: 'Live Room Code', text: 'Share your 6-letter room code so both partners can visit and play together.' },
+      { icon: 'users', title: 'Host Key & Live Home', text: 'Share your 6-letter room code with your partner, and use your 4-digit Host PIN to sign in as Host on any device.' },
       { icon: 'nudge', title: 'Mood & Love Nudge', text: 'Post a tiny mood status or send a glowing Thinking of You chime anytime.' },
       { icon: 'questionJar', title: 'Asymmetric Question Jar', text: 'Both partners answer today\'s prompt before either note unlocks.' },
     ],

@@ -6,6 +6,14 @@ import WebKit
 public final class LocalAssetSchemeHandler: NSObject, WKURLSchemeHandler {
     public static let scheme = "secondhome-app"
     private let bundleRootURL: URL?
+    private let ioQueue = DispatchQueue(
+        label: "com.honeycrumb.secondhome.local-assets",
+        qos: .utility,
+        attributes: .concurrent
+    )
+    private let lock = NSLock()
+    private var activeTasks = Set<ObjectIdentifier>()
+    private var cancelledTasks = Set<ObjectIdentifier>()
 
     public override init() {
         self.bundleRootURL = Bundle.main.resourceURL?.appendingPathComponent("WebBundle", isDirectory: true)
@@ -27,39 +35,108 @@ public final class LocalAssetSchemeHandler: NSObject, WKURLSchemeHandler {
             path = "/index.html"
         }
         let cleanRel = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        let candidate = root.appendingPathComponent(cleanRel).standardizedFileURL
-
-        guard candidate.path.hasPrefix(root.standardizedFileURL.path) else {
-            urlSchemeTask.didFailWithError(URLError(.noPermissionsToReadFile))
-            return
-        }
-
-        guard let data = try? Data(contentsOf: candidate) else {
+        if cleanRel.isEmpty {
             urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
 
-        let mime = Self.mimeType(for: candidate.pathExtension)
-        let headers: [String: String] = [
-            "Content-Type": mime,
-            "Content-Length": String(data.count),
-            "Access-Control-Allow-Origin": "*",
-            "Cache-Control": "no-cache",
-        ]
-        if let response = HTTPURLResponse(
-            url: url,
-            statusCode: 200,
-            httpVersion: "HTTP/1.1",
-            headerFields: headers
-        ) {
-            urlSchemeTask.didReceive(response)
+        let standardizedRoot = root.standardizedFileURL.path
+        let rootPrefix = standardizedRoot.hasSuffix("/") ? standardizedRoot : standardizedRoot + "/"
+        let candidate = root.appendingPathComponent(cleanRel).standardizedFileURL
+
+        guard candidate.path.hasPrefix(rootPrefix) else {
+            urlSchemeTask.didFailWithError(URLError(.noPermissionsToReadFile))
+            return
         }
-        urlSchemeTask.didReceive(data)
-        urlSchemeTask.didFinish()
+
+        let taskId = ObjectIdentifier(urlSchemeTask as AnyObject)
+        lock.lock()
+        activeTasks.insert(taskId)
+        cancelledTasks.remove(taskId)
+        lock.unlock()
+
+        ioQueue.async { [weak self] in
+            guard let self else { return }
+            if self.isTaskCancelled(taskId) {
+                self.clearTaskState(taskId)
+                return
+            }
+
+            let fileData = try? Data(contentsOf: candidate)
+            let mime = Self.mimeType(for: candidate.pathExtension)
+            let cacheControl = Self.cacheControl(for: candidate.pathExtension)
+
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                guard self.completeTaskIfActive(taskId) else {
+                    return
+                }
+                guard let data = fileData else {
+                    urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
+                    return
+                }
+
+                let headers: [String: String] = [
+                    "Content-Type": mime,
+                    "Content-Length": String(data.count),
+                    "Access-Control-Allow-Origin": "*",
+                    "Cache-Control": cacheControl,
+                ]
+                if let response = HTTPURLResponse(
+                    url: url,
+                    statusCode: 200,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: headers
+                ) {
+                    urlSchemeTask.didReceive(response)
+                }
+                urlSchemeTask.didReceive(data)
+                urlSchemeTask.didFinish()
+            }
+        }
     }
 
     public func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
-        // Synchronous disk reads complete immediately
+        let taskId = ObjectIdentifier(urlSchemeTask as AnyObject)
+        lock.lock()
+        if activeTasks.remove(taskId) != nil {
+            cancelledTasks.insert(taskId)
+        }
+        lock.unlock()
+    }
+
+    private func isTaskCancelled(_ taskId: ObjectIdentifier) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelledTasks.contains(taskId) || !activeTasks.contains(taskId)
+    }
+
+    private func clearTaskState(_ taskId: ObjectIdentifier) {
+        lock.lock()
+        activeTasks.remove(taskId)
+        cancelledTasks.remove(taskId)
+        lock.unlock()
+    }
+
+    private func completeTaskIfActive(_ taskId: ObjectIdentifier) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if cancelledTasks.remove(taskId) != nil {
+            activeTasks.remove(taskId)
+            return false
+        }
+        return activeTasks.remove(taskId) != nil
+    }
+
+    private static func cacheControl(for ext: String) -> String {
+        switch ext.lowercased() {
+        case "html", "htm":
+            return "no-cache"
+        case "webp", "png", "jpg", "jpeg", "svg", "woff", "woff2", "mp3", "wav":
+            return "public, max-age=86400, immutable"
+        default:
+            return "public, max-age=3600"
+        }
     }
 
     private static func mimeType(for ext: String) -> String {

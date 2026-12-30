@@ -21,6 +21,8 @@ function esc(value) {
     .replace(/'/g, '&#39;');
 }
 
+let dreamJarClipSeq = 0;
+
 /* ---------- Die-Cut Glass Dream Jar SVG Medallion (liquid physically fills belly!) ---------- */
 export function renderGlassDreamJarSvg(jar) {
   const cap = Math.max(1, Number(jar.coinCost || 60));
@@ -29,7 +31,8 @@ export function renderGlassDreamJarSvg(jar) {
   const fillH = Math.round(ratio * 24);
   const fillY = 38 - fillH;
   const label = jar.isAllMaxed ? 'Full' : jar.isReadyToBuild ? 'Go!' : `${cur}/${cap}`;
-  const clipId = 'sh-jar-belly-clip';
+  dreamJarClipSeq = (dreamJarClipSeq + 1) % 1000000;
+  const clipId = `sh-jar-belly-clip-${dreamJarClipSeq}`;
   const fillColor = jar.isReadyToBuild || jar.isAllMaxed ? '#F6CE65' : '#F4BF62';
   const foamColor = jar.isReadyToBuild || jar.isAllMaxed ? '#FEF5D8' : '#FCE4AE';
 
@@ -66,11 +69,23 @@ export function renderGlassDreamJarSvg(jar) {
   `;
 }
 
-/* ---------- Hanging Swallowtail Wooden Room Pennants ---------- */
+/* ---------- Hanging Swallowtail Wooden Room Pennants + 2-Story House Map Button ---------- */
 export function renderRoomPennantsHtml(state, isRoomUnlocked) {
   const t = state?.travel;
   const activeDestId = t?.activeDestId && !(Number(t?.expiresAt) > 0 && Number(t.expiresAt) <= Date.now()) ? t.activeDestId : null;
-  return `<div class="room-pennants" role="tablist" aria-label="Connected Rooms">${ROOMS_CATALOG.map((room) => {
+  const mapBtn = `
+    <button
+      type="button"
+      class="room-map-btn"
+      data-action="open-house-map"
+      aria-label="Open 2-Story House Map"
+      title="2-Story House Map (7 Rooms)"
+    >
+      ${renderIcon('houseMap', 15)}
+      <span>House Map</span>
+    </button>
+  `;
+  const tabsHtml = ROOMS_CATALOG.map((room) => {
     const unlocked = isRoomUnlocked(state, room.id);
     const active = !activeDestId && state.activeRoomId === room.id;
     return `
@@ -87,8 +102,8 @@ export function renderRoomPennantsHtml(state, isRoomUnlocked) {
         <span>${esc(room.shortLabel)}</span>
       </button>
     `;
-  }).join('')}
-  </div>`;
+  }).join('');
+  return `<div class="room-nav-strip" style="display:flex; align-items:center; gap:6px; min-width:0; flex:1 1 auto;">${mapBtn}<div class="room-pennants" role="tablist" aria-label="Connected House Rooms">${tabsHtml}</div></div>`;
 }
 
 /* ---------- Curved Expression Sticker Fan (Emotes | Funny Faces | Duets) ---------- */
@@ -475,20 +490,20 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
 /* ---------- 4-Step Interactive Room Tour Hosted by Miso ---------- */
 const TOUR_STEPS = [
   {
-    title: 'Walk, Hold Hands & Voice Chat',
-    body: 'Tap the open floor (or WASD) to walk. Use Room Voice to talk privately in this room, and Hold Hands to stroll together!',
+    title: 'Explore All 7 Cozy House Rooms',
+    body: 'Tap House Map or the top tabs to roam your Bakery, Cinema Living Room, Kitchen, Dual-Desk Office, Garden Nursery, Loft, and Hinoki Spa Bath!',
   },
   {
-    title: 'Tap Furniture for Mini-Games',
-    body: 'Tap the Stove, Kettle, Pond, or Plushie Shelf right in the room to jump straight into cozy mini-games and earn coins!',
+    title: 'Watch, Cook, Grow & Play 22 Games',
+    body: 'Tap the Cinema TV, Stove, Flower Plots, Desks, or Spa Tub to hang out together, or tap furniture to jump right into 22 cozy mini-games!',
   },
   {
-    title: 'Travel & Limited Boutiques',
-    body: 'Save coins for getaway tickets to Paris, Beach, Kyoto, or Alps! Collect passport stamps and limited souvenir clothes.',
+    title: '10 Painted Getaways & Souvenirs',
+    body: 'Save coins for boarding passes to 10 painted destinations from Paris and Kyoto to Santorini, Venice, Seoul, Tuscany, and the Maldives!',
   },
   {
-    title: 'Funny Faces, Daily Qs & Guide',
-    body: 'Tap the pink Smile Stamp for Emotes & Funny Faces, or tap the Book icon at top-right anytime for help!',
+    title: 'Funny Faces, Room Voice & Guide',
+    body: 'Tap the pink Smile Stamp for Emotes & Funny Faces, use Room Voice to chat live, or tap the Book icon anytime for tips!',
   },
 ];
 
@@ -501,7 +516,7 @@ export function renderTourOverlayHtml(step, opts = {}) {
   return `
     <div class="tour-card">
       <div class="tour-card__head">
-        <img class="tour-card__miso" src="./assets/pets/pet-cat.webp" alt="Miso the calico cat" onerror="this.style.display='none'">
+        <img class="tour-card__miso" src="./assets/pets/pet-cat.webp" alt="Miso the calico cat" width="44" height="44">
         <div style="flex:1; min-width:0;">
           <div class="tour-card__title">${esc(cur.title)}</div>
           <span style="font-size:10.5px; font-weight:800; color:var(--ink-muted);">Miso's Guide ${idx + 1}/4</span>

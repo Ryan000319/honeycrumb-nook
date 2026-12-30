@@ -1,15 +1,15 @@
-// Second Home v5.2: Unified iOS Native Bridge, Thermal/Battery Governor & Download UI
+// Second Home v5.5.0: Unified iOS Native Bridge, Thermal/Battery Governor & Download UI
 // Strictly zero em-dashes, zero en-dashes, zero raw Unicode emojis.
 
 import { renderIcon } from './icons.js';
-import { getRoomConfig, PETS_CATALOG } from './catalog.js';
+import { getRoomConfig, getDestinationConfig, PETS_CATALOG } from './catalog.js';
 
 export const CLOUD_API_ORIGIN = 'https://honeycrumb-nook.honeycrumb.workers.dev';
 export const IOS_PILL_DISMISS_KEY = 'sh_ios_pill_dismissed';
 
 const DEFAULT_RELEASE_INFO = {
   mode: 'pwa',
-  version: '5.3.0',
+  version: '5.5.0',
   minIosVersion: '16.0',
   bundleId: 'com.honeycrumb.secondhome',
   appStoreUrl: '',
@@ -130,7 +130,11 @@ export async function triggerNativeInstallPrompt() {
   }
 }
 
-export async function shareAppLink({ url = CLOUD_API_ORIGIN, title = 'Second Home', text = 'Join our cozy Second Home!' } = {}) {
+export async function shareAppLink({
+  url = CLOUD_API_ORIGIN,
+  title = 'Second Home',
+  text = 'Join our cozy Second Home with 7 house rooms, 22 mini-games, and 10 travel destinations!',
+} = {}) {
   const safeUrl = String(url || CLOUD_API_ORIGIN);
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -189,6 +193,9 @@ function createPowerGovernor() {
 
   const listeners = new Set();
   let batteryCleanup = null;
+  let batteryRequestToken = 0;
+  let visibilityHandler = null;
+  let pagehideHandler = null;
   let lastNotifiedKey = '';
 
   function computeProfile() {
@@ -283,9 +290,10 @@ function createPowerGovernor() {
   function initBatteryObserver() {
     if (typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') return;
     if (batteryCleanup) return;
+    const token = ++batteryRequestToken;
     let active = true;
     navigator.getBattery().then((battery) => {
-      if (!active || !battery) return;
+      if (!active || token !== batteryRequestToken || !battery) return;
       const sync = () => {
         if (typeof battery.level === 'number' && Number.isFinite(battery.level)) {
           state.batteryLevel = battery.charging ? -1 : battery.level;
@@ -394,10 +402,20 @@ function createPowerGovernor() {
 
     init() {
       initBatteryObserver();
-      if (typeof document !== 'undefined') {
-        document.addEventListener('visibilitychange', () => {
+      if (typeof document !== 'undefined' && !visibilityHandler) {
+        visibilityHandler = () => {
+          if (document.hidden) {
+            flushNativeSnapshot();
+          }
           notify();
-        });
+        };
+        document.addEventListener('visibilitychange', visibilityHandler);
+      }
+      if (typeof window !== 'undefined' && !pagehideHandler) {
+        pagehideHandler = () => {
+          flushNativeSnapshot();
+        };
+        window.addEventListener('pagehide', pagehideHandler);
       }
       if (typeof window !== 'undefined' && window.SecondHomeNative?.powerProfile) {
         governor.setNativePowerProfile(window.SecondHomeNative.powerProfile);
@@ -407,10 +425,20 @@ function createPowerGovernor() {
     },
 
     destroy() {
+      batteryRequestToken += 1;
+      if (visibilityHandler && typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', visibilityHandler);
+        visibilityHandler = null;
+      }
+      if (pagehideHandler && typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', pagehideHandler);
+        pagehideHandler = null;
+      }
       if (batteryCleanup) {
         batteryCleanup();
         batteryCleanup = null;
       }
+      clearNativeSnapshotTimer({ flush: true });
       listeners.clear();
     },
   };
@@ -424,8 +452,30 @@ export const powerGovernor = createPowerGovernor();
 
 let bridgeCallbacks = {};
 let snapshotTimer = null;
+let pendingSnapshotArgs = null;
 let lastSnapshotJson = '';
 let bridgeInitialized = false;
+
+const HAPTIC_KEY_MAP = {
+  soft:      { nativeKind: 'tap',       vibrate: 10 },
+  light:     { nativeKind: 'tap',       vibrate: 10 },
+  tap:       { nativeKind: 'tap',       vibrate: 10 },
+  pop:       { nativeKind: 'coin',      vibrate: 15 },
+  medium:    { nativeKind: 'coin',      vibrate: 18 },
+  merge:     { nativeKind: 'coin',      vibrate: [14, 18, 22] },
+  coin:      { nativeKind: 'coin',      vibrate: 14 },
+  heavy:     { nativeKind: 'heartbeat', vibrate: 26 },
+  heartbeat: { nativeKind: 'heartbeat', vibrate: [16, 28, 22] },
+  warn:      { nativeKind: 'warning',   vibrate: [18, 28, 18] },
+  warning:   { nativeKind: 'warning',   vibrate: [18, 28, 18] },
+  miss:      { nativeKind: 'warning',   vibrate: [18, 28, 18] },
+  error:     { nativeKind: 'warning',   vibrate: [18, 28, 18] },
+  nudge:     { nativeKind: 'nudge',     vibrate: [20, 36, 20] },
+  fever:     { nativeKind: 'celebrate', vibrate: [20, 26, 20, 26, 36] },
+  win:       { nativeKind: 'celebrate', vibrate: [24, 30, 24, 30, 48] },
+  success:   { nativeKind: 'celebrate', vibrate: [24, 30, 24, 30, 48] },
+  celebrate: { nativeKind: 'celebrate', vibrate: [18, 28, 22, 28, 42] },
+};
 
 export function postToNative(type, payload = {}) {
   if (typeof window === 'undefined') return false;
@@ -445,18 +495,31 @@ export function postToNative(type, payload = {}) {
   return false;
 }
 
+export function setNativeVoiceAudioSession(active) {
+  return postToNative('voiceAudioSession', { active: !!active });
+}
+
+export const setVoiceAudioSession = setNativeVoiceAudioSession;
+
+if (typeof window !== 'undefined') {
+  window.__shSetVoiceAudioSession = setNativeVoiceAudioSession;
+}
+
 export function triggerHaptic(kind = 'tap') {
   const gs = powerGovernor.getState();
   const profile = powerGovernor.getProfile();
   if (!gs.hapticsEnabled || !profile.hapticsAllowed) return false;
+
+  const rawKey = String(kind || 'tap').trim().toLowerCase();
+  const mapped = HAPTIC_KEY_MAP[rawKey] || HAPTIC_KEY_MAP.tap;
+
   if (isNativeIosApp()) {
-    return postToNative('haptic', { kind: String(kind || 'tap') });
+    return postToNative('haptic', { kind: mapped.nativeKind, rawKind: rawKey || 'tap' });
   }
   // Safe no-op on iOS Safari where navigator.vibrate is unsupported
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      const ms = kind === 'celebrate' ? [18, 30, 22] : kind === 'nudge' ? [20, 40, 20] : 10;
-      navigator.vibrate(ms);
+      navigator.vibrate(mapped.vibrate);
       return true;
     }
   } catch {
@@ -465,12 +528,79 @@ export function triggerHaptic(kind = 'tap') {
   return false;
 }
 
+function getLocalTodayKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseIsoDateParts(rawDate) {
+  if (typeof rawDate !== 'string' || !rawDate.trim()) return null;
+  const match = rawDate.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (!Number.isFinite(year) || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return {
+    year,
+    month,
+    day,
+    normalized: `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+  };
+}
+
+function collectAnniversaryEntries(state) {
+  const sources = [
+    Array.isArray(state?.calendar?.milestones) ? state.calendar.milestones : [],
+    Array.isArray(state?.anniversaries) ? state.anniversaries : [],
+    Array.isArray(state?.calendar?.events) ? state.calendar.events : [],
+  ];
+  const out = [];
+  const seen = new Set();
+
+  for (const list of sources) {
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const parsed = parseIsoDateParts(String(item.date || ''));
+      if (!parsed) continue;
+      const title = String(item.title || item.label || 'Special Day').trim().slice(0, 40);
+      if (!title) continue;
+      const id = String(item.id || `${parsed.normalized}_${title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`).slice(0, 48);
+      const dedupeKey = `${parsed.normalized}|${title.toLowerCase()}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      out.push({
+        id,
+        title,
+        date: parsed.normalized,
+        parts: parsed,
+        recurring: item.recurring !== false,
+      });
+    }
+  }
+
+  if (!out.length) {
+    const startRaw = state?.calendar?.startDate || state?.calendar?.anniversaryDate || '';
+    const parsedStart = parseIsoDateParts(String(startRaw));
+    if (parsedStart) {
+      out.push({
+        id: 'sh_together_anniv',
+        title: String(state?.calendar?.label || 'Anniversary').trim().slice(0, 40) || 'Anniversary',
+        date: parsedStart.normalized,
+        parts: parsedStart,
+        recurring: true,
+      });
+    }
+  }
+
+  return out;
+}
+
 function resolveNextAnniversary(state) {
-  const list = Array.isArray(state?.anniversaries)
-    ? state.anniversaries
-    : Array.isArray(state?.calendar?.events)
-      ? state.calendar.events
-      : [];
+  const list = collectAnniversaryEntries(state);
   if (!list.length) return { title: '', days: -1 };
 
   const today = new Date();
@@ -478,18 +608,21 @@ function resolveNextAnniversary(state) {
   let best = null;
 
   for (const item of list) {
-    if (!item || !item.date) continue;
-    const raw = String(item.date);
-    const parts = raw.split('-').map(Number);
-    if (parts.length < 3 || parts.some((n) => !Number.isFinite(n))) continue;
-    const nextDate = new Date(today.getFullYear(), parts[1] - 1, parts[2]);
-    if (nextDate < today) {
-      nextDate.setFullYear(today.getFullYear() + 1);
+    const { year, month, day } = item.parts;
+    let nextDate;
+    if (item.recurring) {
+      nextDate = new Date(today.getFullYear(), month - 1, day);
+      if (nextDate < today) {
+        nextDate.setFullYear(today.getFullYear() + 1);
+      }
+    } else {
+      nextDate = new Date(year, month - 1, day);
+      if (nextDate < today) continue;
     }
     const diffDays = Math.round((nextDate - today) / 86400000);
     if (!best || diffDays < best.days) {
       best = {
-        title: String(item.title || item.label || 'Special Day').slice(0, 40),
+        title: item.title,
         days: diffDays,
       };
     }
@@ -499,7 +632,7 @@ function resolveNextAnniversary(state) {
 
 export function buildNativeSnapshot(state, meta = {}) {
   const roomId = state?.activeRoomId || 'bakery';
-  const roomCfg = getRoomConfig(roomId);
+  const roomCfg = getDestinationConfig(roomId) || getRoomConfig(roomId);
   const jar = meta.jar || {};
   const activePetId = state?.pets?.activeId || state?.activePetId || 'pet_cat';
   const petCfg = PETS_CATALOG.find((p) => p.id === activePetId) || PETS_CATALOG[0] || { id: 'pet_cat', defaultName: 'Miso' };
@@ -539,20 +672,57 @@ export function buildNativeSnapshot(state, meta = {}) {
   };
 }
 
+function dispatchNativeSnapshot(state, meta = {}) {
+  if (!isNativeIosApp() || !state) return false;
+  try {
+    const payload = buildNativeSnapshot(state, meta);
+    const compareKey = JSON.stringify({ ...payload, updatedAt: 0 });
+    if (compareKey === lastSnapshotJson && !meta.force) return false;
+    lastSnapshotJson = compareKey;
+    return postToNative('snapshot', payload);
+  } catch {
+    // Ignore snapshot serialization issues
+    return false;
+  }
+}
+
+export function flushNativeSnapshot() {
+  if (snapshotTimer) {
+    clearTimeout(snapshotTimer);
+    snapshotTimer = null;
+  }
+  if (!pendingSnapshotArgs) return false;
+  const queued = pendingSnapshotArgs;
+  pendingSnapshotArgs = null;
+  return dispatchNativeSnapshot(queued.state, queued.meta);
+}
+
+export function clearNativeSnapshotTimer({ flush = false } = {}) {
+  if (flush) {
+    return flushNativeSnapshot();
+  }
+  if (snapshotTimer) {
+    clearTimeout(snapshotTimer);
+    snapshotTimer = null;
+  }
+  pendingSnapshotArgs = null;
+  return false;
+}
+
 export function syncNativeSnapshot(state, meta = {}) {
   if (!isNativeIosApp()) return;
-  if (snapshotTimer) clearTimeout(snapshotTimer);
+  if (snapshotTimer) {
+    clearTimeout(snapshotTimer);
+    snapshotTimer = null;
+  }
+  pendingSnapshotArgs = { state, meta };
+  if (meta.immediate || (typeof document !== 'undefined' && document.hidden)) {
+    flushNativeSnapshot();
+    return;
+  }
   snapshotTimer = setTimeout(() => {
     snapshotTimer = null;
-    try {
-      const payload = buildNativeSnapshot(state, meta);
-      const compareKey = JSON.stringify({ ...payload, updatedAt: 0 });
-      if (compareKey === lastSnapshotJson && !meta.force) return;
-      lastSnapshotJson = compareKey;
-      postToNative('snapshot', payload);
-    } catch {
-      // Ignore snapshot serialization issues
-    }
+    flushNativeSnapshot();
   }, 700);
 }
 
@@ -574,23 +744,22 @@ export function requestNativeNotifications() {
 
 export function syncNativeAnniversaries(state) {
   if (!isNativeIosApp()) return false;
-  const raw = Array.isArray(state?.anniversaries)
-    ? state.anniversaries
-    : Array.isArray(state?.calendar?.events)
-      ? state.calendar.events
-      : [];
-  const items = raw
-    .filter((a) => a && a.date && (a.title || a.label))
+  const items = collectAnniversaryEntries(state)
     .slice(0, 12)
     .map((a) => ({
-      id: String(a.id || a.date),
-      title: String(a.title || a.label).slice(0, 40),
-      date: String(a.date).slice(0, 16),
+      id: a.id,
+      title: a.title,
+      date: a.date,
+      recurring: Boolean(a.recurring),
     }));
+  const todayKey = getLocalTodayKey();
+  const lastVisitDateKey = String(state?.lastVisitDateKey || state?.arcadeMeta?.lastVisitDay || todayKey).slice(0, 16);
   return postToNative('syncAnniversaries', {
     items,
     cozyDays: Math.max(1, Math.floor(Number(state?.cozyDays || 1))),
     partnerName: String(state?.partnerName || 'Maya').slice(0, 20),
+    lastVisitDateKey,
+    visitedToday: true,
   });
 }
 
@@ -602,6 +771,7 @@ export function initIosBridge(callbacks = {}) {
   if (typeof window !== 'undefined') {
     window.__shPower = powerGovernor;
     window.__shTriggerHaptic = triggerHaptic;
+    window.__shSetVoiceAudioSession = setNativeVoiceAudioSession;
 
     window.__shReceiveNativeEvent = (type, payload = {}) => {
       try {
@@ -610,10 +780,15 @@ export function initIosBridge(callbacks = {}) {
             powerGovernor.setNativePowerProfile(payload);
             bridgeCallbacks.onPowerChange?.(powerGovernor.getProfile(), powerGovernor.getState());
             break;
-          case 'lifecycle':
-            powerGovernor.setBackgrounded(Boolean(payload?.phase === 'background'));
+          case 'lifecycle': {
+            const isBg = Boolean(payload?.phase === 'background');
+            if (isBg) {
+              flushNativeSnapshot();
+            }
+            powerGovernor.setBackgrounded(isBg);
             bridgeCallbacks.onLifecycle?.(payload);
             break;
+          }
           case 'deepLink':
             bridgeCallbacks.onDeepLink?.(payload);
             break;
@@ -641,6 +816,11 @@ export function initIosBridge(callbacks = {}) {
   }
 
   return powerGovernor;
+}
+
+export function destroyIosBridge() {
+  clearNativeSnapshotTimer({ flush: true });
+  powerGovernor.destroy();
 }
 
 /* ---------- Release Metadata Fetcher ---------- */
@@ -748,14 +928,14 @@ export function renderHomeScreenCoachHtml(opts = {}) {
   const shareUrl = String(opts.url || CLOUD_API_ORIGIN);
   let anchor = 'center';
   let title = 'Add Second Home to Your Home Screen';
-  let subtitle = 'Follow these quick taps so you can open Second Home like a real app.';
+  let subtitle = 'Follow these quick taps to launch all 7 house rooms, 22 mini-games, and 10 destinations like a real app.';
   let stepsHtml = '';
   let pointerHtml = '';
 
   if (kind === 'ios-safari') {
     anchor = 'bottom';
     title = 'Tap the Share Button Below';
-    subtitle = 'Look straight down at the bottom bar of Safari.';
+    subtitle = 'Look straight down at the bottom bar of Safari to pin all 7 house rooms, 22 mini-games, and 10 destinations.';
     pointerHtml = `<div class="ios-a2hs-pointer ios-a2hs-pointer--down" aria-hidden="true">${renderPointerArrowSvg('down')}</div>`;
     stepsHtml = `
       <li class="ios-a2hs-step">
@@ -774,7 +954,7 @@ export function renderHomeScreenCoachHtml(opts = {}) {
   } else if (kind === 'ios-ipad-safari') {
     anchor = 'top-right';
     title = 'Tap Share in the Top Toolbar';
-    subtitle = 'Look at the top-right corner of iPad Safari.';
+    subtitle = 'Look at the top-right corner of iPad Safari to pin all 7 house rooms, 22 mini-games, and 10 destinations.';
     pointerHtml = `<div class="ios-a2hs-pointer ios-a2hs-pointer--up-right" aria-hidden="true">${renderPointerArrowSvg('up-right')}</div>`;
     stepsHtml = `
       <li class="ios-a2hs-step">
@@ -818,7 +998,7 @@ export function renderHomeScreenCoachHtml(opts = {}) {
   } else {
     anchor = 'center';
     title = 'Add Second Home to Your Phone';
-    subtitle = 'Open this link in Safari on your iPhone or iPad to add it in 10 seconds.';
+    subtitle = 'Open this link in Safari on iPhone or iPad to pin all 7 house rooms, 22 mini-games, and 10 destinations in 10 seconds.';
     stepsHtml = `
       <li class="ios-a2hs-step">
         <span class="ios-a2hs-icon-chip">${renderSafariCompassSvg()}</span>

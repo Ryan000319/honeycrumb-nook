@@ -3,21 +3,227 @@ import { DurableObject } from "cloudflare:workers";
 const PROTOCOL_VERSION = 1;
 const ROOM_WS_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/ws$/;
 const ROOM_STATE_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/state$/;
+const ROOM_IDENTITY_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/identity$/;
+const ROOM_CLAIM_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/claim$/;
+const ROOM_PIN_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/pin$/;
 const ROOM_IOS_REG_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/ios\/(register|unregister)$/;
 const ROOM_NUDGE_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/nudge$/;
-const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/(?:ws|state)$/;
+const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/(?:ws|state|identity|claim|pin|nudge|ios\/(?:register|unregister))$/;
 const HEX_TOKEN_RE = /^[0-9a-fA-F]{32,256}$/;
+const HOST_PIN_RE = /^\d{4}$/;
+const MAX_HOST_TOKENS = 8;
+const PIN_FAIL_MAX_ATTEMPTS = 8;
+const PIN_FAIL_WINDOW_MS = 5 * 60 * 1000;
+const MAX_PIN_FAILURE_DEVICES = 128;
 const MAX_CHAT_HISTORY = 40;
+const MAX_SCRAPBOOK_ITEMS = 36;
+const MAX_QUESTION_HISTORY = 60;
+const MAX_ATTACHMENT_CACHE_ENTRIES = 64;
+const LIVE_ACTIVITY_MIN_INTERVAL_MS = 20000;
 const MAX_MESSAGE_BYTES = 262144;
 const MAX_STATE_BYTES = 204800;
 const MAX_IOS_DEVICES_PER_ROOM = 6;
 const DOUBLE_PET_WINDOW_MS = 3500;
 const DOUBLE_PET_COOLDOWN_MS = 2000;
+const RESET_CONFIRM_TOKEN = "SECOND_HOME_RESET";
 
-let cachedApnsJwt = { token: "", issuedAt: 0, keyId: "" };
+const ROOM_LABELS = {
+  bakery: "Bakery Nook",
+  living: "Living Room",
+  kitchen: "Home Kitchen",
+  office: "Couple Studio",
+  garden: "Sunlit Garden",
+  loft: "Bedroom Loft",
+  bath: "Hinoki Spa Bath",
+  dest_paris: "Paris Terrace",
+  dest_beach: "Coral Cove Beach",
+  dest_kyoto: "Kyoto Sakura Bridge",
+  dest_alps: "Snowdrop Alps Chalet",
+  dest_santorini: "Santorini Sunset",
+  dest_aurora: "Aurora Fjords",
+  dest_venice: "Venice Starlight Canal",
+  dest_seoul: "Seoul Night Market",
+  dest_tuscany: "Tuscany Sunflower Villa",
+  dest_maldives: "Maldives Overwater Lagoon",
+};
+
+const VALID_HOUSE_ROOM_IDS = new Set([
+  "bakery",
+  "living",
+  "kitchen",
+  "office",
+  "garden",
+  "loft",
+  "bath",
+]);
+const YOUTUBE_VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const VALID_BLANKET_COLORS = new Set(["cream", "rose", "sage", "butter", "lavender"]);
+const VALID_TV_REACTIONS = new Set(["heart", "laugh", "popcorn", "blanket", "music", "sparkle"]);
+const VALID_TV_ACTIONS = new Set([
+  "load",
+  "play",
+  "pause",
+  "seek",
+  "queue_add",
+  "queue_remove",
+  "fireplace",
+  "blanket",
+]);
+const VALID_FOCUS_ACTIONS = new Set(["start", "pause", "reset", "complete"]);
+const VALID_GARDEN_ACTIONS = new Set(["plant", "water", "fertilize", "harvest", "bouquet"]);
+const VALID_HOUSE_FX_ROOMS = new Set(["kitchen", "bath"]);
+const VALID_HOUSE_FX_ACTIONS = new Set([
+  "cook",
+  "eat",
+  "note_add",
+  "note_toggle",
+  "note_del",
+  "bath_bomb",
+  "candles",
+  "soak",
+  "duck",
+]);
+const GARDEN_PLOT_ID_RE = /^plot_[0-5]$/;
+const OFFICE_DESK_SLOTS = [
+  "desk",
+  "mat",
+  "tech",
+  "keyboard",
+  "lamp",
+  "drink",
+  "buddy",
+  "wall",
+];
+const DEFAULT_OFFICE_DESK_YOU = {
+  desk: "oak",
+  mat: "linen",
+  tech: "pastel_monitor",
+  keyboard: "cream_mech",
+  lamp: "brass_banker",
+  drink: "matcha_mug",
+  buddy: "succulent",
+  wall: "headphones_polaroids",
+  updatedAt: 0,
+};
+const DEFAULT_OFFICE_DESK_HER = {
+  desk: "cream",
+  mat: "sakura",
+  tech: "cozy_laptop",
+  keyboard: "berry_keys",
+  lamp: "mushroom_glow",
+  drink: "boba_cup",
+  buddy: "mini_plush",
+  wall: "fairy_postcards",
+  updatedAt: 0,
+};
+const DEFAULT_OWNED_DESK_ITEMS = [
+  "oak",
+  "linen",
+  "pastel_monitor",
+  "cream_mech",
+  "brass_banker",
+  "matcha_mug",
+  "succulent",
+  "headphones_polaroids",
+  "cream",
+  "sakura",
+  "cozy_laptop",
+  "berry_keys",
+  "mushroom_glow",
+  "boba_cup",
+  "mini_plush",
+  "fairy_postcards",
+];
+const DEFAULT_OWNED_BATH_BOMBS = ["bomb_sakura", "bomb_yuzu"];
+const SECRET_STATE_KEYS = new Set([
+  "hostPin",
+  "hostToken",
+  "host_pin",
+  "host_token_hashes",
+  "newPin",
+]);
+
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const UTF8_ENCODER = new TextEncoder();
+
+let cachedApnsJwt = { token: "", issuedAt: 0, cacheKey: "" };
+
+function bytesToHex(bytes) {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    out += bytes[i].toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+function generateHostToken() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
+
+function generateHostPin() {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return String(1000 + (buf[0] % 9000));
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", UTF8_ENCODER.encode(String(value)));
+  return bytesToHex(new Uint8Array(digest));
+}
+
+function timingSafeEqualStr(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const aBytes = UTF8_ENCODER.encode(a);
+  const bBytes = UTF8_ENCODER.encode(b);
+  if (aBytes.length === 0 || aBytes.length !== bBytes.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aBytes.length; i += 1) {
+    diff |= aBytes[i] ^ bBytes[i];
+  }
+  return diff === 0;
+}
+
+function isSafeKey(key) {
+  return typeof key === "string" && key.length > 0 && !FORBIDDEN_KEYS.has(key);
+}
+
+function copySafeEntries(target, source) {
+  if (!isPlainObject(source)) return target;
+  for (const [k, v] of Object.entries(source)) {
+    if (isSafeKey(k)) {
+      target[k] = v;
+    }
+  }
+  return target;
+}
+
+function utf8ByteLength(str) {
+  return UTF8_ENCODER.encode(String(str)).byteLength;
+}
+
+function exceedsUtf8ByteLimit(str, maxBytes) {
+  if (typeof str !== "string") return false;
+  if (str.length > maxBytes) return true;
+  if (str.length * 3 <= maxBytes) return false;
+  return utf8ByteLength(str) > maxBytes;
+}
+
+function safeNonNegInt(value, fallback = 0) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : fallback;
+}
+
+function safeMinOneInt(value, fallback = 1) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : fallback;
+}
 
 function base64UrlEncode(input) {
-  const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(String(input));
+  const bytes = input instanceof Uint8Array ? input : UTF8_ENCODER.encode(String(input));
   let bin = "";
   for (let i = 0; i < bytes.length; i += 1) {
     bin += String.fromCharCode(bytes[i]);
@@ -44,10 +250,11 @@ async function buildApnsJwt(env) {
   const pem = env?.APNS_PRIVATE_KEY_P8 || "";
   if (!keyId || !teamId || !pem) return "";
 
+  const cacheKey = `${teamId}:${keyId}`;
   const nowSec = Math.floor(Date.now() / 1000);
   if (
     cachedApnsJwt.token &&
-    cachedApnsJwt.keyId === keyId &&
+    cachedApnsJwt.cacheKey === cacheKey &&
     nowSec - cachedApnsJwt.issuedAt < 2700
   ) {
     return cachedApnsJwt.token;
@@ -68,11 +275,11 @@ async function buildApnsJwt(env) {
     await crypto.subtle.sign(
       { name: "ECDSA", hash: "SHA-256" },
       key,
-      new TextEncoder().encode(signingInput)
+      UTF8_ENCODER.encode(signingInput)
     )
   );
   const jwt = `${signingInput}.${base64UrlEncode(sig)}`;
-  cachedApnsJwt = { token: jwt, issuedAt: nowSec, keyId };
+  cachedApnsJwt = { token: jwt, issuedAt: nowSec, cacheKey };
   return jwt;
 }
 
@@ -127,9 +334,10 @@ function sanitizeExtra(value) {
     return {};
   }
   try {
-    const encoded = JSON.stringify(value);
-    if (encoded.length <= 512) {
-      return JSON.parse(encoded);
+    const clean = copySafeEntries({}, value);
+    const encoded = JSON.stringify(clean);
+    if (!exceedsUtf8ByteLimit(encoded, 512)) {
+      return copySafeEntries({}, JSON.parse(encoded));
     }
   } catch {
     // Ignore non-serializable extra payloads
@@ -143,12 +351,12 @@ function extractMessageData(msg) {
     return data;
   }
   for (const [key, val] of Object.entries(msg)) {
-    if (!ENVELOPE_META_KEYS.has(key)) {
+    if (!ENVELOPE_META_KEYS.has(key) && isSafeKey(key)) {
       data[key] = val;
     }
   }
   if (isPlainObject(msg.payload)) {
-    Object.assign(data, msg.payload);
+    copySafeEntries(data, msg.payload);
   }
   return data;
 }
@@ -179,104 +387,1232 @@ function sanitizeCloseCode(code) {
   return 1000;
 }
 
-function mergeScrapbook(existingList, incomingList) {
-  const seen = new Set();
-  const merged = [];
+function scrapbookItemKey(item) {
+  if (typeof item.id === "string" && item.id.trim()) {
+    return `id:${item.id.trim()}`;
+  }
+  return `fb:${String(item.roomId || "")}|${String(item.spotId || "")}|${String(item.title || "")}|${String(item.caption || "")}|${String(item.dateLabel || "")}`;
+}
 
-  for (const list of [incomingList, existingList]) {
-    if (!Array.isArray(list)) {
-      continue;
+function scrapbookItemTime(item) {
+  if (typeof item.createdAt === "number" && Number.isFinite(item.createdAt)) return item.createdAt;
+  if (typeof item.ts === "number" && Number.isFinite(item.ts)) return item.ts;
+  if (typeof item.id === "string") {
+    const m = item.id.match(/_(\d{12,14})$/);
+    if (m) return Number(m[1]);
+  }
+  return 0;
+}
+
+function mergeScrapbook(existingList, incomingList) {
+  const inc = Array.isArray(incomingList) ? incomingList : [];
+  const ext = Array.isArray(existingList) ? existingList : [];
+  const byKey = new Map();
+  const maxLen = Math.max(inc.length, ext.length);
+
+  for (let i = 0; i < maxLen; i += 1) {
+    if (i < inc.length && isPlainObject(inc[i])) {
+      const k = scrapbookItemKey(inc[i]);
+      if (!byKey.has(k)) {
+        byKey.set(k, { item: copySafeEntries({}, inc[i]), ts: scrapbookItemTime(inc[i]), order: i * 2 });
+      }
     }
-    for (const item of list) {
-      if (!isPlainObject(item)) {
-        continue;
-      }
-      const key = typeof item.id === "string" && item.id ? item.id : null;
-      if (key) {
-        if (seen.has(key)) {
-          continue;
-        }
-        seen.add(key);
-      }
-      merged.push(item);
-      if (merged.length >= 40) {
-        return merged;
+    if (i < ext.length && isPlainObject(ext[i])) {
+      const k = scrapbookItemKey(ext[i]);
+      if (!byKey.has(k)) {
+        byKey.set(k, { item: copySafeEntries({}, ext[i]), ts: scrapbookItemTime(ext[i]), order: i * 2 + 1 });
       }
     }
   }
+
+  const entries = Array.from(byKey.values());
+  entries.sort((a, b) => {
+    if (a.ts !== b.ts && a.ts > 0 && b.ts > 0) return b.ts - a.ts;
+    return a.order - b.order;
+  });
+  return entries.slice(0, MAX_SCRAPBOOK_ITEMS).map((e) => e.item);
+}
+
+function unionStringIds(...lists) {
+  const out = new Set();
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (typeof item === "string" && item.trim()) {
+        out.add(item);
+      }
+    }
+  }
+  return Array.from(out);
+}
+
+function unionMilestoneIds(...lists) {
+  const out = new Set();
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (typeof item === "number" && Number.isFinite(item) && item >= 0) {
+        out.add(Math.floor(item));
+      } else if (typeof item === "string" && item.trim()) {
+        const asNum = Number(item);
+        if (Number.isFinite(asNum) && asNum >= 0 && String(Math.floor(asNum)) === item.trim()) {
+          out.add(Math.floor(asNum));
+        } else {
+          out.add(item.trim());
+        }
+      }
+    }
+  }
+  return Array.from(out);
+}
+
+function mergeVouchers(existingList, incomingList) {
+  const byId = new Map();
+  const order = [];
+  const ingest = (list, isIncoming) => {
+    if (!Array.isArray(list)) return;
+    for (let i = 0; i < list.length; i += 1) {
+      const raw = list[i];
+      if (!isPlainObject(raw)) continue;
+      const item = copySafeEntries({}, raw);
+      const vid =
+        typeof item.id === "string" && item.id.trim()
+          ? `id:${item.id.trim()}`
+          : `fb:${String(item.title || "")}|${String(item.detail || "")}|${String(item.createdAt || i)}`;
+      const prev = byId.get(vid);
+      if (!prev) {
+        byId.set(vid, item);
+        order.push(vid);
+      } else {
+        const combined = isIncoming
+          ? copySafeEntries(copySafeEntries({}, prev), item)
+          : copySafeEntries(copySafeEntries({}, item), prev);
+        const isRedeemed = Boolean(prev.redeemed || item.redeemed);
+        combined.redeemed = isRedeemed;
+        if (isRedeemed) {
+          const rAt = Math.max(safeNonNegInt(prev.redeemedAt, 0), safeNonNegInt(item.redeemedAt, 0));
+          if (rAt > 0) combined.redeemedAt = rAt;
+          if (!combined.redeemedBy) {
+            combined.redeemedBy = prev.redeemedBy || item.redeemedBy || undefined;
+          }
+          if (!combined.redeemedLabel) {
+            combined.redeemedLabel = prev.redeemedLabel || item.redeemedLabel || undefined;
+          }
+        }
+        byId.set(vid, combined);
+      }
+    }
+  };
+
+  ingest(incomingList, true);
+  ingest(existingList, false);
+
+  const unredeemed = [];
+  const redeemed = [];
+  for (const key of order) {
+    const item = byId.get(key);
+    if (!item) continue;
+    if (item.redeemed) {
+      redeemed.push(item);
+    } else {
+      unredeemed.push(item);
+    }
+  }
+  return [...unredeemed, ...redeemed].slice(0, 40);
+}
+
+function mergeQuestionJar(prevQRaw, nextQRaw) {
+  const prevQ = isPlainObject(prevQRaw) ? copySafeEntries({}, prevQRaw) : {};
+  const nextQ = isPlainObject(nextQRaw) ? copySafeEntries({}, nextQRaw) : {};
+  const prevDate = typeof prevQ.dateKey === "string" && prevQ.dateKey ? prevQ.dateKey : (typeof prevQ.dayKey === "string" ? prevQ.dayKey : "");
+  const nextDate = typeof nextQ.dateKey === "string" && nextQ.dateKey ? nextQ.dateKey : (typeof nextQ.dayKey === "string" ? nextQ.dayKey : "");
+
+  // Union history by dateKey (cap 60), merging non-empty role answers
+  const histByDate = new Map();
+  const histOrder = [];
+  for (const list of [nextQ.history, prevQ.history]) {
+    if (!Array.isArray(list)) continue;
+    for (let i = 0; i < list.length; i += 1) {
+      const entry = list[i];
+      if (!isPlainObject(entry)) continue;
+      const clean = copySafeEntries({}, entry);
+      const dk = typeof clean.dateKey === "string" && clean.dateKey.trim()
+        ? clean.dateKey.trim()
+        : `idx:${String(clean.promptId || "")}|${String(clean.you || "")}|${String(clean.her || "")}`;
+      const existing = histByDate.get(dk);
+      if (!existing) {
+        histByDate.set(dk, clean);
+        histOrder.push(dk);
+      } else {
+        const mergedEntry = copySafeEntries({}, existing);
+        if (!mergedEntry.you && typeof clean.you === "string" && clean.you.trim()) mergedEntry.you = clean.you;
+        if (!mergedEntry.her && typeof clean.her === "string" && clean.her.trim()) mergedEntry.her = clean.her;
+        if (!mergedEntry.promptId && clean.promptId) mergedEntry.promptId = clean.promptId;
+        if (!mergedEntry.prompt && clean.prompt) mergedEntry.prompt = clean.prompt;
+        histByDate.set(dk, mergedEntry);
+      }
+    }
+  }
+  const mergedHistory = histOrder
+    .map((k) => histByDate.get(k))
+    .filter(Boolean)
+    .sort((a, b) => {
+      const da = typeof a.dateKey === "string" ? a.dateKey : "";
+      const db = typeof b.dateKey === "string" ? b.dateKey : "";
+      if (da && db && da !== db) return db.localeCompare(da);
+      return 0;
+    })
+    .slice(0, MAX_QUESTION_HISTORY);
+
+  if (prevDate && (!nextDate || prevDate > nextDate)) {
+    return {
+      ...prevQ,
+      dateKey: prevDate,
+      dayKey: prevDate,
+      history: mergedHistory,
+    };
+  }
+  if (nextDate && (!prevDate || nextDate > prevDate)) {
+    return {
+      ...nextQ,
+      dateKey: nextDate,
+      dayKey: nextDate,
+      history: mergedHistory,
+    };
+  }
+
+  // Same date (or both empty): merge answers per role, protecting human replies from bot placeholders
+  const prevAns = isPlainObject(prevQ.answers) ? prevQ.answers : {};
+  const nextAns = isPlainObject(nextQ.answers) ? nextQ.answers : {};
+  const prevBotRole = prevQ.botRepliedRole === "you" || prevQ.botRepliedRole === "her" ? prevQ.botRepliedRole : "";
+  const nextBotRole = nextQ.botRepliedRole === "you" || nextQ.botRepliedRole === "her" ? nextQ.botRepliedRole : "";
+  const mergedAnswers = { you: "", her: "" };
+  let mergedBotRole = nextBotRole || prevBotRole;
+
+  for (const who of ["you", "her"]) {
+    const pText = typeof prevAns[who] === "string" ? prevAns[who].trim() : "";
+    const nText = typeof nextAns[who] === "string" ? nextAns[who].trim() : "";
+    const prevIsBot = prevBotRole === who;
+    const nextIsBot = nextBotRole === who;
+    if (pText && nText) {
+      if (nextIsBot && !prevIsBot) {
+        mergedAnswers[who] = prevAns[who];
+        if (mergedBotRole === who) mergedBotRole = "";
+      } else if (prevIsBot && !nextIsBot) {
+        mergedAnswers[who] = nextAns[who];
+        if (mergedBotRole === who) mergedBotRole = "";
+      } else {
+        mergedAnswers[who] = nextAns[who];
+      }
+    } else if (nText) {
+      mergedAnswers[who] = nextAns[who];
+      if (!nextIsBot && mergedBotRole === who) mergedBotRole = "";
+    } else if (pText) {
+      mergedAnswers[who] = prevAns[who];
+      if (!prevIsBot && mergedBotRole === who) mergedBotRole = "";
+    }
+  }
+
+  const activeDate = nextDate || prevDate;
+  const result = {
+    ...prevQ,
+    ...nextQ,
+    dateKey: activeDate,
+    dayKey: activeDate,
+    answers: mergedAnswers,
+    revealed: Boolean(prevQ.revealed || nextQ.revealed || (mergedAnswers.you && mergedAnswers.her)),
+    rewardClaimed: Boolean(prevQ.rewardClaimed || nextQ.rewardClaimed),
+    history: mergedHistory,
+  };
+  if (mergedBotRole) {
+    result.botRepliedRole = mergedBotRole;
+  } else {
+    delete result.botRepliedRole;
+  }
+  return result;
+}
+
+function mergeDreamJar(prevJarRaw, nextJarRaw) {
+  const hasPrev = isPlainObject(prevJarRaw);
+  const hasNext = isPlainObject(nextJarRaw);
+  const prevJar = hasPrev ? copySafeEntries({}, prevJarRaw) : {};
+  const nextJar = hasNext ? copySafeEntries({}, nextJarRaw) : {};
+
+  if (!hasNext) return prevJar;
+
+  const sameTarget =
+    hasPrev &&
+    (prevJar.kind || "spot") === (nextJar.kind || "spot") &&
+    (prevJar.roomId || null) === (nextJar.roomId || null) &&
+    (prevJar.spotId || null) === (nextJar.spotId || null) &&
+    Number(prevJar.targetTier || 0) === Number(nextJar.targetTier || 0);
+
+  if (sameTarget) {
+    const mergedJar = copySafeEntries(copySafeEntries({}, prevJar), nextJar);
+    mergedJar.youCoins = Math.max(safeNonNegInt(prevJar.youCoins, 0), safeNonNegInt(nextJar.youCoins, 0));
+    mergedJar.herCoins = Math.max(safeNonNegInt(prevJar.herCoins, 0), safeNonNegInt(nextJar.herCoins, 0));
+    const prevCost = typeof prevJar.coinCost === "number" && Number.isFinite(prevJar.coinCost) && prevJar.coinCost > 0
+      ? Math.floor(prevJar.coinCost)
+      : 0;
+    const nextCost = typeof nextJar.coinCost === "number" && Number.isFinite(nextJar.coinCost) && nextJar.coinCost > 0
+      ? Math.floor(nextJar.coinCost)
+      : 0;
+    if (nextCost > 0 || prevCost > 0) {
+      mergedJar.coinCost = nextCost > 0 ? nextCost : prevCost;
+    }
+    const prevMats = isPlainObject(prevJar.materialsAdded) ? prevJar.materialsAdded : {};
+    const nextMats = isPlainObject(nextJar.materialsAdded) ? nextJar.materialsAdded : {};
+    const mats = {};
+    for (const [k, v] of Object.entries(prevMats)) {
+      if (isSafeKey(k)) mats[k] = safeNonNegInt(v, 0);
+    }
+    for (const [k, v] of Object.entries(nextMats)) {
+      if (isSafeKey(k)) {
+        const prevVal = Object.prototype.hasOwnProperty.call(mats, k) ? mats[k] : 0;
+        mats[k] = Math.max(prevVal, safeNonNegInt(v, 0));
+      }
+    }
+    mergedJar.materialsAdded = mats;
+    return mergedJar;
+  }
+
+  // Target changed (or brand new jar): sanitize incoming non-negative values and preserve coinCost
+  const freshJar = copySafeEntries({}, nextJar);
+  freshJar.youCoins = safeNonNegInt(nextJar.youCoins, 0);
+  freshJar.herCoins = safeNonNegInt(nextJar.herCoins, 0);
+  if (typeof nextJar.coinCost === "number" && Number.isFinite(nextJar.coinCost) && nextJar.coinCost > 0) {
+    freshJar.coinCost = Math.floor(nextJar.coinCost);
+  }
+  const mats = {};
+  if (isPlainObject(nextJar.materialsAdded)) {
+    for (const [k, v] of Object.entries(nextJar.materialsAdded)) {
+      if (isSafeKey(k)) mats[k] = safeNonNegInt(v, 0);
+    }
+  }
+  freshJar.materialsAdded = mats;
+  return freshJar;
+}
+
+function mergePetCare(prevRaw, nextRaw) {
+  const prevPc = isPlainObject(prevRaw) ? copySafeEntries({}, prevRaw) : {};
+  const nextPc = isPlainObject(nextRaw) ? copySafeEntries({}, nextRaw) : {};
+  const clampPct = (v, fb) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : fb;
+
+  const prevFed = safeNonNegInt(prevPc.lastFedAt, 0);
+  const nextFed = safeNonNegInt(nextPc.lastFedAt, 0);
+  const prevPet = safeNonNegInt(prevPc.lastPetAt, 0);
+  const nextPet = safeNonNegInt(nextPc.lastPetAt, 0);
+
+  const prevHunger = clampPct(prevPc.hunger, 82);
+  const nextHunger = clampPct(nextPc.hunger, prevHunger);
+  const hunger =
+    nextFed > prevFed
+      ? nextHunger
+      : (prevFed > nextFed ? prevHunger : Math.max(prevHunger, nextHunger));
+
+  const prevAff = clampPct(prevPc.affection, 78);
+  const nextAff = clampPct(nextPc.affection, prevAff);
+  const affection =
+    nextPet > prevPet
+      ? nextAff
+      : (prevPet > nextPet ? prevAff : Math.max(prevAff, nextAff));
+
+  const prevLatest = Math.max(prevFed, prevPet);
+  const nextLatest = Math.max(nextFed, nextPet);
+  const mood =
+    nextLatest >= prevLatest
+      ? (typeof nextPc.mood === "string" && nextPc.mood ? nextPc.mood : (prevPc.mood || "happy"))
+      : (typeof prevPc.mood === "string" && prevPc.mood ? prevPc.mood : (nextPc.mood || "happy"));
+
+  return {
+    ...prevPc,
+    ...nextPc,
+    hunger,
+    affection,
+    lastFedAt: Math.max(prevFed, nextFed),
+    lastPetAt: Math.max(prevPet, nextPet),
+    mood,
+  };
+}
+
+function mergeDailyQuests(prevRaw, nextRaw) {
+  const prevDq = isPlainObject(prevRaw) ? copySafeEntries({}, prevRaw) : {};
+  const nextDq = isPlainObject(nextRaw) ? copySafeEntries({}, nextRaw) : {};
+  const prevDate = typeof prevDq.dateKey === "string" && prevDq.dateKey ? prevDq.dateKey : (typeof prevDq.dayKey === "string" ? prevDq.dayKey : "");
+  const nextDate = typeof nextDq.dateKey === "string" && nextDq.dateKey ? nextDq.dateKey : (typeof nextDq.dayKey === "string" ? nextDq.dayKey : "");
+
+  const sanitizeCounts = (raw) => {
+    const out = {};
+    if (!isPlainObject(raw)) return out;
+    for (const [k, v] of Object.entries(raw)) {
+      if (isSafeKey(k)) {
+        out[k] = safeNonNegInt(v, 0);
+      }
+    }
+    return out;
+  };
+
+  if (prevDate && (!nextDate || prevDate > nextDate)) {
+    return {
+      ...prevDq,
+      dateKey: prevDate,
+      dayKey: prevDate,
+      counts: sanitizeCounts(prevDq.counts),
+      claimedParcel: Boolean(prevDq.claimedParcel),
+    };
+  }
+  if (nextDate && (!prevDate || nextDate > prevDate)) {
+    return {
+      ...nextDq,
+      dateKey: nextDate,
+      dayKey: nextDate,
+      counts: sanitizeCounts(nextDq.counts),
+      claimedParcel: Boolean(nextDq.claimedParcel),
+    };
+  }
+
+  const prevCounts = sanitizeCounts(prevDq.counts);
+  const nextCounts = sanitizeCounts(nextDq.counts);
+  const mergedCounts = { ...prevCounts };
+  for (const [k, v] of Object.entries(nextCounts)) {
+    const existingVal = Object.prototype.hasOwnProperty.call(mergedCounts, k) ? mergedCounts[k] : 0;
+    mergedCounts[k] = Math.max(existingVal, v);
+  }
+  const activeDate = nextDate || prevDate;
+  const quests = Array.isArray(nextDq.quests) && nextDq.quests.length > 0
+    ? nextDq.quests
+    : (Array.isArray(prevDq.quests) ? prevDq.quests : []);
+  return {
+    ...prevDq,
+    ...nextDq,
+    dateKey: activeDate,
+    dayKey: activeDate,
+    quests,
+    counts: mergedCounts,
+    claimedParcel: Boolean(prevDq.claimedParcel || nextDq.claimedParcel),
+  };
+}
+
+function mergeWeeklyStamps(prevRaw, nextRaw) {
+  const prevWs = isPlainObject(prevRaw) ? copySafeEntries({}, prevRaw) : {};
+  const nextWs = isPlainObject(nextRaw) ? copySafeEntries({}, nextRaw) : {};
+  const prevWeek = typeof prevWs.weekKey === "string" ? prevWs.weekKey : "";
+  const nextWeek = typeof nextWs.weekKey === "string" ? nextWs.weekKey : "";
+
+  if (prevWeek && (!nextWeek || prevWeek > nextWeek)) {
+    return {
+      weekKey: prevWeek,
+      days: unionStringIds(prevWs.days).slice(0, 7),
+      claimedChest: Boolean(prevWs.claimedChest),
+    };
+  }
+  if (nextWeek && (!prevWeek || nextWeek > prevWeek)) {
+    return {
+      weekKey: nextWeek,
+      days: unionStringIds(nextWs.days).slice(0, 7),
+      claimedChest: Boolean(nextWs.claimedChest),
+    };
+  }
+  return {
+    weekKey: nextWeek || prevWeek,
+    days: unionStringIds(prevWs.days, nextWs.days).slice(0, 7),
+    claimedChest: Boolean(prevWs.claimedChest || nextWs.claimedChest),
+  };
+}
+
+function mergeDailyDuets(prevRaw, nextRaw) {
+  const prevDd = isPlainObject(prevRaw) ? copySafeEntries({}, prevRaw) : {};
+  const nextDd = isPlainObject(nextRaw) ? copySafeEntries({}, nextRaw) : {};
+  const prevDate = typeof prevDd.dateKey === "string" ? prevDd.dateKey : "";
+  const nextDate = typeof nextDd.dateKey === "string" ? nextDd.dateKey : "";
+
+  if (prevDate && (!nextDate || prevDate > nextDate)) {
+    return {
+      dateKey: prevDate,
+      ids: unionStringIds(prevDd.ids).slice(0, 16),
+    };
+  }
+  if (nextDate && (!prevDate || nextDate > prevDate)) {
+    return {
+      dateKey: nextDate,
+      ids: unionStringIds(nextDd.ids).slice(0, 16),
+    };
+  }
+  return {
+    dateKey: nextDate || prevDate,
+    ids: unionStringIds(prevDd.ids, nextDd.ids).slice(0, 16),
+  };
+}
+
+function mergeArcadeMeta(prevMetaRaw, nextMetaRaw) {
+  const prevMeta = isPlainObject(prevMetaRaw) ? copySafeEntries({}, prevMetaRaw) : {};
+  const nextMeta = isPlainObject(nextMetaRaw) ? copySafeEntries({}, nextMetaRaw) : {};
+
+  const mergedStars = {};
+  if (isPlainObject(prevMeta.stars)) {
+    for (const [k, v] of Object.entries(prevMeta.stars)) {
+      if (isSafeKey(k) && typeof v === "number" && Number.isFinite(v) && v >= 0) {
+        mergedStars[k] = Math.min(3, Math.floor(v));
+      }
+    }
+  }
+  if (isPlainObject(nextMeta.stars)) {
+    for (const [k, v] of Object.entries(nextMeta.stars)) {
+      if (isSafeKey(k) && typeof v === "number" && Number.isFinite(v) && v >= 0) {
+        const prevVal = Object.prototype.hasOwnProperty.call(mergedStars, k) ? mergedStars[k] : 0;
+        mergedStars[k] = Math.max(prevVal, Math.min(3, Math.floor(v)));
+      }
+    }
+  }
+
+  const mergedBest = {};
+  if (isPlainObject(prevMeta.bestScores)) {
+    for (const [k, v] of Object.entries(prevMeta.bestScores)) {
+      if (isSafeKey(k) && typeof v === "number" && Number.isFinite(v) && v >= 0) {
+        mergedBest[k] = Math.floor(v);
+      }
+    }
+  }
+  if (isPlainObject(nextMeta.bestScores)) {
+    for (const [k, v] of Object.entries(nextMeta.bestScores)) {
+      if (isSafeKey(k) && typeof v === "number" && Number.isFinite(v) && v >= 0) {
+        const prevVal = Object.prototype.hasOwnProperty.call(mergedBest, k) ? mergedBest[k] : 0;
+        mergedBest[k] = Math.max(prevVal, Math.floor(v));
+      }
+    }
+  }
+
+  let totalStars = 0;
+  for (const val of Object.values(mergedStars)) {
+    totalStars += val;
+  }
+
+  const claimedMilestones = unionMilestoneIds(
+    prevMeta.claimedStarMilestones,
+    nextMeta.claimedStarMilestones,
+    prevMeta.claimedMilestones,
+    nextMeta.claimedMilestones
+  );
+
+  return {
+    ...prevMeta,
+    ...nextMeta,
+    stars: mergedStars,
+    bestScores: mergedBest,
+    totalStars,
+    harmonyPoints: Math.max(safeNonNegInt(prevMeta.harmonyPoints, 0), safeNonNegInt(nextMeta.harmonyPoints, 0)),
+    crumbStamps: Math.max(safeNonNegInt(prevMeta.crumbStamps, 0), safeNonNegInt(nextMeta.crumbStamps, 0)),
+    cozyDays: Math.max(safeMinOneInt(prevMeta.cozyDays, 1), safeMinOneInt(nextMeta.cozyDays, 1)),
+    capsuleCranks: Math.max(safeNonNegInt(prevMeta.capsuleCranks, 0), safeNonNegInt(nextMeta.capsuleCranks, 0)),
+    pondLog: unionStringIds(prevMeta.pondLog, nextMeta.pondLog),
+    latteStamps: unionStringIds(prevMeta.latteStamps, nextMeta.latteStamps),
+    claimedStarMilestones: claimedMilestones,
+    claimedMilestones: [...claimedMilestones],
+    dailyQuests: mergeDailyQuests(prevMeta.dailyQuests, nextMeta.dailyQuests),
+    weeklyStamps: mergeWeeklyStamps(prevMeta.weeklyStamps, nextMeta.weeklyStamps),
+    dailyDuets: mergeDailyDuets(prevMeta.dailyDuets, nextMeta.dailyDuets),
+  };
+}
+
+function mergeMinigames(prevRaw, nextRaw) {
+  const prevM = isPlainObject(prevRaw) ? copySafeEntries({}, prevRaw) : {};
+  const nextM = isPlainObject(nextRaw) ? copySafeEntries({}, nextRaw) : {};
+  const merged = copySafeEntries(copySafeEntries({}, prevM), nextM);
+
+  const legacyNumericKeys = [
+    "durianHerScore",
+    "durianYourScore",
+    "tilesHerBest",
+    "tilesYourBest",
+    "pantryHerBest",
+    "pantryYourBest",
+    "teaMergeHerScore",
+    "teaMergeYourScore",
+    "plushieClawHerBest",
+    "plushieClawYourBest",
+    "pancakeHerBest",
+    "pancakeYourBest",
+  ];
+  for (const key of legacyNumericKeys) {
+    if (key in prevM || key in nextM) {
+      merged[key] = Math.max(safeNonNegInt(prevM[key], 0), safeNonNegInt(nextM[key], 0));
+    }
+  }
+
+  const labelScorePairs = [
+    ["durianHerBest", "durianHerScore"],
+    ["durianYourBest", "durianYourScore"],
+    ["teaMergeHerBest", "teaMergeHerScore"],
+    ["teaMergeYourBest", "teaMergeYourScore"],
+  ];
+  for (const [labelKey, scoreKey] of labelScorePairs) {
+    const pScore = safeNonNegInt(prevM[scoreKey], 0);
+    const nScore = safeNonNegInt(nextM[scoreKey], 0);
+    if (nScore > pScore && typeof nextM[labelKey] === "string" && nextM[labelKey]) {
+      merged[labelKey] = nextM[labelKey];
+    } else if (pScore > nScore && typeof prevM[labelKey] === "string" && prevM[labelKey]) {
+      merged[labelKey] = prevM[labelKey];
+    } else if (typeof nextM[labelKey] === "string" && nextM[labelKey]) {
+      merged[labelKey] = nextM[labelKey];
+    } else if (typeof prevM[labelKey] === "string" && prevM[labelKey]) {
+      merged[labelKey] = prevM[labelKey];
+    }
+  }
+
+  if (isPlainObject(prevM.records) || isPlainObject(nextM.records)) {
+    const mergedRecords = {};
+    const prevRecs = isPlainObject(prevM.records) ? prevM.records : {};
+    const nextRecs = isPlainObject(nextM.records) ? nextM.records : {};
+    const allIds = new Set([...Object.keys(prevRecs), ...Object.keys(nextRecs)]);
+    for (const gameId of allIds) {
+      if (!isSafeKey(gameId)) continue;
+      const pRec = isPlainObject(prevRecs[gameId]) ? copySafeEntries({}, prevRecs[gameId]) : {};
+      const nRec = isPlainObject(nextRecs[gameId]) ? copySafeEntries({}, nextRecs[gameId]) : {};
+      const pYou = safeNonNegInt(pRec.youBest, 0);
+      const nYou = safeNonNegInt(nRec.youBest, 0);
+      const pHer = safeNonNegInt(pRec.herBest, 0);
+      const nHer = safeNonNegInt(nRec.herBest, 0);
+      const pYouLbl = typeof pRec.youLabel === "string" ? pRec.youLabel : "";
+      const nYouLbl = typeof nRec.youLabel === "string" ? nRec.youLabel : "";
+      const pHerLbl = typeof pRec.herLabel === "string" ? pRec.herLabel : "";
+      const nHerLbl = typeof nRec.herLabel === "string" ? nRec.herLabel : "";
+      mergedRecords[gameId] = {
+        ...pRec,
+        ...nRec,
+        youBest: Math.max(pYou, nYou),
+        herBest: Math.max(pHer, nHer),
+        youLabel: nYou > pYou ? (nYouLbl || pYouLbl) : (pYou > nYou ? (pYouLbl || nYouLbl) : (nYouLbl || pYouLbl)),
+        herLabel: nHer > pHer ? (nHerLbl || pHerLbl) : (pHer > nHer ? (pHerLbl || nHerLbl) : (nHerLbl || pHerLbl)),
+        bestStars: Math.min(3, Math.max(safeNonNegInt(pRec.bestStars, 0), safeNonNegInt(nRec.bestStars, 0))),
+        plays: Math.max(safeNonNegInt(pRec.plays, 0), safeNonNegInt(nRec.plays, 0)),
+        bestCombo: Math.max(safeNonNegInt(pRec.bestCombo, 0), safeNonNegInt(nRec.bestCombo, 0)),
+        lastPlayedAt: Math.max(safeNonNegInt(pRec.lastPlayedAt, 0), safeNonNegInt(nRec.lastPlayedAt, 0)),
+      };
+    }
+    merged.records = mergedRecords;
+  }
+
   return merged;
 }
 
+function mergeCalendar(prevRaw, nextRaw, isStaleRev) {
+  const prevCal = isPlainObject(prevRaw) ? copySafeEntries({}, prevRaw) : {};
+  const nextCal = isPlainObject(nextRaw) ? copySafeEntries({}, nextRaw) : {};
+  const merged = copySafeEntries(copySafeEntries({}, prevCal), nextCal);
+
+  if (isStaleRev) {
+    if (!nextCal.startDate && prevCal.startDate) merged.startDate = prevCal.startDate;
+    if (!nextCal.anniversaryDate && prevCal.anniversaryDate) merged.anniversaryDate = prevCal.anniversaryDate;
+  }
+
+  if (Array.isArray(prevCal.milestones) || Array.isArray(nextCal.milestones)) {
+    const byId = new Map();
+    const order = [];
+    const ingest = (list, preferNew) => {
+      if (!Array.isArray(list)) return;
+      for (let i = 0; i < list.length; i += 1) {
+        const ms = list[i];
+        if (!isPlainObject(ms)) continue;
+        const clean = copySafeEntries({}, ms);
+        const key = typeof clean.id === "string" && clean.id.trim()
+          ? `id:${clean.id.trim()}`
+          : `fb:${String(clean.title || "")}|${String(clean.date || "")}|${i}`;
+        const existing = byId.get(key);
+        if (!existing) {
+          byId.set(key, clean);
+          order.push(key);
+        } else if (preferNew) {
+          byId.set(key, copySafeEntries(copySafeEntries({}, existing), clean));
+        }
+      }
+    };
+    ingest(prevCal.milestones, false);
+    ingest(nextCal.milestones, true);
+    merged.milestones = order
+      .map((k) => byId.get(k))
+      .filter(Boolean)
+      .slice(0, 20);
+  }
+
+  return merged;
+}
+
+function computeGardenStage(growthPts) {
+  const pts = typeof growthPts === "number" && Number.isFinite(growthPts) ? growthPts : 0;
+  if (pts >= 100) return 3;
+  if (pts >= 66) return 2;
+  if (pts >= 33) return 1;
+  return 0;
+}
+
+function sanitizeVideoId(value) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  return YOUTUBE_VIDEO_ID_RE.test(trimmed) ? trimmed : "";
+}
+
+function sanitizeTvQueue(rawQueue) {
+  if (!Array.isArray(rawQueue)) return [];
+  const out = [];
+  const seenIds = new Set();
+  for (let i = 0; i < rawQueue.length && out.length < 12; i += 1) {
+    const item = rawQueue[i];
+    if (!isPlainObject(item)) continue;
+    const videoId = sanitizeVideoId(item.videoId);
+    if (!videoId) continue;
+    const id = sanitizeString(item.id, 48) || `tvq_${i}_${videoId}`;
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+    out.push({
+      id,
+      videoId,
+      title: sanitizeString(item.title, 80),
+      addedBy: sanitizeRole(item.addedBy) || "you",
+      addedAt: safeNonNegInt(item.addedAt, 0),
+    });
+  }
+  return out;
+}
+
+function sanitizeTvState(rawTv) {
+  const tv = isPlainObject(rawTv) ? copySafeEntries({}, rawTv) : {};
+  const videoId = sanitizeVideoId(tv.videoId);
+  const rawPos = Number(tv.positionSec);
+  const positionSec = Number.isFinite(rawPos) && rawPos >= 0 ? Math.min(86400, Math.round(rawPos * 100) / 100) : 0;
+  return {
+    videoId,
+    title: sanitizeString(tv.title, 80),
+    playing: Boolean(videoId && tv.playing),
+    positionSec,
+    updatedAt: safeNonNegInt(tv.updatedAt, 0),
+    updatedBy: sanitizeRole(tv.updatedBy) || "you",
+    queue: sanitizeTvQueue(tv.queue),
+  };
+}
+
+function sanitizeOfficeDesk(rawDesk, role) {
+  const defaults = role === "her" ? DEFAULT_OFFICE_DESK_HER : DEFAULT_OFFICE_DESK_YOU;
+  const src = isPlainObject(rawDesk) ? copySafeEntries({}, rawDesk) : {};
+  const out = {};
+  for (const slot of OFFICE_DESK_SLOTS) {
+    const val = sanitizeString(src[slot], 40);
+    out[slot] = val || defaults[slot];
+  }
+  out.updatedAt = safeNonNegInt(src.updatedAt, 0);
+  return out;
+}
+
+function sanitizeFocusTimer(rawTimer) {
+  const t = isPlainObject(rawTimer) ? copySafeEntries({}, rawTimer) : {};
+  const rawDur = safeNonNegInt(t.durationSec, 1500);
+  const durationSec = Math.max(60, Math.min(7200, rawDur || 1500));
+  return {
+    active: Boolean(t.active),
+    mode: sanitizeString(t.mode, 16) || "focus",
+    durationSec,
+    endsAt: safeNonNegInt(t.endsAt, 0),
+    startedBy: sanitizeRole(t.startedBy) || "you",
+    completedCount: safeNonNegInt(t.completedCount, 0),
+    updatedAt: safeNonNegInt(t.updatedAt, 0),
+  };
+}
+
+function sanitizeGardenPlot(rawPlot, index) {
+  const id = `plot_${index}`;
+  const src = isPlainObject(rawPlot) ? copySafeEntries({}, rawPlot) : {};
+  const seedId = sanitizeString(src.seedId, 40);
+  const rawPts = typeof src.growthPts === "number" && Number.isFinite(src.growthPts) ? src.growthPts : 0;
+  const growthPts = seedId ? Math.max(0, Math.min(100, Math.round(rawPts))) : 0;
+  return {
+    id,
+    seedId,
+    plantedAt: seedId ? safeNonNegInt(src.plantedAt, 0) : 0,
+    stage: seedId ? computeGardenStage(growthPts) : 0,
+    growthPts,
+    lastWateredAt: safeNonNegInt(src.lastWateredAt, 0),
+    lastWateredBy: sanitizeRole(src.lastWateredBy) || "",
+    partnerWateredAt: safeNonNegInt(src.partnerWateredAt, 0),
+    bloomCount: safeNonNegInt(src.bloomCount, 0),
+    updatedAt: safeNonNegInt(src.updatedAt, 0),
+  };
+}
+
+function indexGardenPlots(rawPlots) {
+  const map = new Map();
+  if (!Array.isArray(rawPlots)) return map;
+  for (let i = 0; i < rawPlots.length; i += 1) {
+    const p = rawPlots[i];
+    if (!isPlainObject(p)) continue;
+    let idx = i;
+    if (typeof p.id === "string" && GARDEN_PLOT_ID_RE.test(p.id.trim())) {
+      idx = Number(p.id.trim().slice(5));
+    }
+    if (idx >= 0 && idx <= 5) {
+      map.set(idx, sanitizeGardenPlot(p, idx));
+    }
+  }
+  return map;
+}
+
+function sanitizeCounterDish(rawDish) {
+  if (!isPlainObject(rawDish)) return null;
+  const dish = copySafeEntries({}, rawDish);
+  const recipeId = sanitizeString(dish.recipeId, 48);
+  if (!recipeId) return null;
+  const id = sanitizeString(dish.id, 48) || `dish_${safeNonNegInt(dish.cookedAt, 0)}_${recipeId}`;
+  const eatenBy = unionStringIds(dish.eatenBy).filter((r) => r === "you" || r === "her");
+  return {
+    id,
+    recipeId,
+    cookedBy: sanitizeRole(dish.cookedBy) || "you",
+    cookedAt: safeNonNegInt(dish.cookedAt, 0),
+    servingsLeft: Math.min(4, safeNonNegInt(dish.servingsLeft, 0)),
+    eatenBy,
+  };
+}
+
+function sanitizeFridgeNotes(rawNotes) {
+  if (!Array.isArray(rawNotes)) return [];
+  const out = [];
+  const seen = new Set();
+  for (let i = 0; i < rawNotes.length && out.length < 12; i += 1) {
+    const item = rawNotes[i];
+    if (!isPlainObject(item)) continue;
+    const text = sanitizeString(item.text, 160);
+    if (!text) continue;
+    const id = sanitizeString(item.id, 48) || `note_${safeNonNegInt(item.ts, i)}_${i}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      text,
+      author: sanitizeRole(item.author) || "you",
+      color: sanitizeString(item.color, 20) || "butter",
+      done: Boolean(item.done),
+      ts: safeNonNegInt(item.ts, 0),
+    });
+  }
+  return out;
+}
+
+function mergeHouseState(prevHouseRaw, nextHouseRaw, options = {}) {
+  const hasPrev = isPlainObject(prevHouseRaw);
+  const hasNext = isPlainObject(nextHouseRaw);
+  const prevH = hasPrev ? copySafeEntries({}, prevHouseRaw) : {};
+  const nextH = hasNext ? copySafeEntries({}, nextHouseRaw) : {};
+  const isStaleRev = Boolean(options.isStaleRev);
+
+  // 1. Living Room (TV LWW by tv.updatedAt; fireplaceOn/blanketColor LWW by living.updatedAt)
+  const prevLiving = isPlainObject(prevH.living) ? copySafeEntries({}, prevH.living) : {};
+  const nextLiving = isPlainObject(nextH.living) ? copySafeEntries({}, nextH.living) : {};
+  const hasPrevTv = isPlainObject(prevLiving.tv);
+  const hasNextTv = isPlainObject(nextLiving.tv);
+  const prevTv = sanitizeTvState(prevLiving.tv);
+  const nextTv = sanitizeTvState(nextLiving.tv);
+  const mergedTv = hasNextTv && (!hasPrevTv || nextTv.updatedAt >= prevTv.updatedAt) ? nextTv : prevTv;
+
+  const prevLivingUpd = safeNonNegInt(prevLiving.updatedAt, 0);
+  const nextLivingUpd = safeNonNegInt(nextLiving.updatedAt, 0);
+  const useNextLiving = isPlainObject(nextH.living) && (!isPlainObject(prevH.living) || nextLivingUpd >= prevLivingUpd);
+  const livingWinner = useNextLiving ? nextLiving : prevLiving;
+  const livingFallback = useNextLiving ? prevLiving : nextLiving;
+  const rawBlanket = sanitizeString(livingWinner.blanketColor ?? livingFallback.blanketColor, 20);
+  const blanketColor = VALID_BLANKET_COLORS.has(rawBlanket) ? rawBlanket : "cream";
+  const fireplaceOn = typeof livingWinner.fireplaceOn === "boolean"
+    ? livingWinner.fireplaceOn
+    : (typeof livingFallback.fireplaceOn === "boolean" ? livingFallback.fireplaceOn : true);
+
+  const mergedLiving = {
+    tv: mergedTv,
+    fireplaceOn,
+    blanketColor,
+    updatedAt: Math.max(prevLivingUpd, nextLivingUpd),
+  };
+
+  // 2. Office Studio (independent per-role desks.you & desks.her LWW by updatedAt, ownedDeskItems union, focusTimer LWW + max completedCount)
+  const prevOffice = isPlainObject(prevH.office) ? copySafeEntries({}, prevH.office) : {};
+  const nextOffice = isPlainObject(nextH.office) ? copySafeEntries({}, nextH.office) : {};
+  const prevDesks = isPlainObject(prevOffice.desks) ? copySafeEntries({}, prevOffice.desks) : {};
+  const nextDesks = isPlainObject(nextOffice.desks) ? copySafeEntries({}, nextOffice.desks) : {};
+  const mergedDesks = {};
+  for (const role of ["you", "her"]) {
+    const hasPrevRole = isPlainObject(prevDesks[role]);
+    const hasNextRole = isPlainObject(nextDesks[role]);
+    const pDesk = sanitizeOfficeDesk(prevDesks[role], role);
+    const nDesk = sanitizeOfficeDesk(nextDesks[role], role);
+    mergedDesks[role] = hasNextRole && (!hasPrevRole || nDesk.updatedAt >= pDesk.updatedAt) ? nDesk : pDesk;
+  }
+  const ownedDeskItems = unionStringIds(
+    DEFAULT_OWNED_DESK_ITEMS,
+    prevOffice.ownedDeskItems,
+    nextOffice.ownedDeskItems
+  );
+  const hasPrevFocus = isPlainObject(prevOffice.focusTimer);
+  const hasNextFocus = isPlainObject(nextOffice.focusTimer);
+  const pFocus = sanitizeFocusTimer(prevOffice.focusTimer);
+  const nFocus = sanitizeFocusTimer(nextOffice.focusTimer);
+  const focusWinner = hasNextFocus && (!hasPrevFocus || nFocus.updatedAt >= pFocus.updatedAt) ? nFocus : pFocus;
+  const mergedFocusTimer = {
+    ...focusWinner,
+    completedCount: Math.max(pFocus.completedCount, nFocus.completedCount),
+  };
+
+  const mergedOffice = {
+    desks: mergedDesks,
+    ownedDeskItems,
+    focusTimer: mergedFocusTimer,
+  };
+
+  // 3. Garden Nursery (6 fixed plots merged per-plot by updatedAt, tie takes max growth/water/blooms; bouquets valid-room merge; pressedFlowers union; harvestedCount max)
+  const prevGarden = isPlainObject(prevH.garden) ? copySafeEntries({}, prevH.garden) : {};
+  const nextGarden = isPlainObject(nextH.garden) ? copySafeEntries({}, nextH.garden) : {};
+  const prevPlotMap = indexGardenPlots(prevGarden.plots);
+  const nextPlotMap = indexGardenPlots(nextGarden.plots);
+  const mergedPlots = [];
+  for (let i = 0; i < 6; i += 1) {
+    const pPlot = prevPlotMap.get(i) || null;
+    const nPlot = nextPlotMap.get(i) || null;
+    if (!pPlot && !nPlot) {
+      mergedPlots.push(sanitizeGardenPlot(null, i));
+    } else if (nPlot && !pPlot) {
+      mergedPlots.push(nPlot);
+    } else if (pPlot && !nPlot) {
+      mergedPlots.push(pPlot);
+    } else {
+      const maxBlooms = Math.max(pPlot.bloomCount, nPlot.bloomCount);
+      if (nPlot.updatedAt > pPlot.updatedAt) {
+        mergedPlots.push({ ...nPlot, bloomCount: maxBlooms });
+      } else if (pPlot.updatedAt > nPlot.updatedAt) {
+        mergedPlots.push({ ...pPlot, bloomCount: maxBlooms });
+      } else {
+        // Same-timestamp tie: take max growthPts/stage/water timestamps
+        const seedId = nPlot.seedId || pPlot.seedId;
+        const growthPts = seedId ? Math.max(pPlot.growthPts, nPlot.growthPts) : 0;
+        const lastWateredAt = Math.max(pPlot.lastWateredAt, nPlot.lastWateredAt);
+        const lastWateredBy =
+          nPlot.lastWateredAt >= pPlot.lastWateredAt
+            ? (nPlot.lastWateredBy || pPlot.lastWateredBy)
+            : (pPlot.lastWateredBy || nPlot.lastWateredBy);
+        mergedPlots.push({
+          id: `plot_${i}`,
+          seedId,
+          plantedAt: seedId ? Math.max(pPlot.plantedAt, nPlot.plantedAt) : 0,
+          stage: seedId ? Math.max(computeGardenStage(growthPts), pPlot.stage, nPlot.stage) : 0,
+          growthPts,
+          lastWateredAt,
+          lastWateredBy,
+          partnerWateredAt: Math.max(pPlot.partnerWateredAt, nPlot.partnerWateredAt),
+          bloomCount: maxBlooms,
+          updatedAt: Math.max(pPlot.updatedAt, nPlot.updatedAt),
+        });
+      }
+    }
+  }
+
+  const seedInventory = {};
+  if (isPlainObject(prevGarden.seedInventory)) {
+    for (const [k, v] of Object.entries(prevGarden.seedInventory)) {
+      if (isSafeKey(k)) seedInventory[k] = safeNonNegInt(v, 0);
+    }
+  }
+  if (isPlainObject(nextGarden.seedInventory)) {
+    for (const [k, v] of Object.entries(nextGarden.seedInventory)) {
+      if (!isSafeKey(k)) continue;
+      const nextVal = safeNonNegInt(v, 0);
+      const prevVal = Object.prototype.hasOwnProperty.call(seedInventory, k) ? seedInventory[k] : 0;
+      seedInventory[k] = isStaleRev ? Math.max(prevVal, nextVal) : nextVal;
+    }
+  }
+
+  const bouquets = {};
+  if (isPlainObject(prevGarden.bouquets)) {
+    for (const [roomId, flowerId] of Object.entries(prevGarden.bouquets)) {
+      if (VALID_HOUSE_ROOM_IDS.has(roomId) && typeof flowerId === "string" && flowerId.trim()) {
+        bouquets[roomId] = sanitizeString(flowerId, 40);
+      }
+    }
+  }
+  if (isPlainObject(nextGarden.bouquets)) {
+    for (const [roomId, flowerId] of Object.entries(nextGarden.bouquets)) {
+      if (!VALID_HOUSE_ROOM_IDS.has(roomId)) continue;
+      if (flowerId === null || flowerId === "") {
+        delete bouquets[roomId];
+      } else if (typeof flowerId === "string" && flowerId.trim()) {
+        bouquets[roomId] = sanitizeString(flowerId, 40);
+      }
+    }
+  }
+
+  const mergedGarden = {
+    plots: mergedPlots,
+    seedInventory,
+    bouquets,
+    pressedFlowers: unionStringIds(prevGarden.pressedFlowers, nextGarden.pressedFlowers),
+    harvestedCount: Math.max(
+      safeNonNegInt(prevGarden.harvestedCount, 0),
+      safeNonNegInt(nextGarden.harvestedCount, 0)
+    ),
+  };
+
+  // 4. Kitchen (counterDish LWW or same-id min servings + union eatenBy; fridgeNotes LWW + preserve 3s partner additions cap 12; cookedRecipes union; mealsShared/buffUntil max)
+  const prevKitchen = isPlainObject(prevH.kitchen) ? copySafeEntries({}, prevH.kitchen) : {};
+  const nextKitchen = isPlainObject(nextH.kitchen) ? copySafeEntries({}, nextH.kitchen) : {};
+  const prevKitchenUpd = safeNonNegInt(prevKitchen.updatedAt, 0);
+  const nextKitchenUpd = safeNonNegInt(nextKitchen.updatedAt, 0);
+  const useNextKitchen = isPlainObject(nextH.kitchen) && (!isPlainObject(prevH.kitchen) || nextKitchenUpd >= prevKitchenUpd);
+
+  const prevDish = sanitizeCounterDish(prevKitchen.counterDish);
+  const nextDish = sanitizeCounterDish(nextKitchen.counterDish);
+  let mergedDish = null;
+  if (prevDish && nextDish && prevDish.id === nextDish.id) {
+    mergedDish = {
+      ...prevDish,
+      ...nextDish,
+      servingsLeft: Math.min(prevDish.servingsLeft, nextDish.servingsLeft),
+      eatenBy: unionStringIds(prevDish.eatenBy, nextDish.eatenBy).filter((r) => r === "you" || r === "her"),
+    };
+  } else if (useNextKitchen) {
+    mergedDish = Object.prototype.hasOwnProperty.call(nextKitchen, "counterDish") ? nextDish : prevDish;
+  } else {
+    mergedDish = prevDish;
+  }
+
+  const prevNotes = sanitizeFridgeNotes(prevKitchen.fridgeNotes);
+  const nextNotes = sanitizeFridgeNotes(nextKitchen.fridgeNotes);
+  const hasPrevNotes = Array.isArray(prevKitchen.fridgeNotes);
+  const hasNextNotes = Array.isArray(nextKitchen.fridgeNotes);
+  let mergedNotes;
+  if (useNextKitchen && hasNextNotes) {
+    const winnerNotes = [...nextNotes];
+    const winnerIds = new Set(winnerNotes.map((n) => n.id));
+    const winTs = nextKitchenUpd;
+    for (const pNote of prevNotes) {
+      if (!winnerIds.has(pNote.id) && pNote.ts > 0 && winTs > 0 && Math.abs(winTs - pNote.ts) <= 3000) {
+        winnerNotes.push(pNote);
+        winnerIds.add(pNote.id);
+      }
+    }
+    mergedNotes = winnerNotes.slice(0, 12);
+  } else if (!useNextKitchen && hasPrevNotes) {
+    const winnerNotes = [...prevNotes];
+    const winnerIds = new Set(winnerNotes.map((n) => n.id));
+    const winTs = prevKitchenUpd;
+    for (const nNote of nextNotes) {
+      if (!winnerIds.has(nNote.id) && nNote.ts > 0 && winTs > 0 && Math.abs(winTs - nNote.ts) <= 3000) {
+        winnerNotes.push(nNote);
+        winnerIds.add(nNote.id);
+      }
+    }
+    mergedNotes = winnerNotes.slice(0, 12);
+  } else {
+    mergedNotes = hasNextNotes ? nextNotes : prevNotes;
+  }
+
+  const mergedKitchen = {
+    counterDish: mergedDish,
+    fridgeNotes: mergedNotes,
+    cookedRecipes: unionStringIds(prevKitchen.cookedRecipes, nextKitchen.cookedRecipes),
+    mealsShared: Math.max(
+      safeNonNegInt(prevKitchen.mealsShared, 0),
+      safeNonNegInt(nextKitchen.mealsShared, 0)
+    ),
+    buffUntil: Math.max(
+      safeNonNegInt(prevKitchen.buffUntil, 0),
+      safeNonNegInt(nextKitchen.buffUntil, 0)
+    ),
+    updatedAt: Math.max(prevKitchenUpd, nextKitchenUpd),
+  };
+
+  // 5. Spa Bath (activeBombId/candlesOn/rubberDuckColor LWW by bath.updatedAt; ownedBombs union; spaBuffUntil/soakCount max)
+  const prevBath = isPlainObject(prevH.bath) ? copySafeEntries({}, prevH.bath) : {};
+  const nextBath = isPlainObject(nextH.bath) ? copySafeEntries({}, nextH.bath) : {};
+  const prevBathUpd = safeNonNegInt(prevBath.updatedAt, 0);
+  const nextBathUpd = safeNonNegInt(nextBath.updatedAt, 0);
+  const useNextBath = isPlainObject(nextH.bath) && (!isPlainObject(prevH.bath) || nextBathUpd >= prevBathUpd);
+  const bathWinner = useNextBath ? nextBath : prevBath;
+  const bathFallback = useNextBath ? prevBath : nextBath;
+
+  const mergedBath = {
+    activeBombId: sanitizeString(bathWinner.activeBombId ?? bathFallback.activeBombId, 40) || "bomb_sakura",
+    ownedBombs: unionStringIds(DEFAULT_OWNED_BATH_BOMBS, prevBath.ownedBombs, nextBath.ownedBombs),
+    candlesOn: typeof bathWinner.candlesOn === "boolean"
+      ? bathWinner.candlesOn
+      : (typeof bathFallback.candlesOn === "boolean" ? bathFallback.candlesOn : true),
+    rubberDuckColor: sanitizeString(bathWinner.rubberDuckColor ?? bathFallback.rubberDuckColor, 20) || "butter",
+    spaBuffUntil: Math.max(
+      safeNonNegInt(prevBath.spaBuffUntil, 0),
+      safeNonNegInt(nextBath.spaBuffUntil, 0)
+    ),
+    soakCount: Math.max(
+      safeNonNegInt(prevBath.soakCount, 0),
+      safeNonNegInt(nextBath.soakCount, 0)
+    ),
+    updatedAt: Math.max(prevBathUpd, nextBathUpd),
+  };
+
+  return {
+    living: mergedLiving,
+    office: mergedOffice,
+    garden: mergedGarden,
+    kitchen: mergedKitchen,
+    bath: mergedBath,
+  };
+}
+
+function stripSecretKeys(obj) {
+  if (!isPlainObject(obj)) return obj;
+  for (const key of SECRET_STATE_KEYS) {
+    delete obj[key];
+  }
+  return obj;
+}
+
 function mergeRoomState(existing, incoming, options = {}) {
-  const replace = Boolean(options.replace);
-  const cleanIncoming = { ...incoming };
+  const cleanIncoming = stripSecretKeys(copySafeEntries({}, incoming));
   delete cleanIncoming.ui;
   delete cleanIncoming.rev;
   delete cleanIncoming.updatedAt;
   delete cleanIncoming.updatedBy;
+  delete cleanIncoming.reset;
+  delete cleanIncoming.confirmReset;
+  delete cleanIncoming.baseRev;
 
-  if (replace || !isPlainObject(existing)) {
-    const fresh = { ...cleanIncoming };
+  const allowFullReset =
+    options.replace === true && options.confirmReset === RESET_CONFIRM_TOKEN;
+
+  if (!isPlainObject(existing) || allowFullReset) {
+    const fresh = stripSecretKeys(copySafeEntries({}, cleanIncoming));
     delete fresh.ui;
+    if ("coins" in fresh) {
+      fresh.coins = safeNonNegInt(fresh.coins, 0);
+    }
+    if (isPlainObject(fresh.materials)) {
+      const cleanMats = {};
+      for (const [k, v] of Object.entries(fresh.materials)) {
+        if (isSafeKey(k)) cleanMats[k] = safeNonNegInt(v, 0);
+      }
+      fresh.materials = cleanMats;
+    }
+    if (Array.isArray(fresh.scrapbook)) {
+      fresh.scrapbook = mergeScrapbook([], fresh.scrapbook);
+    }
+    if (Array.isArray(fresh.vouchers)) {
+      fresh.vouchers = mergeVouchers([], fresh.vouchers);
+    }
+    if (isPlainObject(fresh.arcadeMeta)) {
+      fresh.arcadeMeta = mergeArcadeMeta({}, fresh.arcadeMeta);
+    }
+    if (isPlainObject(fresh.jukebox) && typeof fresh.jukebox.activeTrackId === "string" && fresh.jukebox.activeTrackId) {
+      fresh.activeTrackId = fresh.jukebox.activeTrackId;
+    }
+    if (isPlainObject(fresh.house)) {
+      fresh.house = mergeHouseState(null, fresh.house);
+    }
     return fresh;
   }
 
-  const merged = { ...existing, ...cleanIncoming };
+  const existingRev = Number.isInteger(options.existingRev)
+    ? options.existingRev
+    : (Number.isInteger(existing.rev) ? existing.rev : 0);
+  const baseRev = Number.isInteger(options.baseRev) && options.baseRev >= 0 ? options.baseRev : null;
+  const isStaleRev = baseRev !== null && existingRev > 0 && baseRev < existingRev;
+
+  const merged = copySafeEntries(copySafeEntries({}, existing), cleanIncoming);
   delete merged.ui;
 
+  // Validate finite non-negative coins and protect against stale-rev overwrites
+  const prevCoins = safeNonNegInt(existing.coins, 0);
+  if (typeof cleanIncoming.coins === "number" && Number.isFinite(cleanIncoming.coins) && cleanIncoming.coins >= 0) {
+    const nextCoins = Math.floor(cleanIncoming.coins);
+    merged.coins = isStaleRev ? Math.max(prevCoins, nextCoins) : nextCoins;
+  } else if ("coins" in existing || "coins" in cleanIncoming) {
+    merged.coins = prevCoins;
+  }
+
+  // Validate finite non-negative materials and protect against stale-rev overwrites
+  if (isPlainObject(existing.materials) || isPlainObject(cleanIncoming.materials)) {
+    const nextMaterials = {};
+    if (isPlainObject(existing.materials)) {
+      for (const [k, v] of Object.entries(existing.materials)) {
+        if (isSafeKey(k)) {
+          nextMaterials[k] = safeNonNegInt(v, 0);
+        }
+      }
+    }
+    if (isPlainObject(cleanIncoming.materials)) {
+      for (const [k, v] of Object.entries(cleanIncoming.materials)) {
+        if (!isSafeKey(k)) continue;
+        if (typeof v === "number" && Number.isFinite(v) && v >= 0) {
+          const nextVal = Math.floor(v);
+          const prevVal = Object.prototype.hasOwnProperty.call(nextMaterials, k) ? nextMaterials[k] : 0;
+          nextMaterials[k] = isStaleRev ? Math.max(prevVal, nextVal) : nextVal;
+        }
+      }
+    }
+    merged.materials = nextMaterials;
+  }
+
   if (isPlainObject(existing.spots) || isPlainObject(cleanIncoming.spots)) {
-    const nextSpots = isPlainObject(existing.spots) ? { ...existing.spots } : {};
+    const nextSpots = isPlainObject(existing.spots) ? copySafeEntries({}, existing.spots) : {};
     if (isPlainObject(cleanIncoming.spots)) {
       for (const [spotId, spotVal] of Object.entries(cleanIncoming.spots)) {
-        if (!isPlainObject(spotVal)) {
+        if (!isSafeKey(spotId) || !isPlainObject(spotVal)) {
           continue;
         }
-        const prevSpot = isPlainObject(nextSpots[spotId]) ? nextSpots[spotId] : {};
-        const prevUnlocked = Number.isInteger(prevSpot.unlockedTier) ? prevSpot.unlockedTier : 0;
-        const incomingUnlocked = Number.isInteger(spotVal.unlockedTier)
+        const prevSpot = isPlainObject(nextSpots[spotId]) ? copySafeEntries({}, nextSpots[spotId]) : {};
+        const prevUnlocked = Number.isInteger(prevSpot.unlockedTier) && prevSpot.unlockedTier >= 0 ? prevSpot.unlockedTier : 0;
+        const incomingUnlocked = Number.isInteger(spotVal.unlockedTier) && spotVal.unlockedTier >= 0
           ? spotVal.unlockedTier
           : prevUnlocked;
         const unlockedTier = Math.max(prevUnlocked, incomingUnlocked);
-        const activeTier = Number.isInteger(spotVal.activeTier)
-          ? Math.max(0, Math.min(unlockedTier, spotVal.activeTier))
-          : (Number.isInteger(prevSpot.activeTier) ? prevSpot.activeTier : unlockedTier);
-        nextSpots[spotId] = {
-          ...prevSpot,
-          ...spotVal,
-          unlockedTier,
-          activeTier,
-          tier: activeTier,
-        };
+        const prevActive = Number.isInteger(prevSpot.activeTier) && prevSpot.activeTier >= 0
+          ? Math.min(unlockedTier, prevSpot.activeTier)
+          : prevUnlocked;
+        const hasIncomingActive = Number.isInteger(spotVal.activeTier) && spotVal.activeTier >= 0;
+        let activeTier;
+        if (!hasIncomingActive) {
+          activeTier = prevActive;
+        } else if (incomingUnlocked < prevUnlocked || (isStaleRev && spotVal.activeTier < prevActive)) {
+          activeTier = Math.max(prevActive, Math.min(unlockedTier, spotVal.activeTier));
+        } else {
+          activeTier = Math.max(0, Math.min(unlockedTier, spotVal.activeTier));
+        }
+        const mergedSpot = copySafeEntries(copySafeEntries({}, prevSpot), spotVal);
+        mergedSpot.unlockedTier = unlockedTier;
+        mergedSpot.activeTier = activeTier;
+        mergedSpot.tier = activeTier;
+        nextSpots[spotId] = mergedSpot;
       }
     }
     merged.spots = nextSpots;
   }
 
   if (isPlainObject(existing.roomStyles) || isPlainObject(cleanIncoming.roomStyles)) {
-    const nextRoomStyles = isPlainObject(existing.roomStyles) ? { ...existing.roomStyles } : {};
+    const nextRoomStyles = isPlainObject(existing.roomStyles) ? copySafeEntries({}, existing.roomStyles) : {};
     if (isPlainObject(cleanIncoming.roomStyles)) {
       for (const [roomId, styleVal] of Object.entries(cleanIncoming.roomStyles)) {
-        if (!isPlainObject(styleVal)) {
+        if (!isSafeKey(roomId) || !isPlainObject(styleVal)) {
           continue;
         }
         const prevStyle = isPlainObject(nextRoomStyles[roomId]) ? nextRoomStyles[roomId] : {};
-        nextRoomStyles[roomId] = { ...prevStyle, ...styleVal };
+        nextRoomStyles[roomId] = copySafeEntries(copySafeEntries({}, prevStyle), styleVal);
       }
     }
     merged.roomStyles = nextRoomStyles;
   }
 
   if (isPlainObject(existing.avatars) || isPlainObject(cleanIncoming.avatars)) {
-    const nextAvatars = isPlainObject(existing.avatars) ? { ...existing.avatars } : {};
+    const nextAvatars = isPlainObject(existing.avatars) ? copySafeEntries({}, existing.avatars) : {};
     if (isPlainObject(cleanIncoming.avatars)) {
       for (const who of ["you", "her"]) {
         if (isPlainObject(cleanIncoming.avatars[who])) {
           const prevLook = isPlainObject(nextAvatars[who]) ? nextAvatars[who] : {};
-          nextAvatars[who] = { ...prevLook, ...cleanIncoming.avatars[who] };
+          nextAvatars[who] = copySafeEntries(copySafeEntries({}, prevLook), cleanIncoming.avatars[who]);
         }
       }
       for (const [key, val] of Object.entries(cleanIncoming.avatars)) {
-        if (key !== "you" && key !== "her") {
+        if (key !== "you" && key !== "her" && isSafeKey(key)) {
           nextAvatars[key] = val;
         }
       }
@@ -285,16 +1621,7 @@ function mergeRoomState(existing, incoming, options = {}) {
   }
 
   if (isPlainObject(existing.dreamJar) || isPlainObject(cleanIncoming.dreamJar)) {
-    const prevJar = isPlainObject(existing.dreamJar) ? existing.dreamJar : {};
-    const nextJar = isPlainObject(cleanIncoming.dreamJar) ? cleanIncoming.dreamJar : {};
-    const mergedJar = { ...prevJar, ...nextJar };
-    if (isPlainObject(prevJar.materialsAdded) || isPlainObject(nextJar.materialsAdded)) {
-      mergedJar.materialsAdded = {
-        ...(isPlainObject(prevJar.materialsAdded) ? prevJar.materialsAdded : {}),
-        ...(isPlainObject(nextJar.materialsAdded) ? nextJar.materialsAdded : {}),
-      };
-    }
-    merged.dreamJar = mergedJar;
+    merged.dreamJar = mergeDreamJar(existing.dreamJar, cleanIncoming.dreamJar);
   }
 
   const unionArrayKeys = [
@@ -309,35 +1636,26 @@ function mergeRoomState(existing, incoming, options = {}) {
     "ownedPlushies",
   ];
   for (const key of unionArrayKeys) {
-    if (Array.isArray(existing[key]) && Array.isArray(cleanIncoming[key])) {
-      const combined = new Set();
-      for (const id of existing[key]) {
-        if (typeof id === "string") {
-          combined.add(id);
-        }
-      }
-      for (const id of cleanIncoming[key]) {
-        if (typeof id === "string") {
-          combined.add(id);
-        }
-      }
-      merged[key] = Array.from(combined);
+    if (Array.isArray(existing[key]) || Array.isArray(cleanIncoming[key])) {
+      merged[key] = unionStringIds(existing[key], cleanIncoming[key]);
     }
   }
 
-  if (Array.isArray(existing.scrapbook) && Array.isArray(cleanIncoming.scrapbook)) {
+  if (Array.isArray(existing.scrapbook) || Array.isArray(cleanIncoming.scrapbook)) {
     merged.scrapbook = mergeScrapbook(existing.scrapbook, cleanIncoming.scrapbook);
   }
 
   if (isPlainObject(existing.moods) || isPlainObject(cleanIncoming.moods)) {
-    const nextMoods = isPlainObject(existing.moods) ? { ...existing.moods } : {};
+    const nextMoods = isPlainObject(existing.moods) ? copySafeEntries({}, existing.moods) : {};
     if (isPlainObject(cleanIncoming.moods)) {
       for (const who of ["you", "her"]) {
         if (isPlainObject(cleanIncoming.moods[who])) {
           const prevMood = isPlainObject(nextMoods[who]) ? nextMoods[who] : {};
           const prevTs = Number.isFinite(prevMood.updatedAt) ? prevMood.updatedAt : 0;
           const nextTs = Number.isFinite(cleanIncoming.moods[who].updatedAt) ? cleanIncoming.moods[who].updatedAt : 0;
-          nextMoods[who] = nextTs >= prevTs ? { ...prevMood, ...cleanIncoming.moods[who] } : prevMood;
+          nextMoods[who] = nextTs >= prevTs
+            ? copySafeEntries(copySafeEntries({}, prevMood), cleanIncoming.moods[who])
+            : copySafeEntries({}, prevMood);
         }
       }
     }
@@ -345,33 +1663,29 @@ function mergeRoomState(existing, incoming, options = {}) {
   }
 
   if (isPlainObject(existing.roleNames) || isPlainObject(cleanIncoming.roleNames)) {
-    merged.roleNames = {
-      ...(isPlainObject(existing.roleNames) ? existing.roleNames : {}),
-      ...(isPlainObject(cleanIncoming.roleNames) ? cleanIncoming.roleNames : {}),
-    };
+    merged.roleNames = copySafeEntries(
+      copySafeEntries({}, existing.roleNames),
+      cleanIncoming.roleNames
+    );
   }
 
   if (isPlainObject(existing.travel) || isPlainObject(cleanIncoming.travel)) {
-    const prevT = isPlainObject(existing.travel) ? existing.travel : {};
-    const nextT = isPlainObject(cleanIncoming.travel) ? cleanIncoming.travel : {};
+    const prevT = isPlainObject(existing.travel) ? copySafeEntries({}, existing.travel) : {};
+    const nextT = isPlainObject(cleanIncoming.travel) ? copySafeEntries({}, cleanIncoming.travel) : {};
     const numSafe = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
-    const stamps = new Set([
-      ...(Array.isArray(prevT.stamps) ? prevT.stamps.filter((s) => typeof s === "string") : []),
-      ...(Array.isArray(nextT.stamps) ? nextT.stamps.filter((s) => typeof s === "string") : []),
-    ]);
-    const claimedBucket = new Set([
-      ...(Array.isArray(prevT.claimedBucket) ? prevT.claimedBucket.filter((s) => typeof s === "string") : []),
-      ...(Array.isArray(nextT.claimedBucket) ? nextT.claimedBucket.filter((s) => typeof s === "string") : []),
-    ]);
-    const claimedCitySets = new Set([
-      ...(Array.isArray(prevT.claimedCitySets) ? prevT.claimedCitySets.filter((s) => typeof s === "string") : []),
-      ...(Array.isArray(nextT.claimedCitySets) ? nextT.claimedCitySets.filter((s) => typeof s === "string") : []),
-    ]);
-    const visits = { ...(isPlainObject(prevT.visits) ? prevT.visits : {}) };
+    const visits = {};
+    if (isPlainObject(prevT.visits)) {
+      for (const [k, v] of Object.entries(prevT.visits)) {
+        if (isSafeKey(k) && typeof v === "number" && Number.isFinite(v) && v >= 0) {
+          visits[k] = Math.floor(v);
+        }
+      }
+    }
     if (isPlainObject(nextT.visits)) {
       for (const [k, v] of Object.entries(nextT.visits)) {
-        if (typeof v === "number" && Number.isFinite(v)) {
-          visits[k] = Math.max(numSafe(visits[k]), Math.floor(v));
+        if (isSafeKey(k) && typeof v === "number" && Number.isFinite(v) && v >= 0) {
+          const prevVal = Object.prototype.hasOwnProperty.call(visits, k) ? visits[k] : 0;
+          visits[k] = Math.max(prevVal, Math.floor(v));
         }
       }
     }
@@ -379,7 +1693,15 @@ function mergeRoomState(existing, incoming, options = {}) {
     const nextUpd = numSafe(nextT.updatedAt);
     const prevExp = numSafe(prevT.expiresAt);
     const nextExp = numSafe(nextT.expiresAt);
-    const useIncomingTrip = nextUpd > prevUpd || (nextUpd === prevUpd && nextExp >= prevExp);
+    const isIncomingReturnHome =
+      nextT.activeDestId === null &&
+      nextExp === 0 &&
+      prevT.activeDestId !== null &&
+      prevT.activeDestId !== undefined;
+    const useIncomingTrip =
+      nextUpd > prevUpd ||
+      (nextUpd === prevUpd &&
+        ((nextUpd > 0 && isIncomingReturnHome) || nextExp >= prevExp));
     const tripWinner = useIncomingTrip ? nextT : prevT;
     merged.travel = {
       ...prevT,
@@ -389,9 +1711,9 @@ function mergeRoomState(existing, incoming, options = {}) {
       expiresAt: tripWinner.expiresAt ?? null,
       startedBy: tripWinner.startedBy ?? null,
       updatedAt: Math.max(prevUpd, nextUpd),
-      stamps: Array.from(stamps),
-      claimedBucket: Array.from(claimedBucket),
-      claimedCitySets: Array.from(claimedCitySets),
+      stamps: unionStringIds(prevT.stamps, nextT.stamps),
+      claimedBucket: unionStringIds(prevT.claimedBucket, nextT.claimedBucket),
+      claimedCitySets: unionStringIds(prevT.claimedCitySets, nextT.claimedCitySets),
       visits,
       photoCount: Math.max(numSafe(prevT.photoCount), numSafe(nextT.photoCount)),
       tripCount: Math.max(numSafe(prevT.tripCount), numSafe(nextT.tripCount)),
@@ -399,8 +1721,8 @@ function mergeRoomState(existing, incoming, options = {}) {
   }
 
   if (isPlainObject(existing.coupleRank) || isPlainObject(cleanIncoming.coupleRank)) {
-    const prevR = isPlainObject(existing.coupleRank) ? existing.coupleRank : {};
-    const nextR = isPlainObject(cleanIncoming.coupleRank) ? cleanIncoming.coupleRank : {};
+    const prevR = isPlainObject(existing.coupleRank) ? copySafeEntries({}, existing.coupleRank) : {};
+    const nextR = isPlainObject(cleanIncoming.coupleRank) ? copySafeEntries({}, cleanIncoming.coupleRank) : {};
     const safeLevelList = (arr) =>
       Array.isArray(arr)
         ? arr.filter((n) => typeof n === "number" && Number.isFinite(n) && n > 0).map((n) => Math.floor(n))
@@ -409,11 +1731,10 @@ function mergeRoomState(existing, incoming, options = {}) {
       ...safeLevelList(prevR.claimedLevels),
       ...safeLevelList(nextR.claimedLevels),
     ]));
-    const safeXp = (v) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, v) : 0);
     merged.coupleRank = {
       ...prevR,
       ...nextR,
-      xp: Math.max(safeXp(prevR.xp), safeXp(nextR.xp)),
+      xp: Math.max(safeNonNegInt(prevR.xp, 0), safeNonNegInt(nextR.xp, 0)),
       claimedLevels,
     };
   }
@@ -425,53 +1746,14 @@ function mergeRoomState(existing, incoming, options = {}) {
   }
 
   if (isPlainObject(existing.arcadeMeta) || isPlainObject(cleanIncoming.arcadeMeta)) {
-    const prevMeta = isPlainObject(existing.arcadeMeta) ? existing.arcadeMeta : {};
-    const nextMeta = isPlainObject(cleanIncoming.arcadeMeta) ? cleanIncoming.arcadeMeta : {};
-    const mergedStars = { ...(isPlainObject(prevMeta.stars) ? prevMeta.stars : {}) };
-    if (isPlainObject(nextMeta.stars)) {
-      for (const [k, v] of Object.entries(nextMeta.stars)) {
-        if (Number.isFinite(v)) {
-          mergedStars[k] = Math.max(mergedStars[k] || 0, Math.min(3, Math.floor(v)));
-        }
-      }
-    }
-    const mergedBest = { ...(isPlainObject(prevMeta.bestScores) ? prevMeta.bestScores : {}) };
-    if (isPlainObject(nextMeta.bestScores)) {
-      for (const [k, v] of Object.entries(nextMeta.bestScores)) {
-        if (Number.isFinite(v)) {
-          mergedBest[k] = Math.max(mergedBest[k] || 0, Math.floor(v));
-        }
-      }
-    }
-    const unionIds = (a, b) => Array.from(new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]));
-    merged.arcadeMeta = {
-      ...prevMeta,
-      ...nextMeta,
-      stars: mergedStars,
-      bestScores: mergedBest,
-      harmonyPoints: Math.max(
-        Number.isFinite(prevMeta.harmonyPoints) ? prevMeta.harmonyPoints : 0,
-        Number.isFinite(nextMeta.harmonyPoints) ? nextMeta.harmonyPoints : 0
-      ),
-      crumbStamps: Math.max(
-        Number.isFinite(prevMeta.crumbStamps) ? prevMeta.crumbStamps : 0,
-        Number.isFinite(nextMeta.crumbStamps) ? nextMeta.crumbStamps : 0
-      ),
-      pondLog: unionIds(prevMeta.pondLog, nextMeta.pondLog),
-      latteStamps: unionIds(prevMeta.latteStamps, nextMeta.latteStamps),
-      claimedStarMilestones: unionIds(prevMeta.claimedStarMilestones, nextMeta.claimedStarMilestones),
-    };
+    merged.arcadeMeta = mergeArcadeMeta(existing.arcadeMeta, cleanIncoming.arcadeMeta);
   }
 
   if (isPlainObject(existing.pets) || isPlainObject(cleanIncoming.pets)) {
-    const prevPets = isPlainObject(existing.pets) ? existing.pets : {};
-    const nextPets = isPlainObject(cleanIncoming.pets) ? cleanIncoming.pets : {};
-    const ownedSet = new Set([
-      ...(Array.isArray(prevPets.owned) ? prevPets.owned : []),
-      ...(Array.isArray(nextPets.owned) ? nextPets.owned : []),
-      ...(Array.isArray(merged.ownedPets) ? merged.ownedPets : []),
-    ].filter((id) => typeof id === "string" && id));
-    const owned = Array.from(ownedSet);
+    const prevPets = isPlainObject(existing.pets) ? copySafeEntries({}, existing.pets) : {};
+    const nextPets = isPlainObject(cleanIncoming.pets) ? copySafeEntries({}, cleanIncoming.pets) : {};
+    const owned = unionStringIds(prevPets.owned, nextPets.owned, merged.ownedPets);
+    const ownedSet = new Set(owned);
     const rawActiveIds = Array.isArray(nextPets.activeIds)
       ? nextPets.activeIds
       : (Array.isArray(prevPets.activeIds) ? prevPets.activeIds : []);
@@ -490,80 +1772,82 @@ function mergeRoomState(existing, incoming, options = {}) {
       owned,
       activeId,
       activeIds,
-      names: {
-        ...(isPlainObject(prevPets.names) ? prevPets.names : {}),
-        ...(isPlainObject(nextPets.names) ? nextPets.names : {}),
-      },
-      accessories: {
-        ...(isPlainObject(prevPets.accessories) ? prevPets.accessories : {}),
-        ...(isPlainObject(nextPets.accessories) ? nextPets.accessories : {}),
-      },
+      names: copySafeEntries(copySafeEntries({}, prevPets.names), nextPets.names),
+      accessories: copySafeEntries(copySafeEntries({}, prevPets.accessories), nextPets.accessories),
     };
     merged.ownedPets = owned;
     merged.activePetId = activeId;
   }
 
   if (isPlainObject(existing.jukebox) || isPlainObject(cleanIncoming.jukebox)) {
-    const prevJb = isPlainObject(existing.jukebox) ? existing.jukebox : {};
-    const nextJb = isPlainObject(cleanIncoming.jukebox) ? cleanIncoming.jukebox : {};
-    const unlockedTracks = Array.from(new Set([
-      ...(Array.isArray(prevJb.unlockedTracks) ? prevJb.unlockedTracks : []),
-      ...(Array.isArray(nextJb.unlockedTracks) ? nextJb.unlockedTracks : []),
-      ...(Array.isArray(merged.ownedTracks) ? merged.ownedTracks : []),
-    ].filter((id) => typeof id === "string" && id)));
+    const prevJb = isPlainObject(existing.jukebox) ? copySafeEntries({}, existing.jukebox) : {};
+    const nextJb = isPlainObject(cleanIncoming.jukebox) ? copySafeEntries({}, cleanIncoming.jukebox) : {};
+    const unlockedTracks = unionStringIds(prevJb.unlockedTracks, nextJb.unlockedTracks, merged.ownedTracks);
+    const nextActiveTrack =
+      (typeof nextJb.activeTrackId === "string" && nextJb.activeTrackId)
+        ? nextJb.activeTrackId
+        : (typeof prevJb.activeTrackId === "string" && prevJb.activeTrackId
+            ? prevJb.activeTrackId
+            : (typeof merged.activeTrackId === "string" && merged.activeTrackId ? merged.activeTrackId : "track_lullaby"));
     merged.jukebox = {
       ...prevJb,
       ...nextJb,
+      activeTrackId: nextActiveTrack,
       unlockedTracks,
     };
     merged.ownedTracks = unlockedTracks;
+    merged.activeTrackId = merged.jukebox.activeTrackId;
   }
 
   if (Number.isFinite(existing.cozyDays) || Number.isFinite(cleanIncoming.cozyDays)) {
     merged.cozyDays = Math.max(
-      Number.isFinite(existing.cozyDays) ? Math.floor(existing.cozyDays) : 1,
-      Number.isFinite(cleanIncoming.cozyDays) ? Math.floor(cleanIncoming.cozyDays) : 1
+      safeMinOneInt(existing.cozyDays, 1),
+      safeMinOneInt(cleanIncoming.cozyDays, 1)
     );
   }
 
-  if (Array.isArray(cleanIncoming.vouchers)) {
-    const seenV = new Set();
-    const nextV = [];
-    for (const v of cleanIncoming.vouchers) {
-      if (!isPlainObject(v)) continue;
-      const vid = typeof v.id === "string" && v.id ? v.id : null;
-      if (vid) {
-        if (seenV.has(vid)) continue;
-        seenV.add(vid);
-      }
-      nextV.push(v);
-      if (nextV.length >= 40) break;
-    }
-    merged.vouchers = nextV;
+  if (Array.isArray(existing.vouchers) || Array.isArray(cleanIncoming.vouchers)) {
+    merged.vouchers = mergeVouchers(existing.vouchers, cleanIncoming.vouchers);
+  }
+
+  if (isPlainObject(existing.questionJar) || isPlainObject(cleanIncoming.questionJar)) {
+    merged.questionJar = mergeQuestionJar(existing.questionJar, cleanIncoming.questionJar);
+  }
+
+  if (isPlainObject(existing.petCare) || isPlainObject(cleanIncoming.petCare)) {
+    merged.petCare = mergePetCare(existing.petCare, cleanIncoming.petCare);
+  }
+
+  if (isPlainObject(existing.minigames) || isPlainObject(cleanIncoming.minigames)) {
+    merged.minigames = mergeMinigames(existing.minigames, cleanIncoming.minigames);
+  }
+
+  if (isPlainObject(existing.calendar) || isPlainObject(cleanIncoming.calendar)) {
+    merged.calendar = mergeCalendar(existing.calendar, cleanIncoming.calendar, isStaleRev);
+  }
+
+  if (isPlainObject(existing.house) || isPlainObject(cleanIncoming.house)) {
+    merged.house = mergeHouseState(existing.house, cleanIncoming.house, { isStaleRev });
   }
 
   const shallowNestedKeys = [
-    "materials",
-    "minigames",
     "partnerTrace",
     "pet",
     "petState",
     "petNames",
     "petAccessories",
-    "petCare",
     "positions",
     "coop",
-    "questionJar",
-    "calendar",
     "spinner",
     "spinnerWheel",
   ];
   for (const key of shallowNestedKeys) {
     if (isPlainObject(existing[key]) && isPlainObject(cleanIncoming[key])) {
-      merged[key] = { ...existing[key], ...cleanIncoming[key] };
+      merged[key] = copySafeEntries(copySafeEntries({}, existing[key]), cleanIncoming[key]);
     }
   }
 
+  stripSecretKeys(merged);
   return merged;
 }
 
@@ -623,7 +1907,7 @@ export default {
         {
           ok: true,
           mode: "pwa",
-          version: "5.4.0",
+          version: "5.5.0",
           minIosVersion: "16.0",
           bundleId,
           appStoreUrl: "",
@@ -681,6 +1965,48 @@ export default {
           headers: CORS_NO_STORE_HEADERS,
         }
       );
+    }
+
+    const identityMatch = url.pathname.match(ROOM_IDENTITY_ROUTE_RE);
+    if (identityMatch) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const roomCode = identityMatch[1].toUpperCase();
+      const id = env.COUPLE_ROOMS.idFromName(roomCode);
+      const stub = env.COUPLE_ROOMS.get(id);
+      return stub.fetch(request);
+    }
+
+    const claimMatch = url.pathname.match(ROOM_CLAIM_ROUTE_RE);
+    if (claimMatch) {
+      if (request.method !== "POST") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const roomCode = claimMatch[1].toUpperCase();
+      const id = env.COUPLE_ROOMS.idFromName(roomCode);
+      const stub = env.COUPLE_ROOMS.get(id);
+      return stub.fetch(request);
+    }
+
+    const pinMatch = url.pathname.match(ROOM_PIN_ROUTE_RE);
+    if (pinMatch) {
+      if (request.method !== "POST") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const roomCode = pinMatch[1].toUpperCase();
+      const id = env.COUPLE_ROOMS.idFromName(roomCode);
+      const stub = env.COUPLE_ROOMS.get(id);
+      return stub.fetch(request);
     }
 
     const iosRegMatch = url.pathname.match(ROOM_IOS_REG_ROUTE_RE);
@@ -772,11 +2098,14 @@ export class CoupleRoomDO extends DurableObject {
     super(ctx, env);
     this.sessions = new Map();
     this.lastAttachmentSaveAt = new Map();
+    this.lastLiveActivityPushAt = new Map();
+    this.pinFailures = new Map();
     this.cachedRoomState = undefined;
     this.cachedRoomStateStr = "";
+    this.cachedRoomMeta = undefined;
     this.roomCode = "";
     this.lastPet = null;
-    this.lastPetDoubleAt = 0;
+    this.lastPetDoubleAt = undefined;
 
     this.ctx.setWebSocketAutoResponse(
       new WebSocketRequestResponsePair("ping", "pong")
@@ -787,6 +2116,16 @@ export class CoupleRoomDO extends DurableObject {
         CREATE TABLE IF NOT EXISTS room_kv (
           k TEXT PRIMARY KEY,
           v TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS room_meta (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          room_code TEXT NOT NULL,
+          host_token_hashes TEXT NOT NULL DEFAULT '[]',
+          host_pin TEXT NOT NULL DEFAULT '',
+          host_name TEXT NOT NULL DEFAULT '',
+          partner_name TEXT NOT NULL DEFAULT '',
+          created_at INTEGER NOT NULL DEFAULT 0,
+          updated_at INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS chat_log (
           seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -812,15 +2151,11 @@ export class CoupleRoomDO extends DurableObject {
         this.roomCode = savedRoomCode;
       }
 
-      const savedLastPet = this.getKV("last_pet");
-      if (isPlainObject(savedLastPet)) {
-        this.lastPet = savedLastPet;
-      }
-
       const savedLastDoubleAt = this.getKV("last_pet_double_at");
-      if (typeof savedLastDoubleAt === "number" && Number.isFinite(savedLastDoubleAt)) {
-        this.lastPetDoubleAt = savedLastDoubleAt;
-      }
+      this.lastPetDoubleAt =
+        typeof savedLastDoubleAt === "number" && Number.isFinite(savedLastDoubleAt)
+          ? savedLastDoubleAt
+          : 0;
 
       for (const ws of this.ctx.getWebSockets()) {
         const attachment = ws.deserializeAttachment();
@@ -870,7 +2205,7 @@ export class CoupleRoomDO extends DurableObject {
     }
     try {
       const parsed = JSON.parse(rows[0].v);
-      this.cachedRoomState = isPlainObject(parsed) ? parsed : null;
+      this.cachedRoomState = isPlainObject(parsed) ? stripSecretKeys(parsed) : null;
       this.cachedRoomStateStr = this.cachedRoomState ? rows[0].v : "";
       return this.cachedRoomState;
     } catch {
@@ -878,6 +2213,656 @@ export class CoupleRoomDO extends DurableObject {
       this.cachedRoomStateStr = "";
       return null;
     }
+  }
+
+  getRoomMeta() {
+    if (this.cachedRoomMeta !== undefined) {
+      return this.cachedRoomMeta;
+    }
+    const rows = this.ctx.storage.sql
+      .exec(
+        "SELECT room_code, host_token_hashes, host_pin, host_name, partner_name, created_at, updated_at FROM room_meta WHERE id = 1"
+      )
+      .toArray();
+    if (!rows.length) {
+      this.cachedRoomMeta = null;
+      return null;
+    }
+    const row = rows[0];
+    let parsedHashes = [];
+    try {
+      const raw = JSON.parse(row.host_token_hashes || "[]");
+      if (Array.isArray(raw)) {
+        parsedHashes = raw
+          .filter((entry) => isPlainObject(entry) && typeof entry.hash === "string" && entry.hash.length === 64)
+          .map((entry) => ({
+            hash: entry.hash.toLowerCase(),
+            deviceId: sanitizeString(entry.deviceId, 64),
+            createdAt: safeNonNegInt(entry.createdAt, 0),
+          }))
+          .slice(-MAX_HOST_TOKENS);
+      }
+    } catch {
+      parsedHashes = [];
+    }
+    this.cachedRoomMeta = {
+      roomCode: sanitizeString(row.room_code, 8).toUpperCase() || this.roomCode,
+      hostTokenHashes: parsedHashes,
+      hostPin: typeof row.host_pin === "string" ? row.host_pin.trim() : "",
+      hostName: sanitizeString(row.host_name, 24),
+      partnerName: sanitizeString(row.partner_name, 24),
+      createdAt: safeNonNegInt(row.created_at, 0),
+      updatedAt: safeNonNegInt(row.updated_at, 0),
+    };
+    return this.cachedRoomMeta;
+  }
+
+  saveRoomMeta(meta) {
+    const clean = {
+      roomCode: sanitizeString(meta.roomCode || this.roomCode, 8).toUpperCase(),
+      hostTokenHashes: Array.isArray(meta.hostTokenHashes)
+        ? meta.hostTokenHashes
+            .filter((e) => isPlainObject(e) && typeof e.hash === "string" && e.hash.length === 64)
+            .slice(-MAX_HOST_TOKENS)
+        : [],
+      hostPin: HOST_PIN_RE.test(String(meta.hostPin || "").trim())
+        ? String(meta.hostPin).trim()
+        : "",
+      hostName: sanitizeString(meta.hostName, 24),
+      partnerName: sanitizeString(meta.partnerName, 24),
+      createdAt: safeNonNegInt(meta.createdAt, Date.now()),
+      updatedAt: safeNonNegInt(meta.updatedAt, Date.now()),
+    };
+    this.ctx.storage.sql.exec(
+      `INSERT INTO room_meta (id, room_code, host_token_hashes, host_pin, host_name, partner_name, created_at, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         room_code = excluded.room_code,
+         host_token_hashes = excluded.host_token_hashes,
+         host_pin = excluded.host_pin,
+         host_name = excluded.host_name,
+         partner_name = excluded.partner_name,
+         created_at = excluded.created_at,
+         updated_at = excluded.updated_at`,
+      clean.roomCode,
+      JSON.stringify(clean.hostTokenHashes),
+      clean.hostPin,
+      clean.hostName,
+      clean.partnerName,
+      clean.createdAt,
+      clean.updatedAt
+    );
+    this.cachedRoomMeta = clean;
+    return clean;
+  }
+
+  hasClaimedHost(meta = this.getRoomMeta()) {
+    return Boolean(meta && Array.isArray(meta.hostTokenHashes) && meta.hostTokenHashes.length > 0);
+  }
+
+  isLegacyUnclaimedRoom(meta = this.getRoomMeta(), roomState = this.getRoomState()) {
+    return Boolean(roomState !== null && !this.hasClaimedHost(meta));
+  }
+
+  async verifyHostToken(meta, rawToken) {
+    if (!this.hasClaimedHost(meta)) return false;
+    if (typeof rawToken !== "string") return false;
+    const token = rawToken.trim().toLowerCase();
+    if (token.length < 16 || token.length > 128) return false;
+    const digest = await sha256Hex(token);
+    let matched = false;
+    for (const entry of meta.hostTokenHashes) {
+      if (timingSafeEqualStr(entry.hash, digest)) {
+        matched = true;
+      }
+    }
+    return matched;
+  }
+
+  async appendHostTokenEntry(entries, rawToken, deviceId, now) {
+    const hash = await sha256Hex(rawToken.trim().toLowerCase());
+    const cleanDeviceId = sanitizeString(deviceId, 64);
+    const list = Array.isArray(entries) ? [...entries] : [];
+    const filtered = list.filter((e) => {
+      if (!e || typeof e.hash !== "string") return false;
+      if (timingSafeEqualStr(e.hash, hash)) return false;
+      if (cleanDeviceId && e.deviceId && e.deviceId === cleanDeviceId) return false;
+      return true;
+    });
+    filtered.push({ hash, deviceId: cleanDeviceId, createdAt: now });
+    return filtered.slice(-MAX_HOST_TOKENS);
+  }
+
+  checkPinRateLimit(deviceKey, now) {
+    const key = sanitizeString(deviceKey, 64) || "anon";
+    const cutoff = now - PIN_FAIL_WINDOW_MS;
+    const existing = this.pinFailures.get(key);
+    if (!existing || existing.length === 0) {
+      return { limited: false, retryAfterSec: 0 };
+    }
+    const fresh = existing.filter((ts) => ts > cutoff);
+    if (fresh.length === 0) {
+      this.pinFailures.delete(key);
+      return { limited: false, retryAfterSec: 0 };
+    }
+    this.pinFailures.set(key, fresh);
+    if (fresh.length >= PIN_FAIL_MAX_ATTEMPTS) {
+      const retryAfterSec = Math.max(1, Math.ceil((fresh[0] + PIN_FAIL_WINDOW_MS - now) / 1000));
+      return { limited: true, retryAfterSec };
+    }
+    return { limited: false, retryAfterSec: 0 };
+  }
+
+  recordPinFailure(deviceKey, now) {
+    const key = sanitizeString(deviceKey, 64) || "anon";
+    const cutoff = now - PIN_FAIL_WINDOW_MS;
+    const existing = (this.pinFailures.get(key) || []).filter((ts) => ts > cutoff);
+    existing.push(now);
+    this.pinFailures.delete(key);
+    this.pinFailures.set(key, existing);
+    while (this.pinFailures.size > MAX_PIN_FAILURE_DEVICES) {
+      const oldest = this.pinFailures.keys().next().value;
+      if (oldest === undefined) break;
+      this.pinFailures.delete(oldest);
+    }
+    if (existing.length >= PIN_FAIL_MAX_ATTEMPTS) {
+      return {
+        limited: true,
+        retryAfterSec: Math.max(1, Math.ceil((existing[0] + PIN_FAIL_WINDOW_MS - now) / 1000)),
+      };
+    }
+    return { limited: false, retryAfterSec: 0 };
+  }
+
+  clearPinFailures(deviceKey) {
+    const key = sanitizeString(deviceKey, 64) || "anon";
+    this.pinFailures.delete(key);
+  }
+
+  syncMetaNamesFromRoomState(roomState, now) {
+    if (!isPlainObject(roomState) || !isPlainObject(roomState.roleNames)) return;
+    const meta = this.getRoomMeta();
+    if (!meta) return;
+    const nextHost = sanitizeString(roomState.roleNames.you, 24);
+    const nextPartner = sanitizeString(roomState.roleNames.her, 24);
+    let changed = false;
+    const updated = { ...meta };
+    if (nextHost && nextHost !== updated.hostName) {
+      updated.hostName = nextHost;
+      changed = true;
+    }
+    if (nextPartner && nextPartner !== updated.partnerName) {
+      updated.partnerName = nextPartner;
+      changed = true;
+    }
+    if (changed) {
+      updated.updatedAt = now;
+      this.saveRoomMeta(updated);
+    }
+  }
+
+  closeOtherSocketsForRole(role, excludeDeviceId, excludeWs, code, reason) {
+    for (const [sock, sess] of Array.from(this.sessions.entries())) {
+      if (sock === excludeWs) continue;
+      if (sess.role !== role) continue;
+      if (excludeDeviceId && sess.deviceId && sess.deviceId === excludeDeviceId) continue;
+      this.sessions.delete(sock);
+      this.lastAttachmentSaveAt.delete(sock);
+      try {
+        sock.close(code, reason);
+      } catch {
+        // Ignore close error on stale socket
+      }
+    }
+  }
+
+  extractPublicRoomIdentity(roomCode) {
+    const meta = this.getRoomMeta();
+    const roomState = this.getRoomState();
+    const hasHost = this.hasClaimedHost(meta);
+    const exists = Boolean(roomState !== null || hasHost);
+    const isLegacyUnclaimed = this.isLegacyUnclaimedRoom(meta, roomState);
+
+    let sessionHostName = "";
+    let sessionPartnerName = "";
+    for (const sess of this.sessions.values()) {
+      if (sess.pendingAuth) continue;
+      if (sess.role === "you" && !sessionHostName && sess.name) sessionHostName = sess.name;
+      if (sess.role === "her" && !sessionPartnerName && sess.name) sessionPartnerName = sess.name;
+    }
+
+    const hostName =
+      meta?.hostName ||
+      sanitizeString(roomState?.roleNames?.you, 24) ||
+      sessionHostName ||
+      "";
+    const partnerName =
+      meta?.partnerName ||
+      sanitizeString(roomState?.roleNames?.her, 24) ||
+      sessionPartnerName ||
+      "";
+
+    return {
+      ok: true,
+      exists,
+      code: roomCode,
+      roomCode,
+      hostName,
+      partnerName,
+      hostOnline: this.isRoleOnline("you", true),
+      partnerOnline: this.isRoleOnline("her", true),
+      hasHostPin: Boolean(meta && HOST_PIN_RE.test(meta.hostPin || "")),
+      isLegacyUnclaimed,
+      hostAvatar: isPlainObject(roomState?.avatars?.you)
+        ? copySafeEntries({}, roomState.avatars.you)
+        : null,
+      partnerAvatar: isPlainObject(roomState?.avatars?.her)
+        ? copySafeEntries({}, roomState.avatars.her)
+        : null,
+      activeRoom: sanitizeString(roomState?.activeRoomId, 24) || "bakery",
+      cozyDays: safeMinOneInt(roomState?.cozyDays, 1),
+    };
+  }
+
+  handleRoomIdentity(roomCode) {
+    if (!this.roomCode) {
+      this.roomCode = roomCode;
+    }
+    this.syncSessions();
+    return Response.json(this.extractPublicRoomIdentity(roomCode), {
+      status: 200,
+      headers: CORS_NO_STORE_HEADERS,
+    });
+  }
+
+  async handleRoomClaim(request, roomCode) {
+    let body = null;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json(
+        { ok: false, error: "Invalid JSON" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+    if (!isPlainObject(body)) {
+      return Response.json(
+        { ok: false, error: "Invalid payload" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    this.syncSessions();
+    if (!this.roomCode) {
+      this.roomCode = roomCode;
+    }
+
+    const now = Date.now();
+    const action = sanitizeString(body.action, 16).toLowerCase() || "claim";
+    const requestedRole = sanitizeRole(body.requestedRole ?? body.role) || "you";
+    const deviceId = sanitizeString(body.deviceId, 64) || "anon";
+    const displayName = sanitizeString(body.displayName ?? body.name, 24);
+    const takeover = Boolean(body.takeover);
+    const rawHostToken = typeof body.hostToken === "string" ? body.hostToken.trim().toLowerCase() : "";
+    const rawHostPin = typeof body.hostPin === "string" ? body.hostPin.trim() : "";
+
+    const meta = this.getRoomMeta();
+    const roomState = this.getRoomState();
+    const hasHost = this.hasClaimedHost(meta);
+    const exists = Boolean(roomState !== null || hasHost);
+    const isLegacyUnclaimed = this.isLegacyUnclaimedRoom(meta, roomState);
+    const hostAlreadyOnline = this.isRoleOnline("you", true);
+    const partnerAlreadyOnline = this.isRoleOnline("her", true);
+    const resolvedHostName =
+      meta?.hostName || sanitizeString(roomState?.roleNames?.you, 24) || "";
+    const resolvedPartnerName =
+      meta?.partnerName || sanitizeString(roomState?.roleNames?.her, 24) || "";
+
+    // Brand new room (not yet created)
+    if (!exists) {
+      if (requestedRole === "her") {
+        return Response.json(
+          { ok: false, error: "room_not_found", code: roomCode },
+          { status: 404, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const newToken = generateHostToken();
+      const newPin = HOST_PIN_RE.test(rawHostPin) ? rawHostPin : generateHostPin();
+      const tokenEntries = await this.appendHostTokenEntry([], newToken, deviceId, now);
+      this.roomCode = roomCode;
+      this.setKV("room_code", roomCode);
+      const saved = this.saveRoomMeta({
+        roomCode,
+        hostTokenHashes: tokenEntries,
+        hostPin: newPin,
+        hostName: displayName,
+        partnerName: "",
+        createdAt: now,
+        updatedAt: now,
+      });
+      return Response.json(
+        {
+          ok: true,
+          created: true,
+          code: roomCode,
+          roomCode,
+          role: "you",
+          hostVerified: true,
+          hostToken: newToken,
+          hostPin: saved.hostPin,
+          hostName: saved.hostName,
+          partnerName: saved.partnerName,
+          hostAlreadyOnline: false,
+        },
+        { status: 200, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    // Existing room: claiming Host ('you')
+    if (requestedRole === "you") {
+      // 1. Valid trusted Host device token
+      if (hasHost && rawHostToken && (await this.verifyHostToken(meta, rawHostToken))) {
+        this.clearPinFailures(deviceId);
+        let updatedMeta = meta;
+        if (displayName && displayName !== meta.hostName) {
+          updatedMeta = this.saveRoomMeta({
+            ...meta,
+            hostName: displayName,
+            updatedAt: now,
+          });
+        }
+        if (takeover) {
+          this.closeOtherSocketsForRole("you", deviceId, null, 4001, "Host session moved");
+        }
+        return Response.json(
+          {
+            ok: true,
+            created: false,
+            code: roomCode,
+            roomCode,
+            role: "you",
+            hostVerified: true,
+            hostToken: rawHostToken,
+            hostPin: updatedMeta.hostPin,
+            hostName: updatedMeta.hostName || resolvedHostName,
+            partnerName: updatedMeta.partnerName || resolvedPartnerName,
+            hostAlreadyOnline,
+          },
+          { status: 200, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+
+      // Guard against action === 'create' overwriting an already-claimed room
+      if (action === "create" && hasHost) {
+        return Response.json(
+          {
+            ok: false,
+            error: "room_already_exists",
+            code: roomCode,
+            hostName: resolvedHostName,
+            hasHostPin: Boolean(meta && HOST_PIN_RE.test(meta.hostPin || "")),
+          },
+          { status: 409, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+
+      // 2. Clean migration for pre-v17.5 unclaimed rooms
+      if (isLegacyUnclaimed) {
+        const newToken = generateHostToken();
+        const newPin = HOST_PIN_RE.test(rawHostPin) ? rawHostPin : generateHostPin();
+        const tokenEntries = await this.appendHostTokenEntry([], newToken, deviceId, now);
+        this.roomCode = roomCode;
+        this.setKV("room_code", roomCode);
+        const saved = this.saveRoomMeta({
+          roomCode,
+          hostTokenHashes: tokenEntries,
+          hostPin: newPin,
+          hostName: displayName || resolvedHostName,
+          partnerName: resolvedPartnerName,
+          createdAt: now,
+          updatedAt: now,
+        });
+        return Response.json(
+          {
+            ok: true,
+            created: false,
+            migratedLegacy: true,
+            code: roomCode,
+            roomCode,
+            role: "you",
+            hostVerified: true,
+            hostToken: newToken,
+            hostPin: saved.hostPin,
+            hostName: saved.hostName,
+            partnerName: saved.partnerName,
+            hostAlreadyOnline,
+          },
+          { status: 200, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+
+      // 3. Missing PIN -> 403 host_pin_required (NEVER demote to 'her')
+      if (!rawHostPin) {
+        return Response.json(
+          {
+            ok: false,
+            error: "host_pin_required",
+            code: roomCode,
+            hostName: resolvedHostName,
+            partnerName: resolvedPartnerName,
+            hasHostPin: Boolean(meta && HOST_PIN_RE.test(meta.hostPin || "")),
+          },
+          { status: 403, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+
+      // 4. Rate limit check before PIN validation
+      const limitCheck = this.checkPinRateLimit(deviceId, now);
+      if (limitCheck.limited) {
+        return Response.json(
+          {
+            ok: false,
+            error: "pin_rate_limited",
+            retryAfterSec: limitCheck.retryAfterSec,
+            code: roomCode,
+          },
+          { status: 429, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+
+      // 5. Constant-time 4-digit PIN comparison
+      const pinMatches =
+        Boolean(meta) &&
+        HOST_PIN_RE.test(rawHostPin) &&
+        HOST_PIN_RE.test(meta.hostPin || "") &&
+        timingSafeEqualStr(rawHostPin, meta.hostPin);
+
+      if (!pinMatches) {
+        const failState = this.recordPinFailure(deviceId, now);
+        if (failState.limited) {
+          return Response.json(
+            {
+              ok: false,
+              error: "pin_rate_limited",
+              retryAfterSec: failState.retryAfterSec,
+              code: roomCode,
+            },
+            { status: 429, headers: CORS_NO_STORE_HEADERS }
+          );
+        }
+        return Response.json(
+          {
+            ok: false,
+            error: "invalid_host_pin",
+            code: roomCode,
+            hostName: resolvedHostName,
+            hasHostPin: true,
+          },
+          { status: 403, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+
+      // Matching PIN -> mint new device hostToken and append hash (FIFO cap 8)
+      this.clearPinFailures(deviceId);
+      const newToken = generateHostToken();
+      const nextEntries = await this.appendHostTokenEntry(
+        meta.hostTokenHashes,
+        newToken,
+        deviceId,
+        now
+      );
+      const saved = this.saveRoomMeta({
+        ...meta,
+        hostTokenHashes: nextEntries,
+        hostName: displayName || meta.hostName || resolvedHostName,
+        updatedAt: now,
+      });
+      if (takeover) {
+        this.closeOtherSocketsForRole("you", deviceId, null, 4001, "Host session moved");
+      }
+      return Response.json(
+        {
+          ok: true,
+          created: false,
+          code: roomCode,
+          roomCode,
+          role: "you",
+          hostVerified: true,
+          hostToken: newToken,
+          hostPin: saved.hostPin,
+          hostName: saved.hostName || resolvedHostName,
+          partnerName: saved.partnerName || resolvedPartnerName,
+          hostAlreadyOnline,
+        },
+        { status: 200, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    // Existing room: claiming Partner ('her') - accepted immediately, ZERO secrets returned
+    if (meta && displayName && displayName !== meta.partnerName) {
+      this.saveRoomMeta({
+        ...meta,
+        partnerName: displayName,
+        updatedAt: now,
+      });
+    }
+    if (takeover) {
+      this.closeOtherSocketsForRole("her", deviceId, null, 4001, "Partner session taken over");
+    }
+    return Response.json(
+      {
+        ok: true,
+        code: roomCode,
+        roomCode,
+        role: "her",
+        hostVerified: false,
+        hostName: resolvedHostName,
+        partnerName: displayName || resolvedPartnerName,
+        partnerAlreadyOnline,
+      },
+      { status: 200, headers: CORS_NO_STORE_HEADERS }
+    );
+  }
+
+  async handleRoomPinUpdate(request, roomCode) {
+    let body = null;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json(
+        { ok: false, error: "Invalid JSON" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+    if (!isPlainObject(body)) {
+      return Response.json(
+        { ok: false, error: "Invalid payload" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    this.syncSessions();
+    const meta = this.getRoomMeta();
+    const rawToken = typeof body.hostToken === "string" ? body.hostToken.trim().toLowerCase() : "";
+    const authorized = await this.verifyHostToken(meta, rawToken);
+    if (!authorized) {
+      return Response.json(
+        { ok: false, error: "unauthorized_host" },
+        { status: 403, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    let nextPin = meta.hostPin;
+    if (body.newPin !== undefined && body.newPin !== null && body.newPin !== "") {
+      const candidate = String(body.newPin).trim();
+      if (!HOST_PIN_RE.test(candidate)) {
+        return Response.json(
+          { ok: false, error: "invalid_pin_format" },
+          { status: 400, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      nextPin = candidate;
+    }
+
+    const now = Date.now();
+    const callerDeviceId = sanitizeString(body.deviceId, 64);
+    let nextHashes = meta.hostTokenHashes;
+    if (body.revokeOtherDevices === true) {
+      const callerHash = await sha256Hex(rawToken);
+      const kept = meta.hostTokenHashes.filter((e) => timingSafeEqualStr(e.hash, callerHash));
+      nextHashes = kept.length
+        ? kept
+        : [{ hash: callerHash, deviceId: callerDeviceId, createdAt: now }];
+      if (callerDeviceId) {
+        this.closeOtherSocketsForRole("you", callerDeviceId, null, 4003, "Host devices revoked");
+      }
+    }
+
+    const saved = this.saveRoomMeta({
+      ...meta,
+      roomCode,
+      hostPin: nextPin,
+      hostTokenHashes: nextHashes,
+      updatedAt: now,
+    });
+
+    return Response.json(
+      {
+        ok: true,
+        code: roomCode,
+        roomCode,
+        hostPin: saved.hostPin,
+        trustedDeviceCount: saved.hostTokenHashes.length,
+      },
+      { status: 200, headers: CORS_NO_STORE_HEADERS }
+    );
+  }
+
+  persistHouseMutation(housePatch, updatedBy, now) {
+    const existing = this.getRoomState();
+    const prevRev = existing && Number.isInteger(existing.rev) ? existing.rev : 0;
+    const baseState = isPlainObject(existing) ? existing : {};
+    const nextHouse = mergeHouseState(baseState.house, housePatch, { isStaleRev: false });
+    const merged = {
+      ...baseState,
+      house: nextHouse,
+      rev: prevRev + 1,
+      updatedAt: now,
+      updatedBy,
+    };
+    stripSecretKeys(merged);
+    const serialized = JSON.stringify(merged);
+    if (exceedsUtf8ByteLimit(serialized, MAX_STATE_BYTES)) {
+      return null;
+    }
+    this.ctx.storage.sql.exec(
+      "INSERT INTO room_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
+      "room_state",
+      serialized
+    );
+    this.cachedRoomState = merged;
+    this.cachedRoomStateStr = serialized;
+    return merged;
   }
 
   getRecentChat(limit = MAX_CHAT_HISTORY) {
@@ -908,12 +2893,26 @@ export class CoupleRoomDO extends DurableObject {
     }));
   }
 
+  pruneAttachmentSaveCache(activeSockets = null) {
+    for (const ws of Array.from(this.lastAttachmentSaveAt.keys())) {
+      if ((activeSockets && !activeSockets.has(ws)) || !this.sessions.has(ws)) {
+        this.lastAttachmentSaveAt.delete(ws);
+      }
+    }
+    while (this.lastAttachmentSaveAt.size > MAX_ATTACHMENT_CACHE_ENTRIES) {
+      const oldest = this.lastAttachmentSaveAt.keys().next().value;
+      if (oldest === undefined) break;
+      this.lastAttachmentSaveAt.delete(oldest);
+    }
+  }
+
   syncSessions() {
     const activeSockets = new Set(this.ctx.getWebSockets());
 
     for (const ws of Array.from(this.sessions.keys())) {
       if (!activeSockets.has(ws)) {
         this.sessions.delete(ws);
+        this.lastAttachmentSaveAt.delete(ws);
       }
     }
 
@@ -928,6 +2927,8 @@ export class CoupleRoomDO extends DurableObject {
         }
       }
     }
+
+    this.pruneAttachmentSaveCache(activeSockets);
   }
 
   getSession(ws) {
@@ -946,7 +2947,10 @@ export class CoupleRoomDO extends DurableObject {
     try {
       ws.serializeAttachment({
         clientId: session.clientId,
+        deviceId: session.deviceId || "",
         role: session.role,
+        hostVerified: Boolean(session.hostVerified),
+        pendingAuth: Boolean(session.pendingAuth),
         name: session.name || "",
         roomCode: session.roomCode || this.roomCode,
         connectedAt: session.connectedAt,
@@ -973,6 +2977,7 @@ export class CoupleRoomDO extends DurableObject {
       clientId: session.clientId,
       senderId: session.clientId,
       role: session.role,
+      hostVerified: Boolean(session.hostVerified),
       name: session.name || "",
       online: true,
       status: session.status || "online",
@@ -996,20 +3001,29 @@ export class CoupleRoomDO extends DurableObject {
       if (excludeWs && sock === excludeWs) {
         continue;
       }
+      if (sess.pendingAuth) {
+        continue;
+      }
       peers.push(this.serializePeer(sess));
     }
     return peers;
+  }
+
+  countActiveSessions() {
+    let count = 0;
+    for (const sess of this.sessions.values()) {
+      if (!sess.pendingAuth) count += 1;
+    }
+    return count;
   }
 
   makeEnvelope(type, senderId, role, data = {}, opts = {}) {
     const ts = typeof opts.ts === "number" && Number.isFinite(opts.ts) ? opts.ts : Date.now();
     const innerPayload = isPlainObject(data) ? { ...data } : {};
     delete innerPayload.payload;
-    const topExtras = isPlainObject(opts.topLevel) ? opts.topLevel : {};
 
+    // Lean 1x envelope: body stays strictly inside payload (zero top-level duplication)
     const envelope = {
-      ...innerPayload,
-      ...topExtras,
       v: PROTOCOL_VERSION,
       type,
       roomCode: this.roomCode,
@@ -1032,6 +3046,7 @@ export class CoupleRoomDO extends DurableObject {
       return true;
     } catch {
       this.sessions.delete(ws);
+      this.lastAttachmentSaveAt.delete(ws);
       return false;
     }
   }
@@ -1046,6 +3061,10 @@ export class CoupleRoomDO extends DurableObject {
       if (ws === senderWs) {
         continue;
       }
+      const sess = this.sessions.get(ws);
+      if (sess && sess.pendingAuth) {
+        continue;
+      }
       this.safeSend(ws, encoded);
     }
   }
@@ -1053,6 +3072,10 @@ export class CoupleRoomDO extends DurableObject {
   broadcastToAll(envelope) {
     const encoded = JSON.stringify(envelope);
     for (const ws of this.ctx.getWebSockets()) {
+      const sess = this.sessions.get(ws);
+      if (sess && sess.pendingAuth) {
+        continue;
+      }
       this.safeSend(ws, encoded);
     }
   }
@@ -1060,8 +3083,13 @@ export class CoupleRoomDO extends DurableObject {
   broadcastPresence(subjectSession, status, excludeWs = null, extraMsgId = "") {
     const now = Date.now();
     const isOnline = status !== "offline";
+    const onlineCount = this.countActiveSessions();
     for (const ws of this.ctx.getWebSockets()) {
       if (excludeWs && ws === excludeWs) {
+        continue;
+      }
+      const recipient = this.sessions.get(ws);
+      if (recipient && recipient.pendingAuth) {
         continue;
       }
       const envelope = this.makeEnvelope(
@@ -1081,7 +3109,7 @@ export class CoupleRoomDO extends DurableObject {
           spotId: subjectSession.spotId ?? null,
           facing: subjectSession.facing || "right",
           peers: this.listPeers(ws),
-          onlineCount: this.sessions.size,
+          onlineCount,
         },
         { ts: now, msgId: extraMsgId || undefined }
       );
@@ -1097,6 +3125,7 @@ export class CoupleRoomDO extends DurableObject {
     let youCount = 0;
     let herCount = 0;
     for (const sess of this.sessions.values()) {
+      if (sess.pendingAuth) continue;
       if (sess.role === "you") {
         youCount += 1;
       } else if (sess.role === "her") {
@@ -1123,8 +3152,9 @@ export class CoupleRoomDO extends DurableObject {
     return youCount <= herCount ? "you" : "her";
   }
 
-  isRoleOnline(role) {
+  isRoleOnline(role, excludePendingAuth = false) {
     for (const sess of this.sessions.values()) {
+      if (excludePendingAuth && sess.pendingAuth) continue;
       if (sess.role === role) return true;
     }
     return false;
@@ -1246,8 +3276,21 @@ export class CoupleRoomDO extends DurableObject {
       if (!this.env?.APNS_KEY_ID || !this.env?.APNS_PRIVATE_KEY_P8 || !(this.env?.APNS_TEAM_ID || this.env?.APPLE_TEAM_ID)) {
         return;
       }
+
+      const nowMs = Date.now();
+      const targetOnline = this.isRoleOnline(targetRole);
+      const lastLaAt = this.lastLiveActivityPushAt.get(targetRole) || 0;
+      const wantLiveActivity =
+        Boolean(event.liveActivityUpdate) &&
+        !targetOnline &&
+        nowMs - lastLaAt >= LIVE_ACTIVITY_MIN_INTERVAL_MS;
+      const wantAlert = Boolean(event.title && event.body);
+      if (!wantLiveActivity && !wantAlert) {
+        return;
+      }
+
       const rows = this.ctx.storage.sql
-        .exec("SELECT apns_token, live_activity_token, bundle_id, sandbox FROM ios_devices WHERE role = ?", targetRole)
+        .exec("SELECT device_key, apns_token, live_activity_token, bundle_id, sandbox FROM ios_devices WHERE role = ?", targetRole)
         .toArray();
       if (!rows.length) return;
 
@@ -1255,73 +3298,152 @@ export class CoupleRoomDO extends DurableObject {
       if (!jwt) return;
 
       const roomCode = event.roomCode || this.roomCode || "COZY";
-      const nowSec = Math.floor(Date.now() / 1000);
+      const nowSec = Math.floor(nowMs / 1000);
 
+      let liveActivityBody = "";
+      if (wantLiveActivity && rows.some((r) => Boolean(r.live_activity_token))) {
+        const rs = this.getRoomState() || {};
+        const activeDest =
+          rs.travel &&
+          typeof rs.travel.activeDestId === "string" &&
+          Number(rs.travel.expiresAt || 0) > nowMs
+            ? rs.travel.activeDestId
+            : "";
+        const activeRoom = activeDest || rs.activeRoomId || "bakery";
+        const roomLabel = ROOM_LABELS[activeRoom] || "Bakery Nook";
+        const jarObj = isPlainObject(rs.dreamJar) ? rs.dreamJar : {};
+        const rawCost = Number(jarObj.coinCost);
+        const jarCost = Math.max(1, Number.isFinite(rawCost) && rawCost > 0 ? rawCost : 60);
+        const hasSplitCoins = typeof jarObj.youCoins === "number" || typeof jarObj.herCoins === "number";
+        const splitCoins =
+          (Number.isFinite(jarObj.youCoins) ? Math.max(0, jarObj.youCoins) : 0) +
+          (Number.isFinite(jarObj.herCoins) ? Math.max(0, jarObj.herCoins) : 0);
+        const fallbackCoins = Number.isFinite(jarObj.totalCoins) ? Math.max(0, jarObj.totalCoins) : 0;
+        const jarTotal = hasSplitCoins && (splitCoins > 0 || fallbackCoins === 0) ? splitCoins : fallbackCoins;
+        const jarCur = Math.min(jarCost, Math.max(0, jarTotal));
+        const activePetId = rs.pets?.activeId || rs.activePetId || "pet_cat";
+        const activePetName = sanitizeString(rs.pets?.names?.[activePetId] || rs.petNames?.[activePetId] || "Miso", 20) || "Miso";
+        const fullState = {
+          partnerOnline: this.isRoleOnline(targetRole === "you" ? "her" : "you"),
+          activeRoomLabel: roomLabel,
+          statusText: `Cozy in ${roomLabel}`,
+          activityKind: "cozy",
+          cozyDays: Math.max(1, Math.floor(Number(rs.cozyDays || 1))),
+          dreamJarCurrent: Math.floor(jarCur),
+          dreamJarCost: Math.floor(jarCost),
+          dreamJarPercent: Math.round((jarCur / jarCost) * 100),
+          activePetName,
+          ...event.liveActivityUpdate,
+        };
+        liveActivityBody = JSON.stringify({
+          aps: {
+            timestamp: nowSec,
+            event: "update",
+            "content-state": fullState,
+          },
+        });
+        this.lastLiveActivityPushAt.set(targetRole, nowMs);
+      }
+
+      const alertBody = wantAlert
+        ? JSON.stringify({
+            aps: {
+              alert: { title: event.title, body: event.body },
+              sound: "default",
+              category: event.kind === "nudge" ? "PARTNER_NUDGE" : "PARTNER_EVENT",
+            },
+            roomCode,
+            action: event.kind || "nudge",
+          })
+        : "";
+
+      const isStaleApnsResponse = async (res) => {
+        if (!res) return false;
+        if (res.status === 410) return true;
+        if (res.status === 400) {
+          try {
+            const text = await res.text();
+            if (text.includes("BadDeviceToken") || text.includes("Unregistered")) {
+              return true;
+            }
+          } catch {
+            // Ignore body read error
+          }
+        }
+        return false;
+      };
+
+      const tasks = [];
       for (const row of rows) {
         const host = row.sandbox ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
         const bundleId = row.bundle_id || this.env?.APNS_BUNDLE_ID || "com.honeycrumb.secondhome";
 
-        if (event.liveActivityUpdate && row.live_activity_token) {
-          const rs = this.getRoomState() || {};
-          const activeRoom = rs.activeRoomId || "bakery";
-          const roomLabel = activeRoom === "garden" ? "Garden" : activeRoom === "loft" ? "Loft" : "Bakery";
-          const jarObj = isPlainObject(rs.dreamJar) ? rs.dreamJar : {};
-          const jarCost = Math.max(1, Number(jarObj.coinCost || 60));
-          const jarCur = Math.min(jarCost, Math.max(0, Number(jarObj.totalCoins || 0)));
-          const activePetId = rs.pets?.activeId || rs.activePetId || "pet_cat";
-          const activePetName = sanitizeString(rs.pets?.names?.[activePetId] || rs.petNames?.[activePetId] || "Miso", 20) || "Miso";
-          const fullState = {
-            partnerOnline: this.isRoleOnline(targetRole === "you" ? "her" : "you"),
-            activeRoomLabel: roomLabel,
-            statusText: `Cozy in ${roomLabel}`,
-            activityKind: "cozy",
-            cozyDays: Math.max(1, Math.floor(Number(rs.cozyDays || 1))),
-            dreamJarCurrent: Math.floor(jarCur),
-            dreamJarCost: Math.floor(jarCost),
-            dreamJarPercent: Math.round((jarCur / jarCost) * 100),
-            activePetName,
-            ...event.liveActivityUpdate,
-          };
-          await fetch(`${host}/3/device/${row.live_activity_token}`, {
-            method: "POST",
-            headers: {
-              authorization: `bearer ${jwt}`,
-              "apns-topic": `${bundleId}.push-type.liveactivity`,
-              "apns-push-type": "liveactivity",
-              "apns-priority": "5",
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({
-              aps: {
-                timestamp: nowSec,
-                event: "update",
-                "content-state": fullState,
+        if (liveActivityBody && row.live_activity_token) {
+          tasks.push(
+            fetch(`${host}/3/device/${row.live_activity_token}`, {
+              method: "POST",
+              headers: {
+                authorization: `bearer ${jwt}`,
+                "apns-topic": `${bundleId}.push-type.liveactivity`,
+                "apns-push-type": "liveactivity",
+                "apns-priority": "5",
+                "content-type": "application/json",
               },
-            }),
-          }).catch(() => undefined);
+              body: liveActivityBody,
+            }).then(async (res) => ({
+              deviceKey: row.device_key,
+              column: "live_activity_token",
+              stale: await isStaleApnsResponse(res),
+            }))
+          );
         }
 
-        if (event.title && event.body && row.apns_token) {
-          await fetch(`${host}/3/device/${row.apns_token}`, {
-            method: "POST",
-            headers: {
-              authorization: `bearer ${jwt}`,
-              "apns-topic": bundleId,
-              "apns-push-type": "alert",
-              "apns-priority": "10",
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({
-              aps: {
-                alert: { title: event.title, body: event.body },
-                sound: "default",
-                category: event.kind === "nudge" ? "PARTNER_NUDGE" : "PARTNER_EVENT",
+        if (alertBody && row.apns_token) {
+          tasks.push(
+            fetch(`${host}/3/device/${row.apns_token}`, {
+              method: "POST",
+              headers: {
+                authorization: `bearer ${jwt}`,
+                "apns-topic": bundleId,
+                "apns-push-type": "alert",
+                "apns-priority": "10",
+                "content-type": "application/json",
               },
-              roomCode,
-              action: event.kind || "nudge",
-            }),
-          }).catch(() => undefined);
+              body: alertBody,
+            }).then(async (res) => ({
+              deviceKey: row.device_key,
+              column: "apns_token",
+              stale: await isStaleApnsResponse(res),
+            }))
+          );
         }
+      }
+
+      if (!tasks.length) return;
+      const results = await Promise.allSettled(tasks);
+      let prunedAny = false;
+      for (const outcome of results) {
+        if (outcome.status === "fulfilled" && outcome.value && outcome.value.stale) {
+          const { deviceKey, column } = outcome.value;
+          if (column === "live_activity_token") {
+            this.ctx.storage.sql.exec(
+              "UPDATE ios_devices SET live_activity_token = '' WHERE device_key = ?",
+              deviceKey
+            );
+            prunedAny = true;
+          } else if (column === "apns_token") {
+            this.ctx.storage.sql.exec(
+              "UPDATE ios_devices SET apns_token = '' WHERE device_key = ?",
+              deviceKey
+            );
+            prunedAny = true;
+          }
+        }
+      }
+      if (prunedAny) {
+        this.ctx.storage.sql.exec(
+          "DELETE FROM ios_devices WHERE COALESCE(apns_token, '') = '' AND COALESCE(live_activity_token, '') = ''"
+        );
       }
     } catch {
       // Never break room execution on optional APNs failures
@@ -1330,6 +3452,24 @@ export class CoupleRoomDO extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+
+    const identityMatch = url.pathname.match(ROOM_IDENTITY_ROUTE_RE);
+    if (identityMatch) {
+      const roomCode = identityMatch[1].toUpperCase();
+      return this.handleRoomIdentity(roomCode);
+    }
+
+    const claimMatch = url.pathname.match(ROOM_CLAIM_ROUTE_RE);
+    if (claimMatch) {
+      const roomCode = claimMatch[1].toUpperCase();
+      return this.handleRoomClaim(request, roomCode);
+    }
+
+    const pinMatch = url.pathname.match(ROOM_PIN_ROUTE_RE);
+    if (pinMatch) {
+      const roomCode = pinMatch[1].toUpperCase();
+      return this.handleRoomPinUpdate(request, roomCode);
+    }
 
     const iosRegMatch = url.pathname.match(ROOM_IOS_REG_ROUTE_RE);
     if (iosRegMatch) {
@@ -1368,10 +3508,10 @@ export class CoupleRoomDO extends DurableObject {
         {
           ok: true,
           roomCode,
-          exists: roomState !== null,
+          exists: Boolean(roomState !== null || this.hasClaimedHost()),
           roomState,
           recentChat,
-          onlineCount: this.sessions.size,
+          onlineCount: this.countActiveSessions(),
           rev,
         },
         { status: 200, headers: CORS_NO_STORE_HEADERS }
@@ -1406,14 +3546,17 @@ export class CoupleRoomDO extends DurableObject {
       sanitizeString(url.searchParams.get("clientId"), 64) ||
       sanitizeString(url.searchParams.get("senderId"), 64);
     const clientId = rawClientId || crypto.randomUUID();
+    const deviceId = sanitizeString(url.searchParams.get("deviceId"), 64);
     const explicitParam = url.searchParams.get("explicit");
+    const requestedRoleParam = sanitizeRole(url.searchParams.get("requestedRole"));
     const paramRole = sanitizeRole(url.searchParams.get("role"));
     const preferredRoleParam = sanitizeRole(url.searchParams.get("preferredRole"));
     const isExplicit =
+      Boolean(requestedRoleParam) ||
       explicitParam === "1" ||
       explicitParam === "true" ||
       (explicitParam === null && Boolean(paramRole) && Boolean(preferredRoleParam));
-    const requestedRole = paramRole || preferredRoleParam;
+    const requestedRole = requestedRoleParam || paramRole || preferredRoleParam;
     const displayName = sanitizeString(url.searchParams.get("name"), 24);
 
     // Replace any existing stale connection for the same clientId before computing open slots
@@ -1422,6 +3565,7 @@ export class CoupleRoomDO extends DurableObject {
       if (existingSession.clientId === clientId) {
         previousRole = existingSession.role;
         this.sessions.delete(existingWs);
+        this.lastAttachmentSaveAt.delete(existingWs);
         try {
           existingWs.close(4000, "Replaced by newer connection");
         } catch {
@@ -1430,15 +3574,41 @@ export class CoupleRoomDO extends DurableObject {
       }
     }
 
-    const assignedRole = this.assignRole(requestedRole, isExplicit, previousRole);
-    const now = Date.now();
+    const meta = this.getRoomMeta();
+    const roomHasHost = this.hasClaimedHost(meta);
 
+    let assignedRole;
+    let hostVerified = false;
+    let pendingAuth = false;
+
+    if (isExplicit && requestedRole === "you") {
+      // NEVER silently flip a Host request to 'her'
+      assignedRole = "you";
+      hostVerified = false;
+      pendingAuth = roomHasHost;
+    } else if (isExplicit && requestedRole === "her") {
+      // Partner stays 'her' even if Host is offline
+      assignedRole = "her";
+      hostVerified = false;
+      pendingAuth = false;
+    } else {
+      // Legacy cached client omitting both requestedRole and explicit
+      assignedRole = this.assignRole(requestedRole, false, previousRole);
+      hostVerified = false;
+      pendingAuth = false;
+    }
+
+    const now = Date.now();
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
 
     const session = {
       clientId,
+      deviceId,
       role: assignedRole,
+      hostVerified,
+      pendingAuth,
+      isExplicitClient: isExplicit,
       name: displayName,
       roomCode,
       connectedAt: now,
@@ -1468,17 +3638,21 @@ export class CoupleRoomDO extends DurableObject {
       assignedRole,
       {
         assignedRole,
+        hostVerified,
+        pendingAuth,
         roomState,
         recentChat,
         peers,
-        onlineCount: this.sessions.size,
+        onlineCount: this.countActiveSessions(),
         rev,
       },
-      { ts: now, topLevel: { state: roomState } }
+      { ts: now }
     );
     this.safeSendJson(server, snapshot);
 
-    this.broadcastPresence(session, "online", server);
+    if (!session.pendingAuth) {
+      this.broadcastPresence(session, "online", server);
+    }
 
     console.log(
       JSON.stringify({
@@ -1486,7 +3660,8 @@ export class CoupleRoomDO extends DurableObject {
         roomCode,
         clientId,
         assignedRole,
-        onlineCount: this.sessions.size,
+        pendingAuth,
+        onlineCount: this.countActiveSessions(),
       })
     );
 
@@ -1506,7 +3681,7 @@ export class CoupleRoomDO extends DurableObject {
       return;
     }
 
-    if (rawMessage.length > MAX_MESSAGE_BYTES) {
+    if (exceedsUtf8ByteLimit(rawMessage, MAX_MESSAGE_BYTES)) {
       this.safeSendJson(
         ws,
         this.makeEnvelope("error", "server", null, { error: "Payload too large" })
@@ -1534,7 +3709,10 @@ export class CoupleRoomDO extends DurableObject {
     if (!session) {
       session = {
         clientId: sanitizeString(msg.senderId, 64) || crypto.randomUUID(),
+        deviceId: "",
         role: sanitizeRole(msg.role) || "you",
+        hostVerified: false,
+        pendingAuth: false,
         name: "",
         roomCode: this.roomCode || sanitizeString(msg.roomCode, 8).toUpperCase(),
         connectedAt: now,
@@ -1558,6 +3736,11 @@ export class CoupleRoomDO extends DurableObject {
     const inboundTs =
       typeof msg.ts === "number" && Number.isFinite(msg.ts) ? msg.ts : now;
 
+    // Enforce read-only gate while Host verification is pending
+    if (session.pendingAuth && msg.type !== "ping" && msg.type !== "hello") {
+      return;
+    }
+
     switch (msg.type) {
       case "ping": {
         this.safeSendJson(
@@ -1568,7 +3751,7 @@ export class CoupleRoomDO extends DurableObject {
       }
 
       case "hello": {
-        this.handleHello(ws, session, data, inboundMsgId, now);
+        await this.handleHello(ws, session, data, inboundMsgId, now);
         return;
       }
 
@@ -1636,18 +3819,20 @@ export class CoupleRoomDO extends DurableObject {
           )
         );
         const targetRole = session.role === "you" ? "her" : "you";
-        const fromName = session.name || "Your partner";
-        this.ctx.waitUntil(
-          this.dispatchApnsForRoomEvent(targetRole, {
-            kind: "coop_action",
-            roomCode: this.roomCode,
-            liveActivityUpdate: {
-              partnerOnline: true,
-              statusText: `${fromName} shared a cozy moment!`,
-              activityKind: sanitizeString(data.action || data.duetId, 20) || "cuddle",
-            },
-          })
-        );
+        if (!this.isRoleOnline(targetRole, true)) {
+          const fromName = session.name || "Your partner";
+          this.ctx.waitUntil(
+            this.dispatchApnsForRoomEvent(targetRole, {
+              kind: "coop_action",
+              roomCode: this.roomCode,
+              liveActivityUpdate: {
+                partnerOnline: true,
+                statusText: `${fromName} shared a cozy moment!`,
+                activityKind: sanitizeString(data.action || data.duetId, 20) || "cuddle",
+              },
+            })
+          );
+        }
         return;
       }
 
@@ -1658,6 +3843,36 @@ export class CoupleRoomDO extends DurableObject {
 
       case "state_sync": {
         this.handleStateSync(ws, session, msg, data, inboundMsgId, now);
+        return;
+      }
+
+      case "tv_sync": {
+        this.handleTvSync(ws, session, data, inboundMsgId, inboundTs, now);
+        return;
+      }
+
+      case "tv_react": {
+        this.handleTvReact(ws, session, data, inboundMsgId, inboundTs);
+        return;
+      }
+
+      case "focus_sync": {
+        this.handleFocusSync(ws, session, data, inboundMsgId, inboundTs, now);
+        return;
+      }
+
+      case "desk_sync": {
+        this.handleDeskSync(ws, session, data, inboundMsgId, inboundTs, now);
+        return;
+      }
+
+      case "garden_sync": {
+        this.handleGardenSync(ws, session, data, inboundMsgId, inboundTs, now);
+        return;
+      }
+
+      case "house_fx": {
+        this.handleHouseFx(ws, session, data, inboundMsgId, inboundTs, now);
         return;
       }
 
@@ -1717,11 +3932,14 @@ export class CoupleRoomDO extends DurableObject {
         if (kind === "join" || kind === "mute") {
           safePayload.muted = Boolean(data.muted);
         }
+        if (kind === "mute" && data.isAck === true) {
+          safePayload.isAck = true;
+        }
         if (kind === "speaking") {
           safePayload.active = Boolean(data.active);
         }
         if (kind === "offer" || kind === "answer") {
-          if (isPlainObject(data.sdp) && typeof data.sdp.sdp === "string" && data.sdp.sdp.length <= 24000) {
+          if (isPlainObject(data.sdp) && typeof data.sdp.sdp === "string" && !exceedsUtf8ByteLimit(data.sdp.sdp, 24000)) {
             safePayload.sdp = {
               type: kind,
               sdp: data.sdp.sdp,
@@ -1731,7 +3949,7 @@ export class CoupleRoomDO extends DurableObject {
           }
         }
         if (kind === "ice") {
-          if (isPlainObject(data.candidate) && JSON.stringify(data.candidate).length <= 2000) {
+          if (isPlainObject(data.candidate) && !exceedsUtf8ByteLimit(JSON.stringify(data.candidate), 2000)) {
             safePayload.candidate = data.candidate;
           } else {
             return;
@@ -1795,8 +4013,373 @@ export class CoupleRoomDO extends DurableObject {
     }
   }
 
-  handleHello(ws, session, data, inboundMsgId, now) {
+  handleTvSync(ws, session, data, inboundMsgId, inboundTs, now) {
+    const action = sanitizeString(data.action, 20).toLowerCase();
+    if (!VALID_TV_ACTIONS.has(action)) {
+      return;
+    }
+
+    const updatedAt = safeNonNegInt(data.updatedAt, now) || now;
+    const outPayload = {
+      action,
+      updatedAt,
+      updatedBy: session.role,
+      role: session.role,
+      clientId: session.clientId,
+    };
+
+    const existingHouse = isPlainObject(this.getRoomState()?.house) ? this.getRoomState().house : {};
+    const existingLiving = isPlainObject(existingHouse.living) ? existingHouse.living : {};
+    const existingTv = sanitizeTvState(existingLiving.tv);
+    let livingPatch = null;
+
+    if (action === "fireplace") {
+      const fireplaceOn = Boolean(data.fireplaceOn);
+      outPayload.fireplaceOn = fireplaceOn;
+      livingPatch = {
+        ...existingLiving,
+        fireplaceOn,
+        updatedAt,
+      };
+    } else if (action === "blanket") {
+      const color = sanitizeString(data.blanketColor, 20);
+      if (!VALID_BLANKET_COLORS.has(color)) return;
+      outPayload.blanketColor = color;
+      livingPatch = {
+        ...existingLiving,
+        blanketColor: color,
+        updatedAt,
+      };
+    } else {
+      const videoId =
+        data.videoId !== undefined ? sanitizeVideoId(data.videoId) : existingTv.videoId;
+      const title =
+        data.title !== undefined ? sanitizeString(data.title, 80) : existingTv.title;
+      const rawPos = Number(data.positionSec);
+      const positionSec =
+        Number.isFinite(rawPos) && rawPos >= 0
+          ? Math.min(86400, Math.round(rawPos * 100) / 100)
+          : existingTv.positionSec;
+      const playing =
+        action === "pause"
+          ? false
+          : action === "play"
+            ? Boolean(videoId)
+            : data.playing !== undefined
+              ? Boolean(videoId && data.playing)
+              : existingTv.playing;
+      const queue = Array.isArray(data.queue) ? sanitizeTvQueue(data.queue) : existingTv.queue;
+
+      outPayload.videoId = videoId;
+      outPayload.title = title;
+      outPayload.playing = playing;
+      outPayload.positionSec = positionSec;
+      if (Array.isArray(data.queue)) {
+        outPayload.queue = queue;
+      }
+
+      livingPatch = {
+        ...existingLiving,
+        tv: {
+          videoId,
+          title,
+          playing,
+          positionSec,
+          updatedAt,
+          updatedBy: session.role,
+          queue,
+        },
+      };
+    }
+
+    if (livingPatch) {
+      this.persistHouseMutation({ living: livingPatch }, session.role, now);
+    }
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope("tv_sync", session.clientId, session.role, outPayload, {
+        ts: inboundTs,
+        msgId: inboundMsgId,
+      })
+    );
+  }
+
+  handleTvReact(ws, session, data, inboundMsgId, inboundTs) {
+    const reactionId = sanitizeString(data.reactionId ?? data.reaction, 20).toLowerCase();
+    if (!VALID_TV_REACTIONS.has(reactionId)) {
+      return;
+    }
+    const rawX = Number(data.xPct);
+    const xPct = Number.isFinite(rawX) ? Math.max(5, Math.min(95, Math.round(rawX))) : 50;
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope(
+        "tv_react",
+        session.clientId,
+        session.role,
+        {
+          reactionId,
+          xPct,
+          role: session.role,
+          clientId: session.clientId,
+        },
+        { ts: inboundTs, msgId: inboundMsgId }
+      )
+    );
+  }
+
+  handleFocusSync(ws, session, data, inboundMsgId, inboundTs, now) {
+    const action = sanitizeString(data.action, 20).toLowerCase();
+    if (!VALID_FOCUS_ACTIONS.has(action)) {
+      return;
+    }
+
+    const updatedAt = safeNonNegInt(data.updatedAt, now) || now;
+    const mode = sanitizeString(data.mode, 16) || "focus";
+    const rawDur = safeNonNegInt(data.durationSec, 1500);
+    const durationSec = Math.max(60, Math.min(7200, rawDur || 1500));
+    const endsAt = action === "start" ? safeNonNegInt(data.endsAt, now + durationSec * 1000) : safeNonNegInt(data.endsAt, 0);
+    const startedBy = sanitizeRole(data.startedBy) || session.role;
+    const completedCount = safeNonNegInt(data.completedCount, 0);
+    const active = action === "start" ? true : (action === "pause" || action === "reset" || action === "complete" ? false : Boolean(data.active));
+
+    const timerState = {
+      active,
+      mode,
+      durationSec,
+      endsAt,
+      startedBy,
+      completedCount,
+      updatedAt,
+    };
+
+    this.persistHouseMutation({ office: { focusTimer: timerState } }, session.role, now);
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope(
+        "focus_sync",
+        session.clientId,
+        session.role,
+        {
+          action,
+          ...timerState,
+          role: session.role,
+          clientId: session.clientId,
+        },
+        { ts: inboundTs, msgId: inboundMsgId }
+      )
+    );
+  }
+
+  handleDeskSync(ws, session, data, inboundMsgId, inboundTs, now) {
+    const requestedOwner = sanitizeRole(data.ownerRole ?? data.owner);
+    // Strict server enforcement: Host edits ONLY 'you', Partner edits ONLY 'her'
+    if (requestedOwner && requestedOwner !== session.role) {
+      this.safeSendJson(
+        ws,
+        this.makeEnvelope(
+          "error",
+          "server",
+          session.role,
+          { error: "desk_owner_mismatch", ownerRole: session.role },
+          { ts: now }
+        )
+      );
+      return;
+    }
+
+    const ownerRole = session.role;
+    if (!isPlainObject(data.desk)) {
+      return;
+    }
+    const cleanDesk = sanitizeOfficeDesk(data.desk, ownerRole);
+    cleanDesk.updatedAt = safeNonNegInt(data.desk.updatedAt ?? data.updatedAt, now) || now;
+
+    const officePatch = {
+      desks: {
+        [ownerRole]: cleanDesk,
+      },
+    };
+    if (Array.isArray(data.ownedDeskItems)) {
+      officePatch.ownedDeskItems = unionStringIds(data.ownedDeskItems);
+    }
+
+    this.persistHouseMutation({ office: officePatch }, session.role, now);
+
+    const outPayload = {
+      ownerRole,
+      desk: cleanDesk,
+      role: session.role,
+      clientId: session.clientId,
+    };
+    if (officePatch.ownedDeskItems) {
+      outPayload.ownedDeskItems = officePatch.ownedDeskItems;
+    }
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope("desk_sync", session.clientId, session.role, outPayload, {
+        ts: inboundTs,
+        msgId: inboundMsgId,
+      })
+    );
+  }
+
+  handleGardenSync(ws, session, data, inboundMsgId, inboundTs, now) {
+    const action = sanitizeString(data.action, 20).toLowerCase();
+    if (!VALID_GARDEN_ACTIONS.has(action)) {
+      return;
+    }
+
+    const outPayload = {
+      action,
+      role: session.role,
+      clientId: session.clientId,
+    };
+
+    const gardenPatch = {};
+    const plotId = sanitizeString(data.plotId, 16);
+    if (GARDEN_PLOT_ID_RE.test(plotId)) {
+      outPayload.plotId = plotId;
+      if (isPlainObject(data.plot)) {
+        const idx = Number(plotId.slice(5));
+        const cleanPlot = sanitizeGardenPlot(data.plot, idx);
+        cleanPlot.updatedAt = safeNonNegInt(data.plot.updatedAt ?? data.updatedAt, now) || now;
+        outPayload.plot = cleanPlot;
+        gardenPatch.plots = [cleanPlot];
+      }
+    }
+
+    const bouquetRoomId = sanitizeString(data.bouquetRoomId, 24);
+    const flowerId = sanitizeString(data.flowerId, 40);
+    if (bouquetRoomId && VALID_HOUSE_ROOM_IDS.has(bouquetRoomId)) {
+      outPayload.bouquetRoomId = bouquetRoomId;
+      outPayload.flowerId = flowerId;
+      gardenPatch.bouquets = { [bouquetRoomId]: flowerId || null };
+    } else if (flowerId) {
+      outPayload.flowerId = flowerId;
+    }
+
+    if (data.coopWaterBonus === true) {
+      outPayload.coopWaterBonus = true;
+    }
+    if (Array.isArray(data.pressedFlowers)) {
+      gardenPatch.pressedFlowers = unionStringIds(data.pressedFlowers);
+    }
+    if (typeof data.harvestedCount === "number" && Number.isFinite(data.harvestedCount) && data.harvestedCount >= 0) {
+      gardenPatch.harvestedCount = Math.floor(data.harvestedCount);
+    }
+
+    if (Object.keys(gardenPatch).length > 0) {
+      this.persistHouseMutation({ garden: gardenPatch }, session.role, now);
+    }
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope("garden_sync", session.clientId, session.role, outPayload, {
+        ts: inboundTs,
+        msgId: inboundMsgId,
+      })
+    );
+  }
+
+  handleHouseFx(ws, session, data, inboundMsgId, inboundTs, now) {
+    const roomId = sanitizeString(data.roomId, 24).toLowerCase();
+    const action = sanitizeString(data.action, 24).toLowerCase();
+    if (!VALID_HOUSE_FX_ROOMS.has(roomId) || !VALID_HOUSE_FX_ACTIONS.has(action)) {
+      return;
+    }
+
+    let safeFxData = {};
+    if (isPlainObject(data.data)) {
+      const cleaned = stripSecretKeys(copySafeEntries({}, data.data));
+      try {
+        const encoded = JSON.stringify(cleaned);
+        if (!exceedsUtf8ByteLimit(encoded, 4096)) {
+          safeFxData = JSON.parse(encoded);
+        }
+      } catch {
+        safeFxData = {};
+      }
+    }
+
+    const updatedAt = safeNonNegInt(safeFxData.updatedAt ?? data.updatedAt, now) || now;
+    if (roomId === "kitchen") {
+      const kitchenPatch = {};
+      if (Object.prototype.hasOwnProperty.call(safeFxData, "counterDish")) {
+        kitchenPatch.counterDish = safeFxData.counterDish;
+      }
+      if (Array.isArray(safeFxData.fridgeNotes)) {
+        kitchenPatch.fridgeNotes = safeFxData.fridgeNotes;
+      }
+      if (Array.isArray(safeFxData.cookedRecipes)) {
+        kitchenPatch.cookedRecipes = safeFxData.cookedRecipes;
+      }
+      if (typeof safeFxData.mealsShared === "number" && Number.isFinite(safeFxData.mealsShared)) {
+        kitchenPatch.mealsShared = safeNonNegInt(safeFxData.mealsShared, 0);
+      }
+      if (typeof safeFxData.buffUntil === "number" && Number.isFinite(safeFxData.buffUntil)) {
+        kitchenPatch.buffUntil = safeNonNegInt(safeFxData.buffUntil, 0);
+      }
+      if (Object.keys(kitchenPatch).length > 0) {
+        kitchenPatch.updatedAt = updatedAt;
+        this.persistHouseMutation({ kitchen: kitchenPatch }, session.role, now);
+      }
+    } else if (roomId === "bath") {
+      const bathPatch = {};
+      if (typeof safeFxData.activeBombId === "string" && safeFxData.activeBombId.trim()) {
+        bathPatch.activeBombId = sanitizeString(safeFxData.activeBombId, 40);
+      }
+      if (Array.isArray(safeFxData.ownedBombs)) {
+        bathPatch.ownedBombs = safeFxData.ownedBombs;
+      }
+      if (typeof safeFxData.candlesOn === "boolean") {
+        bathPatch.candlesOn = safeFxData.candlesOn;
+      }
+      if (typeof safeFxData.rubberDuckColor === "string" && safeFxData.rubberDuckColor.trim()) {
+        bathPatch.rubberDuckColor = sanitizeString(safeFxData.rubberDuckColor, 20);
+      }
+      if (typeof safeFxData.spaBuffUntil === "number" && Number.isFinite(safeFxData.spaBuffUntil)) {
+        bathPatch.spaBuffUntil = safeNonNegInt(safeFxData.spaBuffUntil, 0);
+      }
+      if (typeof safeFxData.soakCount === "number" && Number.isFinite(safeFxData.soakCount)) {
+        bathPatch.soakCount = safeNonNegInt(safeFxData.soakCount, 0);
+      }
+      if (Object.keys(bathPatch).length > 0) {
+        bathPatch.updatedAt = updatedAt;
+        this.persistHouseMutation({ bath: bathPatch }, session.role, now);
+      }
+    }
+
+    this.broadcastToPeers(
+      ws,
+      this.makeEnvelope(
+        "house_fx",
+        session.clientId,
+        session.role,
+        {
+          roomId,
+          action,
+          data: safeFxData,
+          role: session.role,
+          clientId: session.clientId,
+        },
+        { ts: inboundTs, msgId: inboundMsgId }
+      )
+    );
+  }
+
+  async handleHello(ws, session, data, inboundMsgId, now) {
     let presenceChanged = false;
+    const wasPendingAuth = Boolean(session.pendingAuth);
+
+    const nextDeviceId = sanitizeString(data.deviceId, 64);
+    if (nextDeviceId) {
+      session.deviceId = nextDeviceId;
+    }
 
     const nextName = sanitizeString(data.name ?? data.displayName, 24);
     if (nextName && nextName !== session.name) {
@@ -1804,21 +4387,276 @@ export class CoupleRoomDO extends DurableObject {
       presenceChanged = true;
     }
 
-    const reqRole = sanitizeRole(data.explicitRole ?? data.role);
-    if (
-      (data.explicit === true || data.switchRole === true || Boolean(sanitizeRole(data.explicitRole))) &&
-      reqRole &&
-      reqRole !== session.role
-    ) {
-      session.role = reqRole;
-      presenceChanged = true;
+    const reqRole = sanitizeRole(data.requestedRole ?? data.explicitRole ?? data.role);
+    const hasExplicitIntent =
+      Boolean(sanitizeRole(data.requestedRole)) ||
+      data.explicit === true ||
+      data.switchRole === true ||
+      Boolean(sanitizeRole(data.explicitRole)) ||
+      Boolean(session.isExplicitClient);
+    const rawHostToken = typeof data.hostToken === "string" ? data.hostToken.trim().toLowerCase() : "";
+    const rawHostPin = typeof data.hostPin === "string" ? data.hostPin.trim() : "";
+    const takeover = Boolean(data.takeover);
+
+    const meta = this.getRoomMeta();
+    const roomState = this.getRoomState();
+    const roomHasHost = this.hasClaimedHost(meta);
+    const isLegacyUnclaimed = this.isLegacyUnclaimedRoom(meta, roomState);
+    const resolvedHostName =
+      meta?.hostName || sanitizeString(roomState?.roleNames?.you, 24) || "";
+    const resolvedPartnerName =
+      meta?.partnerName || sanitizeString(roomState?.roleNames?.her, 24) || "";
+
+    const wantsHost =
+      (hasExplicitIntent && reqRole === "you") ||
+      (session.pendingAuth && session.role === "you" && reqRole !== "her");
+    const wantsPartner = hasExplicitIntent && reqRole === "her";
+
+    if (wantsHost) {
+      const rateKey = session.deviceId || session.clientId || "anon";
+      if (roomHasHost) {
+        // 1. Check trusted Host device token
+        if (rawHostToken && (await this.verifyHostToken(meta, rawHostToken))) {
+          this.clearPinFailures(rateKey);
+          session.role = "you";
+          session.hostVerified = true;
+          session.pendingAuth = false;
+          presenceChanged = true;
+          if (takeover) {
+            this.closeOtherSocketsForRole("you", session.deviceId, ws, 4001, "Host session moved");
+          }
+          if (session.name && session.name !== meta.hostName) {
+            this.saveRoomMeta({ ...meta, hostName: session.name, updatedAt: now });
+          }
+          this.safeSendJson(
+            ws,
+            this.makeEnvelope(
+              "auth_ok",
+              "server",
+              "you",
+              {
+                ok: true,
+                role: "you",
+                hostVerified: true,
+                hostPin: meta.hostPin,
+                hostName: session.name || resolvedHostName,
+                partnerName: resolvedPartnerName,
+              },
+              { ts: now }
+            )
+          );
+        } else if (rawHostPin) {
+          // 2. Check 4-digit Host PIN with brute-force guard
+          const limitCheck = this.checkPinRateLimit(rateKey, now);
+          if (limitCheck.limited) {
+            this.safeSendJson(
+              ws,
+              this.makeEnvelope(
+                "auth_required",
+                "server",
+                "you",
+                {
+                  ok: false,
+                  error: "pin_rate_limited",
+                  retryAfterSec: limitCheck.retryAfterSec,
+                  requestedRole: "you",
+                  hostName: resolvedHostName,
+                  partnerName: resolvedPartnerName,
+                },
+                { ts: now }
+              )
+            );
+            this.sessions.delete(ws);
+            this.lastAttachmentSaveAt.delete(ws);
+            try {
+              ws.close(4003, "pin_rate_limited");
+            } catch {
+              // Ignore close error
+            }
+            return;
+          }
+
+          const pinMatches =
+            HOST_PIN_RE.test(rawHostPin) &&
+            HOST_PIN_RE.test(meta.hostPin || "") &&
+            timingSafeEqualStr(rawHostPin, meta.hostPin);
+
+          if (!pinMatches) {
+            const failState = this.recordPinFailure(rateKey, now);
+            const errCode = failState.limited ? "pin_rate_limited" : "invalid_host_pin";
+            this.safeSendJson(
+              ws,
+              this.makeEnvelope(
+                "auth_required",
+                "server",
+                "you",
+                {
+                  ok: false,
+                  error: errCode,
+                  retryAfterSec: failState.retryAfterSec || 0,
+                  requestedRole: "you",
+                  hostName: resolvedHostName,
+                  partnerName: resolvedPartnerName,
+                },
+                { ts: now }
+              )
+            );
+            this.sessions.delete(ws);
+            this.lastAttachmentSaveAt.delete(ws);
+            try {
+              ws.close(4003, errCode);
+            } catch {
+              // Ignore close error
+            }
+            return;
+          }
+
+          // PIN verified: mint new device token and store hash
+          this.clearPinFailures(rateKey);
+          const newToken = generateHostToken();
+          const nextHashes = await this.appendHostTokenEntry(
+            meta.hostTokenHashes,
+            newToken,
+            session.deviceId,
+            now
+          );
+          const saved = this.saveRoomMeta({
+            ...meta,
+            hostTokenHashes: nextHashes,
+            hostName: session.name || meta.hostName || resolvedHostName,
+            updatedAt: now,
+          });
+          session.role = "you";
+          session.hostVerified = true;
+          session.pendingAuth = false;
+          presenceChanged = true;
+          if (takeover) {
+            this.closeOtherSocketsForRole("you", session.deviceId, ws, 4001, "Host session moved");
+          }
+          this.safeSendJson(
+            ws,
+            this.makeEnvelope(
+              "auth_ok",
+              "server",
+              "you",
+              {
+                ok: true,
+                role: "you",
+                hostVerified: true,
+                hostPin: saved.hostPin,
+                hostToken: newToken,
+                hostName: saved.hostName || resolvedHostName,
+                partnerName: saved.partnerName || resolvedPartnerName,
+              },
+              { ts: now }
+            )
+          );
+        } else {
+          // Missing/invalid credentials -> auth_required + close 4003 (NEVER demote to 'her'!)
+          this.safeSendJson(
+            ws,
+            this.makeEnvelope(
+              "auth_required",
+              "server",
+              "you",
+              {
+                ok: false,
+                error: "host_pin_required",
+                tokenInvalid: Boolean(rawHostToken),
+                requestedRole: "you",
+                hostName: resolvedHostName,
+                partnerName: resolvedPartnerName,
+              },
+              { ts: now }
+            )
+          );
+          this.sessions.delete(ws);
+          this.lastAttachmentSaveAt.delete(ws);
+          try {
+            ws.close(4003, "host_pin_required");
+          } catch {
+            // Ignore close error
+          }
+          return;
+        }
+      } else {
+        // Brand-new room or legacy unclaimed room: mint host credentials cleanly
+        const newToken = generateHostToken();
+        const newPin = HOST_PIN_RE.test(rawHostPin) ? rawHostPin : generateHostPin();
+        const nextHashes = await this.appendHostTokenEntry([], newToken, session.deviceId, now);
+        const saved = this.saveRoomMeta({
+          roomCode: this.roomCode,
+          hostTokenHashes: nextHashes,
+          hostPin: newPin,
+          hostName: session.name || resolvedHostName,
+          partnerName: resolvedPartnerName,
+          createdAt: now,
+          updatedAt: now,
+        });
+        session.role = "you";
+        session.hostVerified = true;
+        session.pendingAuth = false;
+        presenceChanged = true;
+        this.safeSendJson(
+          ws,
+          this.makeEnvelope(
+            "auth_ok",
+            "server",
+            "you",
+            {
+              ok: true,
+              role: "you",
+              hostVerified: true,
+              migratedLegacy: isLegacyUnclaimed,
+              hostPin: saved.hostPin,
+              hostToken: newToken,
+              hostName: saved.hostName,
+              partnerName: saved.partnerName,
+            },
+            { ts: now }
+          )
+        );
+      }
+    } else if (wantsPartner) {
+      if (session.role !== "her" || wasPendingAuth) {
+        session.role = "her";
+        session.hostVerified = false;
+        session.pendingAuth = false;
+        presenceChanged = true;
+      }
+      if (takeover) {
+        this.closeOtherSocketsForRole("her", session.deviceId, ws, 4001, "Partner session taken over");
+      }
+      if (meta && session.name && session.name !== meta.partnerName) {
+        this.saveRoomMeta({ ...meta, partnerName: session.name, updatedAt: now });
+      }
+      this.safeSendJson(
+        ws,
+        this.makeEnvelope(
+          "auth_ok",
+          "server",
+          "her",
+          {
+            ok: true,
+            role: "her",
+            hostVerified: false,
+            hostName: resolvedHostName,
+            partnerName: session.name || resolvedPartnerName,
+          },
+          { ts: now }
+        )
+      );
     }
 
     if (typeof data.status === "string" && data.status.trim()) {
       session.status = sanitizeString(data.status, 24);
     }
     if (isPlainObject(data.extra)) {
-      session.extra = sanitizeExtra(data.extra);
+      const nextExtra = sanitizeExtra(data.extra);
+      if (isPlainObject(session.extra) && typeof session.extra.inVoice === "boolean" && typeof nextExtra.inVoice !== "boolean") {
+        nextExtra.inVoice = session.extra.inVoice;
+      }
+      session.extra = nextExtra;
     }
 
     if (typeof data.x === "number" && Number.isFinite(data.x)) {
@@ -1847,12 +4685,12 @@ export class CoupleRoomDO extends DurableObject {
           ? data.roomStateSummary
           : (isPlainObject(data.state) ? data.state : null));
     if (seedCandidate && this.getRoomState() === null) {
-      const seeded = mergeRoomState(null, seedCandidate, { replace: true });
+      const seeded = mergeRoomState(null, seedCandidate, { replace: false });
       seeded.rev = 1;
       seeded.updatedAt = now;
       seeded.updatedBy = session.role;
       const encodedSeed = JSON.stringify(seeded);
-      if (encodedSeed.length <= MAX_STATE_BYTES) {
+      if (!exceedsUtf8ByteLimit(encodedSeed, MAX_STATE_BYTES)) {
         this.ctx.storage.sql.exec(
           "INSERT INTO room_kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
           "room_state",
@@ -1860,9 +4698,12 @@ export class CoupleRoomDO extends DurableObject {
         );
         this.cachedRoomState = seeded;
         this.cachedRoomStateStr = encodedSeed;
+        this.syncMetaNamesFromRoomState(seeded, now);
       }
     }
 
+    // Never leak hostToken / hostPin / newPin in relayed hello packets
+    const safeBroadcastHello = stripSecretKeys(copySafeEntries({}, data));
     this.broadcastToPeers(
       ws,
       this.makeEnvelope(
@@ -1870,9 +4711,10 @@ export class CoupleRoomDO extends DurableObject {
         session.clientId,
         session.role,
         {
-          ...data,
+          ...safeBroadcastHello,
           clientId: session.clientId,
           role: session.role,
+          hostVerified: Boolean(session.hostVerified),
           name: session.name || "",
           status: session.status || "online",
           extra: isPlainObject(session.extra) ? { ...session.extra } : {},
@@ -1886,7 +4728,7 @@ export class CoupleRoomDO extends DurableObject {
       )
     );
 
-    if (presenceChanged) {
+    if (presenceChanged || wasPendingAuth) {
       this.broadcastPresence(session, session.status || "online", ws);
     }
   }
@@ -1900,7 +4742,11 @@ export class CoupleRoomDO extends DurableObject {
       session.name = nextName;
     }
     if (isPlainObject(data.extra)) {
-      session.extra = sanitizeExtra(data.extra);
+      const nextExtra = sanitizeExtra(data.extra);
+      if (isPlainObject(session.extra) && typeof session.extra.inVoice === "boolean" && typeof nextExtra.inVoice !== "boolean") {
+        nextExtra.inVoice = session.extra.inVoice;
+      }
+      session.extra = nextExtra;
     }
 
     this.saveAttachment(ws, session);
@@ -1969,6 +4815,7 @@ export class CoupleRoomDO extends DurableObject {
     if (structuralChange || !isMoving || nowMs - lastSavedAt >= 1500) {
       this.saveAttachment(ws, session);
       this.lastAttachmentSaveAt.set(ws, nowMs);
+      this.pruneAttachmentSaveCache();
     }
 
     const movePayload = {
@@ -2021,34 +4868,25 @@ export class CoupleRoomDO extends DurableObject {
     let isDuplicate = false;
 
     this.ctx.storage.transactionSync(() => {
-      const existing = this.ctx.storage.sql
-        .exec("SELECT seq FROM chat_log WHERE msg_id = ?", msgId)
+      const inserted = this.ctx.storage.sql
+        .exec(
+          "INSERT INTO chat_log (msg_id, who, text, ts) VALUES (?, ?, ?, ?) ON CONFLICT(msg_id) DO NOTHING RETURNING seq",
+          msgId,
+          who,
+          text,
+          msgTs
+        )
         .toArray();
-      if (existing.length) {
+      if (!inserted.length) {
         isDuplicate = true;
-        insertedSeq = existing[0].seq;
         return;
       }
-
-      this.ctx.storage.sql.exec(
-        "INSERT INTO chat_log (msg_id, who, text, ts) VALUES (?, ?, ?, ?)",
-        msgId,
-        who,
-        text,
-        msgTs
-      );
-
-      const created = this.ctx.storage.sql
-        .exec("SELECT seq FROM chat_log WHERE msg_id = ?", msgId)
-        .toArray();
-      if (created.length) {
-        insertedSeq = created[0].seq;
-      }
+      insertedSeq = inserted[0].seq;
 
       this.ctx.storage.sql.exec(
         `DELETE FROM chat_log
-         WHERE seq NOT IN (
-           SELECT seq FROM chat_log ORDER BY seq DESC LIMIT ?
+         WHERE seq <= (
+           SELECT seq FROM chat_log ORDER BY seq DESC LIMIT 1 OFFSET ?
          )`,
         MAX_CHAT_HISTORY
       );
@@ -2117,8 +4955,14 @@ export class CoupleRoomDO extends DurableObject {
       return;
     }
 
-    const prev = this.lastPet || this.getKV("last_pet");
-    const lastDoubleAt = this.lastPetDoubleAt || Number(this.getKV("last_pet_double_at") || 0);
+    // Ephemeral 3.5s solo pet tap window stays strictly in DO memory (zero SQLite write on solo taps)
+    const prev = this.lastPet;
+    if (this.lastPetDoubleAt === undefined) {
+      const savedDoubleAt = this.getKV("last_pet_double_at");
+      this.lastPetDoubleAt =
+        typeof savedDoubleAt === "number" && Number.isFinite(savedDoubleAt) ? savedDoubleAt : 0;
+    }
+    const lastDoubleAt = this.lastPetDoubleAt;
     const isPartnerWithinWindow =
       isPlainObject(prev) &&
       typeof prev.ts === "number" &&
@@ -2136,7 +4980,6 @@ export class CoupleRoomDO extends DurableObject {
 
       this.lastPet = null;
       this.lastPetDoubleAt = now;
-      this.setKV("last_pet", null);
       this.setKV("last_pet_double_at", now);
 
       const doubleEnvelope = this.makeEnvelope(
@@ -2177,15 +5020,13 @@ export class CoupleRoomDO extends DurableObject {
       return;
     }
 
-    const nextPet = {
+    this.lastPet = {
       clientId: session.clientId,
       role: session.role,
       petId: sanitizeString(data.petId, 32) || null,
       action: sanitizeString(data.action ?? data.kind, 24) || "pet",
       ts: now,
     };
-    this.lastPet = nextPet;
-    this.setKV("last_pet", nextPet);
   }
 
   handleStateSync(ws, session, msg, data, inboundMsgId, now) {
@@ -2203,9 +5044,10 @@ export class CoupleRoomDO extends DurableObject {
     } else if (isPlainObject(msg.patch)) {
       incoming = msg.patch;
     } else if (isPlainObject(data)) {
-      const direct = { ...data };
+      const direct = copySafeEntries({}, data);
       delete direct.baseRev;
       delete direct.reset;
+      delete direct.confirmReset;
       delete direct.replace;
       delete direct.force;
       delete direct.reason;
@@ -2219,8 +5061,16 @@ export class CoupleRoomDO extends DurableObject {
     }
 
     const existing = this.getRoomState();
-    const replace = Boolean(data.reset || data.replace || data.force);
-    const merged = mergeRoomState(existing, incoming, { replace });
+    const prevRev = existing && Number.isInteger(existing.rev) ? existing.rev : 0;
+    const rawBaseRev = data.baseRev ?? msg.baseRev;
+    const baseRev = Number.isInteger(rawBaseRev) && rawBaseRev >= 0 ? rawBaseRev : null;
+    const replace = data.reset === true && data.confirmReset === RESET_CONFIRM_TOKEN;
+    const merged = mergeRoomState(existing, incoming, {
+      replace,
+      confirmReset: data.confirmReset,
+      baseRev,
+      existingRev: prevRev,
+    });
 
     // Skip redundant SQLite writes and broadcasts when only metadata timestamps changed
     if (!replace && existing && this.cachedRoomStateStr) {
@@ -2233,18 +5083,21 @@ export class CoupleRoomDO extends DurableObject {
       delete comparePrev.updatedAt;
       delete comparePrev.updatedBy;
       if (JSON.stringify(compareMerged) === JSON.stringify(comparePrev)) {
+        this.safeSendJson(
+          ws,
+          this.makeEnvelope("state_ack", "server", session.role, { rev: prevRev }, { ts: now })
+        );
         return;
       }
     }
 
-    const prevRev = existing && Number.isInteger(existing.rev) ? existing.rev : 0;
     const nextRev = prevRev + 1;
     merged.rev = nextRev;
     merged.updatedAt = now;
     merged.updatedBy = session.role;
 
     const serialized = JSON.stringify(merged);
-    if (serialized.length > MAX_STATE_BYTES) {
+    if (exceedsUtf8ByteLimit(serialized, MAX_STATE_BYTES)) {
       this.safeSendJson(
         ws,
         this.makeEnvelope(
@@ -2265,6 +5118,13 @@ export class CoupleRoomDO extends DurableObject {
     );
     this.cachedRoomState = merged;
     this.cachedRoomStateStr = serialized;
+    this.syncMetaNamesFromRoomState(merged, now);
+
+    // Lightweight revision ack back to sender so client baseRev stays monotonic
+    this.safeSendJson(
+      ws,
+      this.makeEnvelope("state_ack", "server", session.role, { rev: nextRev }, { ts: now })
+    );
 
     const broadcastData = {
       rev: nextRev,
@@ -2279,7 +5139,6 @@ export class CoupleRoomDO extends DurableObject {
       this.makeEnvelope("state_sync", session.clientId, session.role, broadcastData, {
         ts: now,
         msgId: inboundMsgId,
-        topLevel: { state: merged, patch: merged },
       })
     );
   }
@@ -2305,7 +5164,7 @@ export class CoupleRoomDO extends DurableObject {
       // Ignore already-closed WebSocket errors
     }
 
-    if (!trackedSession) {
+    if (!trackedSession || trackedSession.pendingAuth) {
       return;
     }
 
@@ -2345,7 +5204,7 @@ export class CoupleRoomDO extends DurableObject {
         roomCode: this.roomCode,
         clientId: trackedSession.clientId,
         role: trackedSession.role,
-        onlineCount: this.sessions.size,
+        onlineCount: this.countActiveSessions(),
       })
     );
   }

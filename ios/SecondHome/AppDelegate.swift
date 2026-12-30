@@ -5,13 +5,47 @@ import AVFoundation
 public final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     public weak var bridge: WebGameBridge?
 
-    public static func configureAudioSession() {
+    @MainActor
+    private static var isVoiceAudioActive: Bool = false
+
+    @MainActor
+    public static func configureAudioSession(voiceActive: Bool = false) {
+        isVoiceAudioActive = voiceActive
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            if voiceActive {
+                try session.setCategory(
+                    .playAndRecord,
+                    mode: .voiceChat,
+                    options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
+                )
+            } else {
+                try session.setCategory(
+                    .playback,
+                    mode: .default,
+                    options: [.mixWithOthers]
+                )
+            }
             try session.setActive(true)
         } catch {
-            // Keep launch resilient if audio hardware is temporarily unavailable
+            // Keep launch and voice toggling resilient if audio hardware is temporarily unavailable
+        }
+    }
+
+    @MainActor
+    public static func restoreAudioSessionForForeground() {
+        configureAudioSession(voiceActive: isVoiceAudioActive)
+    }
+
+    @MainActor
+    public static func deactivateAudioSessionForBackground() {
+        do {
+            try AVAudioSession.sharedInstance().setActive(
+                false,
+                options: [.notifyOthersOnDeactivation]
+            )
+        } catch {
+            // Ignore deactivation errors if audio hardware is already idle
         }
     }
 
@@ -19,7 +53,7 @@ public final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificat
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        AppDelegate.configureAudioSession()
+        AppDelegate.configureAudioSession(voiceActive: false)
         UNUserNotificationCenter.current().delegate = self
         Task { @MainActor in
             NotificationScheduler.shared.registerCategories()

@@ -1,6 +1,7 @@
-// Second Home v16: Master App Integrator
-// Full-bleed storybook world, 3 home rooms + 10 travel destinations, 22 mini-games,
-// Move-In creator, 10 watercolor pets, Couple Cozy Rank, live co-op & noise-cancelled voice.
+// Second Home v17.5 (5.5.0): Master App Integrator
+// Full-bleed storybook world, 7 unlocked house rooms + 10 travel destinations, 22 mini-games,
+// 10 Jukebox vinyls, bulletproof Host/Partner identity, 10 watercolor pets, Couple Cozy Rank,
+// live co-op & noise-cancelled voice.
 // Strictly emoji-free and dash-clean (zero em-dashes or en-dashes).
 
 import {
@@ -38,6 +39,11 @@ import { createRoomVoiceController } from './voice.js';
 import { renderIcon } from './icons.js';
 import { RoomNet, generateRoomCode, buildPartnerInviteUrl, fetchRoomState } from './net.js';
 import { createCoopController } from './coop.js';
+import {
+  createHouseFeaturesController,
+  renderRolePillHtml,
+  renderRoomIdentityCard,
+} from './house-features.js';
 import {
   renderPetThumbnail,
   renderPetAccessoryThumbnail,
@@ -91,6 +97,13 @@ import {
   ensureCoupleQolStyles,
   getTodayKey,
   getDailySpotlightGameId,
+  gradeMinigameStars,
+  recordWeeklyStamp,
+  getWeeklyStampStatus,
+  claimWeeklyStampChest,
+  recordCoopDuetQuestProgress,
+  getWellFedBuffInfo,
+  getHouseBuffSummary,
   submitQuestionAnswer,
   setCoupleMood,
   recordMinigameCompletion,
@@ -151,11 +164,13 @@ import {
   renderGiftShopSection,
 } from './rewards.js';
 import {
+  ALL_HOUSE_ROOM_IDS,
   LIGHTING_CYCLE,
   FORMAT_MODES,
   MATERIAL_META,
   loadState,
   saveState,
+  flushRoomBackup,
   loadRoomStateForCode,
   createFreshRoomState,
   clearSavedState,
@@ -164,6 +179,11 @@ import {
   applySyncSnapshot,
   exportSavePayload,
   importSavePayload,
+  ensureHouseState,
+  getActiveHouseBuffs,
+  getMinigameRecord,
+  updateMinigameRecord,
+  applyCoupleRankCoinBonus,
   getPartnerDisplayName,
   getActiveRoom,
   getActiveRoomSpots,
@@ -443,6 +463,7 @@ const FORMAT_PREVIEW_SIZES = {
    ========================================================================== */
 
 let state = loadState();
+ensureHouseState(state);
 ensureRewardsState(state);
 ensureRewardsStyles();
 ensureCoupleQolState(state);
@@ -455,6 +476,9 @@ let upgradeSparkleTimer = null;
 let syncDebounceTimer = null;
 let saveDebounceTimer = null;
 let saveFlushBound = false;
+let waitingInviteTimer = null;
+let lastSfxSliderChimeAt = 0;
+let lastPlayedGameId = '';
 const avatarReactionTimers = { you: null, her: null };
 const bumpTimers = new WeakMap();
 const bumpRafs = new WeakMap();
@@ -467,7 +491,6 @@ let lastKbHeight = -1;
 const activeCoinFlights = [];
 let coinFlightRafId = 0;
 let quipIndex = 0;
-let mobileSocialTrayOpen = false;
 let mobileRoomMenuOpen = false;
 let mobileInProximity = false;
 let duetArcOpen = false;
@@ -498,6 +521,142 @@ function clearWheelTimers() {
   wheelSpinning = false;
 }
 
+function clearWaitingInviteTimer() {
+  if (waitingInviteTimer) {
+    clearTimeout(waitingInviteTimer);
+    waitingInviteTimer = null;
+  }
+}
+
+function stopDemandDrivenTickTimer() {
+  if (travelTickTimer) {
+    clearInterval(travelTickTimer);
+    travelTickTimer = null;
+  }
+}
+
+function runDemandDrivenTick() {
+  const now = Date.now();
+  const dest = getActiveDestination(state);
+  if (!dest && state.travel?.activeDestId) {
+    const prevId = state.travel.activeDestId;
+    const prevDest = getDestinationConfig(prevId);
+    returnHomeFromTravel(state);
+    coopCtrl?.setRoom?.(state.activeRoomId);
+    persist({ sync: true });
+    renderAll();
+    showToast(`Your trip to ${prevDest?.shortLabel || 'away'} ended! Welcome back home.`, { icon: 'roomBakery', tone: 'oat', duration: 3000 });
+  } else if (dest) {
+    const formatted = formatTripCountdown(state.travel?.expiresAt);
+    document.querySelectorAll('[data-travel-timer]').forEach((el) => {
+      if (el.id === 'trip-bar-timer' || el.classList.contains('trip-bar__timer') || el.classList.contains('travel-live-chip')) {
+        el.textContent = formatted;
+      }
+    });
+  }
+
+  const focusActive = Boolean(state.house?.office?.focusTimer?.active);
+  if (focusActive) {
+    houseFeatures?.tick?.(now);
+  }
+
+  const stillNeedTick =
+    Boolean(getActiveDestination(state)) ||
+    Boolean(state.travel?.activeDestId) ||
+    Boolean(state.house?.office?.focusTimer?.active);
+  if (!stillNeedTick) {
+    stopDemandDrivenTickTimer();
+  }
+}
+
+function syncDemandDrivenTickTimer() {
+  if (typeof document !== 'undefined' && document.hidden) {
+    stopDemandDrivenTickTimer();
+    return;
+  }
+  const needsTick =
+    Boolean(getActiveDestination(state)) ||
+    Boolean(state.travel?.activeDestId) ||
+    Boolean(state.house?.office?.focusTimer?.active);
+  if (!needsTick) {
+    stopDemandDrivenTickTimer();
+    return;
+  }
+  if (!travelTickTimer) {
+    travelTickTimer = setInterval(runDemandDrivenTick, 1000);
+  }
+}
+
+function clearAllAppTimers() {
+  clearWheelTimers();
+  clearWaitingInviteTimer();
+  stopDemandDrivenTickTimer();
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  if (upgradeSparkleTimer) {
+    clearTimeout(upgradeSparkleTimer);
+    upgradeSparkleTimer = null;
+  }
+  if (syncDebounceTimer) {
+    clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = null;
+  }
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+  }
+  if (cameraFlashTimer) {
+    clearTimeout(cameraFlashTimer);
+    cameraFlashTimer = null;
+  }
+  if (cameraFlashRaf) {
+    cancelAnimationFrame(cameraFlashRaf);
+    cameraFlashRaf = 0;
+  }
+  if (flightTransitionTimer) {
+    clearTimeout(flightTransitionTimer);
+    flightTransitionTimer = null;
+  }
+  if (avatarReactionTimers.you) {
+    clearTimeout(avatarReactionTimers.you);
+    avatarReactionTimers.you = null;
+  }
+  if (avatarReactionTimers.her) {
+    clearTimeout(avatarReactionTimers.her);
+    avatarReactionTimers.her = null;
+  }
+  if (reactionRafs.you) {
+    cancelAnimationFrame(reactionRafs.you);
+    reactionRafs.you = 0;
+  }
+  if (reactionRafs.her) {
+    cancelAnimationFrame(reactionRafs.her);
+    reactionRafs.her = 0;
+  }
+  if (coinFlightRafId) {
+    cancelAnimationFrame(coinFlightRafId);
+    coinFlightRafId = 0;
+  }
+  while (activeCoinFlights.length > 0) {
+    const f = activeCoinFlights.pop();
+    f?.token?.remove?.();
+  }
+  if (dom.flightTransitionOverlay) {
+    dom.flightTransitionOverlay.classList.remove('is-flying');
+    dom.flightTransitionOverlay.hidden = true;
+    dom.flightTransitionOverlay.innerHTML = '';
+  }
+  if (dom.cameraFlash) {
+    dom.cameraFlash.classList.remove('is-flashing');
+  }
+  if (dom.toastRibbon) {
+    dom.toastRibbon.classList.remove('is-visible');
+  }
+  houseFeatures?.closeAnyOpenModal?.();
+}
+
 function flushPendingSave() {
   if (saveDebounceTimer) {
     clearTimeout(saveDebounceTimer);
@@ -505,6 +664,7 @@ function flushPendingSave() {
     syncMirroredStateFields();
     saveState(state);
   }
+  flushRoomBackup(state);
 }
 
 function bindSaveFlushLifecycle() {
@@ -514,7 +674,13 @@ function bindSaveFlushLifecycle() {
   window.addEventListener('beforeunload', flushPendingSave);
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) flushPendingSave();
+      if (document.hidden) {
+        flushPendingSave();
+        stopDemandDrivenTickTimer();
+      } else {
+        syncDemandDrivenTickTimer();
+        if (travelTickTimer) runDemandDrivenTick();
+      }
     });
   }
 }
@@ -532,6 +698,7 @@ let net = null;
 let coopCtrl = null;
 let petCtrl = null;
 let voiceCtrl = null;
+let houseFeatures = null;
 let travelTickTimer = null;
 let flightTransitionTimer = null;
 let earlyReturnArmUntil = 0;
@@ -571,9 +738,6 @@ const dom = {
   expressionFan: document.getElementById('expression-fan'),
   proximityDuetCloud: document.getElementById('proximity-duet-cloud'),
   floatingChatForm: document.getElementById('floating-chat-form'),
-  mobileSocialFab: document.getElementById('mobile-social-fab'),
-  mobileSocialTray: document.getElementById('mobile-social-tray'),
-  stageSocialBar: document.getElementById('stage-social-bar'),
   playOverlay: document.getElementById('play-overlay'),
   drawerSheet: document.getElementById('drawer-sheet'),
   bottomDock: document.getElementById('bottom-dock'),
@@ -614,17 +778,187 @@ function getGameCatalogItem(gameId) {
   return MINIGAMES_CATALOG.find((g) => g.id === id) || MINIGAMES_CATALOG[0];
 }
 
+function getLastPlayedGameId() {
+  if (lastPlayedGameId && MINIGAME_ORDER.includes(lastPlayedGameId)) return lastPlayedGameId;
+  if (state.ui?.lastPlayedGameId && MINIGAME_ORDER.includes(state.ui.lastPlayedGameId)) {
+    return state.ui.lastPlayedGameId;
+  }
+  const recs = state.minigames?.records || {};
+  let bestId = '';
+  let bestTs = 0;
+  for (const gid of MINIGAME_ORDER) {
+    const ts = Number(recs[gid]?.lastPlayedAt || 0);
+    if (ts > bestTs) {
+      bestTs = ts;
+      bestId = gid;
+    }
+  }
+  return bestId || getDailySpotlightGameId(getTodayKey());
+}
+
 function getPartnerBestLabel(gameId, partnerName) {
-  const m = state.minigames || {};
-  const best = state.arcadeMeta?.bestScores?.[gameId];
-  if (best > 0) return `Best: ${best}`;
-  if (gameId === 'durian') return `${partnerName}: ${m.durianHerBest || 'Coconut'}`;
-  if (gameId === 'tiles') return `${partnerName}: ${m.tilesHerBest || 36} tiles`;
-  if (gameId === 'pantry') return `${partnerName}: ${m.pantryHerBest || 6} boxes`;
-  if (gameId === 'teaMerge') return `${partnerName}: ${m.teaMergeHerBest || 'Berry Scone'}`;
-  if (gameId === 'plushieClaw') return `${partnerName}: ${m.plushieClawHerBest || 2} plushies`;
-  if (gameId === 'pancake') return `${partnerName}: ${m.pancakeHerBest || 7} stack`;
-  return `Solo / Co-Op`;
+  const rec = getMinigameRecord(state, gameId);
+  const myRole = state.activePov === 'her' ? 'her' : 'you';
+  const myVal = myRole === 'her' ? Number(rec.herBest || 0) : Number(rec.youBest || 0);
+  const otherVal = myRole === 'her' ? Number(rec.youBest || 0) : Number(rec.herBest || 0);
+  const myLbl = myRole === 'her' ? rec.herLabel : rec.youLabel;
+  const otherLbl = myRole === 'her' ? rec.youLabel : rec.herLabel;
+  const myDisp = myVal > 0 ? (myLbl && (gameId === 'durian' || gameId === 'teaMerge') ? `${myVal} (${myLbl})` : String(myVal)) : '--';
+  const otherDisp = otherVal > 0 ? (otherLbl && (gameId === 'durian' || gameId === 'teaMerge') ? `${otherVal} (${otherLbl})` : String(otherVal)) : '--';
+  const otherName = String(partnerName || getPartnerDisplayName(state, myRole === 'her' ? 'you' : 'her')).slice(0, 10);
+  return `You ${myDisp} | ${otherName} ${otherDisp}`;
+}
+
+function maybeCelebrateRankUp(res) {
+  if (!res?.leveledUp) return;
+  const lv = Number(res.newLevel || getCoupleRankInfo(state).level);
+  sound.celebrate();
+  spawnPetalConfetti(22);
+  spawnComicPopWord(`LV.${lv}!`, { tone: 'butter' });
+  showToast(`Couple Cozy Rank Up! Reached Lv.${lv}! Claim your bonus in Play.`, {
+    icon: 'rankCrown',
+    tone: 'butter',
+    duration: 3400,
+  });
+}
+
+function renderHeaderRolePill(compact = false) {
+  if (compact) {
+    const myRole = (net?.role || state?.activePov) === 'her' ? 'her' : 'you';
+    const isHost = myRole === 'you';
+    const roleLabel = isHost ? 'HOST' : 'PTNR';
+    const fullLabel = isHost ? 'Host' : 'Partner';
+    const displayName = getPartnerDisplayName(state, myRole) || fullLabel;
+    return `
+      <button
+        type="button"
+        class="hf-role-pill sh-role-pill sh-role-pill--compact ${isHost ? 'hf-role-pill--host sh-role-pill--host' : 'hf-role-pill--partner sh-role-pill--partner'}"
+        data-action="open-room-identity"
+        aria-label="Room identity: ${fullLabel} ${escapeHtml(displayName)}. Open identity settings."
+        title="${fullLabel}: ${escapeHtml(displayName)}"
+      >
+        ${renderIcon(isHost ? 'crownKey' : 'heartKey', 13)}
+        <span>${roleLabel}</span>
+      </button>
+    `;
+  }
+  const raw = houseFeatures ? houseFeatures.renderRolePillHtml(state, net) : renderRolePillHtml(state, net);
+  return raw.replace('class="hf-role-pill', 'class="hf-role-pill sh-role-pill');
+}
+
+function renderIdentityCardHtml() {
+  return houseFeatures ? houseFeatures.renderRoomIdentityCard(state, net) : renderRoomIdentityCard(state, net);
+}
+
+function computeRoomVisualKey(s) {
+  const dest = getActiveDestination(s);
+  const rs = getEffectiveRoomStyle(s);
+  const roomId = s?.activeRoomId || 'bakery';
+  const spotTiers = (getActiveRoomSpots(s) || []).map((sp) => `${sp.id}:${getEffectiveSpotTier(s, sp.id)}`).join(',');
+  const av = s?.avatars || {};
+  const lookSig = (l) => (l ? `${l.style || ''}|${l.skin || ''}|${l.hairColor || ''}|${l.hair || ''}|${l.face || ''}|${l.outfit || ''}|${l.hat || ''}|${l.prop || ''}` : '');
+  const pets = s?.pets || {};
+  const activePets = Array.isArray(pets.activeIds) && pets.activeIds.length
+    ? [...pets.activeIds].sort()
+    : [pets.activeId || 'pet_cat'];
+  const petAccSig = activePets.map((id) => `${id}:${pets.accessories?.[id] || ''}:${pets.names?.[id] || ''}`).join(',');
+  const cg = s?.counterGift || {};
+  const house = s?.house || {};
+  let houseSig = '';
+  if (!dest) {
+    const bouquet = house.garden?.bouquets?.[roomId] || '';
+    if (roomId === 'living') {
+      const tv = house.living?.tv || {};
+      houseSig = `liv:${tv.videoId || ''}:${Boolean(tv.playing)}:${tv.title || ''}:${Boolean(house.living?.fireplaceOn)}:${house.living?.blanketColor || ''}:${bouquet}`;
+    } else if (roomId === 'office') {
+      const dy = house.office?.desks?.you || {};
+      const dh = house.office?.desks?.her || {};
+      const ft = house.office?.focusTimer || {};
+      houseSig = `off:${JSON.stringify(dy)}:${JSON.stringify(dh)}:${Boolean(ft.active)}:${Number(ft.endsAt || 0)}:${bouquet}`;
+    } else if (roomId === 'garden') {
+      const plots = Array.isArray(house.garden?.plots)
+        ? house.garden.plots.map((p) => `${p.id}:${p.seedId || ''}:${p.stage || 0}:${Math.floor(Number(p.growthPts || 0))}:${Number(p.lastWateredAt || 0)}`).join('|')
+        : '';
+      houseSig = `gar:${plots}:${bouquet}`;
+    } else if (roomId === 'kitchen') {
+      const dish = house.kitchen?.counterDish;
+      const dishSig = dish ? `${dish.id || ''}:${dish.recipeId || ''}:${dish.servingsLeft || 0}` : '';
+      const notesLen = Array.isArray(house.kitchen?.fridgeNotes) ? house.kitchen.fridgeNotes.length : 0;
+      const notesSig = Array.isArray(house.kitchen?.fridgeNotes)
+        ? house.kitchen.fridgeNotes.map((n) => `${n.id}:${n.color}:${n.done ? 1 : 0}`).join(',')
+        : '';
+      houseSig = `kit:${dishSig}:${notesLen}:${notesSig}:${bouquet}`;
+    } else if (roomId === 'bath') {
+      const b = house.bath || {};
+      houseSig = `bat:${b.activeBombId || ''}:${Boolean(b.candlesOn)}:${b.rubberDuckColor || ''}:${bouquet}`;
+    } else {
+      houseSig = `rm:${bouquet}`;
+    }
+  }
+  return JSON.stringify([
+    roomId,
+    s?.lighting,
+    dest?.id || '',
+    Boolean(dest),
+    rs?.wallId,
+    rs?.floorId,
+    rs?.skyId,
+    spotTiers,
+    lookSig(av.you),
+    s?.playerName || s?.youName || '',
+    lookSig(av.her),
+    s?.partnerName || '',
+    petAccSig,
+    Boolean(cg.wrapped),
+    Boolean(cg.opened),
+    cg.itemId || '',
+    cg.kind || '',
+    cg.ribbonTone || '',
+    Number(cg.tapStage || 0),
+    s?.partnerTrace?.treatId || '',
+    Boolean(s?.partnerTrace?.unread),
+    s?.jukebox?.activeTrackId || s?.activeTrackId || '',
+    Boolean(s?.questionJar?.answers?.you),
+    Boolean(s?.questionJar?.answers?.her),
+    s?.calendar?.startDate || '',
+    s?.calendar?.anniversaryDate || '',
+    houseSig,
+  ]);
+}
+
+function switchRoom(roomId, { skipEarlyReturnGuard = false, silent = false } = {}) {
+  if (!roomId || !ALL_HOUSE_ROOM_IDS.includes(roomId)) return false;
+  if (!isRoomUnlocked(state, roomId)) return false;
+  mobileRoomMenuOpen = false;
+  renderMobileRoomMenu();
+  const activeDest = getActiveDestination(state);
+  const wasTraveling = Boolean(activeDest);
+  if (!wasTraveling && state.activeRoomId === roomId) return true;
+  const remainingMs = wasTraveling ? Math.max(0, Number(state.travel?.expiresAt || 0) - Date.now()) : 0;
+  if (wasTraveling && !skipEarlyReturnGuard && remainingMs > 60000 && Date.now() > earlyReturnArmUntil) {
+    earlyReturnArmUntil = Date.now() + 5000;
+    sound.woodClick();
+    showToast(`Tap again to leave ${activeDest.shortLabel} early (${formatTripCountdown(state.travel?.expiresAt)} left)`, { icon: 'plane', tone: 'butter', duration: 2800 });
+    return false;
+  }
+  earlyReturnArmUntil = 0;
+  sound.paper();
+  clearWheelTimers();
+  if (wasTraveling) returnHomeFromTravel(state);
+  state.activeRoomId = roomId;
+  state.activeSceneSpotId = getRoomConfig(roomId).defaultSceneSpotId;
+  state.ui.decorFilter = 'all';
+  state.ui.preview = null;
+  state.ui.roomUnlockModal = null;
+  coopCtrl?.setRoom?.(roomId);
+  coopCtrl?.invalidateProjection?.();
+  persist({ sync: true, immediate: true });
+  syncDemandDrivenTickTimer();
+  renderAll();
+  if (!silent) {
+    showToast(`Entered ${getRoomConfig(roomId).name}`, { icon: getRoomConfig(roomId).icon, tone: 'matcha', duration: 1900 });
+  }
+  return true;
 }
 
 function syncMirroredStateFields() {
@@ -642,6 +976,7 @@ function syncMirroredStateFields() {
     state.petNames = { ...state.pets.names };
     state.petAccessories = { ...state.pets.accessories };
   }
+  ensureHouseState(state);
   ensureRewardsState(state);
   state.activeTrackId = state.jukebox.activeTrackId;
   state.ownedTracks = [...state.jukebox.unlockedTracks];
@@ -740,11 +1075,7 @@ function triggerSelfiePolaroid(roomId, title = 'Couple Selfie!', { openModal = f
   const dest = isDestinationId(resolvedRoom) ? getDestinationConfig(resolvedRoom) : null;
   const defaultSpot = dest
     ? dest.id
-    : resolvedRoom === 'garden'
-      ? 'patio_swing'
-      : resolvedRoom === 'loft'
-        ? 'loft_bed'
-        : 'spot_lounge';
+    : (getRoomConfig(resolvedRoom)?.defaultSceneSpotId || 'spot_lounge');
   const polaroid = {
     id: `pol_selfie_${Date.now()}`,
     roomId: resolvedRoom,
@@ -768,7 +1099,8 @@ function triggerSelfiePolaroid(roomId, title = 'Couple Selfie!', { openModal = f
   }
   persist({ sync: true });
   if (openModal) {
-    renderAll();
+    renderCelebrationOverlay();
+    syncScenePauseState();
   } else {
     showToast('Saved a Couple Selfie to your Scrapbook!', { icon: 'selfie', tone: 'rose', duration: 2600 });
   }
@@ -917,14 +1249,11 @@ function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
 
   if (fromUserSwitch || prevView !== view) {
     if (view !== 'iphone') {
-      mobileSocialTrayOpen = false;
       mobileRoomMenuOpen = false;
     }
     renderStudioHeader();
     renderTopAwning();
     renderMobileRoomMenu();
-    renderMobileSocialFab();
-    renderMobileSocialTray();
     renderBottomDock();
     renderIosInstallPill();
     if (!isPlayingMinigameNow()) {
@@ -1166,6 +1495,7 @@ function renderStudioHeader() {
       <span class="icon-wrap">${renderIcon('keybowl', 16)}</span>
       <span>Second Home</span>
     </span>
+    ${renderHeaderRolePill(false)}
     ${roomCodeWidget}
     <button
       type="button"
@@ -1251,6 +1581,10 @@ function renderStudioHeader() {
             data-pov="her"
           >${escapeHtml(partnerName)}</button>
         </div>
+        <button type="button" class="studio-pill-btn studio-pill-btn--sky" data-action="open-role-picker">
+          ${renderIcon('switchRole', 12)}
+          <span>Switch Role</span>
+        </button>
         <button type="button" class="studio-pill-btn studio-pill-btn--butter tabular" data-action="add-demo-coins">
           ${renderIcon('coin', 13)}
           <span>+100</span>
@@ -1316,6 +1650,8 @@ function renderTopAwning() {
           <span>${escapeHtml(roomBtnLabel)}</span>
           ${renderIcon('chevronDown', 13)}
         </button>
+
+        ${renderHeaderRolePill(true)}
 
         <div class="top-hud-right">
           <button
@@ -1411,7 +1747,20 @@ function renderMobileRoomMenu() {
   }
   dom.mobileRoomMenu.hidden = false;
   const activeDest = getActiveDestination(state);
-  dom.mobileRoomMenu.innerHTML = ROOMS_CATALOG.map((room) => {
+  const houseMapOption = `
+    <button
+      type="button"
+      class="mobile-room-option mobile-room-option--map"
+      data-action="open-house-map"
+    >
+      <span class="mobile-room-option__left">
+        ${renderIcon('houseMap', 16)}
+        <span>2-Story House Map</span>
+      </span>
+      ${renderIcon('chevronRight', 14)}
+    </button>
+  `;
+  dom.mobileRoomMenu.innerHTML = houseMapOption + ROOMS_CATALOG.map((room) => {
     const unlocked = isRoomUnlocked(state, room.id);
     const active = !activeDest && state.activeRoomId === room.id;
     return `
@@ -1531,6 +1880,7 @@ function renderTravelTripBar() {
   const blocked = Boolean(
     state.ui.activeDrawer ||
     isPlayingMinigameNow() ||
+    Boolean(houseFeatures?.isModalOpen?.()) ||
     !state.onboarding?.completed ||
     Boolean(welcomeDraft.editing) ||
     Boolean(state.ui.tourStep)
@@ -1734,7 +2084,7 @@ function renderTravelDrawer() {
                   <strong>${escapeHtml(b.label)}</strong>
                   <span>${escapeHtml(b.desc)}</span>
                   <div class="bucket-meter">
-                    <span class="bucket-meter__fill" style="width:${pct}%"></span>
+                    <span class="bucket-meter__fill" style="width:100%; transform-origin:left center; transform:scaleX(${(pct / 100).toFixed(4)});"></span>
                   </div>
                 </div>
                 <div class="bucket-card__action">
@@ -1764,11 +2114,11 @@ function renderTravelDrawer() {
         <span class="icon-wrap">${renderIcon('plane', 18)}</span>
         <span>Travel</span>
       </h2>
-      <span class="pantry-strip tabular" ${activeDest ? 'data-travel-timer' : ''}>
-        ${activeDest
-          ? `${formatTripCountdown(state.travel?.expiresAt)}`
-          : `${stamps.length}/${TRAVEL_DESTINATIONS.length} Stamps`}
-      </span>
+      ${activeDest ? `
+        <span class="trip-bar__timer tabular" data-travel-timer>${formatTripCountdown(state.travel?.expiresAt)}</span>
+      ` : `
+        <span class="pantry-strip tabular">${stamps.length}/${TRAVEL_DESTINATIONS.length} Stamps</span>
+      `}
       <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Travel">
         ${renderIcon('close', 15)}
       </button>
@@ -1782,111 +2132,24 @@ function renderTravelDrawer() {
   `;
 }
 
-function renderMobileSocialFab() {
-  if (!dom.mobileSocialFab) return;
-  const isPhone = document.documentElement.dataset.view === 'iphone';
-  if (!isPhone) {
-    dom.mobileSocialFab.innerHTML = '';
-    return;
-  }
-  const near = Boolean(mobileInProximity || coopCtrl?.isInProximity?.());
-  dom.mobileSocialFab.innerHTML = `
-    ${near && !mobileSocialTrayOpen ? `
-      <button
-        type="button"
-        class="mobile-fab-btn mobile-fab-btn--duet"
-        data-action="open-mobile-social-tray"
-        aria-label="Couple Duets (+5 Coins)"
-      >
-        ${renderIcon('hug', 16)}
-        <span>Duet +5</span>
-      </button>
-    ` : ''}
-    <button
-      type="button"
-      class="mobile-fab-btn mobile-fab-btn--react"
-      data-action="toggle-mobile-social-tray"
-      aria-expanded="${Boolean(mobileSocialTrayOpen)}"
-      aria-controls="mobile-social-tray"
-      aria-label="Quick Emotes and Chat"
-    >
-      ${renderIcon(mobileSocialTrayOpen ? 'close' : 'heart', 20)}
-    </button>
-  `;
-}
-
-function renderMobileSocialTray() {
-  if (!dom.mobileSocialTray) return;
-  const isPhone = document.documentElement.dataset.view === 'iphone';
-  if (!isPhone || !mobileSocialTrayOpen) {
-    dom.mobileSocialTray.hidden = true;
-    return;
-  }
-  dom.mobileSocialTray.hidden = false;
-  const emoteTiles = EMOTES.map((em) => `
-    <button
-      type="button"
-      class="mobile-emote-tile"
-      data-action="trigger-emote"
-      data-emote-id="${em.id}"
-      aria-label="Emote ${escapeHtml(em.label)}"
-    >
-      ${renderIcon(em.icon, 18)}
-      <span>${escapeHtml(em.label.split(' ')[0])}</span>
-    </button>
-  `).join('');
-
-  const duetChips = COOP_ACTIONS.map((act) => `
-    <button
-      type="button"
-      class="mobile-duet-chip"
-      data-action="trigger-duet"
-      data-duet-id="${act.id}"
-    >
-      ${renderIcon(act.icon, 15)}
-      <span>${escapeHtml(act.label)}</span>
-    </button>
-  `).join('');
-
-  dom.mobileSocialTray.innerHTML = `
-    <div class="mobile-tray-head">
-      <span class="mobile-tray-title">
-        ${renderIcon('heart', 15)}
-        <span>Quick React &amp; Chat</span>
-      </span>
-      <div class="mobile-tray-actions">
-        <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--lavender" data-action="open-coop-from-tray">
-          ${renderIcon('users', 13)}
-          <span>Chat &amp; Invite</span>
-        </button>
-        <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--oat" data-action="close-mobile-social-tray" aria-label="Close">
-          ${renderIcon('close', 14)}
-        </button>
-      </div>
-    </div>
-    <div class="mobile-emote-grid">${emoteTiles}</div>
-    <div class="mobile-duet-row">${duetChips}</div>
-    <form id="mobile-chat-form" class="mobile-tray-chat-form">
-      <input
-        id="mobile-chat-input"
-        class="mobile-tray-chat-input"
-        type="text"
-        maxlength="96"
-        placeholder="Say something cozy..."
-        value="${escapeHtml(state.ui.draftChat)}"
-        aria-label="Send overhead speech bubble chat"
-      >
-      <button type="submit" class="cozy-btn cozy-btn--terracotta mobile-tray-send-btn" aria-label="Send chat">
-        ${renderIcon('send', 16)}
-      </button>
-    </form>
-  `;
-}
-
 function renderRoomSwitcher() {
-  dom.roomSwitcher.innerHTML = ROOMS_CATALOG.map((room) => {
+  if (!dom.roomSwitcher) return;
+  const activeDest = getActiveDestination(state);
+  const mapBtn = `
+    <button
+      type="button"
+      class="room-tab room-map-btn"
+      data-action="open-house-map"
+      aria-label="Open 2-Story House Map"
+      title="2-Story House Map"
+    >
+      ${renderIcon('houseMap', 14)}
+      <span>Map</span>
+    </button>
+  `;
+  dom.roomSwitcher.innerHTML = mapBtn + ROOMS_CATALOG.map((room) => {
     const unlocked = isRoomUnlocked(state, room.id);
-    const active = state.activeRoomId === room.id;
+    const active = !activeDest && state.activeRoomId === room.id;
     return `
       <button
         type="button"
@@ -1940,6 +2203,10 @@ function renderSettingsPopover() {
     powerLabel: powerGovernor.getStatusLabel(),
     liveActivityActive,
   });
+  const headEl = dom.settingsPopover.querySelector('.qol-head');
+  if (headEl) {
+    headEl.insertAdjacentHTML('afterend', renderIdentityCardHtml());
+  }
 }
 
 function getCurrentRoomShareUrl() {
@@ -1993,6 +2260,7 @@ function closeTransientOverlays({ except = null, render = true } = {}) {
   if (except !== 'expressionFan') state.ui.expressionFanOpen = false;
   if (except !== 'studioExtras') studioExtrasOpen = false;
   if (except !== 'mobileStudio') state.ui.mobileStudioOpen = false;
+  if (except !== 'houseFeatures') houseFeatures?.closeAnyOpenModal?.();
   if (except !== 'qol' && activeQolModal) {
     clearWheelTimers();
     activeQolModal = null;
@@ -2037,6 +2305,7 @@ function syncScenePauseState() {
     state.ui.guidebookOpen ||
     Boolean(activeQolModal) ||
     Boolean(state.ui.polaroidModal) ||
+    Boolean(houseFeatures?.isModalOpen?.()) ||
     iosOpen ||
     homeScreenCoachOpen
   );
@@ -2066,6 +2335,7 @@ function renderIosInstallPill() {
     mobileRoomMenuOpen ||
     Boolean(activeQolModal) ||
     Boolean(state.ui.polaroidModal) ||
+    Boolean(houseFeatures?.isModalOpen?.()) ||
     isPlayingMinigameNow() ||
     Boolean(state.ui.tourStep) ||
     Boolean(getActiveDestination(state))
@@ -2223,6 +2493,7 @@ function renderTourOverlay() {
     mobileRoomMenuOpen ||
     Boolean(activeQolModal) ||
     Boolean(state.ui.polaroidModal) ||
+    Boolean(houseFeatures?.isModalOpen?.()) ||
     isPlayingMinigameNow() ||
     (!isSplitStageView(view) && Boolean(state.ui.activeDrawer));
   if (isBlocked) {
@@ -2506,14 +2777,6 @@ function renderRoom() {
   // Keep 60fps walk controller and autonomous pet controller cleanly bound after SVG swap
   coopCtrl?.syncRoomDom?.();
   petCtrl?.syncAfterRoomRender?.();
-}
-
-/* ==========================================================================
-   Render: Stage Emote Strip (1-8) & Quick Overhead Chat Bar
-   ========================================================================== */
-
-function renderStageSocialBar() {
-  renderExpressionDock();
 }
 
 /* ==========================================================================
@@ -3299,11 +3562,11 @@ function renderPetsDrawer() {
             <div class="pet-meters">
               <div class="pet-meter">
                 <span>Belly ${state.petCare.hunger}%</span>
-                <span class="pet-meter__track"><span class="pet-meter__fill pet-meter__fill--hunger" style="width:${state.petCare.hunger}%"></span></span>
+                <span class="pet-meter__track"><span class="pet-meter__fill pet-meter__fill--hunger" style="transform:scaleX(${(Math.max(0, Math.min(100, Number(state.petCare.hunger || 0))) / 100).toFixed(4)})"></span></span>
               </div>
               <div class="pet-meter">
                 <span>Cuddles ${state.petCare.affection}%</span>
-                <span class="pet-meter__track"><span class="pet-meter__fill pet-meter__fill--love" style="width:${state.petCare.affection}%"></span></span>
+                <span class="pet-meter__track"><span class="pet-meter__fill pet-meter__fill--love" style="transform:scaleX(${(Math.max(0, Math.min(100, Number(state.petCare.affection || 0))) / 100).toFixed(4)})"></span></span>
               </div>
             </div>
           </div>
@@ -3507,7 +3770,7 @@ function renderRewardsDrawer() {
 
 function renderCoopDrawer() {
   const partnerOnline = Boolean(state.ui.netStatus.partnerOnline);
-  const partnerName = getPartnerDisplayName(state, 'her');
+  const partnerName = getPartnerDisplayName(state, state.activePov === 'her' ? 'you' : 'her');
   const inviteUrl = buildPartnerInviteUrl(state.roomCode, state.activePov);
 
   const chatItemsHtml = state.chatLog.map((m) => `
@@ -3538,6 +3801,8 @@ function renderCoopDrawer() {
 
     <div class="drawer-scroll">
       <div class="qol-stack">
+        ${renderIdentityCardHtml()}
+
         <div class="coop-pairing-stub perforated-ticket">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
             <div>
@@ -3632,7 +3897,7 @@ function renderDrawerSheet() {
 }
 
 /* ==========================================================================
-   Render: Cafe Specials Clipboard (6 Mini-Games + Live Co-Op Invites)
+   Render: Cafe Specials Clipboard (22 Mini-Games + Live Co-Op Invites)
    ========================================================================== */
 
 function renderPlayOverlay() {
@@ -3645,7 +3910,7 @@ function renderPlayOverlay() {
   }
   dom.playOverlay.hidden = false;
 
-  const partnerName = getPartnerDisplayName(state, 'her');
+  const partnerName = getPartnerDisplayName(state, state.activePov === 'her' ? 'you' : 'her');
   const phase = state.ui.playPhase;
 
   if (phase === 'menu') {
@@ -3653,72 +3918,92 @@ function renderPlayOverlay() {
     const favSet = new Set(Array.isArray(state.favoriteGames) ? state.favoriteGames : []);
     const rank = getCoupleRankInfo(state);
     const nextRankLv = rank.claimableLevels[0] || 0;
+    const weekly = getWeeklyStampStatus(state);
+    const replayId = getLastPlayedGameId();
+    const replayCat = getGameCatalogItem(replayId);
+    const needsStarsCount = MINIGAME_ORDER.filter((gid) => Number(state.arcadeMeta?.stars?.[gid] || 0) < 3).length;
+
     const filterDefs = [
       { id: 'all', label: `All ${MINIGAME_ORDER.length}` },
-      { id: 'puzzle', label: 'Puzzle' },
+      { id: 'favorites', label: favSet.size > 0 ? `Favorites (${favSet.size})` : 'Favorites' },
+      { id: 'needs_stars', label: `Needs Stars (${needsStarsCount})` },
+      { id: 'puzzles', label: 'Puzzles' },
       { id: 'arcade', label: 'Arcade' },
       { id: 'kitchen', label: 'Kitchen' },
       { id: 'cozy', label: 'Cozy' },
     ];
     const filteredIds = MINIGAME_ORDER.filter((gid) => {
       if (activePlayFilter === 'all') return true;
+      if (activePlayFilter === 'favorites') return favSet.has(gid);
+      if (activePlayFilter === 'needs_stars') return Number(state.arcadeMeta?.stars?.[gid] || 0) < 3;
       const cat = getGameCatalogItem(gid);
-      return (cat.category || 'cozy') === activePlayFilter;
+      const rawCat = String(cat.category || 'cozy').toLowerCase();
+      if (activePlayFilter === 'puzzles' || activePlayFilter === 'puzzle') {
+        return rawCat === 'puzzles' || rawCat === 'puzzle';
+      }
+      return rawCat === activePlayFilter;
     }).sort((a, b) => Number(favSet.has(b)) - Number(favSet.has(a)));
 
-    const cardsHtml = filteredIds.map((gameId) => {
-      const cat = getGameCatalogItem(gameId);
-      const det = MINIGAME_DETAILS[gameId] || MINIGAME_DETAILS.durian;
-      const isSpotlight = gameId === spotlightId;
-      const isFav = favSet.has(gameId);
-      const earnedStars = Math.min(3, Math.max(0, Number(state.arcadeMeta?.stars?.[gameId] || 0)));
-      const starsHtml = [0, 1, 2].map((i) => renderIcon(i < earnedStars ? 'star' : 'starEmpty', 12)).join('');
+    const cardsHtml = filteredIds.length > 0
+      ? filteredIds.map((gameId) => {
+          const cat = getGameCatalogItem(gameId);
+          const det = MINIGAME_DETAILS[gameId] || MINIGAME_DETAILS.durian;
+          const isSpotlight = gameId === spotlightId;
+          const isFav = favSet.has(gameId);
+          const earnedStars = Math.min(3, Math.max(0, Number(state.arcadeMeta?.stars?.[gameId] || 0)));
+          const starsHtml = [0, 1, 2].map((i) => renderIcon(i < earnedStars ? 'star' : 'starEmpty', 12)).join('');
 
-      return `
-        <article class="special-card special-card--${gameId}${isFav ? ' is-fav' : ''}">
-          ${isSpotlight ? `<span class="special-card__badge">2x Today!</span>` : ''}
-          <div class="special-card__head">
-            <div class="sticker-cutout">${renderIcon(cat.icon, 26)}</div>
-            <h3 class="special-card__name">${escapeHtml(cat.name)}</h3>
-            <button
-              type="button"
-              class="fav-pin-btn${isFav ? ' is-pinned' : ''}"
-              data-action="toggle-fav-game"
-              data-game-id="${gameId}"
-              aria-pressed="${isFav}"
-              aria-label="${isFav ? 'Unpin favorite' : 'Pin favorite'}"
-              title="${isFav ? 'Remove from favorites' : 'Pin to top'}"
-            >${renderIcon('pinHeart', 13)}</button>
-          </div>
-          <p class="special-card__desc">${escapeHtml(cat.desc)}</p>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-            <span class="special-card__stars" aria-label="${earnedStars} of 3 stars">${starsHtml}</span>
-            <span class="special-card__best tabular">${escapeHtml(getPartnerBestLabel(gameId, partnerName))}</span>
-          </div>
-          <div class="special-card__actions">
-            <button
-              type="button"
-              class="cozy-btn cozy-btn--xs cozy-btn--${det.btnTone} special-card__btn"
-              data-action="launch-game"
-              data-game-id="${gameId}"
-            >
-              ${renderIcon('play', 12)}
-              <span>Play</span>
-            </button>
-            <button
-              type="button"
-              class="cozy-btn cozy-btn--xs cozy-btn--rose special-card__btn"
-              data-action="invite-coop-game"
-              data-game-id="${gameId}"
-              title="Invite ${escapeHtml(partnerName)} to live 2-player co-op!"
-            >
-              ${renderIcon('users', 12)}
-              <span>Co-Op!</span>
-            </button>
-          </div>
-        </article>
+          return `
+            <article class="special-card special-card--${gameId}${isFav ? ' is-fav' : ''}">
+              ${isSpotlight ? `<span class="special-card__badge">2x Today!</span>` : ''}
+              <div class="special-card__head">
+                <div class="sticker-cutout">${renderIcon(cat.icon, 26)}</div>
+                <h3 class="special-card__name">${escapeHtml(cat.name)}</h3>
+                <button
+                  type="button"
+                  class="fav-pin-btn${isFav ? ' is-pinned' : ''}"
+                  data-action="toggle-fav-game"
+                  data-game-id="${gameId}"
+                  aria-pressed="${isFav}"
+                  aria-label="${isFav ? 'Unpin favorite' : 'Pin favorite'}"
+                  title="${isFav ? 'Remove from favorites' : 'Pin to top'}"
+                >${renderIcon('pinHeart', 13)}</button>
+              </div>
+              <p class="special-card__desc">${escapeHtml(cat.desc)}</p>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:wrap;">
+                <span class="special-card__stars" aria-label="${earnedStars} of 3 stars">${starsHtml}</span>
+                <span class="special-card__best tabular">${escapeHtml(getPartnerBestLabel(gameId, partnerName))}</span>
+              </div>
+              <div class="special-card__actions">
+                <button
+                  type="button"
+                  class="cozy-btn cozy-btn--xs cozy-btn--${det.btnTone} special-card__btn"
+                  data-action="launch-game"
+                  data-game-id="${gameId}"
+                >
+                  ${renderIcon('play', 12)}
+                  <span>Play</span>
+                </button>
+                <button
+                  type="button"
+                  class="cozy-btn cozy-btn--xs cozy-btn--rose special-card__btn"
+                  data-action="invite-coop-game"
+                  data-game-id="${gameId}"
+                  title="Invite ${escapeHtml(partnerName)} to live 2-player co-op!"
+                >
+                  ${renderIcon('users', 12)}
+                  <span>Co-Op!</span>
+                </button>
+              </div>
+            </article>
+          `;
+        }).join('')
+      : `
+        <div class="play-empty-state" style="grid-column:1 / -1; text-align:center; padding:18px 12px; border:2px dashed #3B2820; border-radius:16px; background:#FFF9EE;">
+          <p style="margin:0 0 8px; font-weight:800; color:#3B2820;">${activePlayFilter === 'favorites' ? 'Tap the heart pin on any game to save Favorites!' : 'All 22 games already have 3 Stars! Cozy champions!'}</p>
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="set-play-filter" data-filter="all">Show All ${MINIGAME_ORDER.length}</button>
+        </div>
       `;
-    }).join('');
 
     const filterHtml = filterDefs.map((f) => `
       <button
@@ -3730,6 +4015,35 @@ function renderPlayOverlay() {
       >${escapeHtml(f.label)}</button>
     `).join('');
 
+    const weeklyPipsHtml = Array.from({ length: weekly.target }, (_, idx) => {
+      const filled = idx < weekly.count;
+      return `<span class="weekly-stamp-pip ${filled ? 'is-filled' : ''}" aria-hidden="true">${filled ? renderIcon('check', 10) : idx + 1}</span>`;
+    }).join('');
+
+    const quickStripHtml = `
+      <div class="play-quick-strip" aria-label="Quick Play and Weekly Stamps">
+        <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="replay-last-game" title="Replay ${escapeHtml(replayCat.name)}">
+          ${renderIcon(replayCat.icon, 14)}
+          <span>Replay: ${escapeHtml(replayCat.name.split(' ')[0])}</span>
+        </button>
+        <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--lavender" data-action="surprise-me-game" title="Pick a surprise mini-game">
+          ${renderIcon('dice', 14)}
+          <span>Surprise Me!</span>
+        </button>
+        <div class="weekly-stamp-card" aria-label="Weekly Couple Stamp Card: ${Math.min(weekly.count, weekly.target)} of ${weekly.target} days">
+          <div class="weekly-stamp-card__pips">${weeklyPipsHtml}</div>
+          ${weekly.canClaim ? `
+            <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--rose" data-action="claim-weekly-stamp-chest">
+              ${renderIcon('trophy', 12)}
+              <span>Claim Chest!</span>
+            </button>
+          ` : `
+            <span class="weekly-stamp-card__label tabular">${weekly.claimedChest ? 'Chest Claimed' : `Week ${Math.min(weekly.count, weekly.target)}/${weekly.target}`}</span>
+          `}
+        </div>
+      </div>
+    `;
+
     const rankBannerHtml = `
       <div class="couple-rank-banner" aria-label="Couple Cozy Rank">
         <span class="couple-rank-badge tabular">${renderIcon('rankCrown', 14)} Lv.${rank.level}</span>
@@ -3738,7 +4052,7 @@ function renderPlayOverlay() {
             <strong>${escapeHtml(rank.title)}</strong>
             <span class="tabular">${rank.progressXp}/${rank.spanXp} XP</span>
           </div>
-          <div class="couple-rank-bar"><span style="width:${rank.pct}%"></span></div>
+          <div class="couple-rank-bar"><span style="width:100%; transform-origin:left center; transform:scaleX(${(rank.pct / 100).toFixed(4)});"></span></div>
         </div>
         ${nextRankLv ? `
           <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter tabular" data-action="claim-rank-reward" data-rank-level="${nextRankLv}">
@@ -3759,6 +4073,7 @@ function renderPlayOverlay() {
         </div>
         <div class="clipboard-paper">
           ${rankBannerHtml}
+          ${quickStripHtml}
           ${renderArcadeMetaStrip(state)}
           <div class="play-filter-bar" role="group" aria-label="Filter mini-games">${filterHtml}</div>
           <div class="specials-grid">${cardsHtml}</div>
@@ -3829,8 +4144,61 @@ function renderPlayOverlay() {
 
   if (phase === 'reward' && state.ui.pendingReward) {
     const r = state.ui.pendingReward;
+    const cat = getGameCatalogItem(r.gameId);
+    const rank = getCoupleRankInfo(state);
+    const nextRankLv = rank.claimableLevels[0] || 0;
+    const b = r.breakdown || {
+      baseCoins: r.coins,
+      feverComboCoins: 0,
+      coopBonusCoins: 0,
+      wellFedBonusCoins: 0,
+      spotlightBonusCoins: 0,
+      rankBonusPct: 0,
+      rankBonusCoins: 0,
+      restedBonusCoins: 0,
+      totalCoins: r.coins,
+    };
+
+    const earnedStars = Math.max(0, Math.min(3, Number(r.earnedStars || 0)));
+    const starsRevealHtml = [0, 1, 2].map((i) => {
+      const lit = i < earnedStars;
+      return `
+        <span class="receipt-star-stamp ${lit ? 'is-earned' : ''}" style="--star-delay:${i * 110}ms;">
+          ${renderIcon(lit ? 'star' : 'starEmpty', 24)}
+        </span>
+      `;
+    }).join('');
+
+    const stampBadges = [];
+    if (r.isNewPersonalBest) {
+      stampBadges.push('<span class="receipt-stamp-badge receipt-stamp-badge--best">NEW BEST!</span>');
+    }
+    if (r.beatPartner) {
+      stampBadges.push(`<span class="receipt-stamp-badge receipt-stamp-badge--partner">BEAT ${escapeHtml(partnerName.toUpperCase())}!</span>`);
+    }
+    if (r.newStars > 0) {
+      stampBadges.push(`<span class="receipt-stamp-badge receipt-stamp-badge--star">NEW STAR!</span>`);
+    }
+
+    const breakdownRows = [
+      { label: 'Base Reward', val: `+${b.baseCoins}`, show: true },
+      { label: 'Fever & Combo', val: `+${b.feverComboCoins}`, show: b.feverComboCoins > 0 },
+      { label: 'Co-Op Harmony', val: `+${b.coopBonusCoins}`, show: b.coopBonusCoins > 0 },
+      { label: 'Well-Fed Buff (+15%)', val: `+${b.wellFedBonusCoins}`, show: b.wellFedBonusCoins > 0 },
+      { label: '2x Daily Spotlight', val: `+${b.spotlightBonusCoins}`, show: b.spotlightBonusCoins > 0 },
+      { label: `Cozy Rank (+${b.rankBonusPct}%)`, val: `+${b.rankBonusCoins}`, show: b.rankBonusCoins > 0 },
+      { label: 'Rested Morning (+50%)', val: `+${b.restedBonusCoins}`, show: b.restedBonusCoins > 0 },
+    ]
+      .filter((row) => row.show)
+      .map((row) => `
+        <div class="receipt-row">
+          <span>${escapeHtml(row.label)}</span>
+          <strong class="tabular">${escapeHtml(row.val)}</strong>
+        </div>
+      `).join('');
+
     const matPills = ['berries', 'yarn', 'oak']
-      .filter((k) => (r.materials[k] || 0) > 0)
+      .filter((k) => (r.materials?.[k] || 0) > 0)
       .map((k) => `
         <span class="gift-reward-pill gift-reward-pill--mat tabular">
           ${renderIcon(MATERIAL_META[k].icon, 16)}
@@ -3846,28 +4214,58 @@ function renderPlayOverlay() {
       ? `<span class="gift-reward-pill gift-reward-pill--crown">${renderIcon('claw', 16)}<span>+${r.newPlushies.length} New Shelf Plushie!</span></span>`
       : '';
 
-    const harmonyPill = r.coopHarmony
-      ? `<span class="gift-reward-pill gift-reward-pill--harmony">${renderIcon('heart', 16)}<span>Co-Op Harmony Bonus!</span></span>`
-      : '';
-
     dom.playOverlay.innerHTML = `
-      <div class="clipboard-board">
-        <span class="clipboard-clip" aria-hidden="true"></span>
+      <div class="clipboard-board" style="height:100%;">
+        <div class="clipboard-head">
+          <h2 class="clipboard-title">${renderIcon(cat.icon, 18)} <span>Keepsake Receipt</span></h2>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--oat" data-action="back-to-menu">
+              <span>Menu</span>
+            </button>
+            <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Receipt">
+              ${renderIcon('close', 15)}
+            </button>
+          </div>
+        </div>
         <div class="clipboard-paper">
-          <div class="gift-basket-card">
-            <div class="gift-basket-card__icon">${renderIcon(r.newlyUnlockedDurianCrown ? 'durian' : r.newPlushies?.length ? 'claw' : 'gift', 34)}</div>
+          <div class="gift-basket-card gift-basket-card--receipt">
+            <div class="receipt-stars" aria-label="${earnedStars} of 3 stars earned">${starsRevealHtml}</div>
+            ${stampBadges.length > 0 ? `<div class="receipt-stamps">${stampBadges.join('')}</div>` : ''}
             <h2 class="gift-basket-card__title">${escapeHtml(r.headline)}</h2>
-            <p class="gift-basket-card__sub">${escapeHtml(r.summary)}</p>
-            <div class="gift-rewards">
-              <span class="gift-reward-pill gift-reward-pill--coins tabular">
-                ${renderIcon('coin', 16)}
-                <span>+${r.coins} Coins</span>
-              </span>
-              ${matPills}
-              ${harmonyPill}
-              ${crownPill}
-              ${plushiePill}
+            <p class="gift-basket-card__sub">${escapeHtml(r.summary)} (Score: ${r.score})</p>
+
+            <div class="receipt-breakdown" aria-label="Honey Coins Breakdown">
+              ${breakdownRows}
+              <div class="receipt-row receipt-row--total">
+                <span>Total Honey Coins</span>
+                <strong class="tabular">${renderIcon('coin', 15)} +${b.totalCoins}</strong>
+              </div>
             </div>
+
+            ${(matPills || crownPill || plushiePill) ? `
+              <div class="gift-rewards">
+                ${matPills}
+                ${crownPill}
+                ${plushiePill}
+              </div>
+            ` : ''}
+
+            <div class="couple-rank-banner receipt-xp-banner" aria-label="Couple Cozy Rank XP Gained">
+              <span class="couple-rank-badge tabular">${renderIcon('rankCrown', 13)} Lv.${rank.level}</span>
+              <div class="couple-rank-mid">
+                <div class="couple-rank-title">
+                  <strong>+${Number(r.xpGained || 0)} XP</strong>
+                  <span class="tabular">${rank.progressXp}/${rank.spanXp} XP</span>
+                </div>
+                <div class="couple-rank-bar"><span style="width:100%; transform-origin:left center; transform:scaleX(${(rank.pct / 100).toFixed(4)});"></span></div>
+              </div>
+              ${nextRankLv ? `
+                <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter tabular" data-action="claim-rank-reward" data-rank-level="${nextRankLv}">
+                  ${renderIcon('gift', 12)} Claim Lv.${nextRankLv}
+                </button>
+              ` : `<span class="couple-rank-bonus tabular">+${rank.coinBonusPct}%</span>`}
+            </div>
+
             <div class="gift-basket-card__actions">
               <button id="collect-basket-btn" type="button" class="cozy-btn cozy-btn--terracotta" data-action="collect-gift-basket">
                 ${renderIcon('sparkle', 16)}
@@ -3941,7 +4339,7 @@ function renderBottomDock() {
 }
 
 /* ==========================================================================
-   Render: Polaroid Celebration Modal & Full Render Pass
+   Render: Polaroid Celebration Modal & Full / Targeted Render Passes
    ========================================================================== */
 
 function renderCelebrationOverlay() {
@@ -3972,6 +4370,24 @@ function renderCelebrationOverlay() {
       </button>
     </div>
   `;
+}
+
+function renderDrawerUpdate() {
+  updateScreenAttributes();
+  renderDrawerSheet();
+  renderBottomDock();
+}
+
+function renderPreviewUpdate() {
+  updateScreenAttributes();
+  renderRoom();
+  renderDrawerSheet();
+}
+
+function renderHudCoins() {
+  renderTopAwning();
+  if (state.ui.jarPopoverOpen) renderJarPopover();
+  if (state.ui.roomUnlockModal) renderRoomUnlockPopover();
 }
 
 function renderAll({ skipRoom = false, skipPlay = false, skipSocial = false } = {}) {
@@ -4274,97 +4690,174 @@ function launchBezierTokens({ fromEl, toSelector, iconName = 'coin', count = 6, 
 }
 
 /* ==========================================================================
-   6 Mini-Games Launch, Live Co-Op Bridge & Gift Basket Pipeline
+   22 Mini-Games Launch, Live Co-Op Bridge & Atomic Gift Basket Pipeline
    ========================================================================== */
 
 function normalizeMinigameReward(gameId, raw, { newlyUnlockedDurianCrown = false, newPlushies = [], coopHarmony = false } = {}) {
   const id = resolveGameId(gameId);
-  const det = MINIGAME_DETAILS[id];
+  const det = MINIGAME_DETAILS[id] || MINIGAME_DETAILS.durian;
   const r = raw && typeof raw === 'object' ? raw : {};
-  const baseCoins = Math.max(12, Math.round(Number(r.coins ?? r.honeyCoins ?? 26)));
-  const alreadyCoopAdjusted = Boolean(r.harmonyBonus || (r.harmonyMultiplier && r.harmonyMultiplier > 1) || r.coop);
-  const coins = coopHarmony && !alreadyCoopAdjusted ? Math.round(baseCoins * 1.4) : baseCoins;
+
   const nestedMats = r.materials && typeof r.materials === 'object' ? r.materials : {};
   const materials = {
     berries: Math.max(0, Math.round(Number(nestedMats.berries ?? r.berries ?? 0))),
     yarn:    Math.max(0, Math.round(Number(nestedMats.yarn    ?? r.yarn    ?? 0))),
     oak:     Math.max(0, Math.round(Number(nestedMats.oak     ?? r.oak     ?? 0))),
   };
-  const score = Math.round(Number(r.score ?? r.stack ?? r.count ?? coins));
-  const partnerName = state.partnerName || 'Maya';
 
-  let beatPartner = Boolean(r.beatPartner);
-  if (id === 'durian') {
-    if (score > state.minigames.durianYourScore) state.minigames.durianYourScore = score;
-    const fruitLabel = String(r.highestFruit || r.bestFruit || '').trim().slice(0, 24);
-    if (fruitLabel) state.minigames.durianYourBest = fruitLabel;
-    if (score > state.minigames.durianHerScore) beatPartner = true;
-  } else if (id === 'tiles') {
-    const tilesVal = Math.round(Number(r.tilesCleared ?? r.cleared ?? r.matches ?? score));
-    if (tilesVal > state.minigames.tilesYourBest) state.minigames.tilesYourBest = tilesVal;
-    if (tilesVal > state.minigames.tilesHerBest) beatPartner = true;
-  } else if (id === 'pantry') {
-    const pantryVal = Math.round(Number(r.boxesWrapped ?? r.shelvesCleared ?? r.boxes ?? score));
-    if (pantryVal > state.minigames.pantryYourBest) state.minigames.pantryYourBest = pantryVal;
-    if (pantryVal > state.minigames.pantryHerBest) beatPartner = true;
-  } else if (id === 'teaMerge') {
-    if (score > state.minigames.teaMergeYourScore) state.minigames.teaMergeYourScore = score;
-    const treatLabel = String(r.highestTreat || '').trim().slice(0, 24);
-    if (treatLabel) state.minigames.teaMergeYourBest = treatLabel;
-    if (score > state.minigames.teaMergeHerScore) beatPartner = true;
-  } else if (id === 'plushieClaw') {
-    const wonCount = Array.isArray(r.plushiesWon) ? r.plushiesWon.length : 0;
-    if (wonCount > state.minigames.plushieClawYourBest) state.minigames.plushieClawYourBest = wonCount;
-    if (wonCount > state.minigames.plushieClawHerBest) beatPartner = true;
+  const rawPrimaryScore = r.score ?? r.bestCount ?? r.stack ?? r.tilesCleared ?? r.cleared ?? r.boxesWrapped ?? r.shelvesCleared ?? r.catches ?? r.count ?? 0;
+  const score = Math.max(0, Math.round(Number(rawPrimaryScore) || 0));
+  const hadFever = Boolean(r.hadFever);
+  const bestCombo = Math.max(0, Math.round(Number(r.bestCombo || 0)));
+  const label = String(r.highestFruit || r.bestFruit || r.highestTreat || '').trim().slice(0, 24);
+  const gradedStars = gradeMinigameStars(id, score);
+
+  // Unified 22-game per-partner record update (zero fallback mutating pancakeYourBest!)
+  const recRes = updateMinigameRecord(state, id, {
+    who: state.activePov,
+    score,
+    label,
+    stars: gradedStars,
+    bestCombo,
+  });
+  lastPlayedGameId = id;
+  state.ui.lastPlayedGameId = id;
+
+  // Exact v17.5 Receipt Breakdown Formula (zero double-dip):
+  // 1. Pure solo subtotal = baseCoins + feverComboCoins
+  const feverComboCoins = Math.max(0, Math.round(Number(r.feverBonusCoins ?? r.feverCoins ?? 0)));
+  let baseCoins;
+  if (r.baseCoins !== undefined && Number.isFinite(Number(r.baseCoins))) {
+    baseCoins = Math.max(0, Math.round(Number(r.baseCoins)));
   } else {
-    if (score > state.minigames.pancakeYourBest) state.minigames.pancakeYourBest = score;
-    if (score > state.minigames.pancakeHerBest) beatPartner = true;
+    const rawSolo = Math.max(12, Math.round(Number(r.coins ?? r.honeyCoins ?? 26)));
+    baseCoins = Math.max(0, rawSolo - feverComboCoins);
   }
+  const soloCoins = Math.max(12, baseCoins + feverComboCoins);
 
-  const headline = r.title || r.headline || det.defaultHeadline;
+  // 2. Co-Op harmony bonus
+  const harmonyBonus = Math.max(0, Math.round(Number(r.harmonyBonus || 0)));
+  const coopBonusCoins = coopHarmony ? Math.round(soloCoins * 0.4) + harmonyBonus : 0;
+
+  // 3. Well-Fed Kitchen Buff (+15% on solo + co-op)
+  const houseBuffs = getActiveHouseBuffs(state);
+  const wellFedActive = Boolean(houseBuffs?.wellFedActive || getWellFedBuffInfo(state)?.active);
+  const wellFedBonusCoins = wellFedActive ? Math.round((soloCoins + coopBonusCoins) * 0.15) : 0;
+
+  // 4. 2x Daily Spotlight bonus
+  const isSpotlight = id === getDailySpotlightGameId(getTodayKey());
+  const spotlightBonusCoins = isSpotlight ? (soloCoins + coopBonusCoins) : 0;
+
+  // 5. Couple Cozy Rank bonus on preRankTotal
+  const preRankTotal = soloCoins + coopBonusCoins + wellFedBonusCoins + spotlightBonusCoins;
+  const rankRes = applyCoupleRankCoinBonus(state, preRankTotal);
+
+  // 6. Arcade quests, stars, weekly stamp, and Rested Morning (+50% on preRankTotal)
+  const metaRes = recordMinigameCompletion(state, id, {
+    score,
+    stars: gradedStars,
+    hadFever,
+    isCoop: coopHarmony,
+    beatBest: Boolean(recRes?.isNewPersonalBest),
+    pondItem: r.pondItem,
+    pondItems: r.pondItems,
+    latteStamp: r.latteStamp,
+    latteStamps: r.latteStamps,
+    tilesCleared: r.tilesCleared ?? r.cleared,
+    boxesWrapped: r.boxesWrapped ?? r.shelvesCleared,
+    plushiesWon: r.plushiesWon,
+    stack: r.stack,
+    coinSubtotal: preRankTotal,
+    creditRestedCoins: false,
+  });
+  recordWeeklyStamp(state);
+
+  const restedBonusCoins = metaRes?.restedBonusUsed
+    ? Math.max(0, Math.round(Number(metaRes.restedBonusCoins || Math.round(preRankTotal * 0.5))))
+    : 0;
+  const totalCoins = rankRes.totalCoins + restedBonusCoins;
+
+  const earnedStars = Math.max(0, Math.min(3, Number(metaRes?.earnedStars ?? gradedStars ?? 0)));
+  const newStars = Math.max(Number(metaRes?.newStars || 0), Number(recRes?.newStars || 0));
+
+  // 7. Couple Rank XP
+  const xpAmount = 18 + earnedStars * 6 + (coopHarmony ? 8 : 0) + (hadFever ? 4 : 0);
+  const xpRes = addCoupleXp(state, xpAmount);
+
+  const otherRole = state.activePov === 'her' ? 'you' : 'her';
+  const partnerName = getPartnerDisplayName(state, otherRole);
+  const beatPartner = Boolean(r.beatPartner || recRes?.beatPartner);
+  const isNewPersonalBest = Boolean(recRes?.isNewPersonalBest);
+
+  const baseHeadline = r.title || r.headline || det.defaultHeadline;
+  const headline = isSpotlight ? `2x Spotlight! ${baseHeadline}` : baseHeadline;
   const summary = r.summary || (beatPartner
     ? `New record! You topped ${partnerName}'s best!`
     : det.defaultSummary);
 
   return {
     gameId: id,
-    coins,
+    coins: totalCoins,
     materials,
     score,
+    earnedStars,
+    newStars,
+    isNewPersonalBest,
     beatPartner,
+    hadFever,
     headline,
     summary,
     newlyUnlockedDurianCrown,
     newPlushies,
     coopHarmony,
+    xpGained: xpRes?.gained || xpAmount,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    newLevel: xpRes?.newLevel || null,
+    metaRes,
+    xpRes,
+    breakdown: {
+      baseCoins,
+      feverComboCoins,
+      coopBonusCoins,
+      wellFedBonusCoins,
+      spotlightBonusCoins,
+      rankBonusPct: rankRes.rankBonusPct,
+      rankBonusCoins: rankRes.rankBonusCoins,
+      restedBonusCoins,
+      totalCoins,
+    },
   };
 }
 
-function bankPendingRewardIfAny() {
+function bankPendingRewardIfAny({ silent = false } = {}) {
   const pending = state.ui.pendingReward;
-  if (!pending) return;
+  if (!pending) return false;
   state.ui.pendingReward = null;
-  state.coins += pending.coins || 0;
+  const coinsAdd = Math.max(0, Math.round(Number(pending.coins || 0)));
+  state.coins += coinsAdd;
   state.materials.berries += pending.materials?.berries || 0;
   state.materials.yarn += pending.materials?.yarn || 0;
   state.materials.oak += pending.materials?.oak || 0;
-  persist({ sync: true });
+  persist({ sync: true, immediate: true });
+  renderHudCoins();
+  bumpElement('#coin-pill');
+  if (!silent && coinsAdd > 0) {
+    showToast(`Banked +${coinsAdd} Honey Coins!`, { icon: 'coin', tone: 'butter', duration: 2200 });
+  }
+  return true;
 }
 
 function startMinigameEngine(id, coopMeta) {
   const canvas = document.getElementById('minigame-canvas');
   if (!canvas) return;
 
-  const partnerName = getPartnerDisplayName(state, 'her');
+  const otherRole = state.activePov === 'her' ? 'you' : 'her';
+  const partnerName = getPartnerDisplayName(state, otherRole);
   const effectivePet = getEffectivePetState(state);
-  const herBestByGame = {
-    durian: state.minigames.durianHerScore,
-    tiles: state.minigames.tilesHerBest,
-    pantry: state.minigames.pantryHerBest,
-    teaMerge: state.minigames.teaMergeHerScore,
-    plushieClaw: state.minigames.plushieClawHerBest,
-    pancake: state.minigames.pancakeHerBest,
-  };
+  const rec = getMinigameRecord(state, id);
+  const herBestVal = otherRole === 'you' ? Number(rec.youBest || 0) : Number(rec.herBest || 0);
+  const durianRec = getMinigameRecord(state, 'durian');
+  const herBestFruitVal = (otherRole === 'you' ? durianRec.youLabel : durianRec.herLabel) || state.minigames.durianHerBest || 'Coconut';
 
   let coopOption = null;
   if (coopMeta?.enabled && net) {
@@ -4398,51 +4891,54 @@ function startMinigameEngine(id, coopMeta) {
     };
   }
 
+  const handleProgress = (info) => {
+    if (!info || typeof info !== 'object') return;
+    const statusEl = document.getElementById('minigame-status');
+    const hintEl = document.getElementById('minigame-hint');
+    const finishBtn = document.getElementById('finish-early-btn');
+    if (statusEl) {
+      if (typeof info.statusText === 'string') {
+        statusEl.textContent = info.statusText;
+      } else if (typeof info.text === 'string') {
+        statusEl.textContent = info.text;
+      } else if (id === 'pancake' && info.count !== undefined) {
+        statusEl.textContent = `Stack: ${info.count}/${info.total || 8} | Fluffy: ${info.fluffyCount || 0}`;
+      } else if (id === 'durian' && info.score !== undefined) {
+        statusEl.textContent = info.highestFruit
+          ? `Score: ${info.score} | Top: ${info.highestFruit}`
+          : `Score: ${info.score}`;
+      } else if (id === 'tiles' && info.cleared !== undefined) {
+        statusEl.textContent = `Cleared: ${info.cleared}/${info.total || 36} tiles`;
+      } else if (id === 'pantry' && (info.boxesWrapped !== undefined || info.shelvesCleared !== undefined)) {
+        const boxes = info.boxesWrapped ?? info.shelvesCleared;
+        statusEl.textContent = `Gift Boxes: ${boxes}/${info.total || 6}`;
+      } else if (info.score !== undefined) {
+        statusEl.textContent = `Score: ${info.score}`;
+      }
+    }
+    if (hintEl && (typeof info.hintText === 'string' || typeof info.hint === 'string')) {
+      hintEl.textContent = info.hintText || info.hint;
+    }
+    if (finishBtn) {
+      finishBtn.hidden = !info.canCollectEarly;
+    }
+  };
+
   const callbacks = {
     sound,
     onSound(name, extra) {
       sound.play?.(name, extra);
     },
-    herBest: herBestByGame[id],
-    herBestFruit: state.minigames.durianHerBest,
+    herBest: herBestVal,
+    herBestFruit: herBestFruitVal,
     partnerName,
     petName: effectivePet.name,
     ownedPlushies: state.ownedPlushies,
     pondLog: state.arcadeMeta?.pondLog || [],
     latteStamps: state.arcadeMeta?.latteStamps || [],
     coop: coopOption,
-    onProgress(info) {
-      if (!info || typeof info !== 'object') return;
-      const statusEl = document.getElementById('minigame-status');
-      const hintEl = document.getElementById('minigame-hint');
-      const finishBtn = document.getElementById('finish-early-btn');
-      if (statusEl) {
-        if (typeof info.statusText === 'string') {
-          statusEl.textContent = info.statusText;
-        } else if (typeof info.text === 'string') {
-          statusEl.textContent = info.text;
-        } else if (id === 'pancake' && info.count !== undefined) {
-          statusEl.textContent = `Stack: ${info.count}/${info.total || 8} | Fluffy: ${info.fluffyCount || 0}`;
-        } else if (id === 'durian' && info.score !== undefined) {
-          statusEl.textContent = info.highestFruit
-            ? `Score: ${info.score} | Top: ${info.highestFruit}`
-            : `Score: ${info.score}`;
-        } else if (id === 'tiles' && info.cleared !== undefined) {
-          statusEl.textContent = `Cleared: ${info.cleared}/${info.total || 36} tiles`;
-        } else if (id === 'pantry' && (info.boxesWrapped !== undefined || info.shelvesCleared !== undefined)) {
-          const boxes = info.boxesWrapped ?? info.shelvesCleared;
-          statusEl.textContent = `Gift Boxes: ${boxes}/${info.total || 6}`;
-        } else if (info.score !== undefined) {
-          statusEl.textContent = `Score: ${info.score}`;
-        }
-      }
-      if (hintEl && (typeof info.hintText === 'string' || typeof info.hint === 'string')) {
-        hintEl.textContent = info.hintText || info.hint;
-      }
-      if (finishBtn) {
-        finishBtn.hidden = !info.canCollectEarly;
-      }
-    },
+    onProgress: handleProgress,
+    onStatus: handleProgress,
     onComplete(rawReward) {
       const wasCoop = Boolean(state.ui.activeGameCoop?.enabled);
       destroyActiveGame();
@@ -4473,43 +4969,33 @@ function startMinigameEngine(id, coopMeta) {
         coopHarmony: wasCoop,
       });
 
-      const metaRes = recordMinigameCompletion(state, id, {
-        score: Number(rawReward?.score ?? rawReward?.bestCount ?? rawReward?.boxesWrapped ?? rawReward?.catches ?? 0),
-        stars: rawReward?.stars,
-        hadFever: Boolean(rawReward?.hadFever),
-        isCoop: wasCoop,
-        pondItem: rawReward?.pondItem,
-        pondItems: rawReward?.pondItems,
-        latteStamp: rawReward?.latteStamp,
-      });
-
-      if (metaRes?.spotlightUsed) {
-        normalized.coins = Math.round(normalized.coins * 2);
-        normalized.headline = `2x Spotlight! ${normalized.headline}`;
-      }
-      addCoupleXp(state, 18 + Math.max(0, Number(metaRes?.earnedStars ?? rawReward?.stars ?? 1)) * 6);
-
       state.ui.pendingReward = normalized;
       state.ui.playPhase = 'reward';
       persist({ sync: true });
       renderPlayOverlay();
 
-      if (newlyUnlockedDurianCrown) {
+      const starSuffix = normalized.newStars > 0
+        ? ` (+${normalized.newStars} new star${normalized.newStars === 1 ? '' : 's'}!)`
+        : '';
+
+      if (normalized.leveledUp) {
+        maybeCelebrateRankUp(normalized.xpRes);
+      } else if (newlyUnlockedDurianCrown) {
         spawnPetalConfetti(22);
-        showToast('King Durian merged! Unlocked King Durian Crown in Closet!', {
+        showToast(`King Durian merged! Unlocked King Durian Crown in Closet!${starSuffix}`, {
           icon: 'durian',
           tone: 'butter',
           duration: 3600,
         });
       } else if (newPlushies.length > 0) {
         spawnPetalConfetti(18);
-        showToast('New plushie placed onto your Loft Shelf!', {
+        showToast(`New plushie placed onto your Loft Shelf!${starSuffix}`, {
           icon: 'claw',
           tone: 'lavender',
           duration: 3000,
         });
-      } else if (metaRes?.newStars > 0) {
-        showToast(`Earned ${metaRes.newStars} star${metaRes.newStars === 1 ? '' : 's'}!`, {
+      } else if (normalized.newStars > 0) {
+        showToast(`Earned +${normalized.newStars} new star${normalized.newStars === 1 ? '' : 's'}!`, {
           icon: 'star',
           tone: 'butter',
           duration: 2400,
@@ -4558,9 +5044,12 @@ function startMinigameEngine(id, coopMeta) {
 
 function launchMinigame(gameId, coopMeta = null) {
   const id = resolveGameId(gameId);
+  clearWaitingInviteTimer();
   bankPendingRewardIfAny();
   destroyActiveGame();
 
+  lastPlayedGameId = id;
+  state.ui.lastPlayedGameId = id;
   state.ui.jarPopoverOpen = false;
   state.ui.roomUnlockModal = null;
   state.ui.pendingInvite = null;
@@ -4601,13 +5090,23 @@ function collectGiftBasket(sourceBtn) {
     b.disabled = true;
   });
 
-  const coinSteps = Math.min(7, Math.max(4, Math.round(reward.coins / 8)));
-  const coinChunk = Math.floor(reward.coins / coinSteps);
-  const coinRemainder = reward.coins - coinChunk * coinSteps;
+  // Atomic credit & immediate persistence BEFORE visual Bezier flight starts!
+  const startCoins = Number(state.coins || 0);
+  const addCoins = Math.max(0, Math.round(Number(reward.coins || 0)));
+  state.coins = startCoins + addCoins;
+  const finalCoins = state.coins;
+  state.materials.berries += reward.materials?.berries || 0;
+  state.materials.yarn += reward.materials?.yarn || 0;
+  state.materials.oak += reward.materials?.oak || 0;
+  persist({ sync: true, immediate: true });
 
-  state.materials.berries += reward.materials.berries || 0;
-  state.materials.yarn += reward.materials.yarn || 0;
-  state.materials.oak += reward.materials.oak || 0;
+  const coinSteps = Math.min(7, Math.max(4, Math.round(addCoins / 8)));
+  const coinChunk = Math.floor(addCoins / coinSteps);
+  const coinRemainder = addCoins - coinChunk * coinSteps;
+  let visualCoins = startCoins;
+
+  const initialCountEl = document.getElementById('coin-count');
+  if (initialCountEl) initialCountEl.textContent = String(startCoins);
 
   spawnComicPopWord('NICE!', { ...getElScreenPoint(sourceBtn), tone: 'butter' });
 
@@ -4617,20 +5116,24 @@ function collectGiftBasket(sourceBtn) {
     iconName: 'coin',
     count: coinSteps,
     onEachLand(idx) {
-      state.coins += coinChunk + (idx === coinSteps - 1 ? coinRemainder : 0);
+      visualCoins += coinChunk + (idx === coinSteps - 1 ? coinRemainder : 0);
       const countEl = document.getElementById('coin-count');
-      if (countEl) countEl.textContent = String(state.coins);
+      if (countEl) countEl.textContent = String(Math.min(finalCoins, visualCoins));
     },
     onAllDone() {
-      persist({ sync: true });
+      const countEl = document.getElementById('coin-count');
+      if (countEl) countEl.textContent = String(state.coins);
       if (state.ui.playPhase === 'reward') {
         state.ui.playPhase = 'menu';
         state.ui.activeGameId = null;
-        renderAll();
+        renderHudCoins();
+        renderPlayOverlay();
+        renderBottomDock();
+        syncScenePauseState();
       } else {
-        renderTopAwning();
+        renderHudCoins();
       }
-      showToast(`Collected +${reward.coins} Honey Coins!`, { icon: 'gift', tone: 'butter' });
+      showToast(`Collected +${addCoins} Honey Coins!`, { icon: 'gift', tone: 'butter' });
     },
   });
 
@@ -4972,11 +5475,9 @@ async function handleAction(action, target) {
     case 'toggle-mobile-studio': {
       sound.woodClick();
       mobileRoomMenuOpen = false;
-      mobileSocialTrayOpen = false;
       state.ui.mobileStudioOpen = !state.ui.mobileStudioOpen;
       renderStudioHeader();
       renderMobileRoomMenu();
-      renderMobileSocialTray();
       break;
     }
 
@@ -4995,47 +5496,6 @@ async function handleAction(action, target) {
       renderTourOverlay();
       renderIosInstallPill();
       syncScenePauseState();
-      break;
-    }
-
-    case 'toggle-mobile-social-tray': {
-      sound.woodClick();
-      mobileRoomMenuOpen = false;
-      state.ui.mobileStudioOpen = false;
-      mobileSocialTrayOpen = !mobileSocialTrayOpen;
-      renderMobileRoomMenu();
-      renderStudioHeader();
-      renderMobileSocialFab();
-      renderMobileSocialTray();
-      break;
-    }
-
-    case 'open-mobile-social-tray': {
-      sound.woodClick();
-      mobileRoomMenuOpen = false;
-      state.ui.mobileStudioOpen = false;
-      mobileSocialTrayOpen = true;
-      renderMobileRoomMenu();
-      renderStudioHeader();
-      renderMobileSocialFab();
-      renderMobileSocialTray();
-      break;
-    }
-
-    case 'close-mobile-social-tray': {
-      sound.woodClick();
-      mobileSocialTrayOpen = false;
-      renderMobileSocialFab();
-      renderMobileSocialTray();
-      break;
-    }
-
-    case 'open-coop-from-tray': {
-      sound.woodClick();
-      mobileSocialTrayOpen = false;
-      renderMobileSocialFab();
-      renderMobileSocialTray();
-      openDrawer('coop');
       break;
     }
 
@@ -5058,6 +5518,7 @@ async function handleAction(action, target) {
       break;
     }
 
+    case 'copy-invite':
     case 'invite-partner': {
       sound.bell();
       if (net) {
@@ -5123,7 +5584,13 @@ async function handleAction(action, target) {
       state.activePov = pov;
       state.ui.closetWho = pov;
       persist();
-      renderAll();
+      renderStudioHeader();
+      renderTopAwning();
+      renderRoom();
+      if (state.ui.activeDrawer && state.ui.activeDrawer !== 'play') renderDrawerSheet();
+      if (state.ui.activeDrawer === 'play' && !isPlayingMinigameNow()) renderPlayOverlay();
+      if (state.ui.settingsOpen) renderSettingsPopover();
+      houseFeatures?.refreshIfOpen?.();
       showToast(`Viewing as ${getPartnerDisplayName(state, pov)}`, {
         icon: 'heart',
         tone: pov === 'her' ? 'rose' : 'default',
@@ -5135,9 +5602,7 @@ async function handleAction(action, target) {
     case 'add-demo-coins': {
       state.coins += 100;
       persist({ sync: true });
-      renderTopAwning();
-      if (state.ui.jarPopoverOpen) renderJarPopover();
-      if (state.ui.roomUnlockModal) renderRoomUnlockPopover();
+      renderHudCoins();
       if (state.ui.activeDrawer && state.ui.activeDrawer !== 'play') renderDrawerSheet();
       sound.chime(4);
       bumpElement('#coin-pill');
@@ -5147,9 +5612,7 @@ async function handleAction(action, target) {
 
     case 'reset-demo': {
       destroyActiveGame();
-      if (upgradeSparkleTimer) { clearTimeout(upgradeSparkleTimer); upgradeSparkleTimer = null; }
-      if (avatarReactionTimers.you) { clearTimeout(avatarReactionTimers.you); avatarReactionTimers.you = null; }
-      if (avatarReactionTimers.her) { clearTimeout(avatarReactionTimers.her); avatarReactionTimers.her = null; }
+      clearAllAppTimers();
       clearSavedState();
       const urlRoomParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('room') : null;
       const keepCode = urlRoomParam
@@ -5159,8 +5622,9 @@ async function handleAction(action, target) {
       state.roomCode = keepCode;
       welcomeDraft.invitedRoom = urlRoomParam ? keepCode : '';
       mobileRoomMenuOpen = false;
-      mobileSocialTrayOpen = false;
+      ensureHouseState(state);
       ensureRewardsState(state);
+      ensureCoupleQolState(state);
       sound.setJukeboxTrack?.('track_none');
       coopCtrl?.reset?.();
       petCtrl?.reset?.();
@@ -5171,38 +5635,15 @@ async function handleAction(action, target) {
       break;
     }
 
-    /* --- Connected Room Switcher --- */
+    /* --- Connected Room Switcher (All 7 House Rooms) --- */
     case 'tap-room-tab': {
       const roomId = target.dataset.roomId;
       if (!roomId) break;
-      mobileRoomMenuOpen = false;
-      renderMobileRoomMenu();
       if (isRoomUnlocked(state, roomId)) {
-        const activeDest = getActiveDestination(state);
-        const wasTraveling = Boolean(activeDest);
-        if (!wasTraveling && state.activeRoomId === roomId) break;
-        const remainingMs = wasTraveling ? Math.max(0, Number(state.travel?.expiresAt || 0) - Date.now()) : 0;
-        if (wasTraveling && remainingMs > 60000 && Date.now() > earlyReturnArmUntil) {
-          earlyReturnArmUntil = Date.now() + 5000;
-          sound.woodClick();
-          showToast(`Tap again to leave ${activeDest.shortLabel} early (${formatTripCountdown(state.travel?.expiresAt)} left)`, { icon: 'plane', tone: 'butter', duration: 2800 });
-          break;
-        }
-        earlyReturnArmUntil = 0;
-        sound.paper();
-        clearWheelTimers();
-        if (wasTraveling) returnHomeFromTravel(state);
-        state.activeRoomId = roomId;
-        state.activeSceneSpotId = getRoomConfig(roomId).defaultSceneSpotId;
-        state.ui.decorFilter = 'all';
-        state.ui.preview = null;
-        state.ui.roomUnlockModal = null;
-        coopCtrl?.setRoom?.(roomId);
-        coopCtrl?.invalidateProjection?.();
-        persist({ sync: true, immediate: true });
-        renderAll();
-        showToast(`Entered ${getRoomConfig(roomId).name}`, { icon: getRoomConfig(roomId).icon, tone: 'matcha', duration: 1900 });
+        switchRoom(roomId);
       } else {
+        mobileRoomMenuOpen = false;
+        renderMobileRoomMenu();
         sound.woodClick();
         state.ui.jarPopoverOpen = false;
         state.ui.roomUnlockModal = state.ui.roomUnlockModal === roomId ? null : roomId;
@@ -5239,7 +5680,8 @@ async function handleAction(action, target) {
       pinRoomToDreamJar(state, roomId);
       state.ui.roomUnlockModal = null;
       persist({ sync: true });
-      renderAll();
+      renderHudCoins();
+      renderDrawerUpdate();
       bumpElement('#dream-jar-ribbon');
       showToast(`Pinned ${getRoomConfig(roomId).name} to Dream Jar!`, { icon: 'pin', tone: 'rose' });
       break;
@@ -5251,7 +5693,10 @@ async function handleAction(action, target) {
       const idx = LIGHTING_CYCLE.indexOf(state.lighting);
       state.lighting = LIGHTING_CYCLE[(idx + 1) % LIGHTING_CYCLE.length];
       persist({ sync: true });
-      renderAll();
+      updateScreenAttributes();
+      renderTopAwning();
+      renderRoom();
+      if (state.ui.settingsOpen) renderSettingsPopover();
       const names = { day: 'Morning Sunlight', golden: 'Golden Hour', dusk: 'Cozy Lantern Dusk' };
       showToast(names[state.lighting], {
         icon: state.lighting === 'day' ? 'sun' : state.lighting === 'golden' ? 'sunset' : 'moon',
@@ -5353,7 +5798,7 @@ async function handleAction(action, target) {
       sound.paper();
       state.ui.jarPopoverOpen = false;
       openDrawer('decor');
-      showToast('Tap Pin on any upgrade or locked room to set Dream Jar!', { icon: 'pin', duration: 2400 });
+      showToast('Tap Pin on any upgrade to set Dream Jar!', { icon: 'pin', duration: 2400 });
       break;
     }
 
@@ -5408,25 +5853,43 @@ async function handleAction(action, target) {
       sound.celebrate();
       closeTransientOverlays({ render: false });
       destroyActiveGame();
-      clearWheelTimers();
+      clearAllAppTimers();
       const newCode = generateRoomCode();
       saveState(state);
       const fresh = createFreshRoomState(state, newCode);
       Object.assign(state, fresh);
+      state.activePov = 'you';
+      state.ui.closetWho = 'you';
+      ensureHouseState(state);
       ensureRewardsState(state);
       ensureCoupleQolState(state);
       state.ui.settingsOpen = false;
       state.ui.roomCodeEditing = false;
       if (net) {
         voiceCtrl?.onRoomChanged?.();
-        net.switchRoomCode(newCode);
+        net.switchRoomCode(newCode, { role: 'you', source: 'user_claim' });
       }
       sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
-      persist({ sync: true });
+      persist({ sync: true, immediate: true });
       coopCtrl?.reset?.();
       petCtrl?.reset?.();
       renderAll();
-      showToast(`Created persistent Room ${newCode}!`, { icon: 'sparkle', tone: 'matcha', duration: 3000 });
+      if (net && typeof net.claimRoomRole === 'function') {
+        const claimRes = await net.claimRoomRole(newCode, {
+          action: 'create',
+          requestedRole: 'you',
+          displayName: state.playerName,
+          apply: true,
+          connect: true,
+        });
+        renderStudioHeader();
+        if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+        if (state.ui.settingsOpen) renderSettingsPopover();
+        const pinHint = claimRes?.hostPin ? ` Host PIN: ${claimRes.hostPin}` : '';
+        showToast(`Created Home Room ${newCode}!${pinHint}`, { icon: 'crownKey', tone: 'matcha', duration: 3600 });
+      } else {
+        showToast(`Created persistent Room ${newCode}!`, { icon: 'sparkle', tone: 'matcha', duration: 3000 });
+      }
       break;
     }
 
@@ -5484,7 +5947,7 @@ async function handleAction(action, target) {
       if (tappedId && state.pets.owned.includes(tappedId)) {
         state.pets.activeId = tappedId;
       }
-      petCtrl?.petCompanion?.(state.activePov, { petId: tappedId });
+      petCtrl?.petCompanion?.(state.activePov, { speciesId: tappedId, petId: tappedId });
       state.petCare.affection = Math.min(100, state.petCare.affection + 5);
       persist();
       if (state.ui.activeDrawer === 'pets') renderDrawerSheet();
@@ -5501,7 +5964,7 @@ async function handleAction(action, target) {
         state.ui.decorSubTab = 'spots';
         state.ui.decorFilter = spotId;
         state.ui.selectedSpotId = spotId;
-        renderAll();
+        renderDrawerUpdate();
       } else {
         state.activeSceneSpotId = spotId;
         persist();
@@ -5523,7 +5986,7 @@ async function handleAction(action, target) {
       state.ui.preview = unlocked + 1 < spot.tiers.length
         ? { type: 'decor', spotId, tier: unlocked + 1 }
         : null;
-      renderAll();
+      renderPreviewUpdate();
       break;
     }
 
@@ -5531,6 +5994,53 @@ async function handleAction(action, target) {
       sound.paper();
       state.ui.rewardsTab = 'gifts';
       openDrawer('rewards');
+      break;
+    }
+
+    case 'open-scrapbook': {
+      sound.paper();
+      state.ui.rewardsTab = 'scrapbook';
+      openDrawer('rewards');
+      break;
+    }
+
+    case 'open-play': {
+      sound.paper();
+      openDrawer('play');
+      break;
+    }
+
+    case 'open-closet': {
+      sound.paper();
+      openDrawer('closet');
+      break;
+    }
+
+    /* --- 7-Room House Features & Bulletproof Identity Modals --- */
+    case 'open-living-tv':
+    case 'toggle-fireplace':
+    case 'cycle-blanket-color':
+    case 'open-fridge':
+    case 'open-cooking':
+    case 'eat-dish':
+    case 'open-desk-designer':
+    case 'open-focus-timer':
+    case 'open-spa-tub':
+    case 'toggle-candles':
+    case 'tap-garden-plot':
+    case 'tap-room-bouquet':
+    case 'open-house-map':
+    case 'open-role-picker':
+    case 'open-room-identity': {
+      if (action === 'open-house-map' && mobileRoomMenuOpen) {
+        mobileRoomMenuOpen = false;
+        renderMobileRoomMenu();
+      }
+      if (state.ui.decorSubTab && state.ui.activeDrawer === 'decor' && action !== 'open-house-map' && action !== 'open-role-picker' && action !== 'open-room-identity') {
+        break;
+      }
+      houseFeatures?.handleAction?.(action, target?.dataset || {}, target);
+      syncDemandDrivenTickTimer();
       break;
     }
 
@@ -5545,11 +6055,6 @@ async function handleAction(action, target) {
     case 'trigger-duet':
     case 'coop-action': {
       const duetId = target.dataset.duetId || target.dataset.coopAction || target.dataset.actionId || 'hug';
-      if (mobileSocialTrayOpen) {
-        mobileSocialTrayOpen = false;
-        renderMobileSocialFab();
-        renderMobileSocialTray();
-      }
       if (duetId === 'hold_hands') {
         if (coopCtrl?.isHoldingHands?.() || coopCtrl?.isInProximity?.()) {
           coopCtrl?.toggleHoldHands?.();
@@ -5574,17 +6079,21 @@ async function handleAction(action, target) {
     /* --- Decor Panel (Spots + Walls/Floors/Skies) --- */
     case 'set-decor-subtab': {
       sound.woodClick();
+      const hadPreview = Boolean(state.ui.preview);
       state.ui.decorSubTab = target.dataset.subtab || 'spots';
       state.ui.preview = null;
-      renderAll();
+      if (hadPreview) renderPreviewUpdate();
+      else renderDrawerUpdate();
       break;
     }
 
     case 'set-decor-filter': {
       sound.woodClick();
+      const hadPreview = Boolean(state.ui.preview);
       state.ui.decorFilter = target.dataset.filter || 'all';
       state.ui.preview = null;
-      renderAll();
+      if (hadPreview) renderPreviewUpdate();
+      else renderDrawerUpdate();
       break;
     }
 
@@ -5598,7 +6107,7 @@ async function handleAction(action, target) {
       state.activeSceneSpotId = spotId;
       state.ui.preview = null;
       persist({ sync: true });
-      renderAll();
+      renderPreviewUpdate();
       break;
     }
 
@@ -5608,14 +6117,14 @@ async function handleAction(action, target) {
       sound.pop();
       state.ui.preview = { type: 'decor', spotId, tier };
       state.ui.selectedSpotId = spotId;
-      renderAll();
+      renderPreviewUpdate();
       break;
     }
 
     case 'clear-preview': {
       sound.woodClick();
       state.ui.preview = null;
-      renderAll();
+      renderPreviewUpdate();
       break;
     }
 
@@ -5625,7 +6134,8 @@ async function handleAction(action, target) {
       sound.bell();
       pinSpotToDreamJar(state, spotId, tier);
       persist({ sync: true });
-      renderAll();
+      renderHudCoins();
+      renderDrawerUpdate();
       bumpElement('#dream-jar-ribbon');
       const cfg = getSpotTierConfig(spotId, tier);
       showToast(`Pinned "${cfg.name}" to Dream Jar!`, { icon: 'pin', tone: 'rose' });
@@ -5658,7 +6168,7 @@ async function handleAction(action, target) {
         state.roomStyles[state.activeRoomId][meta.styleField] = itemId;
         state.ui.preview = null;
         persist({ sync: true });
-        renderAll();
+        renderPreviewUpdate();
         showToast(`Applied ${item.name}!`, { icon: 'decor', tone: 'matcha', duration: 1700 });
         break;
       }
@@ -5667,7 +6177,7 @@ async function handleAction(action, target) {
       if (!alreadyTrying) {
         sound.pop();
         state.ui.preview = { type: kind, roomId: state.activeRoomId, itemId };
-        renderAll();
+        renderPreviewUpdate();
       } else if (state.coins >= item.coins) {
         await handleAction('buy-bg-swatch', target);
       } else {
@@ -5708,7 +6218,8 @@ async function handleAction(action, target) {
       persist({ sync: true });
       sound.chime(4);
       bumpElement('#coin-pill');
-      renderAll();
+      renderHudCoins();
+      renderPreviewUpdate();
       showToast(
         travelingNow && item.destinationId
           ? `Unlocked ${item.name}! Apply it in Decor when home.`
@@ -5721,17 +6232,21 @@ async function handleAction(action, target) {
     /* --- Closet Panel --- */
     case 'set-closet-who': {
       sound.woodClick();
+      const hadPreview = Boolean(state.ui.preview);
       state.ui.closetWho = target.dataset.who === 'her' ? 'her' : 'you';
       state.ui.preview = null;
-      renderAll();
+      if (hadPreview) renderPreviewUpdate();
+      else renderDrawerUpdate();
       break;
     }
 
     case 'set-closet-category': {
       sound.woodClick();
+      const hadPreview = Boolean(state.ui.preview);
       state.ui.closetCategory = target.dataset.category || 'hats';
       state.ui.preview = null;
-      renderAll();
+      if (hadPreview) renderPreviewUpdate();
+      else renderDrawerUpdate();
       break;
     }
 
@@ -5766,7 +6281,7 @@ async function handleAction(action, target) {
         state.avatars[who][field] = itemId;
         state.ui.preview = null;
         persist({ sync: true });
-        renderAll();
+        renderPreviewUpdate();
         triggerAvatarReaction(who, { expression: 'happy', speechText: '', anim: 'is-hopping', hearts: false, duration: 750 });
         break;
       }
@@ -5780,7 +6295,7 @@ async function handleAction(action, target) {
       if (!isAlreadyTrying) {
         sound.pop();
         state.ui.preview = { type: 'closet', who, category, itemId };
-        renderAll();
+        renderPreviewUpdate();
       } else if (state.coins >= item.coins) {
         await handleAction('buy-closet-item', target);
       } else {
@@ -5814,7 +6329,8 @@ async function handleAction(action, target) {
       persist({ sync: true });
       sound.chime(3);
       setTimeout(() => sound.chime(5), 90);
-      renderAll();
+      renderHudCoins();
+      renderPreviewUpdate();
       bumpElement('#coin-pill');
       triggerAvatarReaction(who, { expression: 'happy', speechText: 'Shared forever!', anim: 'is-hopping', hearts: true, duration: 1900 });
       showToast(`Unlocked ${item.name} for both of you!`, { icon: 'closet', tone: 'matcha' });
@@ -5835,7 +6351,7 @@ async function handleAction(action, target) {
       state.ui.preview = null;
       persist({ sync: true });
       sound.celebrate();
-      renderAll();
+      renderPreviewUpdate();
       triggerAvatarReaction('you', { expression: 'happy', speechText: 'Twins!', anim: 'is-twirling', hearts: true, duration: 2200 });
       triggerAvatarReaction('her', { expression: 'blush', speechText: 'Twins!', anim: 'is-twirling', hearts: true, duration: 2200 });
       showToast('Twins! Matching outfits equipped!', { icon: 'twins', tone: 'rose' });
@@ -5844,30 +6360,33 @@ async function handleAction(action, target) {
 
     /* --- Pets Panel --- */
     case 'pet-feed': {
-      petCtrl?.feedCompanion?.(state.activePov);
+      const speciesId = target.dataset.petId || state.pets.activeId;
+      petCtrl?.feedCompanion?.(state.activePov, { speciesId, petId: speciesId });
       state.petCare.hunger = Math.min(100, state.petCare.hunger + 16);
       state.petCare.affection = Math.min(100, state.petCare.affection + 6);
       state.petCare.lastFedAt = Date.now();
-      addCoupleXp(state, 10);
+      maybeCelebrateRankUp(addCoupleXp(state, 10));
       persist({ sync: true });
       renderDrawerSheet();
       break;
     }
 
     case 'pet-cuddle': {
-      petCtrl?.petCompanion?.(state.activePov);
+      const speciesId = target.dataset.petId || state.pets.activeId;
+      petCtrl?.petCompanion?.(state.activePov, { speciesId, petId: speciesId });
       state.petCare.affection = Math.min(100, state.petCare.affection + 10);
       state.petCare.lastPetAt = Date.now();
-      addCoupleXp(state, 10);
+      maybeCelebrateRankUp(addCoupleXp(state, 10));
       persist({ sync: true });
       renderDrawerSheet();
       break;
     }
 
     case 'pet-brush': {
-      petCtrl?.brushCompanion?.(state.activePov);
+      const speciesId = target.dataset.petId || state.pets.activeId;
+      petCtrl?.brushCompanion?.(state.activePov, { speciesId, petId: speciesId });
       state.petCare.affection = Math.min(100, state.petCare.affection + 12);
-      addCoupleXp(state, 10);
+      maybeCelebrateRankUp(addCoupleXp(state, 10));
       persist({ sync: true });
       renderDrawerSheet();
       break;
@@ -5929,7 +6448,7 @@ async function handleAction(action, target) {
       }
       state.ui.preview = null;
       persist({ sync: true });
-      renderAll();
+      renderPreviewUpdate();
       break;
     }
 
@@ -5940,7 +6459,7 @@ async function handleAction(action, target) {
       }
       sound.celebrate();
       persist({ sync: true });
-      renderAll();
+      renderPreviewUpdate();
       showToast(`Brought ${state.pets.activeIds.length} pets out to play!`, { icon: 'paw', tone: 'matcha' });
       break;
     }
@@ -5951,7 +6470,7 @@ async function handleAction(action, target) {
       if (!pet) break;
       sound.pop();
       state.ui.preview = { type: 'pet', petId };
-      renderAll();
+      renderPreviewUpdate();
       if (state.coins < pet.coins) {
         showToast(`${pet.defaultName} needs ${pet.coins} Coins to adopt!`, { icon: 'paw', tone: 'butter' });
       }
@@ -5977,7 +6496,8 @@ async function handleAction(action, target) {
       spawnPetalConfetti(18);
       spawnComicPopWord('YAY!', { tone: 'matcha' });
       bumpElement('#coin-pill');
-      renderAll();
+      renderHudCoins();
+      renderPreviewUpdate();
       showToast(
         joinedRoom
           ? `Adopted ${pet.defaultName}! Now playing with ${state.pets.activeIds.length}/${MAX_ACTIVE_PETS} pets.`
@@ -5998,7 +6518,7 @@ async function handleAction(action, target) {
         state.pets.accessories[petId] = accId;
         state.ui.preview = null;
         persist({ sync: true });
-        renderAll();
+        renderPreviewUpdate();
         break;
       }
 
@@ -6006,7 +6526,7 @@ async function handleAction(action, target) {
       if (!alreadyTrying) {
         sound.pop();
         state.ui.preview = { type: 'petAcc', itemId: accId };
-        renderAll();
+        renderPreviewUpdate();
       } else {
         const access = canBuyItemHere(state, acc);
         if (!access.allowed) {
@@ -6022,7 +6542,8 @@ async function handleAction(action, target) {
           persist({ sync: true });
           sound.chime(4);
           bumpElement('#coin-pill');
-          renderAll();
+          renderHudCoins();
+          renderPreviewUpdate();
           showToast(`Equipped ${acc.name}!`, { icon: 'paw', tone: 'matcha' });
         } else {
           sound.woodClick();
@@ -6279,11 +6800,51 @@ async function handleAction(action, target) {
       break;
     }
 
-    /* --- 6 Mini-Games & Live Co-Op Invites --- */
+    /* --- 22 Mini-Games & Live Co-Op Invites --- */
     case 'launch-game': {
       const gameId = resolveGameId(target.dataset.gameId);
       sound.woodClick();
       launchMinigame(gameId, null);
+      break;
+    }
+
+    case 'replay-last-game': {
+      const gameId = getLastPlayedGameId();
+      sound.woodClick();
+      launchMinigame(gameId, null);
+      break;
+    }
+
+    case 'surprise-me-game': {
+      const prevId = getLastPlayedGameId();
+      const needStars = MINIGAME_ORDER.filter((gid) => gid !== prevId && Number(state.arcadeMeta?.stars?.[gid] || 0) < 3);
+      const pool = needStars.length > 0 ? needStars : MINIGAME_ORDER.filter((gid) => gid !== prevId);
+      const pickId = pool[Math.floor(Math.random() * pool.length)] || MINIGAME_ORDER[0];
+      sound.dice?.() || sound.pop();
+      showToast(`Surprise pick: ${getGameCatalogItem(pickId).name}!`, { icon: getGameCatalogItem(pickId).icon, tone: 'lavender', duration: 2000 });
+      launchMinigame(pickId, null);
+      break;
+    }
+
+    case 'claim-weekly-stamp-chest': {
+      const res = claimWeeklyStampChest(state);
+      if (!res?.ok) {
+        sound.woodClick();
+        showToast('Play on 5 different days this week to open the Weekly Chest!', { icon: 'trophy', tone: 'butter', duration: 2400 });
+        break;
+      }
+      sound.celebrate();
+      spawnPetalConfetti(24);
+      spawnComicPopWord('CHEST!', { tone: 'rose' });
+      bumpElement('#coin-pill');
+      persist({ sync: true });
+      renderHudCoins();
+      renderPlayOverlay();
+      if (res.leveledUp) {
+        maybeCelebrateRankUp(res);
+      } else {
+        showToast(`Weekly Cozy Chest opened! +${res.coins} Coins & materials!`, { icon: 'trophy', tone: 'rose', duration: 3200 });
+      }
       break;
     }
 
@@ -6307,9 +6868,20 @@ async function handleAction(action, target) {
       }
 
       if (state.ui.netStatus.partnerOnline) {
+        clearWaitingInviteTimer();
         state.ui.waitingInvite = { inviteId, gameId, gameName: cat.name, seed };
         renderCoopInviteBanner();
         showToast(`Sent live Co-Op invite for ${cat.name}!`, { icon: 'users', tone: 'rose' });
+        waitingInviteTimer = setTimeout(() => {
+          waitingInviteTimer = null;
+          if (state.ui.waitingInvite && state.ui.waitingInvite.inviteId === inviteId) {
+            const w = state.ui.waitingInvite;
+            state.ui.waitingInvite = null;
+            renderCoopInviteBanner();
+            showToast('Partner is busy right now! Launching Co-Op mode anyway.', { icon: 'users', tone: 'butter', duration: 2800 });
+            launchMinigame(w.gameId, { enabled: true, role: 'host', seed: w.seed, sessionId: w.inviteId });
+          }
+        }, 25000);
       } else {
         showToast('Starting Co-Op mode! Tap Split Tab at top to join live.', { icon: 'users', tone: 'butter', duration: 2800 });
         launchMinigame(gameId, { enabled: true, role: 'host', seed, sessionId: inviteId });
@@ -6351,6 +6923,7 @@ async function handleAction(action, target) {
     }
 
     case 'cancel-coop-invite': {
+      clearWaitingInviteTimer();
       const wait = state.ui.waitingInvite;
       if (wait && net) {
         net.sendGameInvite({ action: 'cancel', inviteId: wait.inviteId, gameId: wait.gameId });
@@ -6363,6 +6936,7 @@ async function handleAction(action, target) {
 
     case 'back-to-menu': {
       sound.woodClick();
+      bankPendingRewardIfAny();
       destroyActiveGame();
       gameHowToOpen = false;
       pendingGameLaunch = null;
@@ -6479,11 +7053,19 @@ async function handleAction(action, target) {
     case 'toggle-fav-game': {
       const gid = target.dataset.gameId;
       if (!gid || !MINIGAME_ORDER.includes(gid)) break;
-      sound.pop();
       const cur = Array.isArray(state.favoriteGames) ? state.favoriteGames : [];
-      state.favoriteGames = cur.includes(gid)
-        ? cur.filter((id) => id !== gid)
-        : [gid, ...cur].slice(0, 12);
+      if (cur.includes(gid)) {
+        sound.woodClick();
+        state.favoriteGames = cur.filter((id) => id !== gid);
+      } else {
+        if (cur.length >= 12) {
+          sound.woodClick();
+          showToast('Favorites full (12 max)! Unpin a game first to pin another.', { icon: 'pinHeart', tone: 'butter', duration: 2400 });
+          break;
+        }
+        sound.pop();
+        state.favoriteGames = [gid, ...cur];
+      }
       persist({ sync: true });
       renderPlayOverlay();
       break;
@@ -6501,7 +7083,9 @@ async function handleAction(action, target) {
       spawnComicPopWord(`LV.${res.level}!`, { tone: 'butter' });
       bumpElement('#coin-pill');
       persist({ sync: true });
-      renderAll({ skipRoom: true });
+      renderHudCoins();
+      if (state.ui.activeDrawer === 'play' && !isPlayingMinigameNow()) renderPlayOverlay();
+      else if (state.ui.activeDrawer) renderDrawerSheet();
       showToast(`Rank Lv.${res.level} bonus! +${res.coins} Honey Coins${res.gotMaterials ? ' & materials' : ''}.`, {
         icon: 'rankCrown',
         tone: 'butter',
@@ -6521,12 +7105,17 @@ async function handleAction(action, target) {
       spawnComicPopWord('CREST!', { tone: 'butter' });
       bumpElement('#coin-pill');
       persist({ sync: true });
-      renderAll({ skipRoom: true });
-      showToast(`${res.destination.shortLabel} crest claimed! +${res.coins} Coins & +40 XP.`, {
-        icon: 'rankCrown',
-        tone: 'matcha',
-        duration: 3000,
-      });
+      renderHudCoins();
+      renderDrawerSheet();
+      if (res.leveledUp) {
+        maybeCelebrateRankUp(res);
+      } else {
+        showToast(`${res.destination.shortLabel} crest claimed! +${res.coins} Coins & +40 XP.`, {
+          icon: 'rankCrown',
+          tone: 'matcha',
+          duration: 3000,
+        });
+      }
       break;
     }
 
@@ -6589,15 +7178,17 @@ async function handleAction(action, target) {
       }
       earlyReturnArmUntil = 0;
       sound.celebrate();
-      addCoupleXp(state, 25);
+      const xpRes = addCoupleXp(state, 25);
       state.ui.travelModalOpen = false;
       state.ui.activeDrawer = null;
       coopCtrl?.setRoom?.(destId);
       coopCtrl?.invalidateProjection?.();
       persist({ sync: true, immediate: true });
+      syncDemandDrivenTickTimer();
       renderAll();
       playFlightBoardingTransition(res.destination);
       spawnPetalConfetti(18);
+      if (xpRes?.leveledUp) maybeCelebrateRankUp(xpRes);
       showToast(`Welcome to ${res.destination.name}! Visit the Limited Shop!`, { icon: res.destination.icon, tone: 'matcha', duration: 3200 });
       break;
     }
@@ -6611,6 +7202,7 @@ async function handleAction(action, target) {
       }
       sound.chime(5);
       persist({ sync: true });
+      syncDemandDrivenTickTimer();
       renderAll();
       showToast(`Added +15 min in ${res.destination.shortLabel}!`, { icon: 'sparkle', tone: 'matcha' });
       break;
@@ -6633,6 +7225,7 @@ async function handleAction(action, target) {
       coopCtrl?.setRoom?.(state.activeRoomId);
       coopCtrl?.invalidateProjection?.();
       persist({ sync: true, immediate: true });
+      syncDemandDrivenTickTimer();
       renderAll();
       showToast(prev ? `Flew home from ${prev.shortLabel}!` : 'Back home!', { icon: 'roomBakery', tone: 'oat', duration: 2100 });
       break;
@@ -6886,10 +7479,29 @@ async function handleAction(action, target) {
           const text = await file.text();
           const imported = importSavePayload(text);
           if (!imported) throw new Error('Invalid');
+          destroyActiveGame();
+          clearAllAppTimers();
           state = imported;
+          ensureHouseState(state);
           ensureRewardsState(state);
           ensureCoupleQolState(state);
-          persist({ sync: true });
+          sound.setSfxVolume?.(state.settings?.sfxVolume ?? 0.85);
+          sound.setMusicVolume?.(state.settings?.musicVolume ?? 0.7);
+          sound.setJukeboxTrack?.(state.jukebox?.activeTrackId || 'track_none');
+          powerGovernor.setUserMode(state.settings?.powerMode || 'auto');
+          powerGovernor.setReducedMotion(Boolean(state.settings?.reducedMotion));
+          powerGovernor.setHapticsEnabled(state.settings?.hapticsEnabled !== false);
+          voiceCtrl?.setNoiseCancel?.(state.settings?.voiceNoiseCancel !== false);
+          if (net && state.roomCode && state.roomCode !== net.roomCode) {
+            voiceCtrl?.onRoomChanged?.();
+            net.switchRoomCode(state.roomCode, { role: state.activePov || 'you', source: 'user_claim' });
+          }
+          coopCtrl?.reset?.();
+          coopCtrl?.setRoom?.(getActiveDestination(state)?.id || state.activeRoomId || 'bakery');
+          petCtrl?.reset?.();
+          houseFeatures?.refreshIfOpen?.();
+          persist({ sync: true, immediate: true });
+          syncDemandDrivenTickTimer();
           sound.celebrate();
           renderAll();
           showToast('Welcome back! Save restored.', { icon: 'importSave', tone: 'matcha' });
@@ -6905,7 +7517,7 @@ async function handleAction(action, target) {
       if (!window.confirm('Reset your local Second Home save back to Day 1?')) break;
       closeTransientOverlays({ render: false });
       destroyActiveGame();
-      clearWheelTimers();
+      clearAllAppTimers();
       clearSavedState();
       const urlRoomParam = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('room') : null;
       state = createDefaultState();
@@ -6915,6 +7527,7 @@ async function handleAction(action, target) {
       } else {
         welcomeDraft.invitedRoom = '';
       }
+      ensureHouseState(state);
       ensureRewardsState(state);
       ensureCoupleQolState(state);
       welcomeDraft.step = 1;
@@ -7065,7 +7678,13 @@ async function handleAction(action, target) {
       const who = state.activePov || 'you';
       const wasFirstMoveIn = !state.onboarding.completed;
       state.playerName = welcomeDraft.playerName || state.playerName || 'Alex';
+      state.youName = state.playerName;
       if (welcomeDraft.partnerName) state.partnerName = welcomeDraft.partnerName;
+      state.roleNames = {
+        ...(state.roleNames || {}),
+        you: state.playerName,
+        her: state.partnerName || 'Maya',
+      };
       if (welcomeDraft.look) {
         state.avatars[who] = { ...state.avatars[who], ...welcomeDraft.look };
         // Keep solo partner looking distinct only on initial move-in while offline
@@ -7080,27 +7699,6 @@ async function handleAction(action, target) {
         }
       }
       const joiningCode = (welcomeDraft.roomCode && welcomeDraft.roomCode.length >= 4) ? welcomeDraft.roomCode : '';
-      if (joiningCode && net) {
-        voiceCtrl?.onRoomChanged?.();
-        const joined = net.switchRoomCode(joiningCode);
-        if (joined) {
-          state.roomCode = joined;
-          fetchRoomState(joined).then((data) => {
-            if (data?.exists && data.roomState && state.roomCode === joined) {
-              const mySavedLook = { ...state.avatars[who] };
-              const mySavedName = state.playerName;
-              applySyncSnapshot(state, data.roomState);
-              state.avatars[who] = mySavedLook;
-              state.playerName = mySavedName;
-              ensureRewardsState(state);
-              ensureCoupleQolState(state);
-              sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
-              saveState(state);
-              renderAll({ skipPlay: isPlayingMinigameNow() });
-            }
-          });
-        }
-      }
       state.onboarding.completed = true;
       welcomeDraft.editing = false;
       if (wasFirstMoveIn && !state.onboarding.tourCompleted) {
@@ -7110,6 +7708,46 @@ async function handleAction(action, target) {
       sound.celebrate();
       spawnPetalConfetti(18);
       renderAll();
+
+      if (joiningCode && net) {
+        if (!net.isSplitTab && !net.hasTrustedHostToken(joiningCode)) {
+          houseFeatures?.openRolePicker?.(joiningCode, { isInvite: false, dismissable: true });
+        } else {
+          const claimRes = await net.claimRoomRole(joiningCode, {
+            action: 'claim',
+            requestedRole: 'you',
+            displayName: state.playerName,
+            apply: true,
+            connect: true,
+          });
+          if (claimRes?.ok) {
+            await handleRoleClaimedResult({ ...claimRes, code: joiningCode, role: 'you' });
+          } else {
+            houseFeatures?.openRolePicker?.(joiningCode, { isInvite: false, forcePinEntry: true, dismissable: true });
+          }
+        }
+      } else if (wasFirstMoveIn && net) {
+        if (net.hadUrlRoom && !net.isSplitTab && !net.hasTrustedHostToken(state.roomCode)) {
+          houseFeatures?.openRolePicker?.(state.roomCode, {
+            isInvite: Boolean(net.isPartnerInvite),
+            highlightRole: net.isPartnerInvite ? 'her' : null,
+            dismissable: true,
+          });
+        } else if (!net.isSplitTab) {
+          const claimRes = await net.claimRoomRole(state.roomCode, {
+            action: 'create',
+            requestedRole: 'you',
+            displayName: state.playerName,
+            apply: true,
+            connect: true,
+          });
+          renderStudioHeader();
+          if (claimRes?.ok && claimRes.hostPin) {
+            showToast(`Welcome home, ${state.playerName}! Your Host PIN is ${claimRes.hostPin}.`, { icon: 'crownKey', tone: 'matcha', duration: 3600 });
+            break;
+          }
+        }
+      }
       showToast(`Welcome home, ${state.playerName}!`, { icon: 'keybowl', tone: 'matcha', duration: 2800 });
       break;
     }
@@ -7142,7 +7780,9 @@ async function handleAction(action, target) {
         state.coins += 25;
       }
       persist({ sync: true });
-      renderAll();
+      renderHudCoins();
+      renderTourOverlay();
+      renderIosInstallPill();
       if (firstReward) bumpElement('#coin-pill');
       spawnPetalConfetti(14);
       showToast(firstReward ? '+25 Welcome Coins! Have fun together!' : 'Tour complete! Have fun together!', { icon: 'coin', tone: 'butter' });
@@ -7223,7 +7863,7 @@ async function handleAction(action, target) {
       break;
     }
 
-    /* --- Mini-Game How-To Overlay --- */
+    /* --- Mini-Game How-To Overlay (Pauses & Resumes Active Game) --- */
     case 'dismiss-game-howto': {
       sound.pop();
       const launch = pendingGameLaunch || { id: state.ui.activeGameId, coopMeta: state.ui.activeGameCoop };
@@ -7237,6 +7877,7 @@ async function handleAction(action, target) {
       if (activeGameHandle) {
         const existing = document.querySelector('.minigame-canvas-wrap .mg-howto-backdrop, .minigame-canvas-wrap .minigame-howto-overlay');
         if (existing) existing.remove();
+        activeGameHandle.resume?.();
       } else {
         renderPlayOverlay();
         if (launch?.id) {
@@ -7254,10 +7895,13 @@ async function handleAction(action, target) {
         const existing = overlayWrap.querySelector('.mg-howto-backdrop, .minigame-howto-overlay');
         if (existing) existing.remove();
         if (gameHowToOpen && MINIGAME_HOWTO_CARDS?.[state.ui.activeGameId]) {
+          activeGameHandle?.pause?.();
           overlayWrap.insertAdjacentHTML(
             'beforeend',
             renderHowToOverlayHtml(state.ui.activeGameId, MINIGAME_HOWTO_CARDS[state.ui.activeGameId])
           );
+        } else {
+          activeGameHandle?.resume?.();
         }
       }
       break;
@@ -7315,9 +7959,14 @@ async function handleAction(action, target) {
         sound.celebrate();
         spawnPetalConfetti(18);
         persist({ sync: true });
-        renderAll();
+        renderHudCoins();
+        if (state.ui.activeDrawer === 'play' && !isPlayingMinigameNow()) renderPlayOverlay();
         bumpElement('#coin-pill');
-        showToast(`Milestone ${stars} Stars! +${res.coins} Honey Coins!`, { icon: 'star', tone: 'butter', duration: 3000 });
+        if (res.leveledUp) {
+          maybeCelebrateRankUp(res);
+        } else {
+          showToast(`Milestone ${stars} Stars! +${res.coins} Honey Coins!`, { icon: 'star', tone: 'butter', duration: 3000 });
+        }
       }
       break;
     }
@@ -7328,9 +7977,14 @@ async function handleAction(action, target) {
         sound.celebrate();
         spawnPetalConfetti(18);
         persist({ sync: true });
-        renderAll();
+        renderHudCoins();
+        if (state.ui.activeDrawer === 'play' && !isPlayingMinigameNow()) renderPlayOverlay();
         bumpElement('#coin-pill');
-        showToast('Cozy Parcel opened! +55 Coins & materials!', { icon: 'gift', tone: 'matcha', duration: 3000 });
+        if (res.leveledUp) {
+          maybeCelebrateRankUp(res);
+        } else {
+          showToast(`Cozy Parcel opened! +${res.coins || 55} Coins & materials!`, { icon: 'gift', tone: 'matcha', duration: 3000 });
+        }
       }
       break;
     }
@@ -7451,7 +8105,7 @@ async function handleAction(action, target) {
 }
 
 /* ==========================================================================
-   Co-Op Chat Submission Helper
+   Co-Op Chat Submission Helper & Role Claim Integration
    ========================================================================== */
 
 function submitLiveChat(rawText) {
@@ -7461,10 +8115,8 @@ function submitLiveChat(rawText) {
 
   const stageInp = document.getElementById('chat-input');
   const drawerInp = document.getElementById('drawer-chat-input');
-  const mobileInp = document.getElementById('mobile-chat-input');
   if (stageInp) stageInp.value = '';
   if (drawerInp) drawerInp.value = '';
-  if (mobileInp) mobileInp.value = '';
 
   if (coopCtrl?.sendChat) {
     coopCtrl.sendChat(clean);
@@ -7474,13 +8126,86 @@ function submitLiveChat(rawText) {
     sound.chatPip?.(state.activePov);
   }
 
-  if (mobileSocialTrayOpen) {
-    mobileSocialTrayOpen = false;
-    renderMobileSocialFab();
-    renderMobileSocialTray();
-  }
   if (state.ui.activeDrawer === 'coop') {
     renderDrawerSheet();
+  }
+}
+
+async function handleRoleClaimedResult(res) {
+  if (!res || !net) return;
+  const targetCode = String(res.code || net.roomCode || state.roomCode || '').trim().toUpperCase();
+  const role = res.role === 'her' ? 'her' : 'you';
+  const roomChanged = Boolean(targetCode && targetCode !== state.roomCode);
+
+  if (roomChanged) {
+    saveState(state);
+    const cached = loadRoomStateForCode(targetCode);
+    if (cached) {
+      const keepUi = state.ui;
+      Object.assign(state, cached);
+      state.ui = keepUi;
+    }
+    state.roomCode = targetCode;
+    ensureHouseState(state);
+    ensureRewardsState(state);
+    ensureCoupleQolState(state);
+    voiceCtrl?.onRoomChanged?.();
+  }
+
+  state.activePov = role;
+  state.ui.closetWho = role;
+  state.ui.settingsOpen = false;
+  state.ui.roomCodeEditing = false;
+
+  if (res.hostName || res.partnerName) {
+    state.roleNames = {
+      ...(state.roleNames || {}),
+      ...(res.hostName ? { you: res.hostName } : {}),
+      ...(res.partnerName ? { her: res.partnerName } : {}),
+    };
+  }
+
+  if (net.roomCode !== targetCode) {
+    net.switchRoomCode(targetCode, { role, source: 'user_claim' });
+  } else if (net.role !== role) {
+    net.setDesiredRole?.(role, { source: 'user_claim', reconnect: true });
+  } else if (net._disconnected) {
+    net.connect();
+  }
+
+  if (roomChanged) {
+    coopCtrl?.reset?.();
+    petCtrl?.reset?.();
+  }
+  sound.setJukeboxTrack?.(state.jukebox?.activeTrackId || 'track_none');
+  saveState(state);
+  syncDemandDrivenTickTimer();
+  renderAll({ skipPlay: isPlayingMinigameNow() });
+
+  const roleLabel = role === 'you' ? 'Host' : 'Partner';
+  showToast(`Signed in as ${roleLabel} in Room ${targetCode}!`, {
+    icon: role === 'you' ? 'crownKey' : 'heartKey',
+    tone: role === 'you' ? 'butter' : 'rose',
+    duration: 2800,
+  });
+
+  if (roomChanged) {
+    const data = await fetchRoomState(targetCode);
+    if (data?.exists && data.roomState && state.roomCode === targetCode) {
+      const prevKey = computeRoomVisualKey(state);
+      applySyncSnapshot(state, data.roomState);
+      state.activePov = role;
+      state.ui.closetWho = role;
+      ensureHouseState(state);
+      ensureRewardsState(state);
+      ensureCoupleQolState(state);
+      sound.setJukeboxTrack?.(state.jukebox?.activeTrackId || 'track_none');
+      saveState(state);
+      const nextKey = computeRoomVisualKey(state);
+      syncDemandDrivenTickTimer();
+      renderAll({ skipPlay: isPlayingMinigameNow(), skipRoom: prevKey === nextKey });
+      houseFeatures?.refreshIfOpen?.();
+    }
   }
 }
 
@@ -7489,6 +8214,15 @@ function submitLiveChat(rawText) {
    ========================================================================== */
 
 document.addEventListener('click', (e) => {
+  // Delegate embedded Room Identity Card actions (Settings Popover & Together Drawer)
+  const hfIdBtn = e.target.closest('[data-hf-id-action]');
+  if (hfIdBtn) {
+    if (!e.target.closest('#house-feature-overlay')) {
+      houseFeatures?.handleIdentityCardAction?.(hfIdBtn.dataset.hfIdAction, hfIdBtn);
+    }
+    return;
+  }
+
   const actionEl = e.target.closest('[data-action]');
   if (actionEl) {
     const action = actionEl.dataset.action;
@@ -7502,6 +8236,10 @@ document.addEventListener('click', (e) => {
       action === 'toggle-voice-noise-cancel' ||
       action === 'set-calendar-start-date'
     ) {
+      return;
+    }
+    // Avoid double-firing open-role-picker when house-features already handled it inside its own overlay
+    if (action === 'open-role-picker' && e.target.closest('#house-feature-overlay')) {
       return;
     }
     handleAction(action, actionEl);
@@ -7602,8 +8340,8 @@ document.addEventListener('input', (e) => {
     const pctEl = document.querySelector('[data-role="sfx-vol-pct"]');
     if (pctEl) pctEl.textContent = `${Math.round(v * 100)}%`;
     const now = Date.now();
-    if (v > 0 && now - (window.__lastSfxSliderChimeAt || 0) >= 180) {
-      window.__lastSfxSliderChimeAt = now;
+    if (v > 0 && now - lastSfxSliderChimeAt >= 180) {
+      lastSfxSliderChimeAt = now;
       sound.unlock?.();
       sound.chime(4);
     }
@@ -7635,7 +8373,7 @@ document.addEventListener('input', (e) => {
   }
   if (id === 'note-input') {
     state.ui.draftNote = e.target.value.slice(0, 48);
-  } else if (id === 'chat-input' || id === 'drawer-chat-input' || id === 'mobile-chat-input') {
+  } else if (id === 'chat-input' || id === 'drawer-chat-input') {
     state.ui.draftChat = e.target.value.slice(0, 96);
     dom.floatingChatForm?.classList.toggle('has-text', Boolean(state.ui.draftChat.trim()));
     coopCtrl?.notifyLocalTyping?.(Boolean(state.ui.draftChat.trim()));
@@ -7683,7 +8421,17 @@ document.addEventListener('change', (e) => {
   }
 });
 
-document.addEventListener('submit', (e) => {
+document.addEventListener('submit', async (e) => {
+  // Delegate embedded Room Identity Card PIN update form (Settings Popover & Together Drawer)
+  const idPinForm = e.target.closest?.('[data-hf-id-form="update-pin"]');
+  if (idPinForm) {
+    if (!e.target.closest('#house-feature-overlay')) {
+      e.preventDefault();
+      houseFeatures?.handleIdentityCardAction?.('update-pin', idPinForm);
+    }
+    return;
+  }
+
   const formId = e.target.id;
   const formAct = e.target.dataset?.formAction || e.target.dataset?.action;
 
@@ -7713,15 +8461,23 @@ document.addEventListener('submit', (e) => {
         .replace(/[\u2013\u2014]/g, '-')
         .trim()
         .slice(0, 18) || fallback;
-    const youName = clean(e.target.querySelector('[name="youName"]')?.value, state.youName || 'You');
-    const herName = clean(e.target.querySelector('[name="herName"]')?.value, state.partnerName || 'Partner');
+    const youName = clean(e.target.querySelector('[name="youName"]')?.value, state.playerName || state.youName || 'You');
+    const herName = clean(e.target.querySelector('[name="herName"]')?.value, state.partnerName || 'Maya');
+    state.playerName = youName;
     state.youName = youName;
     state.partnerName = herName;
+    state.roleNames = { ...(state.roleNames || {}), you: youName, her: herName };
     if (state.avatars?.you) state.avatars.you.name = youName;
     if (state.avatars?.her) state.avatars.her.name = herName;
     sound.pop();
     persist({ sync: true });
-    renderAll();
+    renderStudioHeader();
+    renderTopAwning();
+    renderRoom();
+    if (state.ui.settingsOpen) renderSettingsPopover();
+    if (state.ui.activeDrawer && state.ui.activeDrawer !== 'play') renderDrawerSheet();
+    if (state.ui.activeDrawer === 'play' && !isPlayingMinigameNow()) renderPlayOverlay();
+    houseFeatures?.refreshIfOpen?.();
     showToast('Avatar names saved!', { icon: 'heart', tone: 'matcha', duration: 2000 });
     return;
   }
@@ -7735,16 +8491,21 @@ document.addEventListener('submit', (e) => {
       showToast('Write a short answer first!', { icon: 'questionJar', tone: 'butter', duration: 2000 });
       return;
     }
-    addCoupleXp(state, 15);
     if (res?.revealed) {
       sound.celebrate();
       spawnPetalConfetti(14);
-      showToast(`Both answered! +${res.bonusCoins || 20} Honey Coins & Scrapbook note!`, { icon: 'questionJar', tone: 'matcha', duration: 3200 });
+      bumpElement('#coin-pill');
+      if (res.leveledUp) {
+        maybeCelebrateRankUp(res);
+      } else {
+        showToast(`Both answered! +${res.bonusCoins || 20} Honey Coins & Scrapbook note!`, { icon: 'questionJar', tone: 'matcha', duration: 3200 });
+      }
     } else {
       sound.pop();
       showToast('Sealed in the Question Jar!', { icon: 'questionJar', tone: 'butter' });
     }
     persist({ sync: true });
+    renderHudCoins();
     renderQolModal();
     renderRoom();
     return;
@@ -7814,46 +8575,32 @@ document.addEventListener('submit', (e) => {
       return;
     }
     state.ui.roomCodeEditing = false;
+    state.ui.settingsOpen = false;
+    renderStudioHeader();
+    renderSettingsPopover();
+
     if (net) {
-      saveState(state);
-      const cached = loadRoomStateForCode(nextCode);
-      const switched = net.switchRoomCode(nextCode);
-      if (switched) {
-        voiceCtrl?.onRoomChanged?.();
-        if (cached) {
-          const keepUi = state.ui;
-          Object.assign(state, cached);
-          state.ui = keepUi;
-          ensureRewardsState(state);
-          ensureCoupleQolState(state);
-        }
-        state.roomCode = switched;
-        state.ui.settingsOpen = false;
-        saveState(state);
-        sound.bell();
-        coopCtrl?.reset?.();
-        petCtrl?.reset?.();
-        sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
-        renderAll();
-        showToast(`Joined persistent Room ${switched}!`, { icon: 'link', tone: 'matcha' });
-        fetchRoomState(switched).then((data) => {
-          if (data?.exists && data.roomState && state.roomCode === switched) {
-            applySyncSnapshot(state, data.roomState);
-            ensureRewardsState(state);
-            ensureCoupleQolState(state);
-            sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
-            saveState(state);
-            renderAll({ skipPlay: isPlayingMinigameNow() });
-          }
-        });
+      if (!net.isSplitTab && !net.hasTrustedHostToken(nextCode)) {
+        houseFeatures?.openRolePicker?.(nextCode, { isInvite: false, dismissable: true });
+        return;
+      }
+      const claimRes = await net.claimRoomRole(nextCode, {
+        action: 'claim',
+        requestedRole: 'you',
+        displayName: state.playerName,
+        apply: true,
+        connect: true,
+      });
+      if (claimRes?.ok) {
+        await handleRoleClaimedResult({ ...claimRes, code: nextCode, role: 'you' });
+      } else {
+        houseFeatures?.openRolePicker?.(nextCode, { isInvite: false, forcePinEntry: true, dismissable: true });
       }
     }
-    renderStudioHeader();
-    if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
     return;
   }
 
-  if (formId === 'floating-chat-form' || formId === 'stage-chat-form' || formId === 'drawer-chat-form' || formId === 'mobile-chat-form') {
+  if (formId === 'floating-chat-form' || formId === 'stage-chat-form' || formId === 'drawer-chat-form') {
     e.preventDefault();
     const inp = e.target.querySelector('input');
     submitLiveChat(inp ? inp.value : state.ui.draftChat);
@@ -7902,7 +8649,8 @@ document.addEventListener('submit', (e) => {
     spawnPetalConfetti(14);
     persist({ sync: true });
     bumpElement('#coin-pill');
-    renderAll();
+    renderHudCoins();
+    renderDrawerSheet();
     showToast(`Pinned "${res.voucher.title}" to your Magnet Board!`, { icon: 'coupon', tone: 'rose' });
     return;
   }
@@ -7923,7 +8671,9 @@ document.addEventListener('submit', (e) => {
     state.ui.draftNote = '';
     persist({ sync: true });
     sound.paper();
-    renderAll();
+    renderRoom();
+    renderDrawerSheet();
+    renderBottomDock();
     const toName = state.activePov === 'you' ? (state.partnerName || 'Maya') : 'You';
     showToast(`Taped treat & note for ${toName}!`, { icon: 'notes', tone: 'butter' });
   }
@@ -7940,12 +8690,37 @@ window.addEventListener('keydown', (e) => {
       return;
     }
   }
-  if (!isTyping && (e.key === 'e' || e.key === 'E') && state.onboarding?.completed && !isPlayingMinigameNow()) {
+  const anyModalBlockingHotkeys = Boolean(
+    !state.onboarding?.completed ||
+    welcomeDraft.editing ||
+    isPlayingMinigameNow() ||
+    houseFeatures?.isModalOpen?.() ||
+    activeQolModal ||
+    state.ui.guidebookOpen ||
+    state.ui.polaroidModal ||
+    homeScreenCoachOpen ||
+    state.ui.settingsOpen ||
+    (dom.iosDownloadDialog && dom.iosDownloadDialog.open)
+  );
+  if (!isTyping && (e.key === 'e' || e.key === 'E') && !anyModalBlockingHotkeys) {
     state.ui.expressionFanOpen = !state.ui.expressionFanOpen;
     renderExpressionDock();
     return;
   }
   if (e.key !== 'Escape') return;
+  if (houseFeatures?.isModalOpen?.()) {
+    houseFeatures.closeAnyOpenModal();
+    e.stopImmediatePropagation();
+    return;
+  }
+  if (gameHowToOpen) {
+    handleAction('dismiss-game-howto', document.body);
+    return;
+  }
+  if (isPlayingMinigameNow()) {
+    handleAction('toggle-game-howto', document.body);
+    return;
+  }
   if (homeScreenCoachOpen) {
     closeHomeScreenCoach();
   } else if (welcomeDraft.editing) {
@@ -8021,7 +8796,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 /* ==========================================================================
-   Boot: RoomNet + Live Co-Op Controller + Autonomous Pet Controller
+   Boot: RoomNet + House Features + Live Co-Op + Autonomous Pet Controllers
    ========================================================================== */
 
 function resolveLiveServerOptions() {
@@ -8048,12 +8823,46 @@ function bootControllers() {
     state.ui.closetWho = net.role;
   }
 
+  // Strict never-flip rule: ONLY update state.activePov on explicit user claim, auth_ok, split_tab, or init!
   net.on('role_assigned', (evt) => {
+    const allowedSource =
+      evt?.source === 'user_claim' ||
+      evt?.source === 'auth_ok' ||
+      evt?.source === 'split_tab' ||
+      evt?.source === 'init';
+    if (!allowedSource) return;
     if (evt?.role === 'you' || evt?.role === 'her') {
       state.activePov = evt.role;
       state.ui.closetWho = evt.role;
       renderStudioHeader();
+      renderTopAwning();
+      if (state.ui.settingsOpen) renderSettingsPopover();
+      if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
     }
+  });
+
+  net.on('auth_required', (evt) => {
+    houseFeatures?.handleRemoteEvent?.('auth_required', evt || {});
+  });
+
+  net.on('auth_ok', () => {
+    renderStudioHeader();
+    renderTopAwning();
+    if (state.ui.settingsOpen) renderSettingsPopover();
+    if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+    houseFeatures?.refreshIfOpen?.();
+  });
+
+  net.on('identity_updated', () => {
+    renderStudioHeader();
+    renderTopAwning();
+    if (state.ui.settingsOpen) renderSettingsPopover();
+    if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+    houseFeatures?.refreshIfOpen?.();
+  });
+
+  net.on('session_taken_over', () => {
+    showToast('Signed in from another tab or device.', { icon: 'shieldKey', tone: 'butter', duration: 3400 });
   });
 
   net.on('status', (st) => {
@@ -8068,6 +8877,8 @@ function bootControllers() {
     coopCtrl?.setPeerConnected?.(Boolean(st.partnerOnline));
     renderStudioHeader();
     if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+    if (state.ui.settingsOpen) renderSettingsPopover();
+    houseFeatures?.refreshIfOpen?.();
     syncNativeSnapshot(state, { jar: getDreamJarStatus(state) });
     if (lastPushTokenPayload && st.roomCode && st.roomCode !== prevRoom) {
       net.registerIosDevice?.(lastPushTokenPayload);
@@ -8075,8 +8886,9 @@ function bootControllers() {
 
     if (!prevOnline && st.partnerOnline) {
       sound.bell();
-      showToast(`${state.partnerName || 'Partner'} stepped into the nook!`, { icon: 'heart', tone: 'rose', duration: 2800 });
-      appendChatMessage(state, { from: 'system', name: 'Nook', kind: 'system', text: `${state.partnerName || 'Partner'} joined Room ${state.roomCode}!` });
+      const otherName = getPartnerDisplayName(state, state.activePov === 'her' ? 'you' : 'her');
+      showToast(`${otherName} stepped into the nook!`, { icon: 'heart', tone: 'rose', duration: 2800 });
+      appendChatMessage(state, { from: 'system', name: 'Nook', kind: 'system', text: `${otherName} joined Room ${state.roomCode}!` });
       if (state.activePov === 'you') {
         broadcastStateSync();
       }
@@ -8086,6 +8898,7 @@ function bootControllers() {
   net.on('snapshot', (snap) => {
     if (!snap) return;
     if (snap.roomState && typeof snap.roomState === 'object' && Object.keys(snap.roomState).length > 0) {
+      const prevKey = computeRoomVisualKey(state);
       applySyncSnapshot(state, snap.roomState);
       if (Array.isArray(snap.recentChat) && snap.recentChat.length > 0) {
         const seenIds = new Set(state.chatLog.map((c) => c.id));
@@ -8102,10 +8915,15 @@ function bootControllers() {
           }
         }
       }
+      ensureHouseState(state);
       ensureRewardsState(state);
+      ensureCoupleQolState(state);
       sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
       saveState(state);
-      renderAll({ skipPlay: isPlayingMinigameNow() });
+      const nextKey = computeRoomVisualKey(state);
+      syncDemandDrivenTickTimer();
+      renderAll({ skipPlay: isPlayingMinigameNow(), skipRoom: prevKey === nextKey });
+      houseFeatures?.refreshIfOpen?.();
     } else if (snap.roomState === null && snap.source !== 'local-tabs') {
       // First time this room code connects to Cloudflare Durable Object: seed SQLite right away!
       broadcastStateSync();
@@ -8114,69 +8932,46 @@ function bootControllers() {
 
   net.on('hello', (msg) => {
     if (msg?.roomStateSummary && state.activePov === 'her') {
+      const prevKey = computeRoomVisualKey(state);
       applySyncSnapshot(state, msg.roomStateSummary);
+      ensureHouseState(state);
       ensureRewardsState(state);
+      ensureCoupleQolState(state);
       sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
       saveState(state);
-      renderAll({ skipPlay: isPlayingMinigameNow() });
+      const nextKey = computeRoomVisualKey(state);
+      syncDemandDrivenTickTimer();
+      renderAll({ skipPlay: isPlayingMinigameNow(), skipRoom: prevKey === nextKey });
+      houseFeatures?.refreshIfOpen?.();
     } else if (state.activePov === 'you') {
       broadcastStateSync();
     }
   });
-
-  const computeRoomVisualKey = (s) => {
-    const dest = getActiveDestination(s);
-    const rs = getEffectiveRoomStyle(s);
-    const spotTiers = (getActiveRoomSpots(s) || []).map((sp) => `${sp.id}:${getEffectiveSpotTier(s, sp.id)}`).join(',');
-    const av = s?.avatars || {};
-    const lookSig = (l) => l ? `${l.style||''}|${l.skin||''}|${l.hairColor||''}|${l.hair||''}|${l.face||''}|${l.outfit||''}|${l.hat||''}|${l.prop||''}` : '';
-    const pets = s?.pets || {};
-    const activePets = Array.isArray(pets.activeIds) && pets.activeIds.length
-      ? [...pets.activeIds].sort()
-      : [pets.activeId || 'pet_cat'];
-    const petAccSig = activePets.map((id) => `${id}:${pets.accessories?.[id] || ''}:${pets.names?.[id] || ''}`).join(',');
-    const cg = s?.counterGift || {};
-    return JSON.stringify([
-      s?.activeRoomId,
-      s?.lighting,
-      dest?.id || '',
-      Boolean(dest),
-      rs?.wallId,
-      rs?.floorId,
-      rs?.skyId,
-      spotTiers,
-      lookSig(av.you),
-      s?.playerName || s?.youName || '',
-      lookSig(av.her),
-      s?.partnerName || '',
-      petAccSig,
-      Boolean(cg.wrapped),
-      Boolean(cg.opened),
-      cg.itemId || '',
-      cg.kind || '',
-      cg.ribbonTone || '',
-      Number(cg.tapStage || 0),
-      s?.partnerTrace?.treatId || '',
-      Boolean(s?.partnerTrace?.unread),
-      s?.jukebox?.activeTrackId || s?.activeTrackId || '',
-      Boolean(s?.questionJar?.answers?.you),
-      Boolean(s?.questionJar?.answers?.her),
-      s?.calendar?.startDate || '',
-      s?.calendar?.anniversaryDate || '',
-    ]);
-  };
 
   net.on('state_sync', (msg) => {
     const patch = msg?.patch || msg?.state;
     if (!patch) return;
     const prevKey = computeRoomVisualKey(state);
     applySyncSnapshot(state, patch);
+    ensureHouseState(state);
     ensureRewardsState(state);
+    ensureCoupleQolState(state);
     sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
     saveState(state);
     const nextKey = computeRoomVisualKey(state);
+    syncDemandDrivenTickTimer();
     renderAll({ skipPlay: isPlayingMinigameNow(), skipRoom: prevKey === nextKey });
+    houseFeatures?.refreshIfOpen?.();
   });
+
+  // Wire all 6 House Real-Time WS Events directly to houseFeatures.handleRemoteEvent()
+  for (const houseEvt of ['tv_sync', 'tv_react', 'focus_sync', 'desk_sync', 'garden_sync', 'house_fx']) {
+    net.on(houseEvt, (msg) => {
+      const payload = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;
+      houseFeatures?.handleRemoteEvent?.(houseEvt, payload || {});
+      syncDemandDrivenTickTimer();
+    });
+  }
 
   net.on('game_invite', (msg) => {
     const data = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;
@@ -8199,6 +8994,8 @@ function bootControllers() {
 
     if (data.action === 'accept' && state.ui.waitingInvite) {
       const wait = state.ui.waitingInvite;
+      if (data.inviteId && wait.inviteId && data.inviteId !== wait.inviteId) return;
+      clearWaitingInviteTimer();
       state.ui.waitingInvite = null;
       sound.celebrate();
       launchMinigame(wait.gameId, {
@@ -8211,13 +9008,18 @@ function bootControllers() {
     }
 
     if (data.action === 'decline' && state.ui.waitingInvite) {
+      const wait = state.ui.waitingInvite;
+      if (data.inviteId && wait.inviteId && data.inviteId !== wait.inviteId) return;
+      clearWaitingInviteTimer();
       state.ui.waitingInvite = null;
       renderCoopInviteBanner();
-      showToast(`${state.partnerName || 'Partner'} will join a little later!`, { icon: 'heart', duration: 2200 });
+      showToast(`${getPartnerDisplayName(state, state.activePov === 'her' ? 'you' : 'her')} will join a little later!`, { icon: 'heart', duration: 2200 });
       return;
     }
 
     if (data.action === 'cancel' && state.ui.pendingInvite) {
+      const pend = state.ui.pendingInvite;
+      if (data.inviteId && pend.inviteId && data.inviteId !== pend.inviteId) return;
       state.ui.pendingInvite = null;
       renderCoopInviteBanner();
       renderBottomDock();
@@ -8233,10 +9035,52 @@ function bootControllers() {
       const add = Math.max(1, Math.round(Number(amount) || 5));
       state.coins += add;
       persist({ sync: true });
-      renderTopAwning();
+      renderHudCoins();
       bumpElement('#coin-pill');
       if (!meta) {
         spawnComicPopWord('CUDDLE!', { tone: 'rose' });
+      }
+    },
+    onDuetBonus(info) {
+      const base = Math.max(1, Math.round(Number(info?.baseCoins) || 5));
+      const rankRes = applyCoupleRankCoinBonus(state, base);
+      state.coins += rankRes.totalCoins;
+      recordCoopDuetQuestProgress(state, info?.actionId || '');
+      const xpRes = addCoupleXp(state, info?.isNewDailyVariety ? 14 : 8);
+      persist({ sync: true });
+      renderHudCoins();
+      bumpElement('#coin-pill');
+      if (state.ui.activeDrawer === 'play' && !isPlayingMinigameNow()) {
+        renderPlayOverlay();
+      }
+      if (xpRes?.leveledUp) {
+        maybeCelebrateRankUp(xpRes);
+      }
+      return { totalCoins: rankRes.totalCoins, rankBonusCoins: rankRes.rankBonusCoins };
+    },
+    onJoinPartnerRoom(partnerRoomId, meta) {
+      if (!partnerRoomId) return;
+      if (isDestinationId(partnerRoomId)) {
+        const dest = getDestinationConfig(partnerRoomId);
+        if (!dest) return;
+        if (state.travel?.activeDestId !== partnerRoomId) {
+          state.travel = state.travel || {};
+          state.travel.activeDestId = partnerRoomId;
+          if (!(Number(state.travel.expiresAt) > Date.now())) {
+            state.travel.expiresAt = Date.now() + (dest.durationMs || 20 * 60 * 1000);
+          }
+          state.travel.updatedAt = Date.now();
+        }
+        coopCtrl?.setRoom?.(partnerRoomId);
+        coopCtrl?.invalidateProjection?.();
+        persist({ sync: false, immediate: true });
+        syncDemandDrivenTickTimer();
+        renderAll();
+        showToast(`Joined ${meta?.partnerName || 'Partner'} in ${dest.shortLabel}!`, { icon: dest.icon, tone: 'sky', duration: 2200 });
+        return;
+      }
+      if (ALL_HOUSE_ROOM_IDS.includes(partnerRoomId)) {
+        switchRoom(partnerRoomId, { skipEarlyReturnGuard: true });
       }
     },
     onProximityChange(near) {
@@ -8289,27 +9133,6 @@ function bootControllers() {
     },
   });
 
-  if (travelTickTimer) clearInterval(travelTickTimer);
-  travelTickTimer = setInterval(() => {
-    const dest = getActiveDestination(state);
-    if (!dest && state.travel?.activeDestId) {
-      const prevId = state.travel.activeDestId;
-      const prevDest = getDestinationConfig(prevId);
-      returnHomeFromTravel(state);
-      coopCtrl?.setRoom?.(state.activeRoomId);
-      persist({ sync: true });
-      renderAll();
-      showToast(`Your trip to ${prevDest?.shortLabel || 'away'} ended! Welcome back home.`, { icon: 'roomBakery', tone: 'oat', duration: 3000 });
-      return;
-    }
-    const formatted = formatTripCountdown(state.travel?.expiresAt);
-    document.querySelectorAll('[data-travel-timer]').forEach((el) => {
-      if (el.id === 'trip-bar-timer' || el.classList.contains('trip-bar__timer') || el.classList.contains('travel-live-chip') || el.classList.contains('pantry-strip')) {
-        el.textContent = formatted;
-      }
-    });
-  }, 1000);
-
   petCtrl = createPetController({
     getState: () => state,
     net,
@@ -8321,7 +9144,7 @@ function bootControllers() {
       const add = Math.max(1, Math.round(Number(amount) || ECONOMY_CONFIG.doublePetBonusCoins));
       state.coins += add;
       persist({ sync: true });
-      renderTopAwning();
+      renderHudCoins();
       bumpElement('#coin-pill');
       spawnPetalConfetti(16);
       lastDoublePetPopAt = Date.now();
@@ -8329,6 +9152,38 @@ function bootControllers() {
     },
     onPetStateChange() {
       // Autonomous pet movement updates SVG transform directly in place without thrashing DOM
+    },
+  });
+
+  houseFeatures = createHouseFeaturesController({
+    getState: () => state,
+    getNet: () => net,
+    getCoop: () => coopCtrl,
+    getPetCtrl: () => petCtrl,
+    getSound: () => sound,
+    hostEl: dom.gameScreen || document.body,
+    persist,
+    renderAll: (opts) => renderAll(opts),
+    renderRoom: () => renderRoom(),
+    renderHud: () => {
+      renderStudioHeader();
+      renderTopAwning();
+      if (state.ui.jarPopoverOpen) renderJarPopover();
+      if (state.ui.settingsOpen) renderSettingsPopover();
+      if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+      if (state.ui.activeDrawer === 'play' && !isPlayingMinigameNow()) renderPlayOverlay();
+    },
+    switchRoom: (roomId) => switchRoom(roomId),
+    showToast,
+    popWord: (word, opts) => spawnComicPopWord(word, opts || {}),
+    sendChatMessage: (text) => submitLiveChat(text),
+    onRoleClaimed: (res) => handleRoleClaimedResult(res),
+    onModalStateChange: () => {
+      syncScenePauseState();
+      renderIosInstallPill();
+      renderTourOverlay();
+      renderTravelTripBar();
+      syncDemandDrivenTickTimer();
     },
   });
 
@@ -8352,7 +9207,28 @@ function bootControllers() {
     }
   });
 
-  net.connect();
+  // Zero-accident room boot: if opened via /?room=CODE without a trusted Host token (and not split tab),
+  // prompt the Comic Role Picker instead of blindly entering as Host or auto-flipping!
+  const needsBootRolePicker = Boolean(
+    net.hadUrlRoom &&
+    !net.isSplitTab &&
+    !net.hasTrustedHostToken(net.roomCode)
+  );
+  if (needsBootRolePicker) {
+    if (state.onboarding?.completed) {
+      setTimeout(() => {
+        houseFeatures?.openRolePicker?.(net.roomCode, {
+          isInvite: Boolean(net.isPartnerInvite),
+          highlightRole: net.isPartnerInvite ? 'her' : null,
+          dismissable: true,
+        });
+      }, 0);
+    }
+  } else {
+    net.connect();
+  }
+
+  syncDemandDrivenTickTimer();
 
   initIosBridge({
     onDeepLink(payload) {
@@ -8360,18 +9236,31 @@ function bootControllers() {
       if (payload.roomCode && typeof payload.roomCode === 'string') {
         const cleanCode = payload.roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
         if (cleanCode.length >= 4 && cleanCode !== state.roomCode) {
-          voiceCtrl?.onRoomChanged?.();
-          const switched = net.switchRoomCode(cleanCode);
-          state.roomCode = switched;
-          persist({ sync: true });
-          renderAll();
-          showToast(`Joined Room ${switched}!`, { icon: 'users', tone: 'matcha', duration: 2400 });
+          if (!net.isSplitTab && !net.hasTrustedHostToken(cleanCode)) {
+            houseFeatures?.openRolePicker?.(cleanCode, { isInvite: true, dismissable: true });
+          } else {
+            voiceCtrl?.onRoomChanged?.();
+            const switched = net.switchRoomCode(cleanCode, { role: 'you', source: 'user_claim' });
+            state.roomCode = switched;
+            persist({ sync: true });
+            renderAll();
+            showToast(`Joined Room ${switched}!`, { icon: 'users', tone: 'matcha', duration: 2400 });
+          }
         }
       }
-      if (payload.roomId && ['bakery', 'garden', 'loft'].includes(payload.roomId) && isRoomUnlocked(state, payload.roomId)) {
-        state.activeRoomId = payload.roomId;
-        coopCtrl?.setRoom?.(payload.roomId);
-        renderAll();
+      if (payload.roomId && typeof payload.roomId === 'string') {
+        if (ALL_HOUSE_ROOM_IDS.includes(payload.roomId) && isRoomUnlocked(state, payload.roomId)) {
+          switchRoom(payload.roomId, { skipEarlyReturnGuard: true });
+        } else if (isDestinationId(payload.roomId)) {
+          const dest = getDestinationConfig(payload.roomId);
+          if (dest && getActiveDestination(state)?.id === dest.id) {
+            coopCtrl?.setRoom?.(dest.id);
+            renderAll();
+          } else if (dest) {
+            state.ui.travelTab = 'trips';
+            openDrawer('travel');
+          }
+        }
       }
       if (payload.action === 'nudge') {
         handleAction('send-love-nudge', document.body);
@@ -8396,6 +9285,8 @@ function bootControllers() {
     onLifecycle(payload) {
       const isBg = payload?.phase === 'background';
       coopCtrl?.setPaused?.(isBg);
+      if (isBg) stopDemandDrivenTickTimer();
+      else syncDemandDrivenTickTimer();
       syncScenePauseState();
     },
     onPowerChange() {
@@ -8413,7 +9304,9 @@ function bootControllers() {
 
 sound.setSfxVolume?.(state.settings?.sfxVolume ?? 0.85);
 sound.setMusicVolume?.(state.settings?.musicVolume ?? 0.7);
+ensureHouseState(state);
 ensureRewardsState(state);
+ensureCoupleQolState(state);
 sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
 powerGovernor.setUserMode(state.settings?.powerMode || 'auto');
 powerGovernor.setReducedMotion(Boolean(state.settings?.reducedMotion));

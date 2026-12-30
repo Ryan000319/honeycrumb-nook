@@ -12,3 +12,6 @@ AGENTS.md
 .agents
 scripts
 ios
+.assetsignore
+.gitignore
+assets/skies

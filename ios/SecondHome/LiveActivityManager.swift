@@ -9,8 +9,15 @@ public final class LiveActivityManager {
     private var pushTokenTask: Task<Void, Never>?
     private var lastUpdateAt: TimeInterval = 0
     private var lastContentState: SecondHomeActivityAttributes.ContentState?
+    private var bufferedPushToken: String?
 
-    public var onPushToken: ((String) -> Void)?
+    public var onPushToken: ((String) -> Void)? {
+        didSet {
+            if let token = bufferedPushToken, !token.isEmpty, let handler = onPushToken {
+                handler(token)
+            }
+        }
+    }
     public var onStateChange: ((Bool) -> Void)?
 
     public var isActive: Bool {
@@ -84,6 +91,7 @@ public final class LiveActivityManager {
         let targetActivities = Activity<SecondHomeActivityAttributes>.activities
         currentActivity = nil
         lastContentState = nil
+        bufferedPushToken = nil
         onStateChange?(false)
 
         Task {
@@ -93,13 +101,24 @@ public final class LiveActivityManager {
         }
     }
 
+    private func recordPushToken(_ hex: String) {
+        guard !hex.isEmpty else { return }
+        if bufferedPushToken == hex { return }
+        bufferedPushToken = hex
+        onPushToken?(hex)
+    }
+
     private func observePushTokens(for activity: Activity<SecondHomeActivityAttributes>) {
         pushTokenTask?.cancel()
+        if let initialData = activity.pushToken {
+            let hex = initialData.map { String(format: "%02x", $0) }.joined()
+            recordPushToken(hex)
+        }
         pushTokenTask = Task { [weak self] in
             for await tokenData in activity.pushTokenUpdates {
                 let hex = tokenData.map { String(format: "%02x", $0) }.joined()
                 await MainActor.run {
-                    self?.onPushToken?(hex)
+                    self?.recordPushToken(hex)
                 }
             }
         }

@@ -6,6 +6,8 @@
 import { WALLPAPERS, FLOORINGS, SKY_VIEWS, CLAW_PLUSHIES } from './catalog.js';
 import { renderPlushieShelfItemSVG } from './minigames-extra.js';
 import { renderCounterGiftParcelSVG } from './rewards.js';
+import { getEffectivePlotGrowth } from './state.js';
+import { renderFlowerSvg, renderLivingBouquetSvg, ensureHouseRoomStyles } from './art-house-rooms.js';
 
 const INK = '#4A352A';
 const GRAIN = '#6E5041';
@@ -88,10 +90,12 @@ export function renderQuestionJarProp(state, x, y, opts = {}) {
       <path d="M-6 -2 L-6 5" stroke="${CREAM_HI}" stroke-width="1.9" stroke-linecap="round" opacity="0.82"/>
       ${
         unanswered
-          ? `<g class="hcr-unread-badge" pointer-events="none" transform="translate(9, -12)">
-               <circle cx="0" cy="0" r="7.5" fill="#FFE494" fill-opacity="0.45"/>
-               <circle cx="0" cy="0" r="4.2" fill="#FFE072" stroke="${INK}" stroke-width="1.5"/>
-               <circle cx="-1.1" cy="-1.2" r="1.1" fill="${CREAM_HI}"/>
+          ? `<g transform="translate(9, -12)" pointer-events="none">
+               <g class="hcr-unread-badge">
+                 <circle cx="0" cy="0" r="7.5" fill="#FFE494" fill-opacity="0.45"/>
+                 <circle cx="0" cy="0" r="4.2" fill="#FFE072" stroke="${INK}" stroke-width="1.5"/>
+                 <circle cx="-1.1" cy="-1.2" r="1.1" fill="${CREAM_HI}"/>
+               </g>
              </g>`
           : ''
       }
@@ -133,6 +137,26 @@ export function renderWallCalendarProp(state, x, y, opts = {}) {
       <line x1="-8" y1="14.5" x2="8" y2="14.5" stroke="#E5C8AC" stroke-width="1.4" stroke-linecap="round"/>
     </g>
   `;
+}
+
+const STATIC_SHELL_CACHE = new Map();
+const MAX_STATIC_SHELL_CACHE = 24;
+
+export function getCachedRoomShell(cacheKey, buildFn) {
+  const key = String(cacheKey || '');
+  if (STATIC_SHELL_CACHE.has(key)) {
+    const hit = STATIC_SHELL_CACHE.get(key);
+    STATIC_SHELL_CACHE.delete(key);
+    STATIC_SHELL_CACHE.set(key, hit);
+    return hit;
+  }
+  const built = buildFn();
+  if (STATIC_SHELL_CACHE.size >= MAX_STATIC_SHELL_CACHE) {
+    const oldest = STATIC_SHELL_CACHE.keys().next().value;
+    if (oldest !== undefined) STATIC_SHELL_CACHE.delete(oldest);
+  }
+  STATIC_SHELL_CACHE.set(key, built);
+  return built;
 }
 
 let uidCounter = 0;
@@ -536,13 +560,6 @@ const SKY_PALETTES = {
   },
 };
 
-const PAINTED_SKY_FILES = {
-  sky_meadow: './assets/skies/sky-meadow.webp',
-  sky_sakura: './assets/skies/sky-sakura.webp',
-  sky_harbor: './assets/skies/sky-harbor.webp',
-  sky_rainy: './assets/skies/sky-rainy.webp',
-};
-
 function renderSkyCelestials(lighting, x, y, w, h, starCount = 5) {
   const px = (t) => f1(x + w * t);
   const py = (t) => f1(y + h * t);
@@ -567,8 +584,10 @@ function renderSkyCelestials(lighting, x, y, w, h, starCount = 5) {
       ${stars
         .map(
           ([sx, sy, cls], i) => `
-          <g class="hcr-star-${cls}" transform="translate(${px(sx)}, ${py(sy)}) scale(${f1(s * (i % 2 === 0 ? 0.9 : 0.7))})">
-            <path d="M0 -4.5 C0.6 -1.5 1.5 -0.6 4.5 0 C1.5 0.6 0.6 1.5 0 4.5 C-0.6 1.5 -1.5 0.6 -4.5 0 C-1.5 -0.6 -0.6 -1.5 0 -4.5 Z" fill="${i % 2 === 0 ? '#FFF7D4' : '#FFE699'}"/>
+          <g transform="translate(${px(sx)}, ${py(sy)}) scale(${f1(s * (i % 2 === 0 ? 0.9 : 0.7))})">
+            <g class="hcr-star-${cls}">
+              <path d="M0 -4.5 C0.6 -1.5 1.5 -0.6 4.5 0 C1.5 0.6 0.6 1.5 0 4.5 C-0.6 1.5 -1.5 0.6 -4.5 0 C-1.5 -0.6 -0.6 -1.5 0 -4.5 Z" fill="${i % 2 === 0 ? '#FFF7D4' : '#FFE699'}"/>
+            </g>
           </g>`
         )
         .join('')}
@@ -958,13 +977,6 @@ export function renderSkyViewScene(
     `;
   }
 
-  const paintedHref = !transparentBg ? PAINTED_SKY_FILES[safeSky] : null;
-  const paintedLayer = paintedHref
-    ? `<image href="${paintedHref}" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" preserveAspectRatio="xMidYMid slice"/>
-       ${mode === 'golden' ? `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#F6A25E" fill-opacity="0.24"/>` : ''}
-       ${mode === 'dusk' ? `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="#28346B" fill-opacity="0.42"/>${renderSkyCelestials('dusk', x, y, w, h, 5)}` : ''}`
-    : '';
-
   return `
     <defs>
       <linearGradient id="${id}-grad" x1="0" y1="0" x2="0" y2="1">
@@ -978,7 +990,7 @@ export function renderSkyViewScene(
     </defs>
     <g class="sky-view-scene sky-${safeSky}" clip-path="url(#${id}-clip)">
       ${transparentBg ? '' : `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="url(#${id}-grad)"/>`}
-      ${paintedLayer || sceneBody}
+      ${sceneBody}
     </g>
   `;
 }
@@ -2472,6 +2484,77 @@ export function renderGardenSpotArt(spotId, tier = 0, lighting = 'day', uid = 'h
   return '';
 }
 
+const GARDEN_PLOT_COORDS = [
+  { id: 'plot_0', x: 290, y: 362 },
+  { id: 'plot_1', x: 324, y: 362 },
+  { id: 'plot_2', x: 358, y: 362 },
+  { id: 'plot_3', x: 290, y: 396 },
+  { id: 'plot_4', x: 324, y: 396 },
+  { id: 'plot_5', x: 358, y: 396 },
+];
+
+function renderGardenNurseryPlots(state, showInteractive = true) {
+  ensureHouseRoomStyles();
+  const rawPlots = Array.isArray(state?.house?.garden?.plots) ? state.house.garden.plots : [];
+  const now = Date.now();
+
+  const plotsMarkup = GARDEN_PLOT_COORDS.map((coord, idx) => {
+    const plot = rawPlots.find((p) => p && p.id === coord.id) || rawPlots[idx] || null;
+    const hasSeed = Boolean(plot && plot.seedId);
+    const eff = hasSeed
+      ? getEffectivePlotGrowth(plot, now)
+      : { growthPts: 0, stage: 0, moisturePct: 0, isWatered: false, isReadyToHarvest: false };
+    const soilFill = hasSeed && eff.isWatered ? '#5E3B2B' : '#8A5D46';
+    const needsWater = hasSeed && eff.stage < 3 && !eff.isWatered;
+    const labelText = !hasSeed
+      ? `Plant Seed in Garden Plot ${idx + 1}`
+      : eff.stage >= 3
+        ? `Harvest Blooming Flower in Plot ${idx + 1}`
+        : `Tend Garden Plot ${idx + 1}`;
+    const interactiveAttrs = showInteractive
+      ? ` data-action="tap-garden-plot" data-plot-id="${coord.id}" role="button" tabindex="0" aria-label="${labelText}" style="cursor:pointer"`
+      : ' pointer-events="none"';
+
+    return `
+      <g class="room-prop garden-nursery-plot" transform="translate(${coord.x}, ${coord.y})"${interactiveAttrs}>
+        ${showInteractive ? '<rect x="-16" y="-28" width="32" height="42" fill="transparent"/>' : ''}
+        <ellipse cx="0" cy="9" rx="15" ry="4.5" fill="${SHADOW}"/>
+        <!-- Raised Cedar & Terracotta Planter Box -->
+        <rect x="-13.5" y="-4" width="27" height="12" rx="3" fill="#DF8F65" stroke="${INK}" stroke-width="1.8"/>
+        <rect x="-15" y="-6.5" width="30" height="4" rx="1.8" fill="#E8B278" stroke="${INK}" stroke-width="1.6"/>
+        <ellipse cx="0" cy="-4.5" rx="11.5" ry="3.4" fill="${soilFill}" stroke="${INK}" stroke-width="1.2"/>
+        ${
+          hasSeed
+            ? renderFlowerSvg(plot.seedId, eff.stage, 0, -4.5, { showHarvestSparkle: eff.stage >= 3 })
+            : `<!-- Empty tilled soil wooden plant marker stake -->
+               <g pointer-events="none">
+                 <line x1="0" y1="-5" x2="0" y2="-11" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+                 <rect x="-5.5" y="-17" width="11" height="7" rx="1.8" fill="#FFF7E4" stroke="${INK}" stroke-width="1.3"/>
+                 <path d="M-2 -13.5 L2 -13.5 M0 -15.5 L0 -11.5" stroke="#78B868" stroke-width="1.3" stroke-linecap="round"/>
+               </g>`
+        }
+        ${
+          needsWater
+            ? `<!-- Dry-soil pastel sky droplet indicator -->
+               <g transform="translate(11, -15)" pointer-events="none">
+                 <circle cx="0" cy="0" r="5.6" fill="#FFFDF7" stroke="${INK}" stroke-width="1.2"/>
+                 <path d="M0 -3.2 C1.8 -0.8 2.4 0.5 2.4 1.6 C2.4 2.9 1.3 3.8 0 3.8 C-1.3 3.8 -2.4 2.9 -2.4 1.6 C-2.4 0.5 -1.8 -0.8 0 -3.2 Z" fill="#6EC6FA" stroke="${INK}" stroke-width="0.9"/>
+               </g>`
+            : ''
+        }
+      </g>
+    `;
+  }).join('');
+
+  return `
+    <g class="garden-nursery-bed">
+      <!-- Cedar Potting Border Edging matching ROOM_OBSTACLES.garden nursery rect (272..376, 348..412) -->
+      <rect x="271" y="348" width="106" height="64" rx="10" fill="#E8D8BE" fill-opacity="0.62" stroke="#C98E56" stroke-width="2" pointer-events="none"/>
+      ${plotsMarkup}
+    </g>
+  `;
+}
+
 export function renderGardenDioramaBody({
   state,
   lighting,
@@ -2535,14 +2618,18 @@ export function renderGardenDioramaBody({
       <circle cx="0" cy="-42" r="${isPlayingMusic ? 16 : 9}" fill="#FFE680" fill-opacity="${isPlayingMusic ? '0.28' : '0.1'}" style="pointer-events:none"/>
       ${
         isPlayingMusic
-          ? `<g class="hcr-music-a" transform="translate(-8, -74)" pointer-events="none">
-               <path d="M0 9 L0 -2 L8 -4 L8 7" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-               <circle cx="-2" cy="9.5" r="2.2" fill="#FF92AE" stroke="${INK}" stroke-width="1.1"/>
-               <circle cx="6" cy="7.5" r="2.2" fill="#FFE46E" stroke="${INK}" stroke-width="1.1"/>
+          ? `<g transform="translate(-8, -74)" pointer-events="none">
+               <g class="hcr-music-a">
+                 <path d="M0 9 L0 -2 L8 -4 L8 7" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                 <circle cx="-2" cy="9.5" r="2.2" fill="#FF92AE" stroke="${INK}" stroke-width="1.1"/>
+                 <circle cx="6" cy="7.5" r="2.2" fill="#FFE46E" stroke="${INK}" stroke-width="1.1"/>
+               </g>
              </g>
-             <g class="hcr-music-b" transform="translate(8, -66)" pointer-events="none">
-               <path d="M0 8 L0 -1 Q5 0 6 3" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
-               <circle cx="-1.8" cy="8.4" r="2" fill="#7AD966" stroke="${INK}" stroke-width="1.1"/>
+             <g transform="translate(8, -66)" pointer-events="none">
+               <g class="hcr-music-b">
+                 <path d="M0 8 L0 -1 Q5 0 6 3" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+                 <circle cx="-1.8" cy="8.4" r="2" fill="#7AD966" stroke="${INK}" stroke-width="1.1"/>
+               </g>
              </g>`
           : ''
       }
@@ -2607,7 +2694,10 @@ export function renderGardenDioramaBody({
           [188, 258, 'ghibli-mote-1'],
         ];
 
-  return `
+  const gardenSpotTiersKey = `${tiers.patio_pergola},${tiers.patio_swing},${tiers.patio_pond},${tiers.patio_picnic}`;
+  const gardenStaticShell = getCachedRoomShell(
+    `garden|${uid}|${wallId}|${floorId}|${safeSky}|${mode}|${gardenSpotTiersKey}`,
+    () => `
     <defs>
       <linearGradient id="${gSkyGradId}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="${sk0}"/>
@@ -2886,12 +2976,18 @@ export function renderGardenDioramaBody({
         </g>
       </g>
     </g>
+  `
+  );
+
+  return `
+    ${gardenStaticShell}
 
     <!-- 5. Back & mid-plane garden spots -->
     ${wrapSpot('patio_pergola', renderGardenSpotArt('patio_pergola', tiers.patio_pergola, mode, uid))}
     ${wrapSpot('patio_swing', renderGardenSpotArt('patio_swing', tiers.patio_swing, mode, uid))}
     ${wrapSpot('patio_pond', renderGardenSpotArt('patio_pond', tiers.patio_pond, mode, uid))}
     ${renderQuestionJarProp(state, 222, 152, { shelf: false, scale: 0.88 })}
+    ${renderWallCalendarProp(state, 218, 202, { scale: 0.80 })}
 
     <!-- 5a. Interactive Garden back-plane props & furniture mini-games (active outside Decor mode) -->
     ${showInteractiveOverlays ? `
@@ -2903,6 +2999,25 @@ export function renderGardenDioramaBody({
           <circle cx="0" cy="0" r="8" fill="#A8E6F0" stroke="${INK}" stroke-width="1.5"/>
           <path d="M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1 Z" fill="#FFFDF7"/>
         </g>
+        <!-- Honeycomb Peg Drop Wall Board (garden_peg -> pegDrop) -->
+        <g class="room-game-prop garden-peg-prop" transform="translate(286, 198)" data-action="furniture-game" data-game-id="pegDrop" data-prop-id="garden_peg" role="button" tabindex="0" aria-label="Honeycomb Peg Board: Play Honeycomb Peg Drop" style="cursor:pointer">
+          <rect x="-22" y="-24" width="44" height="48" fill="transparent"/>
+          <rect x="-15" y="-17" width="32" height="36" rx="7" fill="${SHADOW}" transform="translate(1.5, 2)"/>
+          <path d="M-16 18 L-16 -7 C-16 -17 16 -17 16 -7 L16 18 Z" fill="#DFAA74" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M-12 14 L-12 -6 C-12 -13 12 -13 12 -6 L12 14 Z" fill="#FFF6DC" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+          <circle cx="-5" cy="-4" r="2.1" fill="#F4C24D" stroke="${INK}" stroke-width="1"/>
+          <circle cx="5" cy="-4" r="2.1" fill="#F4C24D" stroke="${INK}" stroke-width="1"/>
+          <circle cx="0" cy="2" r="2.2" fill="#FFE06B" stroke="${INK}" stroke-width="1"/>
+          <circle cx="-6" cy="7" r="2" fill="#F4C24D" stroke="${INK}" stroke-width="1"/>
+          <circle cx="6" cy="7" r="2" fill="#F4C24D" stroke="${INK}" stroke-width="1"/>
+          <rect x="-11" y="10.5" width="6.5" height="4.5" rx="1.2" fill="#FF9AB4" stroke="${INK}" stroke-width="1"/>
+          <rect x="-3.2" y="10.5" width="6.4" height="4.5" rx="1.2" fill="#FFE27A" stroke="${INK}" stroke-width="1"/>
+          <rect x="4.5" y="10.5" width="6.5" height="4.5" rx="1.2" fill="#9CE0A6" stroke="${INK}" stroke-width="1"/>
+          <g transform="translate(14, -14)" pointer-events="none">
+            <circle cx="0" cy="0" r="6.8" fill="#FFE27A" stroke="${INK}" stroke-width="1.4"/>
+            <path d="M0 -3.2 L0.9 -0.9 L3.2 0 L0.9 0.9 L0 3.2 L-0.9 0.9 L-3.2 0 L-0.9 -0.9 Z" fill="#FFFDF7"/>
+          </g>
+        </g>
       </g>
     ` : ''}
 
@@ -2912,6 +3027,11 @@ export function renderGardenDioramaBody({
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${gardenGramophone}
       ${wrapSpot('patio_picnic', renderGardenSpotArt('patio_picnic', tiers.patio_picnic, mode, uid))}
+      ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.garden, 196, 354, {
+        roomId: 'garden',
+        interactive: showInteractiveOverlays,
+      })}
+      ${renderGardenNurseryPlots(state, showInteractiveOverlays)}
       ${showInteractiveOverlays ? `
         <ellipse cx="158" cy="368" rx="82" ry="34" fill="transparent" data-action="sit-seat" data-seat-id="seat_garden_picnic" role="button" tabindex="0" aria-label="Sit on Picnic Spot" style="cursor:pointer"/>
         <g data-action="furniture-game" data-game-id="bentoPack" data-prop-id="garden_bento" role="button" tabindex="0" aria-label="Picnic Basket: Pack Bento" style="cursor:pointer">
@@ -2923,6 +3043,27 @@ export function renderGardenDioramaBody({
           <rect x="-18" y="-12" width="36" height="24" rx="5" fill="#DFAA74" stroke="${INK}" stroke-width="1.8"/>
           <circle cx="-6" cy="-12" r="6" fill="#E87A88" stroke="${INK}" stroke-width="1.4"/>
           <circle cx="7" cy="-13" r="6.5" fill="#BCC855" stroke="${INK}" stroke-width="1.4"/>
+        </g>
+        <!-- Acorn Slingshot Stump (garden_sling -> acornSling, shifted cleanly to (48, 396) clear of Nursery) -->
+        <g class="room-game-prop garden-sling-prop" transform="translate(48, 396)" data-action="furniture-game" data-game-id="acornSling" data-prop-id="garden_sling" role="button" tabindex="0" aria-label="Acorn Slingshot Stump: Play Picnic Acorn Slingshot" style="cursor:pointer">
+          <rect x="-24" y="-26" width="48" height="44" fill="transparent"/>
+          <ellipse cx="0" cy="11" rx="22" ry="6.5" fill="${SHADOW}"/>
+          <!-- Mini mossy oak stump -->
+          <path d="M-16 10 L-13 -4 L13 -4 L16 10 C10 13 -10 13 -16 10 Z" fill="#C48854" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+          <ellipse cx="0" cy="-4" rx="13.5" ry="5" fill="#F2D2A2" stroke="${INK}" stroke-width="1.8"/>
+          <ellipse cx="0" cy="-4" rx="7.5" ry="2.6" fill="none" stroke="#C8935E" stroke-width="1.1"/>
+          <!-- Hand-inked Y-fork wooden slingshot + rose elastic band -->
+          <path d="M-2 -4 L-2 -14 L-9 -24 M-2 -14 L6 -24" fill="none" stroke="${INK}" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M-2 -4 L-2 -14 L-9 -24 M-2 -14 L6 -24" fill="none" stroke="#DF9D62" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M-9 -23 Q-1 -19 6 -23" fill="none" stroke="#F07D8F" stroke-width="2" stroke-linecap="round"/>
+          <!-- Glossy acorns tucked by stump -->
+          <circle cx="10" cy="8" r="4.2" fill="#D59256" stroke="${INK}" stroke-width="1.4"/>
+          <path d="M6.5 6.5 Q10 3.5 13.5 6.5 Z" fill="#8C593B" stroke="${INK}" stroke-width="1.2"/>
+          <circle cx="16" cy="10" r="3.6" fill="#E3A566" stroke="${INK}" stroke-width="1.3"/>
+          <g transform="translate(15, -18)" pointer-events="none">
+            <circle cx="0" cy="0" r="7" fill="#F8B4BA" stroke="${INK}" stroke-width="1.4"/>
+            <path d="M0 -3.2 L0.9 -0.9 L3.2 0 L0.9 0.9 L0 3.2 L-0.9 0.9 L-3.2 0 L-0.9 -0.9 Z" fill="#FFFDF7"/>
+          </g>
         </g>
       ` : ''}
       <!-- Lower foreground garden stepping stones, watering can & flower basket (clear below walkBounds maxY) -->
@@ -2977,52 +3118,86 @@ export function renderGardenDioramaBody({
 // ============================================================================
 
 const LOFT_SHELF_SLOTS = [
-  { x: 28, y: 137 },
-  { x: 58, y: 137 },
-  { x: 88, y: 137 },
-  { x: 28, y: 171 },
-  { x: 58, y: 171 },
-  { x: 88, y: 171 },
+  // Row 1 (top crate/bookcase shelf)
+  { x: 26, y: 140 },
+  { x: 48, y: 140 },
+  { x: 70, y: 140 },
+  { x: 92, y: 140 },
+  // Row 2 (middle shelf)
+  { x: 26, y: 172 },
+  { x: 48, y: 172 },
+  { x: 70, y: 172 },
+  { x: 92, y: 172 },
+  // Row 3 (lower display shelf)
+  { x: 26, y: 204 },
+  { x: 48, y: 204 },
+  { x: 70, y: 204 },
+  { x: 92, y: 204 },
 ];
 
 const LOFT_SHELF_SLOTS_ARCHED = [
-  { x: 28, y: 143 },
-  { x: 58, y: 143 },
-  { x: 88, y: 143 },
-  { x: 28, y: 177 },
-  { x: 58, y: 177 },
-  { x: 88, y: 177 },
+  // Row 1 (illuminated top shelf)
+  { x: 26, y: 139 },
+  { x: 48, y: 139 },
+  { x: 70, y: 139 },
+  { x: 92, y: 139 },
+  // Row 2 (middle display shelf)
+  { x: 26, y: 167 },
+  { x: 48, y: 167 },
+  { x: 70, y: 167 },
+  { x: 92, y: 167 },
+  // Row 3 (bottom display shelf)
+  { x: 26, y: 195 },
+  { x: 48, y: 195 },
+  { x: 70, y: 195 },
+  { x: 92, y: 195 },
 ];
 
+const VALID_CLAW_PLUSHIE_IDS = new Set(CLAW_PLUSHIES.map((p) => p.id));
+
 function renderLoftShelfPlushies(state, tier = 0) {
-  const validIds = new Set(CLAW_PLUSHIES.map((p) => p.id));
   const rawList = Array.isArray(state?.ownedPlushies) ? state.ownedPlushies : [];
-  const won = rawList.filter((id) => validIds.has(id)).slice(0, 6);
+  const won = [];
+  const seen = new Set();
+  for (const id of rawList) {
+    if (!seen.has(id) && (VALID_CLAW_PLUSHIE_IDS.has(id) || CLAW_PLUSHIES.some((p) => p.id === id))) {
+      seen.add(id);
+      won.push(id);
+      if (won.length >= 12) break;
+    }
+  }
   const slots = tier >= 2 ? LOFT_SHELF_SLOTS_ARCHED : LOFT_SHELF_SLOTS;
 
   return slots.map((slot, idx) => {
     const plushId = won[idx];
     if (plushId) {
       return `
-        <g class="loft-shelf-plushie" data-plushie-id="${plushId}" transform="translate(${slot.x}, ${slot.y}) scale(0.36)">
+        <g class="loft-shelf-plushie" data-plushie-id="${plushId}" transform="translate(${slot.x}, ${slot.y}) scale(0.30)">
           ${renderPlushieShelfItemSVG(plushId, { size: 64 })}
         </g>
       `;
     }
-    // Cozy miniature books / yarn placeholder on unoccupied cubby slots
-    if (idx % 2 === 0) {
+    // Cozy miniature books / yarn / star trinket placeholders on select unoccupied cubby slots
+    if (idx % 3 === 0) {
       return `
-        <g transform="translate(${slot.x + 3}, ${slot.y + 8})">
-          <rect x="0" y="0" width="5" height="14" rx="1.2" fill="#E69A86" stroke="${INK}" stroke-width="1.3"/>
-          <rect x="5" y="2" width="5" height="12" rx="1.2" fill="#9BC383" stroke="${INK}" stroke-width="1.3"/>
-          <rect x="10" y="1" width="5" height="13" rx="1.2" fill="#9BB9D6" stroke="${INK}" stroke-width="1.3"/>
+        <g transform="translate(${slot.x + 2}, ${slot.y + 6})">
+          <rect x="0" y="0" width="4.5" height="12" rx="1" fill="#E69A86" stroke="${INK}" stroke-width="1.2"/>
+          <rect x="4.5" y="1.5" width="4.5" height="10.5" rx="1" fill="#9BC383" stroke="${INK}" stroke-width="1.2"/>
+          <rect x="9" y="0.8" width="4.5" height="11.2" rx="1" fill="#9BB9D6" stroke="${INK}" stroke-width="1.2"/>
+        </g>
+      `;
+    }
+    if (idx % 3 === 1) {
+      return `
+        <g transform="translate(${slot.x + 9.5}, ${slot.y + 12.5})">
+          <circle cx="0" cy="0" r="5" fill="#F5C3C9" stroke="${INK}" stroke-width="1.2"/>
+          <path d="M-3 -1.5 Q0 1.5 3 -1.5 M-2.5 1.5 Q0.5 -1 3 2.2" fill="none" stroke="${INK}" stroke-width="0.9" opacity="0.55"/>
         </g>
       `;
     }
     return `
-      <g transform="translate(${slot.x + 11}, ${slot.y + 15})">
-        <circle cx="0" cy="0" r="6" fill="#F5C3C9" stroke="${INK}" stroke-width="1.4"/>
-        <path d="M-4 -2 Q0 2 4 -2 M-3 2 Q1 -1 4 3" fill="none" stroke="${INK}" stroke-width="1" opacity="0.55"/>
+      <g transform="translate(${slot.x + 9.5}, ${slot.y + 12})">
+        <path d="M0 -5 L1.5 -1.5 L5 -1 L2.4 1.5 L3.1 5 L0 3.2 L-3.1 5 L-2.4 1.5 L-5 -1 L-1.5 -1.5 Z" fill="#FFE68C" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" opacity="0.82"/>
       </g>
     `;
   }).join('');
@@ -3208,91 +3383,91 @@ export function renderLoftSpotArt(
     const plushieMarkup = renderLoftShelfPlushies(state, t);
 
     if (t === 0) {
-      // Stacked Caramel-Honey Wooden Apple Crates
+      // Stacked Caramel-Honey Wooden Apple Crates (3 display rows for 12 plushies)
       return `
         <ellipse cx="70" cy="244" rx="54" ry="8" fill="${SHADOW}"/>
-        <!-- Two rows of warm honey-caramel wooden crate cubbies -->
-        <rect x="20" y="132" width="98" height="36" rx="4" fill="#E3A564" stroke="${INK}" stroke-width="2.4"/>
-        <rect x="20" y="168" width="98" height="36" rx="4" fill="#E3A564" stroke="${INK}" stroke-width="2.4"/>
-        <rect x="20" y="204" width="98" height="36" rx="4" fill="#EEB676" stroke="${INK}" stroke-width="2.4"/>
-        <!-- Inner cubby recesses -->
-        <rect x="25" y="136" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="55" y="136" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="85" y="136" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="25" y="172" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="55" y="172" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="85" y="172" width="28" height="27" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.6"/>
-        <!-- Lower crate slats -->
-        <line x1="22" y1="216" x2="116" y2="216" stroke="${GRAIN}" stroke-width="1.8"/>
-        <line x1="22" y1="228" x2="116" y2="228" stroke="${GRAIN}" stroke-width="1.8"/>
+        <!-- Three rows of warm honey-caramel wooden display crates -->
+        <rect x="20" y="132" width="98" height="32" rx="4" fill="#E3A564" stroke="${INK}" stroke-width="2.4"/>
+        <rect x="20" y="164" width="98" height="32" rx="4" fill="#E3A564" stroke="${INK}" stroke-width="2.4"/>
+        <rect x="20" y="196" width="98" height="32" rx="4" fill="#EEB676" stroke="${INK}" stroke-width="2.4"/>
+        <rect x="22" y="228" width="94" height="12" rx="3" fill="#D59A60" stroke="${INK}" stroke-width="2.1"/>
+        <!-- Wide recessed plushie cubbies across 3 rows -->
+        <rect x="24" y="136" width="90" height="24" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.5"/>
+        <rect x="24" y="168" width="90" height="24" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.5"/>
+        <rect x="24" y="200" width="90" height="24" rx="2.5" fill="#B57B4A" stroke="${INK}" stroke-width="1.5"/>
+        <line x1="69" y1="136" x2="69" y2="160" stroke="${GRAIN}" stroke-width="1.2" opacity="0.6"/>
+        <line x1="69" y1="168" x2="69" y2="192" stroke="${GRAIN}" stroke-width="1.2" opacity="0.6"/>
+        <line x1="69" y1="200" x2="69" y2="224" stroke="${GRAIN}" stroke-width="1.2" opacity="0.6"/>
+        <!-- Lower plinth slat -->
+        <line x1="25" y1="234" x2="113" y2="234" stroke="${GRAIN}" stroke-width="1.5"/>
         ${plushieMarkup}
       `;
     }
 
     if (t === 1) {
-      // Stepped Gable Oak Bookcase with cream gingham backing
+      // Stepped Gable Oak Bookcase with cream gingham backing (3 rows for 12 plushies)
       return `
         <ellipse cx="70" cy="245" rx="56" ry="8.5" fill="${SHADOW}"/>
         <path d="M18 130 L108 118 L120 130 L120 242 L18 242 Z" fill="#DFAA74" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
-        <!-- Six gingham-backed cubbies -->
-        ${[
-          [24, 135], [54, 135], [84, 135],
-          [24, 170], [54, 170], [84, 170],
-        ]
+        <!-- Three wide cream gingham display shelves -->
+        ${[135, 167, 199]
           .map(
-            ([cx, cy]) => `
-            <rect x="${cx}" y="${cy}" width="29" height="29" rx="3" fill="#FFF7E8" stroke="${INK}" stroke-width="1.7"/>
-            <line x1="${cx + 14.5}" y1="${cy}" x2="${cx + 14.5}" y2="${cy + 29}" stroke="#F3D9B5" stroke-width="6" opacity="0.45"/>`
+            (cy) => `
+            <rect x="23" y="${cy}" width="92" height="25" rx="3" fill="#FFF7E8" stroke="${INK}" stroke-width="1.6"/>
+            <line x1="46" y1="${cy}" x2="46" y2="${cy + 25}" stroke="#F3D9B5" stroke-width="4.5" opacity="0.45"/>
+            <line x1="69" y1="${cy}" x2="69" y2="${cy + 25}" stroke="#F3D9B5" stroke-width="4.5" opacity="0.45"/>
+            <line x1="92" y1="${cy}" x2="92" y2="${cy + 25}" stroke="#F3D9B5" stroke-width="4.5" opacity="0.45"/>`
           )
           .join('')}
-        <!-- Lower woven basket drawer -->
-        <rect x="26" y="208" width="42" height="26" rx="5" fill="#CE935A" stroke="${INK}" stroke-width="2"/>
-        <rect x="72" y="208" width="40" height="26" rx="5" fill="#CE935A" stroke="${INK}" stroke-width="2"/>
-        <path d="M40 218 Q47 214 54 218 M85 218 Q92 214 99 218" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+        <!-- Slim lower woven basket drawer strip -->
+        <rect x="25" y="227" width="42" height="12" rx="3.5" fill="#CE935A" stroke="${INK}" stroke-width="1.8"/>
+        <rect x="71" y="227" width="42" height="12" rx="3.5" fill="#CE935A" stroke="${INK}" stroke-width="1.8"/>
+        <path d="M40 232 Q46 229.5 52 232 M86 232 Q92 229.5 98 232" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
         ${plushieMarkup}
       `;
     }
 
     if (t === 2) {
-      // Arched Curio Plush Cabinet with warm puck lights
+      // Arched Curio Plush Cabinet with warm puck lights (3 display tiers for 12 plushies)
       return `
         <ellipse cx="70" cy="245" rx="58" ry="8.5" fill="${SHADOW}"/>
         <path d="M18 140 C18 114 120 114 120 140 L120 242 L18 242 Z" fill="#9E6C48" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
         <!-- Illuminated arched cream display interior -->
-        <path d="M24 142 C24 122 114 122 114 142 L114 204 L24 204 Z" fill="#FBEEDB" stroke="${INK}" stroke-width="2"/>
+        <path d="M24 140 C24 121 114 121 114 140 L114 217 L24 217 Z" fill="#FBEEDB" stroke="${INK}" stroke-width="2"/>
         <!-- Warm puck light glow cones -->
-        <circle cx="42" cy="144" r="14" fill="#FFE494" fill-opacity="${glowOp}"/>
-        <circle cx="70" cy="140" r="16" fill="#FFE494" fill-opacity="${glowOp}"/>
-        <circle cx="98" cy="144" r="14" fill="#FFE494" fill-opacity="${glowOp}"/>
-        <!-- Shelves -->
-        <rect x="24" y="164" width="90" height="6" fill="#BA8254" stroke="${INK}" stroke-width="1.6"/>
-        <rect x="24" y="198" width="90" height="6" fill="#BA8254" stroke="${INK}" stroke-width="1.6"/>
+        <circle cx="42" cy="142" r="14" fill="#FFE494" fill-opacity="${glowOp}"/>
+        <circle cx="70" cy="138" r="16" fill="#FFE494" fill-opacity="${glowOp}"/>
+        <circle cx="98" cy="142" r="14" fill="#FFE494" fill-opacity="${glowOp}"/>
+        <!-- Three oak display shelves -->
+        <rect x="24" y="157" width="90" height="4.5" fill="#BA8254" stroke="${INK}" stroke-width="1.4"/>
+        <rect x="24" y="185" width="90" height="4.5" fill="#BA8254" stroke="${INK}" stroke-width="1.4"/>
+        <rect x="24" y="213" width="90" height="4.5" fill="#BA8254" stroke="${INK}" stroke-width="1.4"/>
         <!-- Lower paneled cabinet doors with brass knobs -->
-        <rect x="26" y="210" width="41" height="26" rx="3" fill="#B57D53" stroke="${INK}" stroke-width="1.8"/>
-        <rect x="71" y="210" width="41" height="26" rx="3" fill="#B57D53" stroke="${INK}" stroke-width="1.8"/>
-        <circle cx="61" cy="223" r="2.2" fill="#FFE285" stroke="${INK}" stroke-width="1.2"/>
-        <circle cx="77" cy="223" r="2.2" fill="#FFE285" stroke="${INK}" stroke-width="1.2"/>
+        <rect x="26" y="221" width="41" height="17" rx="3" fill="#B57D53" stroke="${INK}" stroke-width="1.7"/>
+        <rect x="71" y="221" width="41" height="17" rx="3" fill="#B57D53" stroke="${INK}" stroke-width="1.7"/>
+        <circle cx="61" cy="229.5" r="2" fill="#FFE285" stroke="${INK}" stroke-width="1.1"/>
+        <circle cx="77" cy="229.5" r="2" fill="#FFE285" stroke="${INK}" stroke-width="1.1"/>
         ${plushieMarkup}
       `;
     }
 
-    // Tier 3: Illuminated Heirloom Velvet Trophy Display with Brass Rolling Ladder
+    // Tier 3: Illuminated Heirloom Velvet Trophy Display with Brass Rolling Ladder (3 tiers for 12 plushies)
     return `
       <ellipse cx="72" cy="246" rx="60" ry="9" fill="${SHADOW}"/>
       <!-- Grand scalloped walnut heirloom hutch -->
       <path d="M16 132 Q70 110 124 132 L122 243 L18 243 Z" fill="#7D5440" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
       <!-- Deep starlight velvet display backing -->
-      <rect x="23" y="133" width="92" height="71" rx="5" fill="#3D3E63" stroke="${INK}" stroke-width="2"/>
+      <rect x="23" y="131" width="92" height="86" rx="5" fill="#3D3E63" stroke="${INK}" stroke-width="2"/>
       <!-- Warm gold shelf lighting -->
-      <rect x="25" y="135" width="88" height="14" fill="#FFE494" fill-opacity="${glowOp}"/>
-      <rect x="25" y="170" width="88" height="14" fill="#FFE494" fill-opacity="${glowOp}"/>
-      <rect x="23" y="164" width="92" height="5.5" fill="#D59F52" stroke="${INK}" stroke-width="1.6"/>
-      <rect x="23" y="198" width="92" height="5.5" fill="#D59F52" stroke="${INK}" stroke-width="1.6"/>
-      <!-- Lower gilded drawers -->
-      <rect x="25" y="210" width="88" height="26" rx="4" fill="#9A6B50" stroke="${INK}" stroke-width="1.9"/>
-      <line x1="27" y1="223" x2="111" y2="223" stroke="${INK}" stroke-width="1.6"/>
-      <rect x="61" y="215" width="16" height="3.5" rx="1.5" fill="#FFE285" stroke="${INK}" stroke-width="1.1"/>
-      <rect x="61" y="228" width="16" height="3.5" rx="1.5" fill="#FFE285" stroke="${INK}" stroke-width="1.1"/>
+      <rect x="25" y="133" width="88" height="12" fill="#FFE494" fill-opacity="${glowOp}"/>
+      <rect x="25" y="162" width="88" height="12" fill="#FFE494" fill-opacity="${glowOp}"/>
+      <rect x="25" y="190" width="88" height="12" fill="#FFE494" fill-opacity="${glowOp}"/>
+      <rect x="23" y="157" width="92" height="4.5" fill="#D59F52" stroke="${INK}" stroke-width="1.4"/>
+      <rect x="23" y="185" width="92" height="4.5" fill="#D59F52" stroke="${INK}" stroke-width="1.4"/>
+      <rect x="23" y="213" width="92" height="4.5" fill="#D59F52" stroke="${INK}" stroke-width="1.4"/>
+      <!-- Lower gilded drawer -->
+      <rect x="25" y="221" width="88" height="17" rx="3.5" fill="#9A6B50" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="61" y="227.5" width="16" height="3.5" rx="1.5" fill="#FFE285" stroke="${INK}" stroke-width="1.1"/>
       ${plushieMarkup}
       <!-- Brass rolling library ladder on right edge -->
       <g stroke="#E3B155" stroke-width="2.8" stroke-linecap="round">
@@ -3561,7 +3736,6 @@ export function renderLoftDioramaBody({
   const style = roomStyle || state?.roomStyles?.loft || {};
   const wallId = style.wallId || 'wall_starry_midnight';
   const floorId = style.floorId || 'floor_white_birch';
-  const gableClipId = nextUid(`${uid}-gable`);
 
   const wrapSpot =
     typeof spotGroup === 'function'
@@ -3583,14 +3757,6 @@ export function renderLoftDioramaBody({
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const showInteractiveOverlays = state?.ui?.activeDrawer !== 'decor';
 
-  // Extended sloped attic plank seam lines across outer eaves (slope ~0.90)
-  const plankSeams = [];
-  for (let i = 0; i < 16; i += 1) {
-    const oy = -260 + i * 32;
-    plankSeams.push(`<line x1="${WORLD_BLEED.x}" y1="${f1(oy + 396)}" x2="200" y2="${f1(oy - 180)}"/>`);
-    plankSeams.push(`<line x1="${WORLD_BLEED.x + WORLD_BLEED.w}" y1="${f1(oy + 396)}" x2="200" y2="${f1(oy - 180)}"/>`);
-  }
-
   // GPU-composited Loft living atmosphere layer (pulsing starlight sparkles + cozy drifting golden motes)
   const loftStars = [
     [154, 108, 1.0, 'ghibli-star-1'],
@@ -3610,7 +3776,19 @@ export function renderLoftDioramaBody({
     [452, 206, 2.0, 'ghibli-mote-3'],
   ];
 
-  return `
+  const loftSpotTiersKey = `${tiers.loft_skylight},${tiers.loft_shelf},${tiers.loft_vinyl},${tiers.loft_bed}`;
+  const loftStaticShell = getCachedRoomShell(
+    `loft|${uid}|${wallId}|${floorId}|${skyId}|${mode}|${loftSpotTiersKey}`,
+    () => {
+      const gableClipId = nextUid(`${uid}-gable`);
+      // Extended sloped attic plank seam lines across outer eaves (slope ~0.90)
+      const plankSeams = [];
+      for (let i = 0; i < 16; i += 1) {
+        const oy = -260 + i * 32;
+        plankSeams.push(`<line x1="${WORLD_BLEED.x}" y1="${f1(oy + 396)}" x2="200" y2="${f1(oy - 180)}"/>`);
+        plankSeams.push(`<line x1="${WORLD_BLEED.x + WORLD_BLEED.w}" y1="${f1(oy + 396)}" x2="200" y2="${f1(oy - 180)}"/>`);
+      }
+      return `
     <!-- 1. Crisp Magical Pastel Twilight Attic Shell (ZERO raster smudges!) -->
     <defs>
       <clipPath id="${gableClipId}">
@@ -3851,12 +4029,19 @@ export function renderLoftDioramaBody({
         <path d="M442 250 L526 250 M442 256 L526 256 M464 245 L464 261 M484 245 L484 261 M504 245 L504 261" stroke="${wingInk}" stroke-width="1" opacity="0.45"/>
       </g>
     </g>
+  `;
+    }
+  );
 
-    <!-- 5. Back & mid-plane loft spots + skylight-sill gift parcel + compact Question Jar -->
+  return `
+    ${loftStaticShell}
+
+    <!-- 5. Back & mid-plane loft spots + skylight-sill gift parcel + compact Question Jar & Calendar -->
     ${wrapSpot('loft_skylight', renderLoftSpotArt('loft_skylight', tiers.loft_skylight, mode, uid, loftState))}
     ${wrapSpot('loft_shelf', renderLoftSpotArt('loft_shelf', tiers.loft_shelf, mode, uid, loftState))}
     ${wrapSpot('loft_vinyl', renderLoftSpotArt('loft_vinyl', tiers.loft_vinyl, mode, uid, loftState))}
     ${renderQuestionJarProp(state, 102, 100, { shelf: true, scale: 0.84 })}
+    ${renderWallCalendarProp(state, 298, 104, { scale: 0.82 })}
 
     <!-- 5a. Interactive Loft back-plane props & furniture mini-games (active outside Decor mode) -->
     ${showInteractiveOverlays ? `
@@ -3873,6 +4058,23 @@ export function renderLoftDioramaBody({
           <circle cx="0" cy="0" r="7.5" fill="#F2B8D8" stroke="${INK}" stroke-width="1.4"/>
           <path d="M0 -3.5 L1 -1 L3.5 0 L1 1 L0 3.5 L-1 1 L-3.5 0 L-1 -1 Z" fill="#FFFDF7"/>
         </g>
+        <!-- Origami Paper Plane Hanging Mobile (loft_plane -> paperGlide) -->
+        <g class="room-game-prop loft-plane-prop" transform="translate(204, 200)" data-action="furniture-game" data-game-id="paperGlide" data-prop-id="loft_plane" role="button" tabindex="0" aria-label="Origami Paper Plane: Play Paper Plane Breeze" style="cursor:pointer">
+          <rect x="-28" y="-22" width="56" height="40" fill="transparent"/>
+          <!-- Dotted flight loop trail & brass pin -->
+          <path d="M-24 10 Q-14 -4 -4 3 Q4 8 10 -2" fill="none" stroke="#FFF4D6" stroke-width="1.5" stroke-dasharray="3 3" stroke-linecap="round" opacity="0.85"/>
+          <circle cx="-24" cy="10" r="2.2" fill="#FFE27A" stroke="${INK}" stroke-width="1.1"/>
+          <!-- Crisp hand-inked cream & rose origami paper plane -->
+          <g transform="translate(6, -3) rotate(-14)">
+            <polygon points="-15,4 16,-4 -10,11" fill="#FCE0E6" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+            <polygon points="-15,4 16,-4 -4,-6" fill="#FFFDF7" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="M-10 11 L-5 5 L16 -4" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+          </g>
+          <g transform="translate(22, -13)" pointer-events="none">
+            <circle cx="0" cy="0" r="6.8" fill="#B6E6CE" stroke="${INK}" stroke-width="1.4"/>
+            <path d="M0 -3.2 L0.9 -0.9 L3.2 0 L0.9 0.9 L0 3.2 L-0.9 0.9 L-3.2 0 L-0.9 -0.9 Z" fill="#FFFDF7"/>
+          </g>
+        </g>
       </g>
     ` : ''}
     ${embedCounterGiftParcel(state?.counterGift, 174, 114, 0.38)}
@@ -3881,9 +4083,34 @@ export function renderLoftDioramaBody({
 
     <!-- 6. All foreground furniture cleanly layered BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
+      ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.loft, 146, 146, {
+        roomId: 'loft',
+        interactive: showInteractiveOverlays,
+      })}
       ${wrapSpot('loft_bed', renderLoftSpotArt('loft_bed', tiers.loft_bed, mode, uid, loftState))}
       ${showInteractiveOverlays ? `
         <rect x="156" y="330" width="176" height="62" rx="16" fill="transparent" data-action="sit-seat" data-seat-id="seat_loft_bed" role="button" tabindex="0" aria-label="Sit on Loft Bed" style="cursor:pointer"/>
+        <!-- Cloud Hop Plush Cushion Stack (loft_cloud -> cloudHop) -->
+        <g class="room-game-prop loft-cloud-prop" transform="translate(68, 344)" data-action="furniture-game" data-game-id="cloudHop" data-prop-id="loft_cloud" role="button" tabindex="0" aria-label="Cloud Pillow Stack: Play Cloud Hop Bunny" style="cursor:pointer">
+          <rect x="-28" y="-28" width="56" height="48" fill="transparent"/>
+          <ellipse cx="0" cy="12" rx="25" ry="7.5" fill="${SHADOW}"/>
+          <!-- Bottom quilted pastel-sky cloud floor pillow -->
+          <path d="M-22 8 C-25 0 -17 -6 -8 -5 C-2 -11 10 -11 15 -4 C23 -4 26 4 21 10 C15 14 -15 14 -22 8 Z" fill="#BCE4FA" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+          <!-- Upper puffy cream cloud pillow -->
+          <path d="M-16 0 C-18 -7 -10 -12 -3 -10 C2 -16 12 -15 15 -9 C21 -8 21 -1 16 2 C9 5 -9 5 -16 0 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+          <!-- Cute miniature floppy-ear cloud bunny plush perched on top -->
+          <ellipse cx="-4" cy="-16" rx="2.6" ry="5.5" transform="rotate(-16 -4 -16)" fill="#FFF4E8" stroke="${INK}" stroke-width="1.4"/>
+          <ellipse cx="4" cy="-16" rx="2.6" ry="5.5" transform="rotate(16 4 -16)" fill="#FFF4E8" stroke="${INK}" stroke-width="1.4"/>
+          <circle cx="0" cy="-10" r="6" fill="#FFF9F0" stroke="${INK}" stroke-width="1.6"/>
+          <circle cx="-2.1" cy="-10.2" r="0.95" fill="${INK}"/>
+          <circle cx="2.1" cy="-10.2" r="0.95" fill="${INK}"/>
+          <circle cx="-3.6" cy="-8.8" r="1.2" fill="#FF9EB2" opacity="0.8"/>
+          <circle cx="3.6" cy="-8.8" r="1.2" fill="#FF9EB2" opacity="0.8"/>
+          <g transform="translate(18, -15)" pointer-events="none">
+            <circle cx="0" cy="0" r="7" fill="#A8E0FA" stroke="${INK}" stroke-width="1.4"/>
+            <path d="M0 -3.2 L0.9 -0.9 L3.2 0 L0.9 0.9 L0 3.2 L-0.9 0.9 L-3.2 0 L-0.9 -0.9 Z" fill="#FFFDF7"/>
+          </g>
+        </g>
       ` : ''}
       <!-- Lower foreground cozy runner rug, glowing floor lantern & vinyl crate (clear below walkBounds maxY) -->
       <g class="loft-lower-fg" transform="translate(0, 12)" pointer-events="none">

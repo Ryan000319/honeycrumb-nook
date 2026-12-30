@@ -1,7 +1,7 @@
 # Second Home (Project Rules for Agents)
 
 ## Overview
-- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v16 / 5.4.0** (10 painted travel destinations, 22 mini-games, 10 watercolor pets, Couple Cozy Rank, City Set Crests, noise-cancelled Room Voice, optimized co-op dead-reckoning & DO hot paths).
+- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v17 / 5.5.0** (7 unlocked full house rooms, bulletproof Host/Partner identity with 4-digit PIN & multi-device tokens, 10 painted travel destinations, 22 overhauled mini-games, 10 Jukebox vinyl tracks, 10 watercolor pets, Couple Cozy Rank, City Set Crests, noise-cancelled Room Voice, optimized co-op dead-reckoning & DO hot paths).
 - **Repository:** `https://github.com/Ryan000319/honeycrumb-nook` (`main` branch).
 - **Live URL:** `https://honeycrumb-nook.honeycrumb.workers.dev` (Cloudflare Workers + Durable Objects SQLite persistence).
 - **Local Preview:** Run `python3 -u scripts/dev-server.py` (serves `http://127.0.0.1:8766` with `Cache-Control: no-store, must-revalidate`).
@@ -13,14 +13,14 @@
 - Keep copy warm, human, and concise. Avoid generic AI phrasing.
 
 ## Visual & Art Direction Rules
-- **Crystal-clear vibrant cozy pastel cel-art** across all 3 rooms (`bakery`, `garden`, `loft`) with clean architectural gradients, layered depth, and bright sunlit lighting.
+- **Crystal-clear vibrant cozy pastel cel-art** across all 7 house rooms (`bakery`, `living`, `kitchen`, `office`, `garden`, `loft`, `bath`) with clean architectural gradients, layered depth, and bright sunlit lighting.
 - **NO smudgy raster overlays:** Do NOT re-add `*-backdrop.webp`, `assets/skies/*` full-bleed `<image>` layers, `.paper-grain-overlay` speckles, or muddy `sepia` / dimming viewport filters.
 - **Cute Cozy Comic UI:** Preserve `#3B2820` warm espresso comic outlines (`2px` buttons/pills, `2.5px` cards/drawers/modals), crisp solid offset ink shadows (`2px 3px 0 #3B2820`, `4px 5px 0 #3B2820`), lightweight CSS Ben-Day halftone accents, tilted sticker badges, tactile `:active` press squish, manga headers, comic speech bubbles, and comic pop-word bursts.
-- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v16` / `?v=16`).
+- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v17` / `?v=17`).
 
 ## Z-Order & Animation Invariants
-- **Strict actors-on-top z-order:** In `js/art-room.js` (Bakery) and `js/art-room-scenes.js` (Garden, Loft), ALWAYS render `#room-furniture-stage` immediately **before** `#room-depth-stage`.
-- `#room-depth-stage` (`buildSortedDepthStage(actors)`) must contain **ONLY** living actors (`you`, `her`, and active `pets`) so characters never clip behind or underneath tables, counters, poufs, benches, beds, or the jukebox.
+- **Strict actors-on-top z-order:** In `js/art-room.js` (Bakery), `js/art-room-scenes.js` (Garden, Loft), `js/art-house-rooms.js` (Living, Kitchen, Office, Bath), and `js/art-travel.js` (10 travel destinations), ALWAYS render `#room-furniture-stage` immediately **before** `#room-depth-stage`.
+- `#room-depth-stage` (`buildSortedDepthStage(actors)`) must contain **ONLY** living actors (`you`, `her`, and active `pets`) so characters never clip behind or underneath tables, counters, poufs, benches, beds, desks, tubs, or the jukebox.
 - **Cute tucked seated pose:** Keep seated avatars in the lowered tucked pose (bent knees, side-by-side inward-turned shoes, alternating happy toe-wiggles, cuddle-lean with rising pastel comic hearts). Keep seat pairs widened (`56px` to `88px`) and use `resolveOccupiedSeatSlot` in `js/coop.js` so partners take opposite slots even after POV switches.
 - **ZERO SVG vs CSS transform conflicts:** Never attach a CSS `animation` that modifies `transform` to an SVG `<g>` element that already has an inline `transform="..."` attribute. Wrap animated limbs, hair, tails, ears, and breathing bodies in isolated inner `<g>` elements.
 
@@ -30,8 +30,8 @@
 - **iOS Thermal & Power Governor (`js/ios-bridge.js`):** Caps 120Hz ProMotion displays at 60fps (`15.5ms`), drops to 30fps on Low Power Mode or `fair` heat, 20fps Cool Mode on `serious`/`critical` heat, scales canvas DPR (`2 -> 1.5 -> 1.25`), and pauses ambient animations when occluded or backgrounded.
 - **Co-op engine (`js/coop.js`):** Preserve `projectionCache`, `modalDomCache`, visible `#diorama-viewport` clamping for speech bubbles/typing/emotes, in-place `syncStateActorsMirror()`, idle gating, rAF-coalesced resize, `setPaused()`, `visibilitychange` RAF stop/restart, and full listener/timer cleanup in `destroy()`.
 - **Multi-pet loop (`js/art-pets.js`):** Preserve the unified demand-driven `ensureMotionLoop()` (halts when all pets are idle/napping, critical heat, or `document.hidden`), `actorElCache`, `cachedRoomSvg`, capped `managedFxTimers`, and `visibilitychange` cleanup.
-- **Mini-games (`js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`):** Keep dynamic canvas DPR via `powerGovernor.getCanvasDpr()` (max `2`), `canvas.width = 0; canvas.height = 0;` release on `destroy()`/`cleanup()`, ProMotion/thermal frame pacing, and `document.hidden` pause guards in all 12 loops.
-- **App & audio (`js/app.js`, `js/audio.js`, `js/net.js`):** Keep shared `stepCoinFlights` RAF loop, capped FX node pools, `clearWheelTimers()`, debounced `persist()` with `pagehide`/`beforeunload`/`visibilitychange` flush, Web Audio voice limiter (`MAX_CONCURRENT_SFX_VOICES = 16`) with 15s idle `AudioContext.suspend()` and hidden suspend, Core Haptics bridge calls, paused ping/BC timers when hidden, and bounded `_lastRemoteTs` map.
+- **Mini-games (`js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`, `js/minigames-arcade.js`, `js/minigames-arcade-b.js`):** Keep dynamic canvas DPR via `powerGovernor.getCanvasDpr()` (max `2`), `canvas.width = 0; canvas.height = 0;` release on `destroy()`/`cleanup()`, ProMotion/thermal frame pacing, and `document.hidden` pause guards across all 22 loops.
+- **App & audio (`js/app.js`, `js/audio.js`, `js/net.js`, `js/house-features.js`):** Keep shared `stepCoinFlights` RAF loop, capped FX node pools, `clearWheelTimers()`, debounced `persist()` with `pagehide`/`beforeunload`/`visibilitychange` flush, Web Audio voice limiter (`MAX_CONCURRENT_SFX_VOICES = 16`) with 15s idle `AudioContext.suspend()` and hidden suspend, media ducking for Cinema TV, Core Haptics bridge calls, paused ping/BC timers when hidden, and bounded `_lastRemoteTs` / `_lastRemoteSeq` maps.
 
 ## Responsive & QA Matrix
 Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-box clipping (including comic shadows and wrapped drawer tablists) across all 6 viewports:
@@ -43,16 +43,17 @@ Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-
 - `1440x900` (Wide Desktop)
 
 ## Key File Map
-- `index.html`, `ios-download.html`, `styles.css`, `sw.js`, `manifest.webmanifest`: shell, `/ios` download page, comic UI system, responsive layout, service worker.
-- `js/app.js`: main app state wiring, drawers, modals, celebrations, pop-word bursts, debounced persistence.
+- `index.html`, `ios-download.html`, `styles.css`, `sw.js`, `manifest.webmanifest`: shell, `/ios` download page, comic UI system, responsive layout, v17 service worker.
+- `js/app.js`: main app state wiring, 7-room navigation, Host/Partner identity integration, drawers, modals, 22-game receipt & scoring pipeline, celebrations, debounced persistence.
+- `js/house-features.js`: Comic Role Picker, Room Identity Card, YouTube Watch-Together Cinema, Dual-Desk Designer, Co-Op Focus Timer, Garden Nursery, Kitchen Stove/Fridge, Spa Bath, and 2-Story House Map.
 - `js/ios-bridge.js`: native iOS WKWebView bridge, thermal/battery/frame-rate governor, download dialog & install pill UI.
-- `js/art-room.js`, `js/art-room-scenes.js`: Bakery, Garden, and Loft SVG scenes, furniture stage, atmosphere FX.
-- `js/art-avatars.js`, `js/art-pets.js`: chibi avatars, tucked seated pose, funny faces, 5 pets, demand-driven RAF loop.
-- `js/coop.js`: 60fps walking, sitting slots, duets, companion bot, speech bubbles, viewport clamping.
-- `js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`, `js/minigames-arcade.js`, `js/minigames-juice.js`: 22 canvas mini-games.
-- `js/audio.js`, `js/net.js`, `js/state.js`, `js/catalog.js`, `js/rewards.js`, `js/couple-qol.js`, `js/v3-ui.js`, `js/icons.js`.
-- `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app, `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
-- `worker.js`, `wrangler.jsonc`, `.assetsignore`: Cloudflare Worker + `CoupleRoomDO` SQLite Durable Object + iOS AASA/AltStore/APNs endpoints.
+- `js/art-room.js`, `js/art-room-scenes.js`, `js/art-house-rooms.js`, `js/art-travel.js`: 7 house rooms + 10 travel destination SVG scenes, furniture stage, atmosphere FX.
+- `js/art-avatars.js`, `js/art-pets.js`: chibi avatars, tucked seated pose, funny faces, 10 pets, demand-driven RAF loop.
+- `js/coop.js`: 60fps walking, sitting slots across 7 rooms + 10 destinations, duets, companion bot, Join Partner chip, speech bubbles, viewport clamping.
+- `js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`, `js/minigames-arcade.js`, `js/minigames-arcade-b.js`, `js/minigames-juice.js`: 22 canvas mini-games.
+- `js/audio.js`, `js/net.js`, `js/voice.js`, `js/state.js`, `js/catalog.js`, `js/rewards.js`, `js/couple-qol.js`, `js/v3-ui.js`, `js/icons.js`.
+- `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app (`5.5.0`), `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
+- `worker.js`, `wrangler.jsonc`, `.assetsignore`: Cloudflare Worker + `CoupleRoomDO` SQLite Durable Object (Host/Partner auth, 7-room sync, 6 house WS events) + iOS AASA/AltStore/APNs endpoints.
 
 ## Checks Before Pushing or Deploying
 1. Syntax check all JS files: `for f in js/*.js worker.js sw.js; do node --check "$f" || agy-node --check "$f" || exit 1; done`

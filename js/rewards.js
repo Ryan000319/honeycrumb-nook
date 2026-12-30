@@ -12,9 +12,29 @@ import {
   COUNTER_TREATS,
 } from './catalog.js';
 import { renderIcon as defaultRenderIcon } from './icons.js';
+import {
+  canBuyItemHere,
+  addCoupleXp,
+  getPartnerDisplayName,
+} from './state.js';
 
-const INK = '#4A352A';
-const GRAIN = '#6E5041';
+const INK = '#3B2820';
+const GRAIN = '#644638';
+const VALID_TRACK_IDS = new Set(JUKEBOX_TRACKS.map((t) => t.id));
+
+const FALLBACK_TRACK_COLORS = {
+  track_none: '#E5D3B8',
+  track_lullaby: '#F5CE6B',
+  track_rain: '#9EBAE3',
+  track_hearth: '#F29A63',
+  track_cafe: '#A6CB8A',
+  track_bossa: '#F4B678',
+  track_matcha_lofi: '#8FC9A3',
+  track_kyoto_koto: '#F7B2C8',
+  track_starlight_waltz: '#B9ACE8',
+  track_seaside_uke: '#84DCE8',
+  track_paris_accordion: '#F49CB0',
+};
 
 export const VOUCHER_TONES = {
   terracotta: {
@@ -110,22 +130,45 @@ const PLUSHIE_ASSET_SLUGS = {
   plush_durian_cub: 'plush-durian-cub',
 };
 
+let thumbFallbackListenerBound = false;
+
+function bindThumbErrorFallbackOnce() {
+  if (thumbFallbackListenerBound) return;
+  try {
+    if (typeof document === 'undefined') return;
+    document.addEventListener(
+      'error',
+      (evt) => {
+        const target = evt?.target;
+        if (target && target.tagName === 'IMG' && target.classList?.contains('hc-painted-img')) {
+          target.hidden = true;
+        }
+      },
+      true,
+    );
+    thumbFallbackListenerBound = true;
+  } catch {
+    // Ignore in non-DOM runtimes
+  }
+}
+
 function renderPaintedThumb({ src, fallbackIcon, size = 24, renderIconFn = defaultRenderIcon, alt = '' }) {
   const safeSize = Math.max(14, Number(size) || 24);
   const svgHtml = safeIcon(renderIconFn, fallbackIcon, Math.max(14, Math.round(safeSize * 0.86)));
   if (!src) return svgHtml;
+  bindThumbErrorFallbackOnce();
   return `
     <span class="hc-painted-thumb" style="width:${safeSize}px;height:${safeSize}px;">
+      <span class="hc-painted-fallback" aria-hidden="true">${svgHtml}</span>
       <img
+        class="hc-painted-img"
         src="${escapeHtml(src)}"
         alt="${escapeHtml(alt)}"
         width="${safeSize}"
         height="${safeSize}"
         loading="lazy"
         decoding="async"
-        onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='inline-flex';"
       >
-      <span class="hc-painted-fallback" style="display:none;">${svgHtml}</span>
     </span>
   `;
 }
@@ -166,8 +209,7 @@ function cleanText(raw, maxLen = 60) {
 }
 
 function getPartnerName(state, who) {
-  if (who === 'her') return cleanText(state?.partnerName || 'Maya', 18) || 'Maya';
-  return 'You';
+  return cleanText(getPartnerDisplayName(state, who), 18) || (who === 'her' ? 'Maya' : 'You');
 }
 
 function getOtherPov(who) {
@@ -183,6 +225,15 @@ function safeIcon(renderIconFn, name, size = 18, extraClass = '') {
   }
 }
 
+function pushVoucherWithPriorityCap(state, voucher, cap = 40) {
+  state.vouchers.unshift(voucher);
+  if (state.vouchers.length > cap) {
+    const active = state.vouchers.filter((v) => !v.redeemed);
+    const redeemed = state.vouchers.filter((v) => v.redeemed);
+    state.vouchers = [...active, ...redeemed].slice(0, cap);
+  }
+}
+
 export function ensureRewardsState(state) {
   if (!state || typeof state !== 'object') {
     throw new TypeError('ensureRewardsState requires a state object');
@@ -194,14 +245,19 @@ export function ensureRewardsState(state) {
     state.materials = { berries: 0, yarn: 0, oak: 0 };
   }
   if (!Array.isArray(state.ownedCloset)) state.ownedCloset = [];
+  if (!state.arcadeMeta || typeof state.arcadeMeta !== 'object') {
+    state.arcadeMeta = {};
+  }
+  if (!Number.isFinite(Number(state.arcadeMeta.capsuleCranks)) || Number(state.arcadeMeta.capsuleCranks) < 0) {
+    state.arcadeMeta.capsuleCranks = 0;
+  }
 
-  // Normalize Jukebox state cleanly against state.js v2 (ownedTracks + activeTrackId)
+  // Normalize Jukebox state cleanly against state.js v3 (ownedTracks + activeTrackId)
   // while keeping state.jukebox mirrored for callers reading either shape.
-  const validTrackIds = new Set(JUKEBOX_TRACKS.map((t) => t.id));
   const unlockedSet = new Set(['track_none', 'track_lullaby']);
   if (Array.isArray(state.ownedTracks)) {
     for (const id of state.ownedTracks) {
-      if (validTrackIds.has(id)) unlockedSet.add(id);
+      if (VALID_TRACK_IDS.has(id)) unlockedSet.add(id);
     }
   }
   const jbUnlockedSource = Array.isArray(state.jukebox?.unlockedTracks)
@@ -210,14 +266,14 @@ export function ensureRewardsState(state) {
       ? state.jukebox.unlocked
       : [];
   for (const id of jbUnlockedSource) {
-    if (validTrackIds.has(id)) unlockedSet.add(id);
+    if (VALID_TRACK_IDS.has(id)) unlockedSet.add(id);
   }
 
   const explicitQuiet = Boolean(state.jukebox?.explicitQuiet);
   const rawActive =
-    (typeof state.activeTrackId === 'string' && validTrackIds.has(state.activeTrackId) ? state.activeTrackId : null) ||
-    (typeof state.jukebox?.activeTrackId === 'string' && validTrackIds.has(state.jukebox.activeTrackId) ? state.jukebox.activeTrackId : null) ||
-    (typeof state.jukebox?.trackId === 'string' && validTrackIds.has(state.jukebox.trackId) ? state.jukebox.trackId : null) ||
+    (typeof state.activeTrackId === 'string' && VALID_TRACK_IDS.has(state.activeTrackId) ? state.activeTrackId : null) ||
+    (typeof state.jukebox?.activeTrackId === 'string' && VALID_TRACK_IDS.has(state.jukebox.activeTrackId) ? state.jukebox.activeTrackId : null) ||
+    (typeof state.jukebox?.trackId === 'string' && VALID_TRACK_IDS.has(state.jukebox.trackId) ? state.jukebox.trackId : null) ||
     'track_lullaby';
 
   const resolvedActive = rawActive === 'track_none' && !explicitQuiet
@@ -320,10 +376,11 @@ export function ensureRewardsStyles() {
       :where(.hc-card) {
         position: relative;
         border-radius: 20px;
-        border: 1px solid rgba(74, 53, 42, 0.08);
+        border: 2.5px solid var(--ink, #3B2820);
         background: var(--parchment, #FDF3E3);
         padding: 12px;
-        box-shadow: 0 5px 16px rgba(74, 53, 42, 0.08), 0 1px 2px rgba(74, 53, 42, 0.05);
+        box-shadow: var(--shadow-comic-lg, 4px 5px 0 #3B2820);
+        contain: layout style;
       }
       :where(.hc-card--cream) {
         background: linear-gradient(180deg, var(--cream-hi, #FFFDF8) 0%, var(--cream, #FFF9F0) 100%);
@@ -347,14 +404,14 @@ export function ensureRewardsStyles() {
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 14px;
         font-weight: 700;
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
         line-height: 1.15;
       }
       :where(.hc-section-sub) {
         margin: 2px 0 0;
         font-size: 11.5px;
         font-weight: 600;
-        color: var(--ink-soft, #7A5C4B);
+        color: var(--ink-soft, #644638);
         line-height: 1.25;
       }
       :where(.hc-pill) {
@@ -363,12 +420,13 @@ export function ensureRewardsStyles() {
         gap: 4px;
         padding: 3px 8px;
         border-radius: 999px;
-        border: 1.6px solid var(--ink, #4A352A);
+        border: 2px solid var(--ink, #3B2820);
         background: var(--cream-hi, #FFFDF8);
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 10.5px;
         font-weight: 700;
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
         white-space: nowrap;
       }
       :where(.hc-pill--wrap) {
@@ -377,17 +435,22 @@ export function ensureRewardsStyles() {
       }
       :where(.hc-pill--matcha) {
         background: var(--matcha-soft, #EAF4E2);
-        color: var(--matcha-deep, #628A4C);
-        border-color: var(--matcha-deep, #628A4C);
+        color: var(--ink, #3B2820);
+        border-color: var(--ink, #3B2820);
       }
       :where(.hc-pill--butter) {
         background: var(--butter-soft, #FEF5DA);
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
       }
       :where(.hc-pill--rose) {
         background: var(--rose-soft, #FDE7EC);
-        color: var(--rose-deep, #B95B6F);
-        border-color: var(--rose-deep, #B95B6F);
+        color: var(--ink, #3B2820);
+        border-color: var(--ink, #3B2820);
+      }
+      :where(.hc-pill--gold) {
+        background: var(--butter, #F6CE65);
+        color: var(--ink, #3B2820);
+        border-color: var(--ink, #3B2820);
       }
 
       /* Cozy Jukebox Panel */
@@ -421,9 +484,9 @@ export function ensureRewardsStyles() {
         gap: 9px;
         padding: 8px 9px;
         border-radius: 14px;
-        border: 2px solid var(--ink, #4A352A);
+        border: 2px solid var(--ink, #3B2820);
         background: var(--cream, #FFF9F0);
-        box-shadow: 0 2.5px 0 rgba(74, 53, 42, 0.14);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
       }
       :where(.hc-track-row > .cozy-btn, .hc-track-row > .hc-pill) {
         flex-shrink: 0;
@@ -431,7 +494,7 @@ export function ensureRewardsStyles() {
       }
       :where(.hc-track-row.is-active) {
         background: linear-gradient(180deg, #FFFDF4 0%, #FEF1C8 100%);
-        box-shadow: 0 0 0 1.5px var(--butter-deep, #C49635), 0 3px 0 rgba(74, 53, 42, 0.18);
+        box-shadow: 0 0 0 2px var(--butter-deep, #C49635), var(--shadow-comic-sm, 2px 3px 0 #3B2820);
       }
       :where(.hc-track-row.is-locked) {
         background: var(--oat, #F5E7D0);
@@ -440,7 +503,7 @@ export function ensureRewardsStyles() {
         width: 34px;
         height: 34px;
         border-radius: 11px;
-        border: 2px solid var(--ink, #4A352A);
+        border: 2px solid var(--ink, #3B2820);
         background: var(--cream-hi, #FFFDF8);
         display: flex;
         align-items: center;
@@ -455,13 +518,13 @@ export function ensureRewardsStyles() {
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 12.5px;
         font-weight: 700;
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
         line-height: 1.15;
       }
       :where(.hc-track-desc) {
         font-size: 10.8px;
         font-weight: 600;
-        color: var(--ink-soft, #7A5C4B);
+        color: var(--ink-soft, #644638);
         line-height: 1.2;
         margin-top: 1px;
       }
@@ -505,12 +568,10 @@ export function ensureRewardsStyles() {
         from { transform: rotate(0deg); }
         to { transform: rotate(360deg); }
       }
-      :where(.hc-gacha-crank-arm) {
-        transition: transform 0.72s cubic-bezier(0.34, 1.48, 0.64, 1);
+      :where(.hc-gacha-crank-spin) {
+        transform-origin: 0px 0px;
       }
-      :where(.hc-gacha-crank-arm.is-spinning) {
-        transform-box: view-box;
-        transform-origin: 90px 150px;
+      :where(.hc-gacha-crank-spin.is-spinning) {
         animation: hc-crank-spin 0.72s cubic-bezier(0.34, 1.48, 0.64, 1) 1;
       }
       :where(.hc-gacha-copy) {
@@ -531,9 +592,13 @@ export function ensureRewardsStyles() {
         position: relative;
         padding: 14px 13px 11px;
         border-radius: 18px;
-        border: 1px solid rgba(74, 53, 42, 0.09);
-        box-shadow: 0 5px 14px rgba(74, 53, 42, 0.08);
+        border: 2.5px solid var(--ink, #3B2820);
+        box-shadow: var(--shadow-comic-lg, 4px 5px 0 #3B2820);
         overflow: hidden;
+        contain: layout style;
+      }
+      :where(.hc-voucher-ticket.is-golden) {
+        box-shadow: 0 0 0 2px var(--butter-deep, #C49635), var(--shadow-comic-lg, 4px 5px 0 #3B2820);
       }
       :where(.hc-voucher-magnet) {
         position: absolute;
@@ -543,9 +608,9 @@ export function ensureRewardsStyles() {
         width: 16px;
         height: 10px;
         border-radius: 0 0 999px 999px;
-        border: 2px solid var(--ink, #4A352A);
+        border: 2px solid var(--ink, #3B2820);
         border-top: none;
-        box-shadow: 0 2px 0 rgba(74, 53, 42, 0.18);
+        box-shadow: 1.5px 2px 0 #3B2820;
       }
       :where(.hc-voucher-top) {
         display: flex;
@@ -556,7 +621,7 @@ export function ensureRewardsStyles() {
         width: 34px;
         height: 34px;
         border-radius: 10px;
-        border: 2px solid var(--ink, #4A352A);
+        border: 2px solid var(--ink, #3B2820);
         background: var(--cream-hi, #FFFDF8);
         display: flex;
         align-items: center;
@@ -567,20 +632,20 @@ export function ensureRewardsStyles() {
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 13px;
         font-weight: 700;
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
         line-height: 1.15;
       }
       :where(.hc-voucher-detail) {
         margin: 2px 0 0;
         font-size: 11.2px;
         font-weight: 600;
-        color: var(--ink-soft, #7A5C4B);
+        color: var(--ink-soft, #644638);
         line-height: 1.25;
       }
       :where(.hc-voucher-perf) {
         position: relative;
         margin: 9px 6px 8px;
-        border-top: 2px dashed rgba(74, 53, 42, 0.34);
+        border-top: 2px dashed rgba(59, 40, 32, 0.34);
       }
       :where(.hc-voucher-perf::before),
       :where(.hc-voucher-perf::after) {
@@ -591,7 +656,7 @@ export function ensureRewardsStyles() {
         height: 14px;
         border-radius: 50%;
         background: var(--cream, #FFF9F0);
-        border: 2px solid var(--ink, #4A352A);
+        border: 2px solid var(--ink, #3B2820);
         transform: translateY(-50%);
         pointer-events: none;
       }
@@ -607,7 +672,7 @@ export function ensureRewardsStyles() {
       :where(.hc-voucher-meta) {
         font-size: 10.5px;
         font-weight: 700;
-        color: var(--ink-soft, #7A5C4B);
+        color: var(--ink-soft, #644638);
       }
       :where(.hc-voucher-ticket.is-redeemed) {
         opacity: 0.92;
@@ -629,7 +694,7 @@ export function ensureRewardsStyles() {
         text-transform: uppercase;
         pointer-events: none;
         flex-shrink: 0;
-        box-shadow: 0 2px 0 rgba(166, 51, 67, 0.14);
+        box-shadow: 2px 2px 0 #3B2820;
       }
 
       /* Custom Voucher Writer & Gift Wrapping Swatches */
@@ -648,13 +713,13 @@ export function ensureRewardsStyles() {
         width: 24px;
         height: 24px;
         border-radius: 50%;
-        border: 2px solid var(--ink, #4A352A);
+        border: 2px solid var(--ink, #3B2820);
         padding: 0;
-        box-shadow: 0 2px 0 rgba(74, 53, 42, 0.2);
+        box-shadow: 1.5px 2px 0 #3B2820;
       }
       :where(.hc-swatch-btn.is-active) {
         transform: scale(1.12);
-        box-shadow: 0 0 0 2px var(--cream-hi, #FFFDF8), 0 0 0 4px var(--ink, #4A352A);
+        box-shadow: 0 0 0 2px var(--cream-hi, #FFFDF8), 0 0 0 4px var(--ink, #3B2820);
       }
 
       /* Surprise Counter Gift Wrapping */
@@ -680,13 +745,13 @@ export function ensureRewardsStyles() {
         margin: 4px 0 6px;
         padding: 6px 9px;
         border-radius: 10px;
-        border: 1.8px dashed var(--ink, #4A352A);
+        border: 2px dashed var(--ink, #3B2820);
         background: #FFF9E6;
         font-family: var(--font-hand, cursive);
         font-size: 18px;
         font-weight: 700;
         line-height: 1.1;
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
       }
       :where(.hc-tap-steps) {
         display: flex;
@@ -699,19 +764,19 @@ export function ensureRewardsStyles() {
         font-weight: 700;
         padding: 2px 7px;
         border-radius: 999px;
-        border: 1.5px solid rgba(74, 53, 42, 0.4);
+        border: 2px solid var(--ink, #3B2820);
         background: var(--cream, #FFF9F0);
-        color: var(--ink-soft, #7A5C4B);
+        color: var(--ink-soft, #644638);
       }
       :where(.hc-tap-pip.is-done) {
         background: var(--matcha-soft, #EAF4E2);
-        border-color: var(--matcha-deep, #628A4C);
-        color: var(--matcha-deep, #628A4C);
+        border-color: var(--ink, #3B2820);
+        color: var(--ink, #3B2820);
       }
       :where(.hc-tap-pip.is-next) {
         background: var(--butter-soft, #FEF5DA);
-        border-color: var(--ink, #4A352A);
-        color: var(--ink, #4A352A);
+        border-color: var(--ink, #3B2820);
+        color: var(--ink, #3B2820);
       }
       :where(.hc-gift-tabs) {
         display: flex;
@@ -732,31 +797,39 @@ export function ensureRewardsStyles() {
         gap: 8px;
         padding: 8px 9px;
         border-radius: 15px;
-        border: 1px solid rgba(74, 53, 42, 0.08);
+        border: 2px solid var(--ink, #3B2820);
         background: var(--cream, #FFF9F0);
         text-align: left;
-        box-shadow: 0 2px 6px rgba(74, 53, 42, 0.06);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
       }
       :where(.hc-gift-item.is-selected) {
         background: var(--butter-soft, #FEF5DA);
-        box-shadow: 0 0 0 2px rgba(228, 122, 86, 0.55), 0 4px 10px rgba(74, 53, 42, 0.08);
+        box-shadow: 0 0 0 2px var(--terracotta, #E88765), var(--shadow-comic-sm, 2px 3px 0 #3B2820);
       }
       :where(.hc-painted-thumb) {
+        position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
         border-radius: 10px;
         overflow: hidden;
-        background: rgba(255, 253, 248, 0.72);
+        background: var(--cream-hi, #FFFDF8);
       }
-      :where(.hc-painted-thumb img) {
+      :where(.hc-painted-img) {
+        position: relative;
+        z-index: 1;
         width: 100%;
         height: 100%;
         object-fit: cover;
         display: block;
       }
+      :where(.hc-painted-img[hidden]) {
+        display: none;
+      }
       :where(.hc-painted-fallback) {
+        position: absolute;
+        inset: 0;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -775,8 +848,9 @@ export function ensureRewardsStyles() {
         gap: 4px;
         padding: 8px 6px;
         border-radius: 14px;
-        background: rgba(255, 253, 248, 0.86);
-        box-shadow: 0 2px 7px rgba(74, 53, 42, 0.06);
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFFDF8);
+        box-shadow: var(--shadow-comic-sm, 2px 3px 0 #3B2820);
         text-align: center;
       }
       :where(.hc-plushie-chip.is-locked) {
@@ -786,13 +860,13 @@ export function ensureRewardsStyles() {
         font-family: var(--font-display, system-ui, sans-serif);
         font-size: 11.2px;
         font-weight: 700;
-        color: var(--ink, #4A352A);
+        color: var(--ink, #3B2820);
         line-height: 1.15;
       }
       :where(.hc-gift-item__cost) {
         font-size: 10px;
         font-weight: 700;
-        color: var(--ink-soft, #7A5C4B);
+        color: var(--ink-soft, #644638);
         margin-top: 1px;
       }
       :where(.hc-inline-row) {
@@ -906,12 +980,8 @@ export function selectJukeboxTrack(state, trackId) {
 }
 
 export function renderJukeboxPlayerSVG({ isPlaying = false, trackId = 'track_none' } = {}) {
-  const glowColor =
-    trackId === 'track_rain' ? '#9EBAE3'
-      : trackId === 'track_hearth' ? '#F29A63'
-        : trackId === 'track_lullaby' ? '#F5CE6B'
-          : trackId === 'track_cafe' ? '#A6CB8A'
-            : '#E5D3B8';
+  const trackMeta = JUKEBOX_TRACKS.find((t) => t.id === trackId);
+  const glowColor = trackMeta?.color || FALLBACK_TRACK_COLORS[trackId] || '#E5D3B8';
 
   return `
     <svg viewBox="0 0 96 96" fill="none" aria-hidden="true">
@@ -1106,6 +1176,10 @@ export function rollCapsuleVoucher(state) {
 
   state.coins -= cost;
 
+  const crankCount = Math.max(0, Math.floor(Number(state.arcadeMeta?.capsuleCranks || 0))) + 1;
+  state.arcadeMeta.capsuleCranks = crankCount;
+  const isGoldenPity = crankCount % 5 === 0;
+
   // Prefer coupons not yet unredeemed on the couple's board for happy variety
   const activeTemplateIds = new Set(
     state.vouchers
@@ -1120,15 +1194,30 @@ export function rollCapsuleVoucher(state) {
 
   const neverSeenPool = LOVE_COUPONS.filter((c) => !seenTemplateIds.has(c.id));
   const notActivePool = LOVE_COUPONS.filter((c) => !activeTemplateIds.has(c.id));
-  const pool = neverSeenPool.length > 0
+  const pool = isGoldenPity && neverSeenPool.length > 0
     ? neverSeenPool
-    : notActivePool.length > 0
-      ? notActivePool
-      : LOVE_COUPONS;
+    : neverSeenPool.length > 0
+      ? neverSeenPool
+      : notActivePool.length > 0
+        ? notActivePool
+        : LOVE_COUPONS;
 
   const picked = pool[Math.floor(Math.random() * pool.length)];
-  const toneMeta = VOUCHER_TONES[picked.tone] || VOUCHER_TONES.rose;
+  const isDuplicate = seenTemplateIds.has(picked.id);
+  const baseToneMeta = VOUCHER_TONES[picked.tone] || VOUCHER_TONES.rose;
+  const toneMeta = isGoldenPity ? VOUCHER_TONES.butter : baseToneMeta;
   const sender = state.activePov;
+
+  // Duplicate roll rebate: +10 coins + 1 crafting material so no crank ever feels wasted
+  let rebateCoins = 0;
+  let rebateMaterial = null;
+  if (isDuplicate) {
+    rebateCoins = 10;
+    state.coins += rebateCoins;
+    const matKeys = ['berries', 'yarn', 'oak'];
+    rebateMaterial = matKeys[crankCount % matKeys.length];
+    state.materials[rebateMaterial] = (Number(state.materials[rebateMaterial]) || 0) + 1;
+  }
 
   const voucher = {
     id: `vch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1139,19 +1228,23 @@ export function rollCapsuleVoucher(state) {
     icon: picked.icon || 'heart',
     from: sender,
     isCustom: false,
+    goldenFoil: isGoldenPity,
     createdAt: Date.now(),
     redeemed: false,
     redeemedAt: null,
     redeemedBy: null,
     redeemedLabel: '',
-    capsuleColor: toneMeta.capsuleTop,
+    capsuleColor: isGoldenPity ? '#F2C96B' : toneMeta.capsuleTop,
   };
 
-  state.vouchers.unshift(voucher);
+  pushVoucherWithPriorityCap(state, voucher, 40);
   state.ui.crankSpinCount = (state.ui.crankSpinCount || 0) + 1;
   state.ui.lastCrankAt = Date.now();
   state.ui.lastRolledVoucherId = voucher.id;
-  state.ui.lastCapsuleColor = toneMeta.capsuleTop;
+  state.ui.lastCapsuleColor = voucher.capsuleColor;
+
+  const xpAmount = isGoldenPity ? 30 : 12;
+  const xpRes = addCoupleXp(state, xpAmount);
 
   return {
     ok: true,
@@ -1159,6 +1252,16 @@ export function rollCapsuleVoucher(state) {
     cost,
     remainingCoins: state.coins,
     spinCount: state.ui.crankSpinCount,
+    capsuleCranks: crankCount,
+    isGoldenPity,
+    isDuplicate,
+    rebateCoins,
+    rebateMaterial,
+    xpGained: xpRes?.gained || xpAmount,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
   };
 }
 
@@ -1196,6 +1299,7 @@ export function createCustomVoucher(state, opts = {}) {
     icon,
     from: sender,
     isCustom: true,
+    goldenFoil: false,
     createdAt: Date.now(),
     redeemed: false,
     redeemedAt: null,
@@ -1204,7 +1308,7 @@ export function createCustomVoucher(state, opts = {}) {
     capsuleColor: toneMeta.capsuleTop,
   };
 
-  state.vouchers.unshift(voucher);
+  pushVoucherWithPriorityCap(state, voucher, 40);
   state.ui.voucherTitleDraft = '';
   state.ui.voucherDetailDraft = '';
 
@@ -1231,16 +1335,21 @@ export function redeemVoucherTogether(state, voucherId) {
   voucher.redeemedBy = state.activePov;
   voucher.redeemedLabel = 'REDEEMED TOGETHER';
 
+  const xpRes = addCoupleXp(state, 25);
+
   return {
     ok: true,
     voucher,
     stampText: 'REDEEMED TOGETHER',
+    xpGained: xpRes?.gained || 25,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
   };
 }
 
-export function renderCapsuleMachineSVG({ spinCount = 0, lastCapsuleColor = '#E58195', isSpinning = false } = {}) {
-  const rotationDeg = Math.max(0, Number(spinCount) || 0) * 360;
-
+export function renderCapsuleMachineSVG({ lastCapsuleColor = '#E58195', isSpinning = false } = {}) {
   return `
     <svg viewBox="0 0 180 218" fill="none" aria-hidden="true">
       <ellipse cx="90" cy="206" rx="64" ry="8" fill="${INK}" fill-opacity="0.16"/>
@@ -1250,7 +1359,7 @@ export function renderCapsuleMachineSVG({ spinCount = 0, lastCapsuleColor = '#E5
       <!-- Cream front plate -->
       <rect x="46" y="124" width="88" height="68" rx="14" fill="#FFF9EE" stroke="${INK}" stroke-width="2.6"/>
       <!-- Capsule chute window -->
-      <rect x="104" y="160" width="24" height="24" rx="7" fill="#4A352A"/>
+      <rect x="104" y="160" width="24" height="24" rx="7" fill="${INK}"/>
       <g>
         <circle cx="116" cy="174" r="8.5" fill="#FFF9EE" stroke="${INK}" stroke-width="2"/>
         <path d="M107.5 174 A8.5 8.5 0 0 1 124.5 174 Z" fill="${escapeHtml(lastCapsuleColor)}" stroke="${INK}" stroke-width="1.8"/>
@@ -1259,16 +1368,15 @@ export function renderCapsuleMachineSVG({ spinCount = 0, lastCapsuleColor = '#E5
       <rect x="53" y="132" width="16" height="26" rx="5" fill="#F2C96B" stroke="${INK}" stroke-width="2"/>
       <line x1="61" y1="138" x2="61" y2="150" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
 
-      <!-- 360-degree rotary brass crank -->
+      <!-- 360-degree rotary brass crank (static outer translate + inner CSS-animated spin group) -->
       <circle cx="90" cy="150" r="19" fill="#FCE2A0" stroke="${INK}" stroke-width="2.6"/>
       <circle cx="90" cy="150" r="13.5" fill="#F2C96B" stroke="${GRAIN}" stroke-width="1.4" stroke-dasharray="6 3"/>
-      <g
-        class="hc-gacha-crank-arm${isSpinning ? ' is-spinning' : ''}"
-        style="transform: rotate(${rotationDeg}deg); transform-origin: 90px 150px;"
-      >
-        <rect x="75" y="144.5" width="30" height="11" rx="5.5" fill="#FFF4DC" stroke="${INK}" stroke-width="2.4"/>
-        <circle cx="90" cy="150" r="4.5" fill="#E47A56" stroke="${INK}" stroke-width="2"/>
-        <circle cx="101" cy="150" r="2" fill="${INK}"/>
+      <g transform="translate(90 150)">
+        <g class="hc-gacha-crank-spin${isSpinning ? ' is-spinning' : ''}">
+          <rect x="-15" y="-5.5" width="30" height="11" rx="5.5" fill="#FFF4DC" stroke="${INK}" stroke-width="2.4"/>
+          <circle cx="0" cy="0" r="4.5" fill="#E47A56" stroke="${INK}" stroke-width="2"/>
+          <circle cx="11" cy="0" r="2" fill="${INK}"/>
+        </g>
       </g>
 
       <!-- Pastel glass capsule globe -->
@@ -1313,9 +1421,11 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
   const customCost = ECONOMY_CONFIG.customVoucherCoins;
   const canRoll = state.coins >= rollCost;
   const canCreateCustom = state.coins >= customCost;
-  const spinCount = state.ui.crankSpinCount || 0;
   const lastColor = state.ui.lastCapsuleColor || '#E58195';
-  const isSpinning = Date.now() - (state.jukebox?.lastCrankAt || state.ui?.lastCrankAt || 0) < 1200;
+  const isSpinning = Date.now() - (state.ui?.lastCrankAt || 0) < 900;
+  const totalCranks = Math.max(0, Math.floor(Number(state.arcadeMeta?.capsuleCranks || 0)));
+  const pityProgress = totalCranks % 5;
+  const isNextGolden = pityProgress === 4;
 
   const collectedTemplateIds = new Set(
     state.vouchers.filter((v) => v.templateId).map((v) => v.templateId),
@@ -1350,7 +1460,7 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
         const fromName = getPartnerName(state, v.from);
         return `
           <article
-            class="hc-voucher-ticket ${v.redeemed ? 'is-redeemed' : ''}"
+            class="hc-voucher-ticket ${v.redeemed ? 'is-redeemed' : ''} ${v.goldenFoil ? 'is-golden' : ''}"
             style="background-color: ${tone.paper};"
             data-voucher-card="${escapeHtml(v.id)}"
           >
@@ -1360,7 +1470,10 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
                 ${safeIcon(renderIcon, v.icon || 'heart', 20)}
               </div>
               <div style="flex:1; min-width:0;">
-                <div class="hc-voucher-title">${escapeHtml(v.title)}</div>
+                <div class="hc-voucher-title">
+                  ${escapeHtml(v.title)}
+                  ${v.goldenFoil ? ' <span class="hc-pill hc-pill--gold" style="margin-left:4px;">Golden Foil</span>' : ''}
+                </div>
                 <p class="hc-voucher-detail">${escapeHtml(v.detail)}</p>
               </div>
             </div>
@@ -1405,7 +1518,7 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
             data-action="roll-capsule-voucher"
             aria-label="Turn capsule crank for ${rollCost} Honey Coins"
           >
-            ${renderCapsuleMachineSVG({ spinCount, lastCapsuleColor: lastColor, isSpinning })}
+            ${renderCapsuleMachineSVG({ lastCapsuleColor: lastColor, isSpinning })}
           </button>
           <div class="hc-gacha-copy">
             <div class="hc-section-head" style="margin-bottom:0;">
@@ -1415,6 +1528,12 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
             <p class="hc-section-sub">
               Spin the brass 360-degree crank to pop out a cozy real-life date or treat voucher!
             </p>
+            <div class="hc-inline-row" style="flex-wrap:wrap;">
+              <span class="hc-pill ${isNextGolden ? 'hc-pill--gold' : 'hc-pill--butter'} tabular">
+                ${safeIcon(renderIcon, 'sparkle', 11)}
+                <span>${isNextGolden ? 'Next Crank: Golden Foil!' : `Golden Pity ${pityProgress}/5`}</span>
+              </span>
+            </div>
             <button
               type="button"
               class="cozy-btn cozy-btn--sm ${canRoll ? 'cozy-btn--terracotta' : 'cozy-btn--oat'} hc-btn-full"
@@ -1486,14 +1605,14 @@ export function renderVoucherBoardSection(state, renderIcon = defaultRenderIcon)
    3. Surprise Counter Gift Wrapping & 2-Tap Unboxing
    ========================================================================== */
 
-function getWrappableCatalogForCategory(category) {
+function getWrappableCatalogForCategory(category, state = null, cachedSets = null) {
+  let raw = [];
   if (category === 'hats') {
-    return CLOSET_CATALOG.hats
+    raw = CLOSET_CATALOG.hats
       .filter((i) => i.id !== 'hat_none')
-      .map((i) => ({ kind: 'closet', category: 'hats', id: i.id, name: i.name, baseCoins: i.coins, icon: 'closet' }));
-  }
-  if (category === 'outfits') {
-    return CLOSET_CATALOG.outfits.map((i) => ({
+      .map((i) => ({ kind: 'closet', category: 'hats', id: i.id, name: i.name, baseCoins: i.coins, icon: 'closet', destinationId: i.destinationId || null }));
+  } else if (category === 'outfits') {
+    raw = CLOSET_CATALOG.outfits.map((i) => ({
       kind: 'closet',
       category: 'outfits',
       id: i.id,
@@ -1501,29 +1620,42 @@ function getWrappableCatalogForCategory(category) {
       baseCoins: i.coins,
       icon: 'twins',
       swatch: i.color,
+      destinationId: i.destinationId || null,
     }));
-  }
-  if (category === 'props') {
-    return CLOSET_CATALOG.props
+  } else if (category === 'props') {
+    raw = CLOSET_CATALOG.props
       .filter((i) => i.id !== 'prop_none')
-      .map((i) => ({ kind: 'closet', category: 'props', id: i.id, name: i.name, baseCoins: i.coins, icon: 'matcha' }));
-  }
-  if (category === 'petAccessory') {
-    return PET_ACCESSORIES
+      .map((i) => ({ kind: 'closet', category: 'props', id: i.id, name: i.name, baseCoins: i.coins, icon: 'matcha', destinationId: i.destinationId || null }));
+  } else if (category === 'petAccessory') {
+    raw = PET_ACCESSORIES
       .filter((i) => i.id !== 'pacc_none')
-      .map((i) => ({ kind: 'petAccessory', category: 'petAccessory', id: i.id, name: i.name, baseCoins: i.coins, icon: 'paw' }));
-  }
-  if (category === 'treat') {
-    return COUNTER_TREATS.map((i) => ({
+      .map((i) => ({ kind: 'petAccessory', category: 'petAccessory', id: i.id, name: i.name, baseCoins: i.coins, icon: 'paw', destinationId: i.destinationId || null }));
+  } else if (category === 'treat') {
+    raw = COUNTER_TREATS.map((i) => ({
       kind: 'treat',
       category: 'treat',
       id: i.id,
       name: i.name,
       baseCoins: 0,
       icon: i.icon || 'cake',
+      destinationId: null,
     }));
   }
-  return [];
+
+  if (!state) return raw;
+
+  const ownedClosetSet = cachedSets?.ownedClosetSet || new Set(state.ownedCloset || []);
+  const ownedPetAccSet = cachedSets?.ownedPetAccSet || new Set(state.ownedPetAccessories || []);
+  return raw.filter((item) => {
+    if (!item.destinationId) return true;
+    const isOwned = item.kind === 'closet'
+      ? ownedClosetSet.has(item.id)
+      : item.kind === 'petAccessory'
+        ? ownedPetAccSet.has(item.id)
+        : false;
+    if (isOwned) return true;
+    return canBuyItemHere(state, item).allowed;
+  });
 }
 
 function resolveGiftItem(opts = {}) {
@@ -1539,6 +1671,7 @@ function resolveGiftItem(opts = {}) {
       name: 'Mystery Care Box',
       baseCoins: ECONOMY_CONFIG.mysteryBoxCoins,
       icon: 'gift',
+      destinationId: null,
     };
   }
 
@@ -1593,6 +1726,21 @@ export function getGiftWrapQuote(state, opts = {}) {
     alreadyOwned = true;
   }
 
+  // Enforce destination exclusivity for unowned souvenirs (owned souvenirs stay re-wrappable)
+  if (!alreadyOwned && resolved.destinationId) {
+    const access = canBuyItemHere(state, resolved);
+    if (!access.allowed) {
+      return {
+        ok: false,
+        reason: 'destination_locked',
+        destination: access.destination || null,
+        item: resolved,
+        alreadyOwned: false,
+        canAfford: false,
+      };
+    }
+  }
+
   const itemCoins = alreadyOwned ? 0 : resolved.baseCoins;
   const totalCost = itemCoins + wrapFee;
 
@@ -1624,7 +1772,12 @@ export function wrapCounterGift(state, opts = {}) {
 
   const quote = getGiftWrapQuote(state, opts);
   if (!quote.ok) {
-    return { ok: false, reason: 'invalid_item' };
+    return {
+      ok: false,
+      reason: quote.reason || 'invalid_item',
+      destination: quote.destination || null,
+      item: quote.item || null,
+    };
   }
 
   if (state.coins < quote.totalCost) {
@@ -1679,12 +1832,16 @@ export function wrapCounterGift(state, opts = {}) {
 }
 
 function pickMysterySurprise(state) {
-  // 1. Unowned affordable closet items (hats / outfits / props)
+  const ownedClosetSet = new Set(state.ownedCloset || []);
+  const ownedPetAccSet = new Set(state.ownedPetAccessories || []);
+  const ownedPlushSet = new Set(state.ownedPlushies || []);
+
+  // 1. Unowned affordable closet items (strictly exclude travel-exclusive souvenirs)
   const closetPool = [];
   for (const cat of ['hats', 'outfits', 'props']) {
     for (const item of CLOSET_CATALOG[cat]) {
-      if (item.id === 'hat_none' || item.id === 'prop_none') continue;
-      if (!state.ownedCloset.includes(item.id) && item.coins <= 45) {
+      if (item.id === 'hat_none' || item.id === 'prop_none' || item.destinationId) continue;
+      if (!ownedClosetSet.has(item.id) && item.coins <= 45) {
         closetPool.push({
           rewardType: 'closet',
           category: cat,
@@ -1698,7 +1855,7 @@ function pickMysterySurprise(state) {
 
   // 2. Unowned pet accessories (strictly exclude travel-exclusive souvenirs)
   const petAccPool = PET_ACCESSORIES
-    .filter((a) => a.id !== 'pacc_none' && !a.destinationId && !state.ownedPetAccessories.includes(a.id))
+    .filter((a) => a.id !== 'pacc_none' && !a.destinationId && !ownedPetAccSet.has(a.id))
     .map((a) => ({
       rewardType: 'petAccessory',
       category: 'petAccessory',
@@ -1713,7 +1870,7 @@ function pickMysterySurprise(state) {
   }
 
   // 3. Unowned claw plushies + warm crafting materials
-  const plushPool = CLAW_PLUSHIES.filter((p) => !state.ownedPlushies.includes(p.id));
+  const plushPool = CLAW_PLUSHIES.filter((p) => !ownedPlushSet.has(p.id));
   if (plushPool.length > 0) {
     const plush = plushPool[Math.floor(Math.random() * plushPool.length)];
     return {
@@ -1819,17 +1976,11 @@ function equipPetAccessoryOnActivePet(state, itemId) {
   }
   state.petAccessories[activePetId] = itemId;
   if (state.pets && typeof state.pets === 'object') {
-    if (Array.isArray(state.pets.ownedAccessories) && !state.pets.ownedAccessories.includes(itemId)) {
-      state.pets.ownedAccessories.push(itemId);
-    }
     if (!state.pets.accessories || typeof state.pets.accessories !== 'object') {
       state.pets.accessories = {};
     }
     state.pets.accessories[activePetId] = itemId;
-    state.pets.accessoryId = itemId;
-    state.pets.activeAccessoryId = itemId;
   }
-  state.activePetAccessory = itemId;
   return true;
 }
 
@@ -1870,9 +2021,10 @@ export function advanceCounterGiftTap(state) {
   }
 
   // Tap 2: Burst ribbon confetti & equip / award the surprise!
+  const now = Date.now();
   gift.tapStage = 2;
   gift.opened = true;
-  gift.openedAt = Date.now();
+  gift.openedAt = now;
   gift.openedBy = state.activePov;
 
   const opener = state.activePov;
@@ -1882,20 +2034,34 @@ export function advanceCounterGiftTap(state) {
   let rewardIcon = gift.icon || 'gift';
   let equipped = false;
   let coinsAwarded = 0;
+  let petAffectionBonus = 0;
+  let petHungerBonus = 0;
   const materialsAwarded = { berries: 0, yarn: 0, oak: 0 };
+  const xpAmount = gift.kind === 'mystery' ? 25 : 15;
 
   if (gift.kind === 'closet') {
     equipped = equipClosetItemOnAvatar(state, opener, gift.category, gift.itemId);
     rewardSummary = equipped
-      ? `Unboxed & equipped ${gift.itemName} on ${openerName}!`
-      : `Added ${gift.itemName} to your shared Closet!`;
+      ? `Unboxed & equipped ${gift.itemName} on ${openerName}! (+${xpAmount} XP)`
+      : `Added ${gift.itemName} to your shared Closet! (+${xpAmount} XP)`;
   } else if (gift.kind === 'petAccessory') {
     equipped = equipPetAccessoryOnActivePet(state, gift.itemId);
-    rewardSummary = `Unboxed & tucked ${gift.itemName} onto your nook pet!`;
+    rewardSummary = `Unboxed & tucked ${gift.itemName} onto your nook pet! (+${xpAmount} XP)`;
   } else if (gift.kind === 'treat') {
-    coinsAwarded = 15;
+    // Cashback stays strictly below 10c wrapFee (net -2c) + boosts pet affection & hunger + Couple XP
+    coinsAwarded = 8;
+    petAffectionBonus = 18;
+    petHungerBonus = 15;
     state.coins += coinsAwarded;
-    rewardSummary = `Shared ${gift.itemName} together! +${coinsAwarded} warm Honey Coins.`;
+    if (!state.petCare || typeof state.petCare !== 'object') {
+      state.petCare = { hunger: 82, affection: 78, lastFedAt: 0, lastPetAt: 0, mood: 'happy' };
+    }
+    state.petCare.affection = Math.min(100, Math.max(0, Number(state.petCare.affection ?? 78) + petAffectionBonus));
+    state.petCare.hunger = Math.min(100, Math.max(0, Number(state.petCare.hunger ?? 82) + petHungerBonus));
+    state.petCare.lastFedAt = now;
+    state.petCare.lastPetAt = now;
+    state.petCare.mood = 'happy';
+    rewardSummary = `Shared ${gift.itemName} together! +${coinsAwarded} Coins, +${petAffectionBonus} Pet Love, +${petHungerBonus} Hunger & +${xpAmount} XP.`;
   } else if (gift.kind === 'mystery') {
     const mystery = gift.mysteryReward || pickMysterySurprise(state);
     rewardTitle = mystery.title;
@@ -1905,18 +2071,15 @@ export function advanceCounterGiftTap(state) {
       equipped = equipClosetItemOnAvatar(state, opener, mystery.category, mystery.itemId);
       materialsAwarded.berries = 1;
       state.materials.berries += 1;
-      rewardSummary = `Mystery surprise: ${mystery.title} equipped + 1 Berry!`;
+      rewardSummary = `Mystery surprise: ${mystery.title} equipped + 1 Berry & +${xpAmount} XP!`;
     } else if (mystery.rewardType === 'petAccessory') {
       equipped = equipPetAccessoryOnActivePet(state, mystery.itemId);
       materialsAwarded.yarn = 1;
       state.materials.yarn += 1;
-      rewardSummary = `Mystery surprise: ${mystery.title} for your pet + 1 Yarn!`;
+      rewardSummary = `Mystery surprise: ${mystery.title} for your pet + 1 Yarn & +${xpAmount} XP!`;
     } else if (mystery.rewardType === 'plushie') {
       if (!state.ownedPlushies.includes(mystery.itemId)) {
         state.ownedPlushies.push(mystery.itemId);
-      }
-      if (Array.isArray(state.clawPlushies) && !state.clawPlushies.includes(mystery.itemId)) {
-        state.clawPlushies.push(mystery.itemId);
       }
       materialsAwarded.berries = 1;
       materialsAwarded.yarn = 1;
@@ -1924,7 +2087,7 @@ export function advanceCounterGiftTap(state) {
       state.materials.berries += 1;
       state.materials.yarn += 1;
       state.materials.oak += 1;
-      rewardSummary = `Mystery surprise: ${mystery.title} + 1 Berry, 1 Yarn & 1 Oak!`;
+      rewardSummary = `Mystery surprise: ${mystery.title} + 1 Berry, 1 Yarn, 1 Oak & +${xpAmount} XP!`;
     } else {
       coinsAwarded = 25;
       state.coins += coinsAwarded;
@@ -1934,9 +2097,11 @@ export function advanceCounterGiftTap(state) {
       state.materials.berries += 2;
       state.materials.yarn += 2;
       state.materials.oak += 2;
-      rewardSummary = `Deluxe Care Bundle! +${coinsAwarded} Coins & +2 of every material!`;
+      rewardSummary = `Deluxe Care Bundle! +${coinsAwarded} Coins, +2 of every material & +${xpAmount} XP!`;
     }
   }
+
+  const xpRes = addCoupleXp(state, xpAmount);
 
   gift.revealedReward = {
     title: rewardTitle,
@@ -1945,6 +2110,9 @@ export function advanceCounterGiftTap(state) {
     equipped,
     coinsAwarded,
     materialsAwarded,
+    petAffectionBonus,
+    petHungerBonus,
+    xpGained: xpRes?.gained || xpAmount,
   };
 
   return {
@@ -1958,6 +2126,13 @@ export function advanceCounterGiftTap(state) {
     equipped,
     coinsAwarded,
     materialsAwarded,
+    petAffectionBonus,
+    petHungerBonus,
+    xpGained: xpRes?.gained || xpAmount,
+    leveledUp: Boolean(xpRes?.leveledUp),
+    prevLevel: xpRes?.prevLevel,
+    newLevel: xpRes?.newLevel,
+    rank: xpRes?.rank || null,
     confetti: true,
   };
 }
@@ -2045,21 +2220,34 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
   const mysteryCost = ECONOMY_CONFIG.mysteryBoxCoins;
   const wrapFee = ECONOMY_CONFIG.giftWrapAddonCoins;
 
+  // Precompute ownership Sets once per render
+  const ownedClosetSet = new Set(state.ownedCloset);
+  const ownedPetAccSet = new Set(state.ownedPetAccessories);
+  const ownedPlushSet = new Set(state.ownedPlushies);
+
+  const isItemOwned = (item) => {
+    if (!item) return false;
+    if (item.kind === 'treat') return true;
+    if (item.kind === 'closet') return ownedClosetSet.has(item.id);
+    if (item.kind === 'petAccessory') return ownedPetAccSet.has(item.id);
+    return false;
+  };
+
   const activeCategory = GIFT_CATEGORY_TABS.some((t) => t.id === state.ui.giftCategory)
     ? state.ui.giftCategory
     : 'hats';
-  const categoryItems = getWrappableCatalogForCategory(activeCategory);
+  const categoryItems = getWrappableCatalogForCategory(activeCategory, state, {
+    ownedClosetSet,
+    ownedPetAccSet,
+  });
   const selectedId = state.ui.giftSelectedId || state.ui.giftSelectedItemId;
   const selectedItem =
     categoryItems.find((i) => i.id === selectedId) || categoryItems[0] || null;
 
-  if (selectedItem && state.ui.giftSelectedId !== selectedItem.id) {
-    state.ui.giftSelectedId = selectedItem.id;
-  }
-
-  const selectedQuote = selectedItem
-    ? getGiftWrapQuote(state, { kind: selectedItem.kind, category: selectedItem.category, itemId: selectedItem.id })
-    : null;
+  const selectedAlreadyOwned = isItemOwned(selectedItem);
+  const selectedItemCoins = selectedItem ? (selectedAlreadyOwned ? 0 : selectedItem.baseCoins) : 0;
+  const selectedTotalCost = selectedItem ? selectedItemCoins + wrapFee : wrapFee;
+  const selectedCanAfford = Boolean(selectedItem && state.coins >= selectedTotalCost);
 
   // 1. Active Counter Gift Stage Card
   let counterStageHtml = '';
@@ -2197,11 +2385,13 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
   `).join('');
 
   const itemsGridHtml = categoryItems.map((item) => {
-    const quote = getGiftWrapQuote(state, { kind: item.kind, category: item.category, itemId: item.id });
+    const alreadyOwned = isItemOwned(item);
+    const itemCoins = alreadyOwned ? 0 : item.baseCoins;
+    const totalCost = itemCoins + wrapFee;
     const isSelected = selectedItem && selectedItem.id === item.id;
-    const costLabel = quote.alreadyOwned
+    const costLabel = alreadyOwned
       ? `${item.kind === 'treat' ? 'Treat' : 'Owned'} +${wrapFee} wrap`
-      : `${quote.itemCoins} + ${wrapFee} wrap = ${quote.totalCost}`;
+      : `${itemCoins} + ${wrapFee} wrap = ${totalCost}`;
 
     const assetSrc = getGiftAssetSrc(item);
     const thumbHtml = assetSrc
@@ -2259,8 +2449,7 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
     >${escapeHtml(preset)}</button>
   `).join('');
 
-  const totalWrapCoins = selectedQuote?.ok ? selectedQuote.totalCost : wrapFee;
-  const canWrapSelected = Boolean(!hasUnopenedGift && selectedQuote?.ok && selectedQuote.canAfford);
+  const canWrapSelected = Boolean(!hasUnopenedGift && selectedItem && selectedCanAfford);
 
   const customWrapBenchHtml = `
     <div class="hc-card hc-card--cream">
@@ -2312,7 +2501,7 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
           <span class="tabular">
             ${hasUnopenedGift
               ? 'Open Current Counter Gift First'
-              : `Wrap ${escapeHtml(selectedItem?.name || 'Gift')} (${totalWrapCoins} Coins)`}
+              : `Wrap ${escapeHtml(selectedItem?.name || 'Gift')} (${selectedTotalCost} Coins)`}
           </span>
         </button>
       </form>
@@ -2326,11 +2515,11 @@ export function renderGiftShopSection(state, renderIcon = defaultRenderIcon) {
           <h3 class="hc-section-title">Plushie Collection</h3>
           <p class="hc-section-sub">Scoop them in the claw game or unbox them in Mystery Care Boxes.</p>
         </div>
-        <span class="hc-pill hc-pill--butter tabular">${state.ownedPlushies.length}/${CLAW_PLUSHIES.length}</span>
+        <span class="hc-pill hc-pill--butter tabular">${ownedPlushSet.size}/${CLAW_PLUSHIES.length}</span>
       </div>
       <div class="hc-plushie-shelf">
         ${CLAW_PLUSHIES.map((p) => {
-          const owned = state.ownedPlushies.includes(p.id);
+          const owned = ownedPlushSet.has(p.id);
           const slug = PLUSHIE_ASSET_SLUGS[p.id];
           const src = slug ? `./assets/plushies/${slug}.webp` : '';
           return `

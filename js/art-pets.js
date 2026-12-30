@@ -306,6 +306,16 @@ export function ensurePetMotionStyles() {
     .species-pet_bunny .hc-pet-ear-r { transform-origin: 50% 15%; animation-delay: 2.24s; }
     .species-pet_capy .hc-pet-ear-l { animation-delay: 2.8s; }
     .species-pet_capy .hc-pet-ear-r { animation-delay: 2.94s; }
+    .species-pet_shiba .hc-pet-ear-l { animation-delay: 0.6s; }
+    .species-pet_shiba .hc-pet-ear-r { animation-delay: 0.74s; }
+    .species-pet_redpanda .hc-pet-ear-l { animation-delay: 1.55s; }
+    .species-pet_redpanda .hc-pet-ear-r { animation-delay: 1.69s; }
+    .species-pet_otter .hc-pet-ear-l { animation-delay: 2.35s; }
+    .species-pet_otter .hc-pet-ear-r { animation-delay: 2.49s; }
+    .species-pet_fox .hc-pet-ear-l { animation-delay: 0.35s; }
+    .species-pet_fox .hc-pet-ear-r { animation-delay: 0.49s; }
+    .species-pet_seal .hc-pet-ear-l { animation-delay: 1.9s; }
+    .species-pet_seal .hc-pet-ear-r { animation-delay: 2.04s; }
     .hc-pet-nap .hc-pet-ear-l,
     .hc-pet-nap .hc-pet-ear-r {
       animation: none;
@@ -362,6 +372,51 @@ export function ensurePetMotionStyles() {
       stroke: #E47A56;
       stroke-width: 2.2;
       stroke-dasharray: 4 3;
+    }
+    html[data-power-mode="saver"] .hc-pet-breathe,
+    html[data-power-mode="saver"] .hc-pet-nap-body,
+    html[data-power-mode="saver"] .hc-pet-eye-blink,
+    html[data-power-mode="saver"] .hc-pet-tail,
+    html[data-power-mode="saver"] .hc-pet-ear,
+    html[data-power-mode="saver"] .hc-pet-ear-l,
+    html[data-power-mode="saver"] .hc-pet-ear-r,
+    html[data-power-mode="saver"] .hc-pet-wing,
+    html[data-power-mode="saver"] .hc-pet-zzz-1,
+    html[data-power-mode="saver"] .hc-pet-zzz-2,
+    html[data-power-mode="saver"] .hc-pet-zzz-3,
+    html[data-power-mode="saver"] .hc-pet-bliss-glow,
+    html[data-power-mode="saver"] .hc-pet-bliss-rays,
+    html[data-power-mode="cool"] .hc-pet-gait-wrap,
+    html[data-power-mode="cool"] .hc-pet-breathe,
+    html[data-power-mode="cool"] .hc-pet-nap-body,
+    html[data-power-mode="cool"] .hc-pet-eye-blink,
+    html[data-power-mode="cool"] .hc-pet-tail,
+    html[data-power-mode="cool"] .hc-pet-ear,
+    html[data-power-mode="cool"] .hc-pet-ear-l,
+    html[data-power-mode="cool"] .hc-pet-ear-r,
+    html[data-power-mode="cool"] .hc-pet-wing,
+    html[data-power-mode="cool"] .hc-pet-zzz-1,
+    html[data-power-mode="cool"] .hc-pet-zzz-2,
+    html[data-power-mode="cool"] .hc-pet-zzz-3,
+    html[data-power-mode="cool"] .hc-pet-bliss-glow,
+    html[data-power-mode="cool"] .hc-pet-bliss-rays,
+    html[data-power-mode="cool"] .hc-pet-double-hearts,
+    #game-screen[data-scene-paused="true"] .hc-pet-gait-wrap,
+    #game-screen[data-scene-paused="true"] .hc-pet-breathe,
+    #game-screen[data-scene-paused="true"] .hc-pet-nap-body,
+    #game-screen[data-scene-paused="true"] .hc-pet-eye-blink,
+    #game-screen[data-scene-paused="true"] .hc-pet-tail,
+    #game-screen[data-scene-paused="true"] .hc-pet-ear,
+    #game-screen[data-scene-paused="true"] .hc-pet-ear-l,
+    #game-screen[data-scene-paused="true"] .hc-pet-ear-r,
+    #game-screen[data-scene-paused="true"] .hc-pet-wing,
+    #game-screen[data-scene-paused="true"] .hc-pet-zzz-1,
+    #game-screen[data-scene-paused="true"] .hc-pet-zzz-2,
+    #game-screen[data-scene-paused="true"] .hc-pet-zzz-3,
+    #game-screen[data-scene-paused="true"] .hc-pet-bliss-glow,
+    #game-screen[data-scene-paused="true"] .hc-pet-bliss-rays,
+    #game-screen[data-scene-paused="true"] .hc-pet-double-hearts {
+      animation-play-state: paused !important;
     }
     @media (prefers-reduced-motion: reduce) {
       .hc-pet-gait-wrap,
@@ -1529,197 +1584,533 @@ function renderCapyArt(pose, expr) {
 }
 
 function renderShibaArt(pose, expr) {
-  const blushOpacity = expr === 'blush' || expr === 'bliss' || expr === 'happy' ? 0.85 : 0.45;
+  const blushOpacity = expr === 'blush' || expr === 'bliss' || expr === 'happy' ? '0.88' : '0.62';
+
   if (pose === 'nap') {
+    // Cozy cinnamon-roll donut Shiba nap
     return `
-      <g class="hc-pet-nap-body">
-        <ellipse cx="42" cy="64.5" rx="28" ry="4.7" fill="${FLOOR_SHADOW}" />
-        <ellipse cx="42" cy="49" rx="25" ry="13.5" fill="#E8A866" stroke="${INK}" stroke-width="2.4" />
-        <path d="M 32 55 Q 44 59 58 52" fill="none" stroke="#FFF4E0" stroke-width="4.6" stroke-linecap="round" />
-        <path d="M 20 41 L 24 30 L 32 37 Z" fill="#E8A866" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
-        <path d="M 54 37 L 60 28 L 63 39 Z" fill="#E8A866" stroke="${INK}" stroke-width="2" stroke-linejoin="round" />
-        <circle cx="48" cy="46" r="2.2" fill="#FFF4E0" />
-        ${renderStandardEyes(44, 47, 55, 47, 'sleepy', { eyeR: 1.9 })}
+      <g class="hc-pet-species-art hc-pet-shiba-nap">
+        <!-- Grounding floor shadow -->
+        <ellipse cx="42" cy="64.5" rx="28.5" ry="4.7" fill="${FLOOR_SHADOW}" />
+        <g class="hc-pet-nap-body">
+          <!-- Curled plush cinnamon-roll tail tucked around left rump -->
+          <path d="M 18.5 55.6 C 11.4 53.4, 11.6 41.2, 20.6 40.4 C 26.2 39.8, 28.4 45.4, 24.8 49.4 C 22.8 51.4, 19.6 50.8, 19.4 48.2"
+            fill="#E8A866" stroke="${INK}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 17.4 45.2 C 19.6 43.0, 23.6 43.4, 24.4 46.2" fill="none" stroke="#FFF4E0" stroke-width="2.2" stroke-linecap="round" opacity="0.88" />
+          <!-- Round toasted sesame loaf torso -->
+          <path d="M 16.5 56.2 C 15.8 43.2, 26.2 35.6, 42.6 35.6 C 58.0 35.6, 68.0 43.2, 67.2 56.2 C 66.8 62.2, 57.6 63.8, 42.2 63.8 C 25.4 63.8, 17.0 62.0, 16.5 56.2 Z"
+            fill="#E8A866" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+          <!-- Warm golden back sheen & soft underside cream urajiro -->
+          <path d="M 27.5 39.4 Q 37.5 37.4 46.5 39.2" fill="none" stroke="#F8CE96" stroke-width="2.3" stroke-linecap="round" opacity="0.78" />
+          <path d="M 22.5 60.4 Q 42.0 63.4 61.5 60.2" fill="none" stroke="#FFF4E0" stroke-width="3.4" stroke-linecap="round" />
+          <!-- Creamy cheek & muzzle urajiro mask -->
+          <path d="M 35.2 52.8 C 36.4 45.6, 44.6 44.6, 49.4 44.6 C 55.8 44.6, 63.0 47.4, 63.4 53.6 C 62.6 59.6, 56.2 61.8, 49.0 61.6 C 41.2 61.4, 35.6 58.6, 35.2 52.8 Z"
+            fill="#FFF5E2" />
+          <!-- Re-ink clean outer loaf contour -->
+          <path d="M 16.5 56.2 C 15.8 43.2, 26.2 35.6, 42.6 35.6 C 58.0 35.6, 68.0 43.2, 67.2 56.2 C 66.8 62.2, 57.6 63.8, 42.2 63.8 C 25.4 63.8, 17.0 62.0, 16.5 56.2 Z"
+            fill="none" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+          <!-- Relaxed triangular Shiba ears flopped gently -->
+          <path d="M 36.8 41.2 L 32.8 31.2 C 35.6 29.8, 42.0 32.8, 44.6 37.6 Z"
+            fill="#E8A866" stroke="${INK}" stroke-width="2.25" stroke-linejoin="round" />
+          <path d="M 36.8 39.2 L 35.2 33.8 L 40.8 36.8 Z" fill="#FAD7BE" />
+          <path d="M 54.4 37.8 L 61.2 31.0 C 64.0 32.6, 64.0 39.4, 61.0 42.8 Z"
+            fill="#E8A866" stroke="${INK}" stroke-width="2.25" stroke-linejoin="round" />
+          <path d="M 56.6 39.0 L 60.4 34.4 L 60.6 40.0 Z" fill="#FAD7BE" />
+          <!-- Neat cream front paws tucked beneath chin -->
+          <ellipse cx="44.2" cy="61.2" rx="4.6" ry="2.7" fill="#FFF5E2" stroke="${INK}" stroke-width="2.05" />
+          <ellipse cx="55.6" cy="61.2" rx="4.6" ry="2.7" fill="#FFF5E2" stroke="${INK}" stroke-width="2.05" />
+          <!-- Signature Shiba cream maro eyebrows, rosy blush & snooze smile -->
+          <ellipse cx="44.4" cy="43.0" rx="2.0" ry="1.35" fill="#FFF5E2" />
+          <ellipse cx="54.8" cy="43.0" rx="2.0" ry="1.35" fill="#FFF5E2" />
+          <ellipse cx="40.4" cy="51.2" rx="2.9" ry="1.7" fill="#F2948E" opacity="0.72" />
+          <ellipse cx="59.2" cy="51.2" rx="2.9" ry="1.7" fill="#F2948E" opacity="0.72" />
+          ${renderStandardEyes(44.2, 47.6, 55.2, 47.6, 'sleepy', { eyeR: 1.9 })}
+          <ellipse cx="49.8" cy="50.8" rx="2.3" ry="1.65" fill="${INK}" />
+          <circle cx="49.2" cy="50.3" r="0.55" fill="${CREAM_HI}" />
+          <path d="M 47.0 53.8 Q 48.4 55.2 49.8 53.6 Q 51.2 55.2 52.6 53.8" fill="none" stroke="${INK}" stroke-width="1.55" stroke-linecap="round" />
+        </g>
       </g>
     `;
   }
+
   return `
-    <g class="hc-pet-shiba-body">
-      <ellipse cx="42" cy="64.5" rx="24" ry="4.6" fill="${FLOOR_SHADOW}" />
+    <g class="hc-pet-species-art hc-pet-shiba-awake">
+      <!-- Grounding floor shadow -->
+      <ellipse cx="42" cy="64.5" rx="24.2" ry="4.7" fill="${FLOOR_SHADOW}" />
+      <!-- Curled cinnamon-roll plush tail (sways gently) -->
       <g class="hc-pet-tail">
-        <path d="M 20 44 C 11 38, 11 24, 22 27 C 27 29, 25 38, 21 40" fill="#E8A866" stroke="${INK}" stroke-width="2.3" stroke-linecap="round" />
+        <path d="M 22.8 47.8 C 11.4 44.2, 10.6 25.4, 21.8 25.8 C 28.4 26.0, 29.8 34.4, 25.2 38.6 C 22.4 41.2, 18.4 39.8, 18.6 36.4"
+          fill="#E8A866" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 16.4 31.8 C 18.6 28.8, 23.6 28.8, 24.8 32.2 C 23.8 35.0, 20.0 35.6, 17.8 34.0 Z" fill="#FFF5E2" opacity="0.9" />
+        <path d="M 22.8 47.8 C 11.4 44.2, 10.6 25.4, 21.8 25.8 C 28.4 26.0, 29.8 34.4, 25.2 38.6 C 22.4 41.2, 18.4 39.8, 18.6 36.4"
+          fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
       </g>
-      <path d="M 22 50 C 21 36, 30 28, 44 28 C 58 28, 66 36, 65 50 C 64 58, 54 61, 43 61 C 30 61, 22 58, 22 50 Z" fill="#E8A866" stroke="${INK}" stroke-width="2.4" />
-      <ellipse cx="32" cy="61.2" rx="5.2" ry="3.4" fill="#FFF5E2" stroke="${INK}" stroke-width="2" />
-      <ellipse cx="53" cy="61.2" rx="5.2" ry="3.4" fill="#FFF5E2" stroke="${INK}" stroke-width="2" />
-      <path d="M 38 42 C 42 36, 58 36, 62 45 C 62 54, 52 58, 42 56 Z" fill="#FFF5E2" />
-      <path d="M 33 32 L 36 18 L 44 29 Z" fill="#E8A866" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
-      <path d="M 52 29 L 60 18 L 62 32 Z" fill="#E8A866" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
-      <circle cx="43" cy="36" r="1.9" fill="#FFF5E2" />
-      <circle cx="55" cy="36" r="1.9" fill="#FFF5E2" />
-      <ellipse cx="41" cy="46" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
-      <ellipse cx="59" cy="46" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
-      ${renderStandardEyes(43, 41.5, 56, 41.5, expr, { eyeR: 2.1 })}
-      <ellipse cx="50" cy="46" rx="2.4" ry="1.7" fill="${INK}" />
-      <path d="M 46 49.5 Q 50 53 54 49.5" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
+      <!-- Plump toasted-sesame Shiba body -->
+      <path d="M 22.0 51.2 C 20.6 37.2, 29.8 28.2, 44.4 28.2 C 58.2 28.2, 66.2 36.8, 65.2 50.8 C 64.4 58.8, 54.4 61.6, 43.2 61.6 C 29.8 61.6, 22.6 58.4, 22.0 51.2 Z"
+        fill="#E8A866" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+      <!-- Warm toasted back highlight & creamy urajiro belly/chest bib -->
+      <path d="M 27.2 35.6 Q 34.2 31.8 41.6 32.4" fill="none" stroke="#F8CE96" stroke-width="2.2" stroke-linecap="round" opacity="0.75" />
+      <path d="M 32.6 57.6 C 36.4 60.8, 52.8 61.2, 58.2 56.6 C 61.2 52.4, 62.2 44.8, 59.6 40.2 C 55.6 36.6, 44.2 36.6, 39.4 41.6 C 36.8 44.4, 34.2 51.6, 32.6 57.6 Z"
+        fill="#FFF5E2" />
+      <!-- Subtle tucked haunch arc & re-inked outer body rim -->
+      <path d="M 26.8 55.8 C 26.6 51.0, 32.6 50.6, 34.2 55.2" fill="none" stroke="${INK}" stroke-width="1.95" stroke-linecap="round" />
+      <path d="M 22.0 51.2 C 20.6 37.2, 29.8 28.2, 44.4 28.2 C 58.2 28.2, 66.2 36.8, 65.2 50.8 C 64.4 58.8, 54.4 61.6, 43.2 61.6 C 29.8 61.6, 22.6 58.4, 22.0 51.2 Z"
+        fill="none" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+      <!-- Cute cream Shiba paws with tiny toe marks -->
+      <ellipse cx="32.4" cy="61.2" rx="5.2" ry="3.3" fill="#FFF5E2" stroke="${INK}" stroke-width="2.15" />
+      <ellipse cx="53.4" cy="61.2" rx="5.2" ry="3.3" fill="#FFF5E2" stroke="${INK}" stroke-width="2.15" />
+      <line x1="32.4" y1="61.6" x2="32.4" y2="63.6" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" />
+      <line x1="53.4" y1="61.6" x2="53.4" y2="63.6" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" />
+      <!-- Perky triangular Shiba ears in isolated untransformed ear-twitch groups -->
+      <g class="hc-pet-ear-l">
+        <path d="M 33.4 31.8 L 35.4 17.6 C 38.6 17.2, 43.4 22.2, 44.6 28.8 Z"
+          fill="#E8A866" stroke="${INK}" stroke-width="2.35" stroke-linejoin="round" />
+        <path d="M 35.6 29.4 L 36.8 21.4 L 41.8 27.4 Z" fill="#FAD7BE" />
+      </g>
+      <g class="hc-pet-ear-r">
+        <path d="M 52.2 28.8 L 59.6 17.6 C 62.6 18.8, 63.6 25.4, 62.0 32.0 Z"
+          fill="#E8A866" stroke="${INK}" stroke-width="2.35" stroke-linejoin="round" />
+        <path d="M 54.8 27.6 L 59.2 21.4 L 60.2 29.4 Z" fill="#FAD7BE" />
+      </g>
+      <!-- Signature cream Shiba maro eyebrow pips & fluffy cheek scallops -->
+      <ellipse cx="43.0" cy="36.2" rx="2.2" ry="1.5" fill="#FFF5E2" />
+      <ellipse cx="55.6" cy="36.2" rx="2.2" ry="1.5" fill="#FFF5E2" />
+      <!-- Rosy blush cheeks -->
+      <ellipse cx="39.8" cy="46.2" rx="3.2" ry="1.9" fill="#F2948E" opacity="${blushOpacity}" />
+      <ellipse cx="59.4" cy="46.2" rx="3.2" ry="1.9" fill="#F2948E" opacity="${blushOpacity}" />
+      <!-- Expressive eyes & glossy button nose -->
+      ${renderStandardEyes(43.2, 41.5, 56.0, 41.5, expr, { eyeR: 2.15 })}
+      <ellipse cx="49.8" cy="45.8" rx="2.5" ry="1.8" fill="${INK}" />
+      <circle cx="49.1" cy="45.2" r="0.6" fill="${CREAM_HI}" />
+      ${
+        expr === 'happy' || expr === 'bliss'
+          ? `<path d="M 46.0 49.2 Q 47.9 51.0 49.8 49.0 Q 51.7 51.0 53.6 49.2" fill="none" stroke="${INK}" stroke-width="1.75" stroke-linecap="round" />
+             <path d="M 48.0 50.0 C 48.0 53.4, 51.6 53.4, 51.6 50.0 Z" fill="#F596A6" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" />`
+          : expr === 'nom'
+            ? `<path d="M 46.6 50.0 Q 49.8 52.2 53.0 50.0" fill="none" stroke="${INK}" stroke-width="1.75" stroke-linecap="round" />`
+            : `<path d="M 46.2 49.4 Q 48.0 51.2 49.8 49.2 Q 51.6 51.2 53.4 49.4" fill="none" stroke="${INK}" stroke-width="1.75" stroke-linecap="round" />`
+      }
     </g>
   `;
 }
 
 function renderRedPandaArt(pose, expr) {
-  const blushOpacity = expr === 'blush' || expr === 'bliss' || expr === 'happy' ? 0.85 : 0.45;
+  const blushOpacity = expr === 'blush' || expr === 'bliss' || expr === 'happy' ? '0.88' : '0.62';
+
   if (pose === 'nap') {
+    // Iconic curled red panda nap wrapped in bushy ringed tail blanket
     return `
-      <g class="hc-pet-nap-body">
-        <ellipse cx="42" cy="64.5" rx="29" ry="4.7" fill="${FLOOR_SHADOW}" />
-        <path d="M 10 50 C 8 37, 20 35, 30 43 C 26 53, 16 57, 10 50 Z" fill="#C96444" stroke="${INK}" stroke-width="2.2" />
-        <ellipse cx="45" cy="49" rx="23" ry="13.5" fill="#D46D48" stroke="${INK}" stroke-width="2.4" />
-        <circle cx="34" cy="37" r="5.2" fill="#FFF4E4" stroke="${INK}" stroke-width="2" />
-        <circle cx="56" cy="37" r="5.2" fill="#FFF4E4" stroke="${INK}" stroke-width="2" />
-        <ellipse cx="51" cy="49" rx="11" ry="7.8" fill="#FFF4E4" />
-        ${renderStandardEyes(46, 47, 56, 47, 'sleepy', { eyeR: 1.9 })}
+      <g class="hc-pet-species-art hc-pet-redpanda-nap">
+        <!-- Grounding floor shadow -->
+        <ellipse cx="42" cy="64.5" rx="29.5" ry="4.7" fill="${FLOOR_SHADOW}" />
+        <g class="hc-pet-nap-body">
+          <!-- Plush russet curled body -->
+          <path d="M 19.5 55.6 C 18.8 42.4, 29.2 35.4, 44.8 35.4 C 59.6 35.4, 68.4 43.2, 67.6 56.0 C 67.0 62.2, 57.6 63.6, 43.4 63.6 C 27.6 63.6, 20.0 61.6, 19.5 55.6 Z"
+            fill="#D46D48" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+          <!-- Warm cinnamon crown sheen & espresso underside shade -->
+          <path d="M 30.2 39.2 Q 40.2 37.2 49.6 39.2" fill="none" stroke="#EC9B76" stroke-width="2.2" stroke-linecap="round" opacity="0.72" />
+          <path d="M 24.0 60.4 Q 44.0 63.4 62.0 60.2" fill="none" stroke="#5E3A2C" stroke-width="3.0" stroke-linecap="round" />
+          <!-- Big bushy striped tail wrapped snugly along left flank -->
+          <path d="M 10.6 53.6 C 8.4 43.4, 16.8 37.4, 26.8 40.6 C 32.8 42.6, 36.2 50.8, 34.4 58.0 C 33.2 62.6, 25.2 63.6, 18.0 61.8 C 13.4 60.6, 11.4 57.4, 10.6 53.6 Z"
+            fill="#C96444" stroke="${INK}" stroke-width="2.35" stroke-linejoin="round" />
+          <path d="M 13.2 47.4 Q 20.8 45.4 28.4 48.2" fill="none" stroke="#F8D8BE" stroke-width="3.2" stroke-linecap="round" />
+          <path d="M 13.4 55.2 Q 22.0 53.6 31.6 56.2" fill="none" stroke="#F8D8BE" stroke-width="3.2" stroke-linecap="round" />
+          <path d="M 11.0 52.8 C 9.8 47.8, 12.2 43.2, 16.4 41.2 C 16.8 45.6, 15.8 50.2, 13.2 54.4 Z" fill="#4A352A" opacity="0.82" />
+          <path d="M 10.6 53.6 C 8.4 43.4, 16.8 37.4, 26.8 40.6 C 32.8 42.6, 36.2 50.8, 34.4 58.0 C 33.2 62.6, 25.2 63.6, 18.0 61.8 C 13.4 60.6, 11.4 57.4, 10.6 53.6 Z"
+            fill="none" stroke="${INK}" stroke-width="2.35" stroke-linejoin="round" />
+          <!-- Fluffy cream-rimmed round red panda ears -->
+          <circle cx="38.2" cy="37.4" r="5.4" fill="#FFF4E4" stroke="${INK}" stroke-width="2.15" />
+          <circle cx="38.6" cy="38.0" r="2.8" fill="#B85636" />
+          <circle cx="59.2" cy="37.4" r="5.4" fill="#FFF4E4" stroke="${INK}" stroke-width="2.15" />
+          <circle cx="58.8" cy="38.0" r="2.8" fill="#B85636" />
+          <!-- Iconic snow-cream face mask, cheek tufts & chestnut tear stripes -->
+          <path d="M 38.6 52.4 C 39.2 45.6, 44.6 44.4, 50.8 44.4 C 57.0 44.4, 63.0 46.6, 63.4 52.8 C 62.6 58.8, 57.0 60.6, 50.8 60.6 C 44.2 60.6, 39.2 58.2, 38.6 52.4 Z"
+            fill="#FFF4E4" />
+          <path d="M 43.8 42.8 Q 46.2 41.2 48.6 42.8 M 53.6 42.8 Q 56.0 41.2 58.4 42.8" fill="none" stroke="#FFF4E4" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M 43.2 49.4 Q 44.4 53.2 46.2 55.2 M 58.8 49.4 Q 57.6 53.2 55.8 55.2" fill="none" stroke="#9F4529" stroke-width="2.1" stroke-linecap="round" opacity="0.82" />
+          <!-- Tucked dark espresso paws -->
+          <ellipse cx="45.6" cy="61.2" rx="4.4" ry="2.6" fill="#4A352A" stroke="${INK}" stroke-width="1.9" />
+          <ellipse cx="56.4" cy="61.2" rx="4.4" ry="2.6" fill="#4A352A" stroke="${INK}" stroke-width="1.9" />
+          <!-- Sleepy eyes, blush & peaceful nose/smile -->
+          <ellipse cx="42.4" cy="51.2" rx="2.7" ry="1.6" fill="#F2948E" opacity="0.72" />
+          <ellipse cx="59.6" cy="51.2" rx="2.7" ry="1.6" fill="#F2948E" opacity="0.72" />
+          ${renderStandardEyes(46.0, 47.4, 56.2, 47.4, 'sleepy', { eyeR: 1.9 })}
+          <ellipse cx="51.1" cy="50.6" rx="2.2" ry="1.6" fill="${INK}" />
+          <circle cx="50.5" cy="50.1" r="0.55" fill="${CREAM_HI}" />
+          <path d="M 48.6 53.4 Q 51.1 55.2 53.6 53.4" fill="none" stroke="${INK}" stroke-width="1.55" stroke-linecap="round" />
+        </g>
       </g>
     `;
   }
+
   return `
-    <g class="hc-pet-redpanda-body">
-      <ellipse cx="42" cy="64.5" rx="26" ry="4.6" fill="${FLOOR_SHADOW}" />
+    <g class="hc-pet-species-art hc-pet-redpanda-awake">
+      <!-- Grounding floor shadow -->
+      <ellipse cx="42" cy="64.5" rx="26.2" ry="4.7" fill="${FLOOR_SHADOW}" />
+      <!-- Plush ringed red panda tail (sways gently) -->
       <g class="hc-pet-tail">
-        <path d="M 24 48 C 8 44, 6 28, 18 28 C 28 28, 28 42, 24 48 Z" fill="#D46D48" stroke="${INK}" stroke-width="2.3" />
-        <path d="M 12 36 L 23 36 M 12 42 L 24 42" stroke="#FFF4E4" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M 24.4 49.4 C 8.8 48.0, 5.4 31.0, 15.2 26.8 C 23.4 23.4, 29.6 34.4, 25.6 47.2 Z"
+          fill="#D46D48" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+        <path d="M 10.6 33.4 Q 17.6 31.6 24.2 34.2" fill="none" stroke="#F8DCC4" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M 10.2 40.4 Q 17.8 39.0 24.8 41.4" fill="none" stroke="#F8DCC4" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M 12.6 27.6 C 15.2 25.8, 19.6 25.8, 22.4 28.0 C 19.4 29.4, 15.2 29.6, 12.6 27.6 Z" fill="#4A352A" opacity="0.88" />
+        <path d="M 24.4 49.4 C 8.8 48.0, 5.4 31.0, 15.2 26.8 C 23.4 23.4, 29.6 34.4, 25.6 47.2 Z"
+          fill="none" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
       </g>
-      <path d="M 23 50 C 22 36, 31 28, 45 28 C 58 28, 66 36, 65 50 C 64 58, 54 61, 44 61 C 31 61, 23 58, 23 50 Z" fill="#D46D48" stroke="${INK}" stroke-width="2.4" />
-      <ellipse cx="33" cy="61.2" rx="5.2" ry="3.4" fill="#4A352A" stroke="${INK}" stroke-width="1.9" />
-      <ellipse cx="54" cy="61.2" rx="5.2" ry="3.4" fill="#4A352A" stroke="${INK}" stroke-width="1.9" />
-      <circle cx="35" cy="27" r="6" fill="#FFF4E4" stroke="${INK}" stroke-width="2.1" />
-      <circle cx="58" cy="27" r="6" fill="#FFF4E4" stroke="${INK}" stroke-width="2.1" />
-      <path d="M 37 44 C 41 37, 58 37, 62 45 C 61 55, 51 58, 42 56 Z" fill="#FFF4E4" />
-      <ellipse cx="42" cy="46.5" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
-      <ellipse cx="59" cy="46.5" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
-      ${renderStandardEyes(44, 41.5, 56, 41.5, expr, { eyeR: 2.1 })}
-      <ellipse cx="50" cy="46" rx="2.3" ry="1.7" fill="${INK}" />
-      <path d="M 46.5 49 Q 50 52 53.5 49" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" />
+      <!-- Plump russet-ginger red panda torso -->
+      <path d="M 22.8 50.8 C 21.8 36.8, 31.0 28.0, 45.0 28.0 C 58.2 28.0, 66.2 36.4, 65.2 50.4 C 64.4 58.6, 54.4 61.4, 44.0 61.4 C 31.0 61.4, 23.2 58.2, 22.8 50.8 Z"
+        fill="#D46D48" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+      <!-- Warm russet shoulder sheen & signature espresso-dark belly -->
+      <path d="M 28.2 35.0 Q 35.2 31.6 42.6 32.0" fill="none" stroke="#EC9B76" stroke-width="2.2" stroke-linecap="round" opacity="0.72" />
+      <path d="M 27.8 55.6 C 32.6 60.6, 54.4 61.0, 60.4 55.6 L 59.6 51.4 C 52.2 54.4, 35.6 54.4, 28.4 51.6 Z" fill="#5A392C" />
+      <!-- Iconic snow-cream red panda facial mask & cheek puffs -->
+      <path d="M 36.8 45.0 C 39.2 38.2, 57.6 37.6, 62.0 45.2 C 61.8 53.8, 53.6 56.8, 45.8 56.4 C 39.4 56.0, 35.8 51.4, 36.8 45.0 Z"
+        fill="#FFF4E4" />
+      <!-- Signature cream eyebrow crescents & warm chestnut tear-stripes -->
+      <path d="M 40.6 36.6 Q 43.2 34.8 45.8 36.6 M 53.4 36.6 Q 56.0 34.8 58.6 36.6" fill="none" stroke="#FFF4E4" stroke-width="2.6" stroke-linecap="round" />
+      <path d="M 41.2 44.2 Q 42.6 48.2 44.4 50.8 M 58.4 44.2 Q 57.0 48.2 55.2 50.8" fill="none" stroke="#A6482B" stroke-width="2.1" stroke-linecap="round" opacity="0.82" />
+      <!-- Re-ink torso silhouette crisply -->
+      <path d="M 22.8 50.8 C 21.8 36.8, 31.0 28.0, 45.0 28.0 C 58.2 28.0, 66.2 36.4, 65.2 50.4 C 64.4 58.6, 54.4 61.4, 44.0 61.4 C 31.0 61.4, 23.2 58.2, 22.8 50.8 Z"
+        fill="none" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+      <!-- Espresso-dark red panda sock paws -->
+      <ellipse cx="33.0" cy="61.2" rx="5.2" ry="3.3" fill="#4A352A" stroke="${INK}" stroke-width="2.1" />
+      <ellipse cx="54.0" cy="61.2" rx="5.2" ry="3.3" fill="#4A352A" stroke="${INK}" stroke-width="2.1" />
+      <circle cx="33.0" cy="61.6" r="1.15" fill="#9E745E" opacity="0.65" />
+      <circle cx="54.0" cy="61.6" r="1.15" fill="#9E745E" opacity="0.65" />
+      <!-- Fluffy cream-rimmed round ears in isolated untransformed ear-twitch groups -->
+      <g class="hc-pet-ear-l">
+        <circle cx="35.0" cy="27.0" r="6.1" fill="#FFF4E4" stroke="${INK}" stroke-width="2.25" />
+        <circle cx="35.5" cy="27.8" r="3.2" fill="#B85636" />
+      </g>
+      <g class="hc-pet-ear-r">
+        <circle cx="58.0" cy="27.0" r="6.1" fill="#FFF4E4" stroke="${INK}" stroke-width="2.25" />
+        <circle cx="57.5" cy="27.8" r="3.2" fill="#B85636" />
+      </g>
+      <!-- Rosy cheeks, expressive eyes & glossy nose + smile -->
+      <ellipse cx="40.8" cy="46.8" rx="3.0" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
+      <ellipse cx="59.2" cy="46.8" rx="3.0" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
+      ${renderStandardEyes(44.0, 41.4, 56.0, 41.4, expr, { eyeR: 2.15 })}
+      <ellipse cx="50.0" cy="45.8" rx="2.4" ry="1.75" fill="${INK}" />
+      <circle cx="49.3" cy="45.2" r="0.6" fill="${CREAM_HI}" />
+      ${
+        expr === 'happy' || expr === 'bliss'
+          ? `<path d="M 46.4 49.0 Q 48.2 50.8 50.0 48.8 Q 51.8 50.8 53.6 49.0" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" />
+             <path d="M 48.4 49.8 C 48.4 52.8, 51.6 52.8, 51.6 49.8 Z" fill="#F596A6" stroke="${INK}" stroke-width="1.25" stroke-linejoin="round" />`
+          : `<path d="M 46.5 49.2 Q 50.0 52.0 53.5 49.2" fill="none" stroke="${INK}" stroke-width="1.65" stroke-linecap="round" />`
+      }
     </g>
   `;
 }
 
 function renderOtterArt(pose, expr) {
-  const blushOpacity = expr === 'blush' || expr === 'bliss' || expr === 'happy' ? 0.85 : 0.45;
+  const blushOpacity = expr === 'blush' || expr === 'bliss' || expr === 'happy' ? '0.88' : '0.62';
+
   if (pose === 'nap') {
+    // Adorable curled river-otter nap hugging favorite pastel scallop seashell
     return `
-      <g class="hc-pet-nap-body">
-        <ellipse cx="42" cy="64.5" rx="28" ry="4.7" fill="${FLOOR_SHADOW}" />
-        <ellipse cx="14" cy="52" rx="9" ry="4.2" transform="rotate(-12 14 52)" fill="#8B6C58" stroke="${INK}" stroke-width="2.1" />
-        <ellipse cx="42" cy="50" rx="25" ry="12.5" fill="#9E7E68" stroke="${INK}" stroke-width="2.4" />
-        <circle cx="34" cy="39" r="4.1" fill="#8B6C58" stroke="${INK}" stroke-width="1.9" />
-        <circle cx="53" cy="39" r="4.1" fill="#8B6C58" stroke="${INK}" stroke-width="1.9" />
-        <ellipse cx="46" cy="51" rx="14" ry="7.5" fill="#F3E4D2" />
-        <circle cx="46" cy="54.5" r="4.4" fill="#F8C8D4" stroke="${INK}" stroke-width="1.4" />
-        ${renderStandardEyes(42, 47, 52, 47, 'sleepy', { eyeR: 1.85 })}
+      <g class="hc-pet-species-art hc-pet-otter-nap">
+        <!-- Grounding floor shadow -->
+        <ellipse cx="42" cy="64.5" rx="28.5" ry="4.7" fill="${FLOOR_SHADOW}" />
+        <g class="hc-pet-nap-body">
+          <!-- Tapered rudder otter tail resting left -->
+          <path d="M 22.0 54.6 C 14.0 55.6, 8.2 52.2, 9.6 48.4 C 11.2 44.6, 18.8 45.6, 24.4 49.2 Z"
+            fill="#8B6C58" stroke="${INK}" stroke-width="2.25" stroke-linejoin="round" />
+          <path d="M 12.6 49.6 Q 16.8 48.8 20.6 50.2" fill="none" stroke="#B5937B" stroke-width="1.5" stroke-linecap="round" opacity="0.72" />
+          <!-- Round velvety cocoa-taupe sleeping otter loaf -->
+          <path d="M 17.6 55.2 C 17.0 43.2, 26.8 36.8, 42.4 36.8 C 57.6 36.8, 67.2 43.6, 66.8 55.4 C 66.4 61.8, 56.6 63.6, 42.2 63.6 C 26.8 63.6, 18.0 61.6, 17.6 55.2 Z"
+            fill="#9E7E68" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+          <!-- Sunlit fur sheen & warm underside shading -->
+          <path d="M 26.6 40.6 Q 35.8 38.6 44.2 40.2" fill="none" stroke="#C2A38C" stroke-width="2.2" stroke-linecap="round" opacity="0.72" />
+          <path d="M 22.6 60.4 Q 42.2 63.4 61.4 60.4" fill="none" stroke="#7E5F4C" stroke-width="2.8" stroke-linecap="round" />
+          <!-- Creamy oatmeal otter cheek & tummy patch -->
+          <ellipse cx="46.2" cy="51.6" rx="15.0" ry="8.6" fill="#F3E4D2" />
+          <!-- Re-ink outer otter silhouette -->
+          <path d="M 17.6 55.2 C 17.0 43.2, 26.8 36.8, 42.4 36.8 C 57.6 36.8, 67.2 43.6, 66.8 55.4 C 66.4 61.8, 56.6 63.6, 42.2 63.6 C 26.8 63.6, 18.0 61.6, 17.6 55.2 Z"
+            fill="none" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+          <!-- Small rounded river-otter ears -->
+          <circle cx="34.6" cy="39.2" r="4.2" fill="#8B6C58" stroke="${INK}" stroke-width="2.0" />
+          <circle cx="34.8" cy="39.4" r="1.8" fill="#E6B9B4" />
+          <circle cx="54.2" cy="39.2" r="4.2" fill="#8B6C58" stroke="${INK}" stroke-width="2.0" />
+          <circle cx="54.0" cy="39.4" r="1.8" fill="#E6B9B4" />
+          <!-- Pastel scallop seashell hugged cozily on belly with tucked paws -->
+          <path d="M 41.6 56.8 C 40.6 52.8, 43.8 50.4, 46.8 50.4 C 49.8 50.4, 53.0 52.8, 52.0 56.8 C 50.4 59.0, 43.2 59.0, 41.6 56.8 Z"
+            fill="#F8C8D4" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M 46.8 50.8 L 46.8 57.6 M 44.0 51.6 L 45.2 57.6 M 49.6 51.6 L 48.4 57.6" stroke="${INK}" stroke-width="1.05" stroke-linecap="round" opacity="0.7" />
+          <ellipse cx="40.2" cy="56.4" rx="3.4" ry="2.2" fill="#8B6C58" stroke="${INK}" stroke-width="1.75" />
+          <ellipse cx="53.4" cy="56.4" rx="3.4" ry="2.2" fill="#8B6C58" stroke="${INK}" stroke-width="1.75" />
+          <!-- Delicate otter whiskers, blush, sleepy eyes & button nose -->
+          <path d="M 35.8 48.0 L 31.2 47.4 M 36.2 50.4 L 31.6 51.2" stroke="${INK}" stroke-width="1.25" stroke-linecap="round" opacity="0.72" />
+          <path d="M 57.2 48.0 L 61.8 47.4 M 56.8 50.4 L 61.4 51.2" stroke="${INK}" stroke-width="1.25" stroke-linecap="round" opacity="0.72" />
+          <ellipse cx="38.8" cy="49.6" rx="2.7" ry="1.6" fill="#F2948E" opacity="0.72" />
+          <ellipse cx="55.0" cy="49.6" rx="2.7" ry="1.6" fill="#F2948E" opacity="0.72" />
+          ${renderStandardEyes(42.0, 46.2, 51.8, 46.2, 'sleepy', { eyeR: 1.85 })}
+          <ellipse cx="46.9" cy="48.8" rx="2.2" ry="1.5" fill="${INK}" />
+          <circle cx="46.3" cy="48.3" r="0.55" fill="${CREAM_HI}" />
+        </g>
       </g>
     `;
   }
+
   return `
-    <g class="hc-pet-otter-body">
-      <ellipse cx="42" cy="64.5" rx="24" ry="4.6" fill="${FLOOR_SHADOW}" />
+    <g class="hc-pet-species-art hc-pet-otter-awake">
+      <!-- Grounding floor shadow -->
+      <ellipse cx="42" cy="64.5" rx="24.5" ry="4.7" fill="${FLOOR_SHADOW}" />
+      <!-- Sleek tapered river-otter tail (sways gently, zero transform on animated g) -->
       <g class="hc-pet-tail">
-        <ellipse cx="14" cy="51" rx="9" ry="4.5" transform="rotate(-14 14 51)" fill="#8B6C58" stroke="${INK}" stroke-width="2.2" />
+        <path d="M 23.6 53.6 C 14.8 54.6, 8.2 50.4, 9.6 46.2 C 11.2 42.2, 19.4 43.4, 24.8 47.8 Z"
+          fill="#8B6C58" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
+        <path d="M 12.6 47.6 Q 17.2 46.6 21.4 48.6" fill="none" stroke="#B6947C" stroke-width="1.6" stroke-linecap="round" opacity="0.75" />
       </g>
-      <path d="M 22 50 C 22 36, 30 28, 44 28 C 57 28, 65 36, 65 50 C 64 58, 54 61, 43 61 C 30 61, 22 58, 22 50 Z" fill="#9E7E68" stroke="${INK}" stroke-width="2.4" />
-      <ellipse cx="32" cy="61.2" rx="4.8" ry="3.2" fill="#8B6C58" stroke="${INK}" stroke-width="1.9" />
-      <ellipse cx="52" cy="61.2" rx="4.8" ry="3.2" fill="#8B6C58" stroke="${INK}" stroke-width="1.9" />
-      <ellipse cx="48" cy="49" rx="12" ry="10" fill="#F3E4D2" />
-      <circle cx="34" cy="30" r="4.4" fill="#8B6C58" stroke="${INK}" stroke-width="2" />
-      <circle cx="57" cy="30" r="4.4" fill="#8B6C58" stroke="${INK}" stroke-width="2" />
-      <ellipse cx="41" cy="45" rx="2.9" ry="1.7" fill="#F2948E" opacity="${blushOpacity}" />
-      <ellipse cx="57" cy="45" rx="2.9" ry="1.7" fill="#F2948E" opacity="${blushOpacity}" />
-      ${renderStandardEyes(43, 40.5, 55, 40.5, expr, { eyeR: 2.05 })}
-      <ellipse cx="49" cy="44.5" rx="2.4" ry="1.7" fill="${INK}" />
-      <circle cx="49" cy="53.5" r="5" fill="#F8C8D4" stroke="${INK}" stroke-width="1.6" />
-      <path d="M 46 53.5 Q 49 50.5 52 53.5" fill="none" stroke="${INK}" stroke-width="1.2" />
+      <!-- Velvety cocoa-taupe river otter body -->
+      <path d="M 22.0 50.2 C 21.8 36.0, 30.2 27.8, 44.2 27.8 C 57.2 27.8, 65.2 35.8, 65.0 50.0 C 64.2 58.4, 54.4 61.4, 43.2 61.4 C 30.2 61.4, 22.2 58.2, 22.0 50.2 Z"
+        fill="#9E7E68" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+      <!-- Sunlit coat sheen & creamy oatmeal belly/face oval -->
+      <path d="M 27.4 35.2 Q 34.4 31.6 41.4 32.0" fill="none" stroke="#C2A38C" stroke-width="2.2" stroke-linecap="round" opacity="0.75" />
+      <path d="M 26.8 58.2 Q 43.2 61.2 59.6 58.0" fill="none" stroke="#7E5F4C" stroke-width="2.6" stroke-linecap="round" />
+      <ellipse cx="48.4" cy="48.8" rx="13.2" ry="10.8" fill="#F3E4D2" />
+      <ellipse cx="49.0" cy="42.2" rx="10.6" ry="5.8" fill="#F8ECE0" opacity="0.7" />
+      <!-- Re-ink outer body rim cleanly -->
+      <path d="M 22.0 50.2 C 21.8 36.0, 30.2 27.8, 44.2 27.8 C 57.2 27.8, 65.2 35.8, 65.0 50.0 C 64.2 58.4, 54.4 61.4, 43.2 61.4 C 30.2 61.4, 22.2 58.2, 22.0 50.2 Z"
+        fill="none" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+      <!-- Sturdy webbed otter feet -->
+      <ellipse cx="32.2" cy="61.2" rx="5.0" ry="3.2" fill="#8B6C58" stroke="${INK}" stroke-width="2.05" />
+      <ellipse cx="52.4" cy="61.2" rx="5.0" ry="3.2" fill="#8B6C58" stroke="${INK}" stroke-width="2.05" />
+      <line x1="31.0" y1="61.6" x2="31.0" y2="63.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" />
+      <line x1="33.6" y1="61.6" x2="33.6" y2="63.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" />
+      <line x1="51.2" y1="61.6" x2="51.2" y2="63.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" />
+      <line x1="53.8" y1="61.6" x2="53.8" y2="63.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" />
+      <!-- Rounded river-otter ears in isolated untransformed ear-twitch groups -->
+      <g class="hc-pet-ear-l">
+        <circle cx="34.0" cy="30.0" r="4.6" fill="#8B6C58" stroke="${INK}" stroke-width="2.15" />
+        <circle cx="34.2" cy="30.2" r="2.0" fill="#E6B9B4" />
+      </g>
+      <g class="hc-pet-ear-r">
+        <circle cx="57.0" cy="30.0" r="4.6" fill="#8B6C58" stroke="${INK}" stroke-width="2.15" />
+        <circle cx="56.8" cy="30.2" r="2.0" fill="#E6B9B4" />
+      </g>
+      <!-- Dainty whiskers, rosy cheeks, eyes & diamond otter nose -->
+      <path d="M 36.8 43.2 L 31.2 42.4 M 37.2 45.8 L 31.8 46.8" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" opacity="0.72" />
+      <path d="M 60.6 43.2 L 66.2 42.4 M 60.2 45.8 L 65.6 46.8" stroke="${INK}" stroke-width="1.3" stroke-linecap="round" opacity="0.72" />
+      <ellipse cx="40.4" cy="45.2" rx="3.0" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
+      <ellipse cx="57.6" cy="45.2" rx="3.0" ry="1.8" fill="#F2948E" opacity="${blushOpacity}" />
+      ${renderStandardEyes(43.0, 40.4, 55.0, 40.4, expr, { eyeR: 2.1 })}
+      <ellipse cx="49.0" cy="44.2" rx="2.6" ry="1.85" fill="${INK}" />
+      <circle cx="48.2" cy="43.6" r="0.6" fill="${CREAM_HI}" />
+      ${
+        expr === 'happy' || expr === 'bliss'
+          ? `<path d="M 45.6 47.0 Q 47.3 48.6 49.0 46.8 Q 50.7 48.6 52.4 47.0" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" />`
+          : `<path d="M 46.2 47.2 Q 49.0 49.2 51.8 47.2" fill="none" stroke="${INK}" stroke-width="1.55" stroke-linecap="round" />`
+      }
+      <!-- Favorite ribbed pastel scallop seashell clutched by tiny front paws -->
+      <path d="M 43.6 55.4 C 42.4 51.2, 45.8 48.6, 49.0 48.6 C 52.2 48.6, 55.6 51.2, 54.4 55.4 C 52.6 58.2, 45.4 58.2, 43.6 55.4 Z"
+        fill="#F8C8D4" stroke="${INK}" stroke-width="1.65" stroke-linejoin="round" />
+      <path d="M 49.0 49.2 L 49.0 56.8 M 46.0 50.0 L 47.4 56.8 M 52.0 50.0 L 50.6 56.8" stroke="${INK}" stroke-width="1.05" stroke-linecap="round" opacity="0.72" />
+      <ellipse cx="42.2" cy="54.2" rx="3.4" ry="2.2" fill="#8B6C58" stroke="${INK}" stroke-width="1.75" />
+      <ellipse cx="55.8" cy="54.2" rx="3.4" ry="2.2" fill="#8B6C58" stroke="${INK}" stroke-width="1.75" />
     </g>
   `;
 }
 
 function renderFoxArt(pose, expr) {
-  const blushOpacity = expr === 'bliss' || expr === 'happy' ? '0.68' : '0.45';
+  const blushOpacity = expr === 'blush' || expr === 'bliss' || expr === 'happy' ? '0.88' : '0.62';
+
   if (pose === 'nap') {
+    // Classic curled fennec fox donut nap with plush cream-tipped tail scarf
     return `
-      <g class="hc-pet-nap-body hc-pet-fox-nap">
-        <ellipse cx="44" cy="59" rx="23" ry="4.2" fill="${FLOOR_SHADOW}" />
-        <path d="M 22 50 C 16 40, 26 28, 44 28 C 60 28, 68 38, 64 52 C 58 58, 30 58, 22 50 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
-        <path d="M 28 50 Q 44 59 60 48 C 64 42, 58 38, 52 44 C 46 50, 34 46, 28 50 Z" fill="#FFF7E8" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M 29 36 L 22 18 L 38 29 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M 29 33 L 25 22 L 35 29 Z" fill="#F8C8BE"/>
-        <path d="M 52 34 L 59 17 L 44 29 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M 52 31 L 56 21 L 46 29 Z" fill="#F8C8BE"/>
-        <ellipse cx="36" cy="44" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}"/>
-        <ellipse cx="52" cy="44" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}"/>
-        ${renderStandardEyes(38, 40, 50, 40, 'sleepy', { eyeR: 1.9 })}
-        <circle cx="44" cy="43" r="1.9" fill="${INK}"/>
+      <g class="hc-pet-species-art hc-pet-fox-nap">
+        <!-- Grounding floor shadow -->
+        <ellipse cx="44" cy="60.5" rx="26.5" ry="4.5" fill="${FLOOR_SHADOW}" />
+        <g class="hc-pet-nap-body">
+          <!-- Relaxed giant velvety fennec ears splayed gently -->
+          <path d="M 31.2 36.2 L 19.6 18.4 C 24.4 17.4, 34.4 23.2, 39.2 30.0 Z"
+            fill="#F2D1A6" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
+          <path d="M 30.6 33.4 L 24.2 22.8 L 35.8 29.6 Z" fill="#F9CCC2" />
+          <path d="M 51.2 30.0 L 63.4 17.8 C 67.2 20.4, 62.6 31.4, 57.6 36.8 Z"
+            fill="#F2D1A6" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
+          <path d="M 53.0 30.2 L 59.8 22.4 L 56.6 33.6 Z" fill="#F9CCC2" />
+          <!-- Curled honey-sand fox loaf -->
+          <path d="M 20.6 51.4 C 16.4 40.6, 26.2 28.4, 44.4 28.4 C 60.4 28.4, 68.8 38.4, 65.2 52.0 C 62.6 58.4, 53.6 59.6, 43.8 59.6 C 31.6 59.6, 23.0 57.6, 20.6 51.4 Z"
+            fill="#F2D1A6" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+          <!-- Golden crown highlight & warm apricot cheek tint -->
+          <path d="M 32.0 32.0 Q 42.4 29.8 52.6 32.0" fill="none" stroke="#FFF1D4" stroke-width="2.2" stroke-linecap="round" opacity="0.78" />
+          <ellipse cx="44.4" cy="43.8" rx="10.4" ry="6.2" fill="#FFF7E8" />
+          <!-- Plush golden tail with scalloped cream tip wrapped across front like a scarf -->
+          <path d="M 23.8 50.6 C 31.4 58.8, 52.6 60.2, 62.4 50.8 C 66.2 46.8, 63.2 41.0, 56.2 44.4 C 48.2 48.4, 34.8 46.0, 26.2 48.6 Z"
+            fill="#EBC28E" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
+          <path d="M 52.6 46.2 C 56.2 43.6, 62.8 42.4, 63.6 47.4 C 62.0 51.4, 57.4 54.4, 51.6 55.6 C 51.8 52.2, 52.2 49.0, 52.6 46.2 Z" fill="#FFF7E8" />
+          <path d="M 23.8 50.6 C 31.4 58.8, 52.6 60.2, 62.4 50.8 C 66.2 46.8, 63.2 41.0, 56.2 44.4 C 48.2 48.4, 34.8 46.0, 26.2 48.6 Z"
+            fill="none" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" />
+          <!-- Tiny dainty whiskers, rosy cheeks, sleepy eyes & nose -->
+          <path d="M 33.4 42.4 L 28.8 41.8 M 33.6 44.6 L 29.2 45.4" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" opacity="0.65" />
+          <path d="M 55.2 42.4 L 59.8 41.8 M 55.0 44.6 L 59.4 45.4" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" opacity="0.65" />
+          <ellipse cx="36.0" cy="43.8" rx="3.0" ry="1.8" fill="#F2948E" opacity="0.72" />
+          <ellipse cx="52.6" cy="43.8" rx="3.0" ry="1.8" fill="#F2948E" opacity="0.72" />
+          ${renderStandardEyes(38.4, 39.8, 50.2, 39.8, 'sleepy', { eyeR: 1.9 })}
+          <ellipse cx="44.3" cy="42.8" rx="2.0" ry="1.45" fill="${INK}" />
+          <circle cx="43.8" cy="42.3" r="0.5" fill="${CREAM_HI}" />
+          <path d="M 41.8 45.4 Q 44.3 47.0 46.8 45.4" fill="none" stroke="${INK}" stroke-width="1.45" stroke-linecap="round" />
+        </g>
       </g>
     `;
   }
+
   return `
-    <g class="hc-pet-fox-awake">
-      <ellipse cx="44" cy="61" rx="22" ry="4.4" fill="${FLOOR_SHADOW}" />
+    <g class="hc-pet-species-art hc-pet-fox-awake">
+      <!-- Grounding floor shadow -->
+      <ellipse cx="44" cy="61.5" rx="23.5" ry="4.5" fill="${FLOOR_SHADOW}" />
+      <!-- Plush oversized cream-tipped fennec tail (sways gently) -->
       <g class="hc-pet-tail">
-        <path d="M 24 49 C 10 49, 8 34, 18 32 C 26 30, 30 40, 28 49 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M 14 38 C 12 34, 16 31, 20 33 C 19 36, 17 38, 14 38 Z" fill="#FFF7E8"/>
+        <path d="M 26.8 50.4 C 10.6 51.0, 6.8 34.4, 16.4 30.2 C 25.0 26.6, 31.4 37.8, 28.4 49.6 Z"
+          fill="#F2D1A6" stroke="${INK}" stroke-width="2.35" stroke-linejoin="round" />
+        <path d="M 11.4 37.4 C 10.6 32.6, 14.8 29.0, 20.6 30.4 C 20.4 34.6, 17.6 37.8, 13.6 39.4 Z" fill="#FFF7E8" />
+        <path d="M 16.4 46.6 Q 21.8 48.2 26.8 47.2" fill="none" stroke="#DDB17E" stroke-width="2.0" stroke-linecap="round" />
+        <path d="M 26.8 50.4 C 10.6 51.0, 6.8 34.4, 16.4 30.2 C 25.0 26.6, 31.4 37.8, 28.4 49.6 Z"
+          fill="none" stroke="${INK}" stroke-width="2.35" stroke-linejoin="round" />
       </g>
-      <ellipse cx="44" cy="48" rx="16" ry="12" fill="#F2D1A6" stroke="${INK}" stroke-width="2.3"/>
-      <ellipse cx="44" cy="52" rx="9" ry="7" fill="#FFF7E8"/>
-      <ellipse cx="36" cy="58" rx="4.2" ry="3" fill="#E8BE8E" stroke="${INK}" stroke-width="1.9"/>
-      <ellipse cx="52" cy="58" rx="4.2" ry="3" fill="#E8BE8E" stroke="${INK}" stroke-width="1.9"/>
+      <!-- Warm honey-apricot fennec body with scalloped cream chest ruff -->
+      <ellipse cx="44.2" cy="48.6" rx="16.4" ry="12.2" fill="#F2D1A6" stroke="${INK}" stroke-width="2.4" />
+      <path d="M 35.6 46.6 C 37.2 44.2, 51.4 44.2, 53.0 46.6 C 54.4 51.2, 51.8 56.6, 48.2 57.6 C 46.4 59.0, 42.2 59.0, 40.4 57.6 C 36.8 56.6, 34.2 51.2, 35.6 46.6 Z"
+        fill="#FFF7E8" />
+      <path d="M 31.4 56.8 Q 44.2 60.4 57.0 56.8" fill="none" stroke="#DFB482" stroke-width="2.2" stroke-linecap="round" />
+      <ellipse cx="44.2" cy="48.6" rx="16.4" ry="12.2" fill="none" stroke="${INK}" stroke-width="2.4" />
+      <!-- Cute cream-tipped fennec paws -->
+      <ellipse cx="36.0" cy="58.6" rx="4.4" ry="3.1" fill="#FFF3DF" stroke="${INK}" stroke-width="2.0" />
+      <ellipse cx="52.4" cy="58.6" rx="4.4" ry="3.1" fill="#FFF3DF" stroke="${INK}" stroke-width="2.0" />
+      <line x1="36.0" y1="59.0" x2="36.0" y2="60.8" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" />
+      <line x1="52.4" y1="59.0" x2="52.4" y2="60.8" stroke="${INK}" stroke-width="1.2" stroke-linecap="round" />
+      <!-- Iconic giant velvety fennec ears in isolated untransformed ear-twitch groups -->
       <g class="hc-pet-ear-l">
-        <path d="M 32 34 L 22 10 L 42 26 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
-        <path d="M 32 31 L 26 16 L 39 26 Z" fill="#F8C8BE"/>
+        <path d="M 31.8 34.2 L 20.6 9.8 C 26.8 9.2, 37.8 16.4, 42.4 26.0 Z"
+          fill="#F2D1A6" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+        <path d="M 31.8 31.2 L 25.0 15.6 L 38.8 25.6 Z" fill="#F9CCC2" />
+        <path d="M 31.2 28.6 C 32.8 26.4, 35.2 26.2, 36.8 27.4" fill="none" stroke="#FFF7E8" stroke-width="2.0" stroke-linecap="round" />
       </g>
       <g class="hc-pet-ear-r">
-        <path d="M 48 26 L 67 10 L 58 34 Z" fill="#F2D1A6" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
-        <path d="M 51 26 L 63 16 L 56 31 Z" fill="#F8C8BE"/>
+        <path d="M 48.0 26.0 L 68.4 9.8 C 69.8 15.8, 63.8 27.2, 58.0 34.2 Z"
+          fill="#F2D1A6" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+        <path d="M 51.2 25.6 L 64.0 15.6 L 56.6 31.2 Z" fill="#F9CCC2" />
+        <path d="M 53.2 27.4 C 54.8 26.2, 57.2 26.4, 58.8 28.6" fill="none" stroke="#FFF7E8" stroke-width="2.0" stroke-linecap="round" />
       </g>
-      <ellipse cx="45" cy="36" rx="15" ry="12" fill="#F5D7AE" stroke="${INK}" stroke-width="2.3"/>
-      <ellipse cx="45" cy="41" rx="8.5" ry="5.5" fill="#FFF7E8"/>
-      <ellipse cx="36" cy="39" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}"/>
-      <ellipse cx="54" cy="39" rx="3" ry="1.8" fill="#F2948E" opacity="${blushOpacity}"/>
-      ${renderStandardEyes(39, 35, 51, 35, expr, { eyeR: 2.1 })}
-      <ellipse cx="45" cy="39.5" rx="2.2" ry="1.6" fill="${INK}"/>
+      <!-- Plump sunlit fennec head with soft cheek tufts & cream muzzle -->
+      <ellipse cx="45.0" cy="36.0" rx="15.4" ry="12.2" fill="#F5D7AE" stroke="${INK}" stroke-width="2.4" />
+      <path d="M 38.8 26.8 Q 45.0 24.8 51.2 26.8" fill="none" stroke="#FFF3DA" stroke-width="2.1" stroke-linecap="round" opacity="0.78" />
+      <ellipse cx="45.0" cy="41.4" rx="9.2" ry="5.8" fill="#FFF7E8" />
+      <ellipse cx="45.0" cy="36.0" rx="15.4" ry="12.2" fill="none" stroke="${INK}" stroke-width="2.4" />
+      <!-- Dainty whiskers, rosy cheeks, bright eyes & petite nose + smile -->
+      <path d="M 33.0 37.8 L 27.8 37.0 M 33.4 40.2 L 28.2 41.0" stroke="${INK}" stroke-width="1.25" stroke-linecap="round" opacity="0.65" />
+      <path d="M 57.0 37.8 L 62.2 37.0 M 56.6 40.2 L 61.8 41.0" stroke="${INK}" stroke-width="1.25" stroke-linecap="round" opacity="0.65" />
+      <ellipse cx="36.0" cy="39.2" rx="3.1" ry="1.85" fill="#F2948E" opacity="${blushOpacity}" />
+      <ellipse cx="54.0" cy="39.2" rx="3.1" ry="1.85" fill="#F2948E" opacity="${blushOpacity}" />
+      ${renderStandardEyes(39.0, 35.0, 51.0, 35.0, expr, { eyeR: 2.15 })}
+      <ellipse cx="45.0" cy="39.2" rx="2.3" ry="1.65" fill="${INK}" />
+      <circle cx="44.3" cy="38.6" r="0.55" fill="${CREAM_HI}" />
+      ${
+        expr === 'happy' || expr === 'bliss'
+          ? `<path d="M 41.8 42.2 Q 43.4 43.8 45.0 42.0 Q 46.6 43.8 48.2 42.2" fill="none" stroke="${INK}" stroke-width="1.65" stroke-linecap="round" />
+             <path d="M 43.6 42.8 C 43.6 45.6, 46.4 45.6, 46.4 42.8 Z" fill="#F596A6" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" />`
+          : `<path d="M 42.0 42.4 Q 43.5 43.8 45.0 42.2 Q 46.5 43.8 48.0 42.4" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" />`
+      }
     </g>
   `;
 }
 
 function renderSealArt(pose, expr) {
-  const blushOpacity = expr === 'bliss' || expr === 'happy' ? '0.68' : '0.45';
+  const blushOpacity = expr === 'blush' || expr === 'bliss' || expr === 'happy' ? '0.88' : '0.62';
+
   if (pose === 'nap') {
+    // Melted snowy marshmallow-dumpling baby harp seal nap
     return `
-      <g class="hc-pet-nap-body hc-pet-seal-nap">
-        <ellipse cx="44" cy="59" rx="24" ry="4.2" fill="${FLOOR_SHADOW}" />
-        <ellipse cx="44" cy="46" rx="22" ry="13" fill="#FBF8F2" stroke="${INK}" stroke-width="2.3"/>
-        <path d="M 60 44 L 72 39 L 70 50 Z" fill="#EDE6DA" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
-        <ellipse cx="36" cy="54" rx="6" ry="3.2" fill="#EDE6DA" stroke="${INK}" stroke-width="1.9"/>
-        <ellipse cx="29" cy="46" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="${blushOpacity}"/>
-        <ellipse cx="44" cy="46" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="${blushOpacity}"/>
-        ${renderStandardEyes(31, 42, 42, 42, 'sleepy', { eyeR: 1.9 })}
-        <ellipse cx="36.5" cy="45.5" rx="2.3" ry="1.6" fill="${INK}"/>
+      <g class="hc-pet-species-art hc-pet-seal-nap">
+        <!-- Grounding floor shadow -->
+        <ellipse cx="43" cy="60.2" rx="26.5" ry="4.5" fill="${FLOOR_SHADOW}" />
+        <g class="hc-pet-nap-body">
+          <!-- Twin-lobed snowy tail flipper resting smoothly -->
+          <path d="M 59.4 47.4 C 66.2 42.6, 73.4 40.4, 73.2 45.6 C 72.8 48.2, 69.8 49.4, 67.4 49.6 C 70.6 50.4, 73.2 52.8, 70.8 55.6 C 68.4 58.0, 62.6 54.4, 58.6 52.4 Z"
+            fill="#EDE6DA" stroke="${INK}" stroke-width="2.15" stroke-linejoin="round" />
+          <!-- Round snow-mochi sleeping seal body -->
+          <path d="M 19.6 49.8 C 19.0 37.0, 30.8 32.2, 44.4 33.4 C 58.2 34.6, 66.8 41.8, 65.8 51.8 C 64.8 58.4, 55.4 59.6, 42.6 59.6 C 27.4 59.6, 20.0 56.6, 19.6 49.8 Z"
+            fill="#FBF8F2" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+          <!-- Frosty pearl crown shine, harp-seal dapples & underside shade -->
+          <path d="M 27.6 37.6 Q 36.6 35.0 46.2 36.8" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.9" />
+          <path d="M 24.4 56.6 Q 43.2 59.6 60.8 56.4" fill="none" stroke="#DFD8CE" stroke-width="2.8" stroke-linecap="round" />
+          <ellipse cx="52.4" cy="42.2" rx="3.4" ry="2.2" fill="#E3DDD4" opacity="0.82" />
+          <ellipse cx="58.2" cy="46.2" rx="2.4" ry="1.6" fill="#E3DDD4" opacity="0.78" />
+          <ellipse cx="47.2" cy="39.4" rx="2.0" ry="1.4" fill="#E3DDD4" opacity="0.7" />
+          <!-- Re-ink smooth mochi seal silhouette -->
+          <path d="M 19.6 49.8 C 19.0 37.0, 30.8 32.2, 44.4 33.4 C 58.2 34.6, 66.8 41.8, 65.8 51.8 C 64.8 58.4, 55.4 59.6, 42.6 59.6 C 27.4 59.6, 20.0 56.6, 19.6 49.8 Z"
+            fill="none" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+          <!-- Cute snowy forehead fluff tuft -->
+          <path d="M 33.2 34.2 C 32.4 30.8, 36.0 29.8, 37.2 32.4 C 38.6 30.8, 41.0 32.2, 39.2 34.6"
+            fill="#FBF8F2" stroke="${INK}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- Cozy tucked front flipper cradling cheek -->
+          <ellipse cx="36.2" cy="55.6" rx="6.8" ry="3.3" fill="#EDE6DA" stroke="${INK}" stroke-width="2.05" />
+          <path d="M 32.2 55.8 L 30.8 57.0 M 35.0 56.4 L 34.2 57.8" stroke="${INK}" stroke-width="1.15" stroke-linecap="round" opacity="0.65" />
+          <!-- Delicate whiskers, rosy blush, sleepy eyes & seal snooze smile -->
+          <path d="M 24.4 45.2 L 19.2 44.4 M 24.8 47.6 L 19.6 48.6" stroke="${INK}" stroke-width="1.15" stroke-linecap="round" opacity="0.65" />
+          <path d="M 48.4 45.2 L 53.6 44.4 M 48.0 47.6 L 53.2 48.6" stroke="${INK}" stroke-width="1.15" stroke-linecap="round" opacity="0.65" />
+          <ellipse cx="28.4" cy="46.6" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="0.72" />
+          <ellipse cx="44.8" cy="46.6" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="0.72" />
+          ${renderStandardEyes(31.2, 42.4, 42.0, 42.4, 'sleepy', { eyeR: 1.9 })}
+          <ellipse cx="36.6" cy="45.6" rx="2.3" ry="1.6" fill="${INK}" />
+          <circle cx="36.0" cy="45.1" r="0.55" fill="${CREAM_HI}" />
+          <path d="M 33.4 48.4 Q 35.0 50.0 36.6 48.2 Q 38.2 50.0 39.8 48.4" fill="none" stroke="${INK}" stroke-width="1.45" stroke-linecap="round" />
+        </g>
       </g>
     `;
   }
+
   return `
-    <g class="hc-pet-seal-awake">
-      <ellipse cx="42" cy="60" rx="24" ry="4.4" fill="${FLOOR_SHADOW}" />
+    <g class="hc-pet-species-art hc-pet-seal-awake">
+      <!-- Grounding floor shadow -->
+      <ellipse cx="42" cy="60.5" rx="24.5" ry="4.5" fill="${FLOOR_SHADOW}" />
+      <!-- Twin-lobed snowy tail flipper (sways gently) -->
       <g class="hc-pet-tail">
-        <path d="M 59 46 L 73 41 L 71 53 L 59 53 Z" fill="#EDE6DA" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M 58.6 45.6 C 65.4 41.2, 74.0 39.0, 74.2 44.6 C 74.2 47.4, 71.2 48.6, 68.4 49.0 C 71.8 50.0, 74.0 52.8, 71.6 55.6 C 69.2 58.2, 62.6 54.2, 58.4 52.6 Z"
+          fill="#EDE6DA" stroke="${INK}" stroke-width="2.25" stroke-linejoin="round" />
+        <path d="M 62.4 48.6 L 68.6 48.8" stroke="#D1C7BA" stroke-width="1.5" stroke-linecap="round" />
       </g>
-      <path d="M 19 46 C 18 30, 34 25, 48 28 C 60 31, 66 42, 62 52 C 56 58, 24 58, 19 46 Z" fill="#FBF8F2" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round"/>
-      <ellipse cx="28" cy="54" rx="6.2" ry="3.3" fill="#EDE6DA" stroke="${INK}" stroke-width="1.9"/>
-      <ellipse cx="48" cy="54" rx="5.5" ry="3" fill="#EDE6DA" stroke="${INK}" stroke-width="1.9"/>
-      <ellipse cx="26" cy="43" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="${blushOpacity}"/>
-      <ellipse cx="44" cy="43" rx="3.2" ry="1.8" fill="#F4A6A6" opacity="${blushOpacity}"/>
-      ${renderStandardEyes(29, 39, 41, 39, expr, { eyeR: 2.15 })}
-      <ellipse cx="35" cy="43.5" rx="2.4" ry="1.7" fill="${INK}"/>
-      <path d="M 31 46 Q 35 48.8 39 46" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
-      <path d="M 24 44 L 18 43 M 24 46.5 L 18.5 47.5 M 46 44 L 52 43 M 46 46.5 L 51.5 47.5" stroke="${INK}" stroke-width="1.1" stroke-linecap="round" opacity="0.65"/>
+      <!-- Plump marshmallow-dumpling baby harp seal body -->
+      <path d="M 18.8 46.4 C 17.8 30.0, 33.6 25.0, 48.2 28.0 C 60.4 30.6, 66.4 42.0, 62.2 52.2 C 56.6 58.6, 24.0 58.6, 18.8 46.4 Z"
+        fill="#FBF8F2" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+      <!-- Frosty top highlight, soft pearl dapples & chilly underside shade -->
+      <path d="M 27.0 30.8 Q 36.2 27.8 45.8 30.4" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" opacity="0.92" />
+      <path d="M 23.6 54.8 Q 41.2 58.6 58.0 54.2" fill="none" stroke="#E0D9CE" stroke-width="2.8" stroke-linecap="round" />
+      <ellipse cx="52.6" cy="37.4" rx="3.5" ry="2.2" fill="#E3DDD4" opacity="0.82" />
+      <ellipse cx="57.4" cy="43.2" rx="2.5" ry="1.6" fill="#E3DDD4" opacity="0.78" />
+      <ellipse cx="48.2" cy="33.4" rx="2.0" ry="1.3" fill="#E3DDD4" opacity="0.72" />
+      <!-- Re-ink smooth dumpling silhouette -->
+      <path d="M 18.8 46.4 C 17.8 30.0, 33.6 25.0, 48.2 28.0 C 60.4 30.6, 66.4 42.0, 62.2 52.2 C 56.6 58.6, 24.0 58.6, 18.8 46.4 Z"
+        fill="none" stroke="${INK}" stroke-width="2.45" stroke-linejoin="round" />
+      <!-- Cute snowy crown tuft & playful cheek fluff in isolated ear-twitch groups -->
+      <g class="hc-pet-ear-l">
+        <path d="M 31.8 28.8 C 30.4 23.8, 35.0 22.4, 36.6 26.2 C 38.2 23.6, 41.6 25.4, 39.2 29.0"
+          fill="#FBF8F2" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <g class="hc-pet-ear-r">
+        <path d="M 46.8 53.8 C 48.8 51.4, 54.4 51.8, 54.6 55.2 C 54.8 57.6, 49.4 58.4, 46.2 56.4 Z"
+          fill="#EDE6DA" stroke="${INK}" stroke-width="1.95" stroke-linejoin="round" />
+      </g>
+      <!-- Clapping front flipper inside isolated wing-flutter group -->
+      <g class="hc-pet-wing">
+        <ellipse cx="27.8" cy="54.2" rx="6.8" ry="3.4" fill="#EDE6DA" stroke="${INK}" stroke-width="2.05" />
+        <path d="M 24.0 54.4 L 22.4 55.8 M 26.8 55.0 L 25.8 56.6" stroke="${INK}" stroke-width="1.15" stroke-linecap="round" opacity="0.65" />
+      </g>
+      <!-- Plump marshmallow whisker-pad muzzle, whiskers, blush & glossy eyes -->
+      <ellipse cx="32.2" cy="45.8" rx="3.4" ry="2.2" fill="#FFFFFF" opacity="0.88" />
+      <ellipse cx="37.8" cy="45.8" rx="3.4" ry="2.2" fill="#FFFFFF" opacity="0.88" />
+      <ellipse cx="25.6" cy="43.2" rx="3.3" ry="1.85" fill="#F4A6A6" opacity="${blushOpacity}" />
+      <ellipse cx="44.4" cy="43.2" rx="3.3" ry="1.85" fill="#F4A6A6" opacity="${blushOpacity}" />
+      ${renderStandardEyes(29.0, 39.0, 41.0, 39.0, expr, { eyeR: 2.2 })}
+      <ellipse cx="35.0" cy="43.4" rx="2.5" ry="1.75" fill="${INK}" />
+      <circle cx="34.3" cy="42.8" r="0.6" fill="${CREAM_HI}" />
+      ${
+        expr === 'happy' || expr === 'bliss'
+          ? `<path d="M 31.2 46.2 Q 33.1 48.2 35.0 46.0 Q 36.9 48.2 38.8 46.2" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" />
+             <path d="M 33.4 47.0 C 33.4 49.8, 36.6 49.8, 36.6 47.0 Z" fill="#F596A6" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" />`
+          : `<path d="M 31.4 46.2 Q 33.2 48.0 35.0 46.0 Q 36.8 48.0 38.6 46.2" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" />`
+      }
+      <path d="M 23.6 43.8 L 17.6 42.8 M 24.0 46.4 L 18.0 47.6 M 46.4 43.8 L 52.4 42.8 M 46.0 46.4 L 52.0 47.6"
+        stroke="${INK}" stroke-width="1.15" stroke-linecap="round" opacity="0.68" />
     </g>
   `;
 }
@@ -1976,10 +2367,44 @@ export function renderPetAccessoryThumbnail(accessoryId) {
 // STATE READERS FOR ROOM STAGE & AI CONTROLLER
 // ============================================================================
 
+const ALL_PET_HOUSE_ROOMS = ['bakery', 'living', 'kitchen', 'office', 'garden', 'loft', 'bath'];
+
+const PET_ROOM_LABELS = {
+  bakery: 'Bakery Nook',
+  living: 'Living Room',
+  kitchen: 'Home Kitchen',
+  office: 'Couple Studio',
+  garden: 'Sunlit Garden',
+  loft: 'Bedroom Loft',
+  bath: 'Hinoki Spa Bath',
+};
+
+const PET_ROOM_BOUNDS = {
+  bakery:  { minX: 46, maxX: 356, minY: 256, maxY: 420 },
+  living:  { minX: 46, maxX: 356, minY: 258, maxY: 420 },
+  kitchen: { minX: 46, maxX: 356, minY: 258, maxY: 420 },
+  office:  { minX: 46, maxX: 356, minY: 262, maxY: 420 },
+  garden:  { minX: 46, maxX: 356, minY: 256, maxY: 420 },
+  loft:    { minX: 46, maxX: 356, minY: 256, maxY: 420 },
+  bath:    { minX: 48, maxX: 352, minY: 260, maxY: 420 },
+};
+
+export function getPetRoomIds() {
+  return ALL_PET_HOUSE_ROOMS.slice();
+}
+
+export function getPetRoomLabel(roomId) {
+  return PET_ROOM_LABELS[roomId] || getRoomConfig(roomId)?.name || 'Bakery Nook';
+}
+
 const PET_ROOM_SPAWNS = {
   bakery: { x: 286, y: 392 },
-  garden: { x: 298, y: 392 },
+  living: { x: 112, y: 394 },
+  kitchen: { x: 224, y: 394 },
+  office: { x: 164, y: 356 },
+  garden: { x: 256, y: 334 },
   loft: { x: 112, y: 386 },
+  bath: { x: 142, y: 358 },
   dest_paris: { x: 214, y: 388 },
   dest_beach: { x: 224, y: 388 },
   dest_kyoto: { x: 218, y: 388 },
@@ -2001,13 +2426,37 @@ const PET_ROOM_WAYPOINTS = {
     { kind: 'bowl', x: 258, y: 302 },
     { kind: 'front', x: 204, y: 404 },
   ],
+  living: [
+    { kind: 'spawn', x: 112, y: 394 },
+    { kind: 'rug', x: 204, y: 404 },
+    { kind: 'fireplace', x: 316, y: 286 },
+    { kind: 'sunbeam', x: 108, y: 282 },
+    { kind: 'tv', x: 204, y: 282 },
+    { kind: 'front', x: 326, y: 396 },
+  ],
+  kitchen: [
+    { kind: 'spawn', x: 224, y: 394 },
+    { kind: 'fridge', x: 74, y: 278 },
+    { kind: 'stove', x: 186, y: 276 },
+    { kind: 'sunbeam', x: 300, y: 284 },
+    { kind: 'rug', x: 114, y: 394 },
+    { kind: 'front', x: 256, y: 396 },
+  ],
+  office: [
+    { kind: 'spawn', x: 164, y: 356 },
+    { kind: 'desk_l', x: 120, y: 284 },
+    { kind: 'sunbeam', x: 200, y: 282 },
+    { kind: 'desk_r', x: 284, y: 284 },
+    { kind: 'rug', x: 196, y: 398 },
+    { kind: 'front', x: 282, y: 404 },
+  ],
   garden: [
-    { kind: 'spawn', x: 298, y: 392 },
-    { kind: 'sunbeam', x: 276, y: 346 },
-    { kind: 'pondside', x: 334, y: 368 },
-    { kind: 'bed', x: 110, y: 304 },
-    { kind: 'rug', x: 214, y: 312 },
-    { kind: 'front', x: 274, y: 404 },
+    { kind: 'spawn', x: 256, y: 334 },
+    { kind: 'sunbeam', x: 224, y: 314 },
+    { kind: 'nursery', x: 318, y: 336 },
+    { kind: 'bed', x: 112, y: 298 },
+    { kind: 'rug', x: 172, y: 304 },
+    { kind: 'front', x: 258, y: 384 },
   ],
   loft: [
     { kind: 'spawn', x: 112, y: 386 },
@@ -2016,6 +2465,14 @@ const PET_ROOM_WAYPOINTS = {
     { kind: 'rug', x: 210, y: 302 },
     { kind: 'vinyl', x: 314, y: 302 },
     { kind: 'front', x: 132, y: 404 },
+  ],
+  bath: [
+    { kind: 'spawn', x: 142, y: 358 },
+    { kind: 'vanity', x: 120, y: 278 },
+    { kind: 'sunbeam', x: 248, y: 276 },
+    { kind: 'candles', x: 328, y: 278 },
+    { kind: 'rug', x: 152, y: 398 },
+    { kind: 'front', x: 264, y: 402 },
   ],
   dest_paris: [
     { kind: 'spawn', x: 214, y: 388 },
@@ -2203,8 +2660,9 @@ function readPetInfoForSpecies(state, speciesIdArg) {
   const doubleBliss = Boolean(perPet.doubleBliss || (isFocused && pets.doubleBliss));
 
   const resolvedRoomId = resolveActivePetRoomId(state);
-  const roomCfg = PET_ROOM_SPAWNS[resolvedRoomId] && resolvedRoomId.startsWith('dest_') ? null : getRoomConfig(resolvedRoomId);
-  const bounds = roomCfg?.walkBounds || { minX: 46, maxX: 356, minY: 258, maxY: 414 };
+  const rawRoomCfg = resolvedRoomId.startsWith('dest_') ? null : getRoomConfig(resolvedRoomId);
+  const matchedRoomCfg = rawRoomCfg && rawRoomCfg.id === resolvedRoomId ? rawRoomCfg : null;
+  const bounds = matchedRoomCfg?.walkBounds || PET_ROOM_BOUNDS[resolvedRoomId] || { minX: 46, maxX: 356, minY: 258, maxY: 414 };
   const spawn = PET_ROOM_SPAWNS[resolvedRoomId] || PET_ROOM_SPAWNS.bakery;
   const offset = PET_SPECIES_OFFSETS[speciesId] || { dx: 0, dy: 0 };
 
@@ -2518,6 +2976,12 @@ export function createPetController({
 } = {}) {
   ensurePetMotionStyles();
 
+  const DEPTH_SORT_DELTA_PX = 2;
+  const DEPTH_SORT_CADENCE_MS = 120;
+  const PLAYDATE_RADIUS_PX = 34;
+  const PLAYDATE_COOLDOWN_MS = 45000;
+  const PLAYDATE_GLOBAL_GAP_MS = 8000;
+
   const initialInfo = readActivePetInfo(safeGetState());
 
   let aiState = initialInfo.pose === 'nap' ? 'nap' : 'idle'; // 'idle' | 'walk' | 'nap' | 'happy'
@@ -2544,12 +3008,30 @@ export function createPetController({
   let lastDoubleBlissAt = 0;
   const netUnsubscribers = [];
 
+  let lastDepthY = null;
+  let lastSortedDepthY = null;
+  let lastTransformStr = '';
+  let lastDepthSortMs = 0;
+  let pendingDepthSort = false;
+  const secondaryPets = new Map();
+  const actorElCache = new Map();
+  const pairPlaydateAt = new Map();
+  let cachedRoomSvg = null;
+  let lastPlaydateAt = 0;
+  let secondaryTickTimerId = null;
+  let squishRafId = 0;
+  const managedFxTimers = new Set();
+
   function safeGetState() {
     try {
       return typeof getState === 'function' ? getState() : null;
     } catch {
       return null;
     }
+  }
+
+  function isDocHidden() {
+    return typeof document !== 'undefined' && Boolean(document.hidden);
   }
 
   function writeUiPetSnapshot(state) {
@@ -2567,8 +3049,27 @@ export function createPetController({
     }
   }
 
+  function writeSecondaryUiSnapshot(state, rt) {
+    if (!state || typeof state !== 'object' || !state.ui || typeof state.ui !== 'object' || !rt) return;
+    if (!state.ui.petStates || typeof state.ui.petStates !== 'object') {
+      state.ui.petStates = {};
+    }
+    let snap = state.ui.petStates[rt.speciesId];
+    if (!snap || typeof snap !== 'object') {
+      snap = {};
+      state.ui.petStates[rt.speciesId] = snap;
+    }
+    snap.aiState = rt.aiState;
+    snap.pose = rt.pose;
+    snap.expr = rt.expr;
+    snap.facing = rt.facing;
+    snap.doubleBliss = Boolean(rt.doubleBliss);
+    snap.x = Math.round(rt.x * 10) / 10;
+    snap.y = Math.round(rt.y * 10) / 10;
+  }
+
   function getSnapshot() {
-    const info = readActivePetInfo(safeGetState());
+    const info = readPetInfoForSpecies(safeGetState(), lastSpeciesId);
     return {
       speciesId: info.speciesId,
       accessoryId: info.accessoryId,
@@ -2620,12 +3121,12 @@ export function createPetController({
 
   function getActorEl(speciesIdArg = null) {
     if (typeof document === 'undefined') return null;
-    const sid = speciesIdArg || readActivePetInfo(safeGetState()).speciesId;
+    const sid = speciesIdArg || lastSpeciesId || readActivePetInfo(safeGetState()).speciesId;
     const cached = actorElCache.get(sid);
     if (cached && cached.isConnected) return cached;
     const el =
       document.getElementById(`room-pet-actor-${sid}`) ||
-      (sid === readActivePetInfo(safeGetState()).speciesId ? document.getElementById('room-pet-actor') : null);
+      (sid === lastSpeciesId ? document.getElementById('room-pet-actor') : null);
     if (el) actorElCache.set(sid, el);
     return el;
   }
@@ -2637,20 +3138,23 @@ export function createPetController({
     return cachedRoomSvg;
   }
 
-  let lastDepthY = null;
-  const secondaryPets = new Map();
-  const actorElCache = new Map();
-  let cachedRoomSvg = null;
-  let lastPlaydateAt = 0;
-  let secondaryTickTimerId = null;
-  let squishRafId = 0;
-  const managedFxTimers = new Set();
-
   function clearFxTimers() {
     for (const id of managedFxTimers) {
       clearTimeout(id);
     }
     managedFxTimers.clear();
+  }
+
+  function clearActorFxLayers() {
+    if (typeof document === 'undefined') return;
+    const ids = [lastSpeciesId, ...secondaryPets.keys()];
+    for (const sid of ids) {
+      const actor = getActorEl(sid);
+      const fxLayer = actor?.querySelector?.('.hc-pet-fx-layer');
+      if (fxLayer && fxLayer.firstChild) {
+        fxLayer.textContent = '';
+      }
+    }
   }
 
   function clearSecondaryTimer() {
@@ -2660,86 +3164,48 @@ export function createPetController({
     }
   }
 
-  function scheduleSecondaryTick(delayMs = 1800) {
-    clearSecondaryTimer();
-    if (destroyed) return;
-    secondaryTickTimerId = setTimeout(() => {
-      secondaryTickTimerId = null;
-      if (destroyed) return;
-      const curState = safeGetState();
-      const activeIds = readActivePetIds(curState);
-      if (activeIds.length <= 1) return;
-      if (
-        (typeof document !== 'undefined' && document.hidden) ||
-        !curState?.onboarding?.completed ||
-        Boolean(curState?.ui?.activeGameId) ||
-        (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
-      ) {
-        scheduleSecondaryTick(2800);
-        return;
-      }
-      const primaryId = readActivePetInfo(curState).speciesId;
-      const nowWall = Date.now();
-      let anyWalking = false;
-      for (const sid of activeIds) {
-        if (sid === primaryId) continue;
-        const rt = ensureSecondaryPetRuntime(sid, curState);
-        if (nowWall >= rt.nextSwitchAt) {
-          if (rt.aiState === 'walk') {
-            rt.aiState = 'idle';
-            rt.target = null;
-            rt.nextSwitchAt = nowWall + randRange(3200, 6800);
-            const actor = getActorEl(sid);
-            if (actor) {
-              actor.classList.remove('hc-pet-walking');
-              actor.classList.add('hc-pet-idle');
-            }
-          } else {
-            const wps = computeRoomWaypoints(curState);
-            const pick = pickRandom(wps);
-            rt.target = { x: pick.x, y: pick.y };
-            const nextFacing = pick.x < rt.x ? -1 : 1;
-            rt.facing = nextFacing;
-            rt.aiState = 'walk';
-            rt.nextSwitchAt = nowWall + randRange(2600, 5600);
-            const actor = getActorEl(sid);
-            if (actor) {
-              actor.classList.remove('hc-pet-idle', 'hc-pet-nap');
-              actor.classList.add('hc-pet-walking');
-              const flip = actor.querySelector('.hc-pet-flip-wrap');
-              if (flip) flip.setAttribute('transform', nextFacing < 0 ? 'translate(84 0) scale(-1 1)' : '');
-            }
-          }
-        }
-        if (rt.aiState === 'walk' && rt.target) anyWalking = true;
-      }
-      if (anyWalking) ensureMotionLoop();
-      scheduleSecondaryTick(1800);
-    }, delayMs);
-  }
-
-  function handleVisibilityChange() {
-    if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) {
-      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-    } else {
-      lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const curState = safeGetState();
-      const anySecondaryWalking = Array.from(secondaryPets.values()).some((rt) => rt.aiState === 'walk' && rt.target);
-      if ((aiState === 'walk' && walkTarget) || anySecondaryWalking) {
-        ensureMotionLoop();
-      }
-      if (readActivePetIds(curState).length > 1) {
-        scheduleSecondaryTick(1200);
-      }
+  function clearSecondaryPetTimers(rt) {
+    if (!rt) return;
+    if (rt.happyTimerId) {
+      clearTimeout(rt.happyTimerId);
+      rt.happyTimerId = null;
+    }
+    if (rt.doubleBlissTimerId) {
+      clearTimeout(rt.doubleBlissTimerId);
+      rt.doubleBlissTimerId = null;
+    }
+    if (rt.squishTimerId) {
+      clearTimeout(rt.squishTimerId);
+      rt.squishTimerId = null;
+    }
+    if (rt.squishRafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rt.squishRafId);
+      rt.squishRafId = 0;
     }
   }
 
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+  function clearStateTimer() {
+    if (stateTimerId) {
+      clearTimeout(stateTimerId);
+      stateTimerId = null;
+    }
+  }
+
+  function flushDepthSort(force = false, nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now())) {
+    if (!force && !pendingDepthSort) return false;
+    if (!force && nowMs - lastDepthSortMs < DEPTH_SORT_CADENCE_MS) return false;
+    const svg = getRoomSvgEl();
+    if (svg && typeof sortDepthStage === 'function') {
+      sortDepthStage(svg);
+      lastDepthSortMs = nowMs;
+      lastSortedDepthY = y;
+      for (const rt of secondaryPets.values()) {
+        rt.lastSortedDepthY = rt.y;
+      }
+      pendingDepthSort = false;
+      return true;
+    }
+    return false;
   }
 
   function ensureSecondaryPetRuntime(speciesId, state) {
@@ -2753,15 +3219,341 @@ export function createPetController({
         facing: info.facing,
         pose: info.pose,
         expr: info.expr,
-        aiState: 'idle',
+        doubleBliss: Boolean(info.doubleBliss),
+        aiState: info.pose === 'nap' ? 'nap' : 'idle',
         target: null,
         nextSwitchAt: Date.now() + randRange(2400, 6200),
         lastDepthY: Math.round(info.y),
+        lastSortedDepthY: info.y,
+        lastTransformStr: '',
+        lastFacingAttr: null,
         lastAccessoryId: info.accessoryId,
+        happyTimerId: null,
+        doubleBlissTimerId: null,
+        squishTimerId: null,
+        squishRafId: 0,
+        lastPetBy: { you: 0, her: 0 },
+        lastDoubleBlissAt: 0,
       };
       secondaryPets.set(speciesId, rt);
     }
     return rt;
+  }
+
+  function applySecondaryActorClasses(actor, rt) {
+    if (!actor || !rt) return;
+    const keepSquish = actor.classList.contains('hc-pet-squish');
+    const stateCls =
+      rt.aiState === 'walk'
+        ? 'hc-pet-walking'
+        : rt.aiState === 'nap' || rt.pose === 'nap'
+          ? 'hc-pet-nap'
+          : rt.aiState === 'happy' || rt.doubleBliss
+            ? 'hc-pet-happy'
+            : 'hc-pet-idle';
+    actor.setAttribute(
+      'class',
+      `room-pet-actor ${stateCls} hc-pet-species-${rt.speciesId}${keepSquish ? ' hc-pet-squish' : ''}`
+    );
+  }
+
+  function applySecondaryTransform(actor, rt) {
+    if (!actor || !rt) return false;
+    const tf = `translate(${rt.x.toFixed(1)} ${rt.y.toFixed(1)})`;
+    if (tf !== rt.lastTransformStr) {
+      rt.lastTransformStr = tf;
+      actor.setAttribute('transform', tf);
+    }
+    const ry = Math.round(rt.y);
+    if (ry !== rt.lastDepthY) {
+      rt.lastDepthY = ry;
+      actor.setAttribute('data-depth-y', String(ry));
+    }
+    return rt.lastSortedDepthY === null || Math.abs(rt.y - rt.lastSortedDepthY) >= DEPTH_SORT_DELTA_PX;
+  }
+
+  function applySecondaryFlip(actor, rt, nextFacing) {
+    if (!actor || !rt) return;
+    const flipVal = nextFacing < 0 ? 'translate(84 0) scale(-1 1)' : '';
+    if (flipVal === rt.lastFacingAttr) return;
+    const flip = actor.querySelector('.hc-pet-flip-wrap');
+    if (flip) {
+      if (flipVal) {
+        flip.setAttribute('transform', flipVal);
+      } else {
+        flip.removeAttribute('transform');
+      }
+      rt.lastFacingAttr = flipVal;
+    }
+  }
+
+  function rerenderSecondaryActorInPlace(speciesId, stateArg = null) {
+    const state = stateArg || safeGetState();
+    const rt = secondaryPets.get(speciesId);
+    if (!rt) return;
+    const info = readPetInfoForSpecies(state, speciesId);
+    const actor = getActorEl(speciesId);
+    writeSecondaryUiSnapshot(state, rt);
+    if (!actor) return;
+
+    actor.setAttribute('data-pet-id', speciesId);
+    actor.setAttribute('aria-label', `Pet ${info.petName} the ${info.meta.species}`);
+    applySecondaryTransform(actor, rt);
+    applySecondaryActorClasses(actor, rt);
+
+    const gaitWrap = actor.querySelector('.hc-pet-gait-wrap');
+    if (gaitWrap) {
+      gaitWrap.innerHTML = renderPetSVG(speciesId, {
+        accessoryId: info.accessoryId,
+        pose: rt.pose,
+        expr: rt.expr,
+        facing: rt.facing,
+        doubleBliss: rt.doubleBliss,
+        standalone: false,
+        petName: info.petName,
+      });
+      rt.lastFacingAttr = rt.facing < 0 ? 'translate(84 0) scale(-1 1)' : '';
+    }
+    rt.lastAccessoryId = info.accessoryId;
+  }
+
+  function enterSecondaryIdle(speciesId, stateArg = null, durationMs = null) {
+    const state = stateArg || safeGetState();
+    const rt = secondaryPets.get(speciesId);
+    if (!rt || destroyed) return;
+    if (rt.happyTimerId) {
+      clearTimeout(rt.happyTimerId);
+      rt.happyTimerId = null;
+    }
+    const nextExpr = rt.doubleBliss ? 'bliss' : 'normal';
+    const needsVisualSwap = rt.pose !== 'awake' || rt.expr !== nextExpr;
+    rt.aiState = 'idle';
+    rt.pose = 'awake';
+    rt.expr = nextExpr;
+    rt.target = null;
+    rt.nextSwitchAt = Date.now() + (durationMs ?? randRange(3200, 6800));
+    if (needsVisualSwap) {
+      rerenderSecondaryActorInPlace(speciesId, state);
+    } else {
+      const actor = getActorEl(speciesId);
+      if (actor) applySecondaryActorClasses(actor, rt);
+      writeSecondaryUiSnapshot(state, rt);
+    }
+  }
+
+  function enterSecondaryNap(speciesId, stateArg = null) {
+    const state = stateArg || safeGetState();
+    const rt = secondaryPets.get(speciesId);
+    if (!rt || destroyed || rt.doubleBliss) return;
+    if (rt.happyTimerId) {
+      clearTimeout(rt.happyTimerId);
+      rt.happyTimerId = null;
+    }
+    rt.aiState = 'nap';
+    rt.pose = 'nap';
+    rt.expr = 'sleepy';
+    rt.target = null;
+    rt.nextSwitchAt = Date.now() + randRange(14000, 22000);
+    rerenderSecondaryActorInPlace(speciesId, state);
+  }
+
+  function enterSecondaryHappyReaction(speciesId, nextExpr, holdMs = 2600) {
+    const state = safeGetState();
+    const rt = ensureSecondaryPetRuntime(speciesId, state);
+    if (rt.happyTimerId) {
+      clearTimeout(rt.happyTimerId);
+      rt.happyTimerId = null;
+    }
+    rt.aiState = 'happy';
+    rt.pose = 'awake';
+    rt.target = null;
+    rt.expr = rt.doubleBliss ? 'bliss' : nextExpr;
+    rt.nextSwitchAt = Date.now() + holdMs + randRange(2200, 4800);
+    rerenderSecondaryActorInPlace(speciesId, state);
+    triggerSquishAnim(speciesId);
+
+    rt.happyTimerId = setTimeout(() => {
+      rt.happyTimerId = null;
+      if (destroyed || !secondaryPets.has(speciesId)) return;
+      if (rt.doubleBliss) return;
+      enterSecondaryIdle(speciesId, safeGetState(), randRange(2600, 5200));
+    }, holdMs);
+  }
+
+  function scheduleSecondaryTick(delayMs = 1800) {
+    clearSecondaryTimer();
+    if (destroyed || isDocHidden()) return;
+    secondaryTickTimerId = setTimeout(() => {
+      secondaryTickTimerId = null;
+      if (destroyed || isDocHidden()) return;
+      const curState = safeGetState();
+      const activeIds = readActivePetIds(curState);
+      if (activeIds.length <= 1) return;
+      if (
+        !curState?.onboarding?.completed ||
+        Boolean(curState?.ui?.activeGameId) ||
+        (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
+      ) {
+        scheduleSecondaryTick(2800);
+        return;
+      }
+      const primaryId = lastSpeciesId || readActivePetInfo(curState).speciesId;
+      const nowWall = Date.now();
+      let anyWalking = false;
+      for (const sid of activeIds) {
+        if (sid === primaryId) continue;
+        const rt = ensureSecondaryPetRuntime(sid, curState);
+        if (rt.aiState === 'happy' || rt.doubleBliss) continue;
+        if (nowWall >= rt.nextSwitchAt) {
+          if (rt.aiState === 'nap') {
+            enterSecondaryIdle(sid, curState, randRange(2400, 5200));
+          } else if (rt.aiState === 'walk') {
+            enterSecondaryIdle(sid, curState, randRange(3200, 6800));
+          } else if (Math.random() < 0.22) {
+            enterSecondaryNap(sid, curState);
+          } else {
+            const wps = computeRoomWaypoints(curState);
+            const farWps = wps.filter((pt) => Math.hypot(pt.x - rt.x, pt.y - rt.y) > 24);
+            const pick = pickRandom(farWps.length > 0 ? farWps : wps);
+            rt.target = { x: pick.x, y: pick.y, kind: pick.kind };
+            const nextFacing = pick.x < rt.x - 2 ? -1 : pick.x > rt.x + 2 ? 1 : rt.facing;
+            const needsVisualSwap = rt.pose !== 'awake' || rt.expr !== 'normal';
+            rt.facing = nextFacing;
+            rt.pose = 'awake';
+            rt.expr = 'normal';
+            rt.aiState = 'walk';
+            rt.nextSwitchAt = nowWall + randRange(2600, 5600);
+            if (needsVisualSwap) {
+              rerenderSecondaryActorInPlace(sid, curState);
+            } else {
+              const actor = getActorEl(sid);
+              if (actor) {
+                applySecondaryActorClasses(actor, rt);
+                applySecondaryFlip(actor, rt, nextFacing);
+              }
+              writeSecondaryUiSnapshot(curState, rt);
+            }
+          }
+        }
+        if (rt.aiState === 'walk' && rt.target) anyWalking = true;
+      }
+      if (anyWalking) ensureMotionLoop();
+      scheduleSecondaryTick(1800);
+    }, delayMs);
+  }
+
+  function scheduleIdleStateTimer(waitMs) {
+    clearStateTimer();
+    if (destroyed || isDocHidden()) return;
+    stateTimerId = setTimeout(() => {
+      stateTimerId = null;
+      if (destroyed || aiState !== 'idle' || isDocHidden()) return;
+      const curState = safeGetState();
+      if (
+        !curState?.onboarding?.completed ||
+        Boolean(curState?.ui?.activeGameId) ||
+        (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
+      ) {
+        scheduleIdleStateTimer(2800);
+        return;
+      }
+      if (doubleBliss) {
+        scheduleIdleStateTimer(2200);
+        return;
+      }
+      if (Math.random() < 0.27) {
+        enterNap();
+      } else {
+        startWanderWalk();
+      }
+    }, waitMs);
+  }
+
+  function scheduleNapWakeTimer(napMs) {
+    clearStateTimer();
+    if (destroyed || isDocHidden()) return;
+    stateTimerId = setTimeout(() => {
+      stateTimerId = null;
+      if (destroyed || aiState !== 'nap' || isDocHidden()) return;
+      enterIdle(randRange(2600, 4800));
+    }, napMs);
+  }
+
+  function handleVisibilityChange() {
+    if (destroyed) return;
+    if (isDocHidden()) {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (squishRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(squishRafId);
+        squishRafId = 0;
+      }
+      for (const rt of secondaryPets.values()) {
+        if (rt.squishRafId && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rt.squishRafId);
+          rt.squishRafId = 0;
+        }
+      }
+      clearSecondaryTimer();
+      clearStateTimer();
+      clearFxTimers();
+      clearActorFxLayers();
+    } else {
+      lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const curState = safeGetState();
+      const anySecondaryWalking = Array.from(secondaryPets.values()).some((rt) => rt.aiState === 'walk' && rt.target);
+      if ((aiState === 'walk' && walkTarget) || anySecondaryWalking) {
+        ensureMotionLoop();
+      }
+      if (aiState === 'idle' && !happyTimerId && !doubleBliss) {
+        scheduleIdleStateTimer(randRange(1800, 4200));
+      } else if (aiState === 'nap') {
+        scheduleNapWakeTimer(randRange(5000, 11000));
+      }
+      if (readActivePetIds(curState).length > 1) {
+        scheduleSecondaryTick(1200);
+      }
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
+
+  function checkSiblingPlaydates(activeIds, primaryId, nowWall) {
+    if (nowWall - lastPlaydateAt < PLAYDATE_GLOBAL_GAP_MS) return;
+    const awakeList = [];
+    if (pose !== 'nap') {
+      awakeList.push({ id: primaryId, x, y });
+    }
+    for (const sid of activeIds) {
+      if (sid === primaryId) continue;
+      const rt = secondaryPets.get(sid);
+      if (rt && rt.pose !== 'nap') {
+        awakeList.push({ id: sid, x: rt.x, y: rt.y });
+      }
+    }
+    for (let i = 0; i < awakeList.length; i += 1) {
+      for (let j = i + 1; j < awakeList.length; j += 1) {
+        const a = awakeList[i];
+        const b = awakeList[j];
+        if (Math.hypot(a.x - b.x, a.y - b.y) <= PLAYDATE_RADIUS_PX) {
+          const pairKey = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+          const prevAt = pairPlaydateAt.get(pairKey) || 0;
+          if (nowWall - prevAt >= PLAYDATE_COOLDOWN_MS) {
+            pairPlaydateAt.set(pairKey, nowWall);
+            lastPlaydateAt = nowWall;
+            spawnFxParticles('pet', a.id);
+            spawnFxParticles('pet', b.id);
+            triggerSquishAnim(a.id);
+            triggerSquishAnim(b.id);
+            return;
+          }
+        }
+      }
+    }
   }
 
   function stepSecondaryPets(curState, dt, nowMs, nowWall, activeIds, primaryId) {
@@ -2784,78 +3576,94 @@ export function createPetController({
         const dist = Math.hypot(dx, dy);
         const sp = SPECIES_WALK_SPEED[sid] || 34;
         if (dist <= sp * dt + 1.5) {
-          rt.x = rt.target.x;
-          rt.y = rt.target.y;
-          rt.aiState = 'idle';
+          const reachedKind = rt.target.kind;
+          const safeEnd = applyAvatarSeparation(roomId, rt.target.x, rt.target.y, curState);
+          rt.x = safeEnd.x;
+          rt.y = safeEnd.y;
           rt.target = null;
-          rt.nextSwitchAt = nowWall + randRange(3200, 6800);
-          actor.classList.remove('hc-pet-walking');
-          actor.classList.add('hc-pet-idle');
+          if (applySecondaryTransform(actor, rt)) depthDirty = true;
+
+          const napChance = reachedKind === 'bed' || reachedKind === 'sunbeam' ? 0.52 : 0.14;
+          if (!rt.doubleBliss && Math.random() < napChance) {
+            enterSecondaryNap(sid, curState);
+          } else {
+            enterSecondaryIdle(sid, curState, randRange(3200, 6800));
+          }
         } else {
           let nx = rt.x + (dx / dist) * sp * dt;
           let ny = rt.y + (dy / dist) * sp * dt;
-          // Soft pet-to-pet separation from primary pet & siblings
+          // Soft pet-to-pet separation from primary pet
           const dpx = nx - x;
           const dpy = ny - y;
           const pd = Math.hypot(dpx, dpy);
-          if (pd < 34 && pd > 0.01) {
-            nx += (dpx / pd) * (34 - pd) * 0.45;
-            ny += (dpy / pd) * (34 - pd) * 0.45;
+          if (pd < 34) {
+            if (pd > 0.01) {
+              nx += (dpx / pd) * (34 - pd) * 0.45;
+              ny += (dpy / pd) * (34 - pd) * 0.45;
+            } else {
+              nx += 14;
+            }
+          }
+          // Soft sibling-to-sibling separation from all other active secondary pets
+          for (const otherSid of activeIds) {
+            if (otherSid === sid || otherSid === primaryId) continue;
+            const otherRt = secondaryPets.get(otherSid);
+            if (!otherRt) continue;
+            const dsx = nx - otherRt.x;
+            const dsy = ny - otherRt.y;
+            const sd = Math.hypot(dsx, dsy);
+            if (sd < 34) {
+              if (sd > 0.01) {
+                nx += (dsx / sd) * (34 - sd) * 0.45;
+                ny += (dsy / sd) * (34 - sd) * 0.45;
+              } else {
+                const ang = ((sid.charCodeAt(4) || 1) * 1.7) % (Math.PI * 2);
+                nx += Math.cos(ang) * 14;
+                ny += Math.sin(ang) * 9;
+              }
+            }
           }
           const safe = applyAvatarSeparation(roomId, nx, ny, curState);
+          const moved = Math.hypot(safe.x - rt.x, safe.y - rt.y);
           rt.x = safe.x;
           rt.y = safe.y;
-          anySecondaryWalking = true;
-        }
-        actor.setAttribute('transform', `translate(${rt.x.toFixed(1)} ${rt.y.toFixed(1)})`);
-        const ry = Math.round(rt.y);
-        if (ry !== rt.lastDepthY) {
-          rt.lastDepthY = ry;
-          actor.setAttribute('data-depth-y', String(ry));
-          depthDirty = true;
+          if (applySecondaryTransform(actor, rt)) depthDirty = true;
+
+          if (moved < 0.08) {
+            enterSecondaryIdle(sid, curState, randRange(2400, 5200));
+          } else {
+            anySecondaryWalking = true;
+          }
         }
       }
 
-      // Cute pet-to-pet playdate greeting when meeting primary pet
-      if (nowWall - lastPlaydateAt > 9500 && Math.hypot(rt.x - x, rt.y - y) < 46) {
-        lastPlaydateAt = nowWall;
-        spawnFxParticles('pet', sid);
-        spawnFxParticles('pet', primaryId);
-      }
-
-      let snap = curState.ui.petStates[sid];
-      if (!snap || typeof snap !== 'object') {
-        snap = {};
-        curState.ui.petStates[sid] = snap;
-      }
-      snap.aiState = rt.aiState;
-      snap.pose = rt.pose;
-      snap.expr = rt.expr;
-      snap.facing = rt.facing;
-      snap.doubleBliss = false;
-      snap.x = Math.round(rt.x * 10) / 10;
-      snap.y = Math.round(rt.y * 10) / 10;
+      writeSecondaryUiSnapshot(curState, rt);
     }
+
+    checkSiblingPlaydates(activeIds, primaryId, nowWall);
 
     return { depthDirty, anySecondaryWalking };
   }
 
   function applyActorTransformOnly() {
-    const actor = getActorEl();
+    const actor = getActorEl(lastSpeciesId);
     if (!actor) return false;
-    actor.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    const tf = `translate(${x.toFixed(1)} ${y.toFixed(1)})`;
+    if (tf !== lastTransformStr) {
+      lastTransformStr = tf;
+      actor.setAttribute('transform', tf);
+    }
     const roundedY = Math.round(y);
     if (roundedY !== lastDepthY) {
       lastDepthY = roundedY;
       actor.setAttribute('data-depth-y', String(roundedY));
-      return true;
     }
-    return false;
+    return lastSortedDepthY === null || Math.abs(y - lastSortedDepthY) >= DEPTH_SORT_DELTA_PX;
   }
 
   function ensureMotionLoop() {
     if (destroyed || rafId !== null || typeof requestAnimationFrame !== 'function') return;
-    if (typeof document !== 'undefined' && document.hidden) return;
+    if (isDocHidden()) return;
     lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
     const step = (nowMs) => {
@@ -2867,7 +3675,7 @@ export function createPetController({
       const powerProfile = power?.getProfile?.();
       const curState = safeGetState();
       if (
-        (typeof document !== 'undefined' && document.hidden) ||
+        isDocHidden() ||
         powerProfile?.mode === 'paused' ||
         power?.getState?.().nativeThermalState === 'critical' ||
         !curState?.onboarding?.completed ||
@@ -2886,9 +3694,9 @@ export function createPetController({
       const dt = Math.min(0.08, Math.max(0.004, (nowMs - lastFrameMs) / 1000));
       lastFrameMs = nowMs;
 
-      const curInfo = readActivePetInfo(curState);
+      const primaryId = lastSpeciesId || readActivePetInfo(curState).speciesId;
+      const curInfo = readPetInfoForSpecies(curState, primaryId);
       const activeIds = readActivePetIds(curState);
-      let depthDirty = false;
       let primaryStillWalking = false;
 
       if (aiState === 'walk' && walkTarget) {
@@ -2903,7 +3711,7 @@ export function createPetController({
           x = safeEnd.x;
           y = safeEnd.y;
           writeUiPetSnapshot(curState);
-          if (applyActorTransformOnly()) depthDirty = true;
+          if (applyActorTransformOnly()) pendingDepthSort = true;
           walkTarget = null;
 
           const napChance = reachedKind === 'bed' || reachedKind === 'sunbeam' ? 0.52 : 0.16;
@@ -2913,14 +3721,24 @@ export function createPetController({
             enterIdle();
           }
         } else {
-          const rawNx = x + (dx / dist) * speed * dt;
-          const rawNy = y + (dy / dist) * speed * dt;
+          let rawNx = x + (dx / dist) * speed * dt;
+          let rawNy = y + (dy / dist) * speed * dt;
+          // Gentle separation from secondary pets while walking
+          for (const rt of secondaryPets.values()) {
+            const dsx = rawNx - rt.x;
+            const dsy = rawNy - rt.y;
+            const sd = Math.hypot(dsx, dsy);
+            if (sd < 32 && sd > 0.01) {
+              rawNx += (dsx / sd) * (32 - sd) * 0.35;
+              rawNy += (dsy / sd) * (32 - sd) * 0.35;
+            }
+          }
           const safeNext = applyAvatarSeparation(curInfo.roomId, rawNx, rawNy, curState);
           const moved = Math.hypot(safeNext.x - x, safeNext.y - y);
           x = safeNext.x;
           y = safeNext.y;
           writeUiPetSnapshot(curState);
-          if (applyActorTransformOnly()) depthDirty = true;
+          if (applyActorTransformOnly()) pendingDepthSort = true;
 
           if (moved < 0.12) {
             walkTarget = null;
@@ -2933,16 +3751,14 @@ export function createPetController({
 
       let anySecondaryWalking = false;
       if (activeIds.length > 1) {
-        const res = stepSecondaryPets(curState, dt, nowMs, Date.now(), activeIds, curInfo.speciesId);
-        if (res.depthDirty) depthDirty = true;
+        const res = stepSecondaryPets(curState, dt, nowMs, Date.now(), activeIds, primaryId);
+        if (res.depthDirty) pendingDepthSort = true;
         anySecondaryWalking = res.anySecondaryWalking;
       }
 
-      if (depthDirty) {
-        const svg = getRoomSvgEl();
-        if (svg && typeof sortDepthStage === 'function') {
-          sortDepthStage(svg);
-        }
+      if (pendingDepthSort) {
+        const forceFinalFlush = !primaryStillWalking && !anySecondaryWalking;
+        flushDepthSort(forceFinalFlush, nowMs);
       }
 
       if (!primaryStillWalking && !anySecondaryWalking) {
@@ -2975,8 +3791,8 @@ export function createPetController({
 
   function rerenderActorVisualInPlace() {
     const state = safeGetState();
-    const info = readActivePetInfo(state);
-    const actor = getActorEl();
+    const info = readPetInfoForSpecies(state, lastSpeciesId);
+    const actor = getActorEl(info.speciesId);
     if (!actor) return;
 
     const stage = document.getElementById('room-pet-stage');
@@ -3007,19 +3823,49 @@ export function createPetController({
     lastAccessoryId = info.accessoryId;
   }
 
-  function triggerSquishAnim() {
-    const actor = getActorEl();
+  function triggerSquishAnim(targetSpeciesId = null) {
+    const sid = targetSpeciesId || lastSpeciesId;
+    const isSecondary = sid !== lastSpeciesId && secondaryPets.has(sid);
+    const actor = getActorEl(sid);
     if (!actor) return;
+
+    if (isSecondary) {
+      const rt = secondaryPets.get(sid);
+      if (!rt) return;
+      if (rt.squishRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rt.squishRafId);
+        rt.squishRafId = 0;
+      }
+      actor.classList.remove('hc-pet-squish');
+      if (typeof requestAnimationFrame === 'function' && !isDocHidden()) {
+        rt.squishRafId = requestAnimationFrame(() => {
+          rt.squishRafId = 0;
+          if (destroyed) return;
+          const el = getActorEl(sid);
+          if (el) el.classList.add('hc-pet-squish');
+        });
+      } else {
+        actor.classList.add('hc-pet-squish');
+      }
+      if (rt.squishTimerId) clearTimeout(rt.squishTimerId);
+      rt.squishTimerId = setTimeout(() => {
+        rt.squishTimerId = null;
+        const current = getActorEl(sid);
+        if (current) current.classList.remove('hc-pet-squish');
+      }, 520);
+      return;
+    }
+
     if (squishRafId && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(squishRafId);
       squishRafId = 0;
     }
     actor.classList.remove('hc-pet-squish');
-    if (typeof requestAnimationFrame === 'function') {
+    if (typeof requestAnimationFrame === 'function' && !isDocHidden()) {
       squishRafId = requestAnimationFrame(() => {
         squishRafId = 0;
         if (destroyed) return;
-        const el = getActorEl();
+        const el = getActorEl(lastSpeciesId);
         if (el) el.classList.add('hc-pet-squish');
       });
     } else {
@@ -3028,12 +3874,13 @@ export function createPetController({
     if (squishTimerId) clearTimeout(squishTimerId);
     squishTimerId = setTimeout(() => {
       squishTimerId = null;
-      const current = getActorEl();
+      const current = getActorEl(lastSpeciesId);
       if (current) current.classList.remove('hc-pet-squish');
     }, 520);
   }
 
   function spawnFxParticles(kind, targetSpeciesId = null) {
+    if (isDocHidden()) return;
     const actor = getActorEl(targetSpeciesId);
     if (!actor) return;
     const fxLayer = actor.querySelector('.hc-pet-fx-layer');
@@ -3090,13 +3937,6 @@ export function createPetController({
     managedFxTimers.add(tid);
   }
 
-  function clearStateTimer() {
-    if (stateTimerId) {
-      clearTimeout(stateTimerId);
-      stateTimerId = null;
-    }
-  }
-
   function stopWalkLoop() {
     walkTarget = null;
     const anySecondaryWalking = Array.from(secondaryPets.values()).some((rt) => rt.aiState === 'walk' && rt.target);
@@ -3124,35 +3964,12 @@ export function createPetController({
     if (needsVisualSwap) {
       rerenderActorVisualInPlace();
     } else {
-      const actor = getActorEl();
-      const info = readActivePetInfo(safeGetState());
-      applyActorClasses(actor, info.speciesId);
+      const actor = getActorEl(lastSpeciesId);
+      applyActorClasses(actor, lastSpeciesId);
     }
     notifyChange();
 
-    const waitMs = durationMs ?? randRange(3400, 6800);
-    stateTimerId = setTimeout(() => {
-      if (destroyed || aiState !== 'idle') return;
-      const curState = safeGetState();
-      if (
-        (typeof document !== 'undefined' && document.hidden) ||
-        !curState?.onboarding?.completed ||
-        Boolean(curState?.ui?.activeGameId) ||
-        (curState?.ui?.activeDrawer === 'play' && curState?.ui?.playPhase === 'playing')
-      ) {
-        enterIdle(2800);
-        return;
-      }
-      if (doubleBliss) {
-        enterIdle(2200);
-        return;
-      }
-      if (Math.random() < 0.27) {
-        enterNap();
-      } else {
-        startWanderWalk();
-      }
-    }, waitMs);
+    scheduleIdleStateTimer(durationMs ?? randRange(3400, 6800));
   }
 
   function enterNap() {
@@ -3167,11 +3984,7 @@ export function createPetController({
     notifyChange();
 
     // Cozy nap for 14 to 22 seconds
-    const napMs = randRange(14000, 22000);
-    stateTimerId = setTimeout(() => {
-      if (destroyed || aiState !== 'nap') return;
-      enterIdle(randRange(2600, 4800));
-    }, napMs);
+    scheduleNapWakeTimer(randRange(14000, 22000));
   }
 
   function startWanderWalk() {
@@ -3180,7 +3993,7 @@ export function createPetController({
     stopWalkLoop();
 
     const state = safeGetState();
-    const info = readActivePetInfo(state);
+    const info = readPetInfoForSpecies(state, lastSpeciesId);
     const candidates = computeRoomWaypoints(state).filter(
       (pt) => Math.hypot(pt.x - x, pt.y - y) > 26
     );
@@ -3198,7 +4011,7 @@ export function createPetController({
     if (needsVisualSwap) {
       rerenderActorVisualInPlace();
     } else {
-      applyActorClasses(getActorEl(), info.speciesId);
+      applyActorClasses(getActorEl(lastSpeciesId), info.speciesId);
     }
     notifyChange();
 
@@ -3224,7 +4037,7 @@ export function createPetController({
     pose = 'awake';
     expr = doubleBliss ? 'bliss' : nextExpr;
     rerenderActorVisualInPlace();
-    triggerSquishAnim();
+    triggerSquishAnim(lastSpeciesId);
     notifyChange();
 
     happyTimerId = setTimeout(() => {
@@ -3233,6 +4046,20 @@ export function createPetController({
       if (doubleBliss) return;
       enterIdle(randRange(2600, 5200));
     }, holdMs);
+  }
+
+  function resolveTargetSpeciesId(state, options = {}) {
+    const requested = options?.speciesId || options?.petId || null;
+    if (requested) {
+      return normalizeSpeciesId(requested);
+    }
+    return readActivePetInfo(state).speciesId;
+  }
+
+  function isSecondaryTarget(targetSpeciesId, state) {
+    if (!targetSpeciesId || targetSpeciesId === lastSpeciesId) return false;
+    if (secondaryPets.has(targetSpeciesId)) return true;
+    return readActivePetIds(state).includes(targetSpeciesId);
   }
 
   function sendNetEvent(eventName, payload) {
@@ -3268,7 +4095,97 @@ export function createPetController({
 
   function triggerDoublePetCelebration(options = {}) {
     if (destroyed) return false;
+    const state = safeGetState();
+    const targetId = resolveTargetSpeciesId(state, options);
+    const targetingSecondary = isSecondaryTarget(targetId, state);
     const now = Date.now();
+    const bonusCoins = ECONOMY_CONFIG.doublePetBonusCoins || 10;
+
+    if (targetingSecondary) {
+      const rt = ensureSecondaryPetRuntime(targetId, state);
+      const info = readPetInfoForSpecies(state, targetId);
+      if (!options.force && now - rt.lastDoubleBlissAt < 1200) {
+        return false;
+      }
+      const skipCoins = rt.doubleBliss || (!options.force && now - rt.lastDoubleBlissAt < DOUBLE_BLISS_COOLDOWN_MS);
+      rt.lastDoubleBlissAt = now;
+      rt.lastPetBy.you = 0;
+      rt.lastPetBy.her = 0;
+
+      if (rt.happyTimerId) {
+        clearTimeout(rt.happyTimerId);
+        rt.happyTimerId = null;
+      }
+      if (rt.doubleBlissTimerId) {
+        clearTimeout(rt.doubleBlissTimerId);
+        rt.doubleBlissTimerId = null;
+      }
+
+      rt.doubleBliss = true;
+      rt.aiState = 'happy';
+      rt.pose = 'awake';
+      rt.expr = 'bliss';
+      rt.target = null;
+
+      if (state?.pets && typeof state.pets === 'object') {
+        state.pets.lastDoublePetAt = now;
+        state.pets.doublePetCount = (Number(state.pets.doublePetCount) || 0) + 1;
+      }
+
+      rerenderSecondaryActorInPlace(targetId, state);
+      triggerSquishAnim(targetId);
+      spawnFxParticles('double', targetId);
+
+      try {
+        if (typeof sound?.doublePet === 'function') {
+          sound.doublePet();
+        } else if (typeof sound?.celebrate === 'function') {
+          sound.celebrate();
+        } else {
+          playSpeciesSound(info.meta.soundCue, 'bell');
+        }
+      } catch {
+        // Safe no-op
+      }
+
+      try {
+        if (!skipCoins && typeof onAwardCoins === 'function') {
+          onAwardCoins(bonusCoins, 'double_pet');
+        }
+      } catch {
+        // Safe no-op
+      }
+
+      emitToast(
+        skipCoins
+          ? `Double pet bliss! Both of you spoiled ${info.petName} together.`
+          : `Double pet bliss! Both of you spoiled ${info.petName} together (+${bonusCoins} Cozy Coins).`
+      );
+      notifyChange();
+
+      if (!options.fromNet) {
+        sendNetEvent('pet_double', {
+          speciesId: info.speciesId,
+          petName: info.petName,
+          timestamp: now,
+        });
+      }
+
+      rt.doubleBlissTimerId = setTimeout(() => {
+        rt.doubleBlissTimerId = null;
+        if (rt.happyTimerId) {
+          clearTimeout(rt.happyTimerId);
+          rt.happyTimerId = null;
+        }
+        rt.doubleBliss = false;
+        if (!destroyed && secondaryPets.has(targetId)) {
+          enterSecondaryIdle(targetId, safeGetState(), randRange(2600, 5000));
+        }
+      }, DOUBLE_BLISS_DURATION_MS);
+
+      return true;
+    }
+
     if (!options.force && now - lastDoubleBlissAt < 1200) {
       return false;
     }
@@ -3277,9 +4194,7 @@ export function createPetController({
     lastPetBy.you = 0;
     lastPetBy.her = 0;
 
-    const state = safeGetState();
-    const info = readActivePetInfo(state);
-    const bonusCoins = ECONOMY_CONFIG.doublePetBonusCoins || 10;
+    const info = readPetInfoForSpecies(state, lastSpeciesId);
 
     stopWalkLoop();
     clearStateTimer();
@@ -3304,8 +4219,8 @@ export function createPetController({
     }
 
     rerenderActorVisualInPlace();
-    triggerSquishAnim();
-    spawnFxParticles('double');
+    triggerSquishAnim(lastSpeciesId);
+    spawnFxParticles('double', lastSpeciesId);
 
     // Play joyful golden chime + species sound cue
     try {
@@ -3369,29 +4284,63 @@ export function createPetController({
   function petCompanion(who, options = {}) {
     if (destroyed) return { doubleBliss: false };
     const state = safeGetState();
-    const info = readActivePetInfo(state);
+    const targetId = resolveTargetSpeciesId(state, options);
+    const targetingSecondary = isSecondaryTarget(targetId, state);
+    const info = readPetInfoForSpecies(state, targetingSecondary ? targetId : lastSpeciesId);
     const actor = normalizeWho(who, state);
     const other = actor === 'you' ? 'her' : 'you';
     const now = Date.now();
-
-    lastPetBy[actor] = now;
 
     if (state?.pets && typeof state.pets === 'object') {
       state.pets.lastPetAt = now;
       state.pets.petsGiven = (Number(state.pets.petsGiven) || 0) + 1;
     }
 
+    if (targetingSecondary) {
+      const rt = ensureSecondaryPetRuntime(targetId, state);
+      rt.lastPetBy[actor] = now;
+      const otherTs = rt.lastPetBy[other] || 0;
+      const withinWindow = otherTs > 0 && now - otherTs <= DOUBLE_PET_WINDOW_MS;
+      const cooledDown = now - rt.lastDoubleBlissAt >= DOUBLE_BLISS_COOLDOWN_MS;
+
+      if (withinWindow && cooledDown) {
+        triggerDoublePetCelebration({ fromNet: Boolean(options.fromNet), speciesId: targetId });
+        return { doubleBliss: true, speciesId: info.speciesId, petName: info.petName };
+      }
+
+      enterSecondaryHappyReaction(targetId, 'happy', 2600);
+      spawnFxParticles('pet', targetId);
+      playSpeciesSound(info.meta.soundCue, 'pop');
+
+      if (!options.silent) {
+        emitToast(formatCareLine('pet', info.speciesId, info.petName));
+      }
+
+      if (!options.fromNet) {
+        sendNetEvent('pet_action', {
+          action: 'pet',
+          who: actor,
+          speciesId: info.speciesId,
+          timestamp: now,
+        });
+      }
+
+      return { doubleBliss: false, speciesId: info.speciesId, petName: info.petName };
+    }
+
+    lastPetBy[actor] = now;
+
     const otherTs = lastPetBy[other] || 0;
     const withinWindow = otherTs > 0 && now - otherTs <= DOUBLE_PET_WINDOW_MS;
     const cooledDown = now - lastDoubleBlissAt >= DOUBLE_BLISS_COOLDOWN_MS;
 
     if (withinWindow && cooledDown) {
-      triggerDoublePetCelebration({ fromNet: Boolean(options.fromNet) });
+      triggerDoublePetCelebration({ fromNet: Boolean(options.fromNet), speciesId: info.speciesId });
       return { doubleBliss: true, speciesId: info.speciesId, petName: info.petName };
     }
 
     enterHappyReaction('happy', 2600);
-    spawnFxParticles('pet');
+    spawnFxParticles('pet', lastSpeciesId);
     playSpeciesSound(info.meta.soundCue, 'pop');
 
     if (!options.silent) {
@@ -3417,7 +4366,9 @@ export function createPetController({
   function feedCompanion(who, options = {}) {
     if (destroyed) return false;
     const state = safeGetState();
-    const info = readActivePetInfo(state);
+    const targetId = resolveTargetSpeciesId(state, options);
+    const targetingSecondary = isSecondaryTarget(targetId, state);
+    const info = readPetInfoForSpecies(state, targetingSecondary ? targetId : lastSpeciesId);
     const actor = normalizeWho(who, state);
     const now = Date.now();
 
@@ -3426,8 +4377,13 @@ export function createPetController({
       state.pets.treatsShared = (Number(state.pets.treatsShared) || 0) + 1;
     }
 
-    enterHappyReaction('nom', 2800);
-    spawnFxParticles('feed');
+    if (targetingSecondary) {
+      enterSecondaryHappyReaction(targetId, 'nom', 2800);
+      spawnFxParticles('feed', targetId);
+    } else {
+      enterHappyReaction('nom', 2800);
+      spawnFxParticles('feed', lastSpeciesId);
+    }
     playSpeciesSound(info.meta.soundCue, 'chime');
 
     if (!options.silent) {
@@ -3453,7 +4409,9 @@ export function createPetController({
   function brushCompanion(who, options = {}) {
     if (destroyed) return false;
     const state = safeGetState();
-    const info = readActivePetInfo(state);
+    const targetId = resolveTargetSpeciesId(state, options);
+    const targetingSecondary = isSecondaryTarget(targetId, state);
+    const info = readPetInfoForSpecies(state, targetingSecondary ? targetId : lastSpeciesId);
     const actor = normalizeWho(who, state);
     const now = Date.now();
 
@@ -3462,8 +4420,13 @@ export function createPetController({
       state.pets.brushesGiven = (Number(state.pets.brushesGiven) || 0) + 1;
     }
 
-    enterHappyReaction('sparkle', 2800);
-    spawnFxParticles('brush');
+    if (targetingSecondary) {
+      enterSecondaryHappyReaction(targetId, 'sparkle', 2800);
+      spawnFxParticles('brush', targetId);
+    } else {
+      enterHappyReaction('sparkle', 2800);
+      spawnFxParticles('brush', lastSpeciesId);
+    }
     try {
       if (typeof sound?.paper === 'function') {
         sound.paper();
@@ -3495,7 +4458,9 @@ export function createPetController({
 
   function renameCompanion(newName, who, options = {}) {
     const state = safeGetState();
-    const info = readActivePetInfo(state);
+    const targetId = resolveTargetSpeciesId(state, options);
+    const targetingSecondary = isSecondaryTarget(targetId, state);
+    const info = readPetInfoForSpecies(state, targetId);
     const actor = normalizeWho(who, state);
     const cleanName = sanitizePetName(newName, info.speciesId);
 
@@ -3509,8 +4474,13 @@ export function createPetController({
       state.pets.names[info.speciesId] = cleanName;
     }
 
-    enterHappyReaction('happy', 2200);
-    spawnFxParticles('brush');
+    if (targetingSecondary) {
+      enterSecondaryHappyReaction(targetId, 'happy', 2200);
+      spawnFxParticles('brush', targetId);
+    } else if (info.speciesId === lastSpeciesId) {
+      enterHappyReaction('happy', 2200);
+      spawnFxParticles('brush', lastSpeciesId);
+    }
     playSpeciesSound('chime', 'pop');
 
     if (!options.silent) {
@@ -3539,44 +4509,83 @@ export function createPetController({
     ensurePetMotionStyles();
     cachedRoomSvg = null;
     actorElCache.clear();
+    lastTransformStr = '';
+    lastDepthY = null;
+    lastSortedDepthY = null;
+    for (const rt of secondaryPets.values()) {
+      rt.lastTransformStr = '';
+      rt.lastFacingAttr = null;
+      rt.lastSortedDepthY = null;
+    }
 
     const state = safeGetState();
     const info = readActivePetInfo(state);
     const activeIds = readActivePetIds(state);
     const activeSet = new Set(activeIds);
+    const prevSpeciesId = lastSpeciesId;
 
     // Preserve live coordinates when switching primary focus so pets never teleport
-    if (lastSpeciesId && lastSpeciesId !== info.speciesId && activeSet.has(lastSpeciesId)) {
+    if (prevSpeciesId && prevSpeciesId !== info.speciesId && activeSet.has(prevSpeciesId)) {
       if (!state.ui.petStates || typeof state.ui.petStates !== 'object') {
         state.ui.petStates = {};
       }
+      const prevPose = normalizePose(pose);
       const prevSnap = {
-        speciesId: lastSpeciesId,
+        speciesId: prevSpeciesId,
         x: Math.round(x * 10) / 10,
         y: Math.round(y * 10) / 10,
         facing,
-        pose,
-        expr,
-        aiState: aiState === 'walk' ? 'idle' : aiState,
+        pose: prevPose,
+        expr: prevPose === 'nap' ? 'sleepy' : 'normal',
+        doubleBliss: false,
+        aiState: prevPose === 'nap' ? 'nap' : 'idle',
         target: null,
         nextSwitchAt: Date.now() + randRange(2400, 6200),
         lastDepthY: Math.round(y),
+        lastSortedDepthY: y,
+        lastTransformStr: '',
+        lastFacingAttr: null,
         lastAccessoryId,
+        happyTimerId: null,
+        doubleBlissTimerId: null,
+        squishTimerId: null,
+        squishRafId: 0,
+        lastPetBy: { you: 0, her: 0 },
+        lastDoubleBlissAt: 0,
       };
-      secondaryPets.set(lastSpeciesId, prevSnap);
-      state.ui.petStates[lastSpeciesId] = { x: prevSnap.x, y: prevSnap.y, facing, pose, expr, aiState: prevSnap.aiState };
+      secondaryPets.set(prevSpeciesId, prevSnap);
+      writeSecondaryUiSnapshot(state, prevSnap);
       const incomingRt = secondaryPets.get(info.speciesId);
       if (incomingRt && Number.isFinite(incomingRt.x) && Number.isFinite(incomingRt.y)) {
+        const hadIncomingBliss = Boolean(incomingRt.doubleBliss);
+        clearSecondaryPetTimers(incomingRt);
         x = incomingRt.x;
         y = incomingRt.y;
         facing = incomingRt.facing === -1 ? -1 : 1;
         pose = normalizePose(incomingRt.pose || pose);
+        expr = hadIncomingBliss ? 'bliss' : (incomingRt.expr || (pose === 'nap' ? 'sleepy' : 'normal'));
+        doubleBliss = hadIncomingBliss;
+        aiState = pose === 'nap' ? 'nap' : (doubleBliss ? 'happy' : 'idle');
+        if (doubleBliss) {
+          if (doubleBlissTimerId) clearTimeout(doubleBlissTimerId);
+          doubleBlissTimerId = setTimeout(() => {
+            doubleBlissTimerId = null;
+            doubleBliss = false;
+            const curState = safeGetState();
+            if (curState?.pets && typeof curState.pets === 'object') {
+              curState.pets.doubleBliss = false;
+            }
+            if (!destroyed) enterIdle(randRange(2600, 5000));
+          }, DOUBLE_BLISS_DURATION_MS);
+        }
       }
     }
+    lastSpeciesId = info.speciesId;
 
     // Prune rested or promoted pets from secondaryPets and state.ui.petStates
     for (const sid of Array.from(secondaryPets.keys())) {
       if (!activeSet.has(sid) || sid === info.speciesId) {
+        clearSecondaryPetTimers(secondaryPets.get(sid));
         secondaryPets.delete(sid);
         if (state?.ui?.petStates && sid in state.ui.petStates) {
           delete state.ui.petStates[sid];
@@ -3589,12 +4598,17 @@ export function createPetController({
     if (roomChanged) {
       lastRoomId = info.roomId;
       stopWalkLoop();
+      clearStateTimer();
       const roomSpawn = PET_ROOM_SPAWNS[info.roomId] || PET_ROOM_SPAWNS.bakery;
       const clampedSpawn = clampToWalkMesh(info.roomId, roomSpawn.x, roomSpawn.y, state);
       x = clampedSpawn.x;
       y = clampedSpawn.y;
-      if (aiState === 'walk') {
-        enterIdle(randRange(1800, 3600));
+      // Wake any napping or walking primary pet on room teleport instead of teleporting while pose='nap'
+      if (aiState === 'walk' || aiState === 'nap' || pose === 'nap') {
+        aiState = 'idle';
+        pose = 'awake';
+        expr = doubleBliss ? 'bliss' : 'normal';
+        scheduleIdleStateTimer(randRange(1800, 3600));
       }
     } else {
       const clamped = clampToWalkMesh(info.roomId, x, y, state);
@@ -3603,7 +4617,7 @@ export function createPetController({
     }
 
     const visualMismatch =
-      info.speciesId !== lastSpeciesId ||
+      info.speciesId !== prevSpeciesId ||
       info.accessoryId !== lastAccessoryId ||
       pose !== info.pose ||
       expr !== info.expr ||
@@ -3619,18 +4633,31 @@ export function createPetController({
       if (sid === info.speciesId) continue;
       const rt = ensureSecondaryPetRuntime(sid, state);
       const secEl = getActorEl(sid);
-      if (secEl) {
-        if (roomChanged) {
-          const sp = PET_ROOM_SPAWNS[info.roomId] || PET_ROOM_SPAWNS.bakery;
-          const off = PET_SPECIES_OFFSETS[sid] || { dx: -48, dy: -8 };
-          const cl = clampToWalkMesh(info.roomId, sp.x + off.dx, sp.y + off.dy, state);
-          rt.x = cl.x;
-          rt.y = cl.y;
-          rt.target = null;
-          rt.aiState = 'idle';
+      let secNeedsRerender = false;
+      if (roomChanged) {
+        const sp = PET_ROOM_SPAWNS[info.roomId] || PET_ROOM_SPAWNS.bakery;
+        const off = PET_SPECIES_OFFSETS[sid] || { dx: -48, dy: -8 };
+        const cl = clampToWalkMesh(info.roomId, sp.x + off.dx, sp.y + off.dy, state);
+        rt.x = cl.x;
+        rt.y = cl.y;
+        rt.target = null;
+        if (rt.pose === 'nap' || rt.aiState === 'nap') {
+          rt.pose = 'awake';
+          rt.expr = rt.doubleBliss ? 'bliss' : 'normal';
+          secNeedsRerender = true;
         }
-        secEl.setAttribute('transform', `translate(${rt.x.toFixed(1)} ${rt.y.toFixed(1)})`);
-        secEl.setAttribute('data-depth-y', String(Math.round(rt.y)));
+        rt.aiState = rt.doubleBliss ? 'happy' : 'idle';
+        rt.lastDepthY = Math.round(rt.y);
+        rt.lastSortedDepthY = rt.y;
+        writeSecondaryUiSnapshot(state, rt);
+      }
+      if (secEl) {
+        if (secNeedsRerender) {
+          rerenderSecondaryActorInPlace(sid, state);
+        } else {
+          applySecondaryTransform(secEl, rt);
+          applySecondaryActorClasses(secEl, rt);
+        }
       }
     }
     if (activeIds.length > 1) {
@@ -3639,11 +4666,15 @@ export function createPetController({
       clearSecondaryTimer();
     }
 
-    if (visualMismatch) {
+    if (visualMismatch || roomChanged) {
       rerenderActorVisualInPlace();
     } else {
       applyActorTransformOnly();
       applyActorClasses(actor, info.speciesId);
+    }
+
+    if (roomChanged) {
+      flushDepthSort(true);
     }
   }
 
@@ -3670,28 +4701,45 @@ export function createPetController({
     }
   }
 
-  registerNetListener('pet_double', () => {
-    triggerDoublePetCelebration({ fromNet: true });
+  registerNetListener('pet_double', (payload) => {
+    const data = payload?.detail || payload;
+    triggerDoublePetCelebration({
+      fromNet: true,
+      speciesId: data?.speciesId || data?.petId || null,
+    });
   });
 
   registerNetListener('pet_action', (payload) => {
     const data = payload?.detail || payload;
     if (!data || typeof data !== 'object') return;
+    const netOpts = {
+      fromNet: true,
+      silent: false,
+      speciesId: data.speciesId || data.petId || null,
+    };
     if (data.action === 'pet') {
-      petCompanion(data.who || 'her', { fromNet: true, silent: false });
+      petCompanion(data.who || 'her', netOpts);
     } else if (data.action === 'feed') {
-      feedCompanion(data.who || 'her', { fromNet: true, silent: false });
+      feedCompanion(data.who || 'her', netOpts);
     } else if (data.action === 'brush') {
-      brushCompanion(data.who || 'her', { fromNet: true, silent: false });
+      brushCompanion(data.who || 'her', netOpts);
     } else if (data.action === 'rename' && data.newName) {
-      renameCompanion(data.newName, data.who || 'her', { fromNet: true, silent: false });
+      renameCompanion(data.newName, data.who || 'her', netOpts);
     }
   });
 
   function reset() {
+    for (const rt of secondaryPets.values()) {
+      clearSecondaryPetTimers(rt);
+    }
     secondaryPets.clear();
+    pairPlaydateAt.clear();
     actorElCache.clear();
     cachedRoomSvg = null;
+    lastTransformStr = '';
+    lastDepthY = null;
+    lastSortedDepthY = null;
+    pendingDepthSort = false;
     clearSecondaryTimer();
     clearFxTimers();
     if (squishRafId && typeof cancelAnimationFrame === 'function') {
@@ -3730,6 +4778,7 @@ export function createPetController({
     lastPetBy.you = 0;
     lastPetBy.her = 0;
     lastDoubleBlissAt = 0;
+    lastPlaydateAt = 0;
     lastRoomId = info.roomId;
     lastSpeciesId = info.speciesId;
     lastAccessoryId = info.accessoryId;
@@ -3753,9 +4802,13 @@ export function createPetController({
       cancelAnimationFrame(squishRafId);
       squishRafId = 0;
     }
+    for (const rt of secondaryPets.values()) {
+      clearSecondaryPetTimers(rt);
+    }
     clearSecondaryTimer();
     clearFxTimers();
     secondaryPets.clear();
+    pairPlaydateAt.clear();
     actorElCache.clear();
     cachedRoomSvg = null;
     if (typeof document !== 'undefined') {

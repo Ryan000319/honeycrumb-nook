@@ -69,7 +69,7 @@ public final class WebGameBridge: NSObject, ObservableObject, WKScriptMessageHan
           isNative: true,
           platform: 'ios',
           apiOrigin: '\(Self.apiOrigin)',
-          appVersion: '5.2.0',
+          appVersion: '5.5.0',
           powerProfile: \(powerJSON),
           postMessage: function(type, payload) {
             if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(Self.handlerName)) {
@@ -84,6 +84,9 @@ public final class WebGameBridge: NSObject, ObservableObject, WKScriptMessageHan
 
     public func teardown(userContentController: WKUserContentController?) {
         userContentController?.removeScriptMessageHandler(forName: Self.handlerName)
+        isWebReady = false
+        webView = nil
+        AppDelegate.configureAudioSession(voiceActive: false)
     }
 
     public nonisolated func userContentController(
@@ -100,6 +103,25 @@ public final class WebGameBridge: NSObject, ObservableObject, WKScriptMessageHan
         }
     }
 
+    private static func mapHapticKind(_ rawKind: String) -> String {
+        switch rawKind.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "soft", "light", "tap":
+            return "tap"
+        case "pop", "medium", "merge", "coin":
+            return "coin"
+        case "heavy", "heartbeat":
+            return "heartbeat"
+        case "warn", "warning", "miss", "error":
+            return "warning"
+        case "nudge":
+            return "nudge"
+        case "fever", "win", "success", "celebrate":
+            return "celebrate"
+        default:
+            return "tap"
+        }
+    }
+
     private func handleMessage(type: String, payload: [String: Any]) {
         switch type {
         case "ready":
@@ -110,7 +132,11 @@ public final class WebGameBridge: NSObject, ObservableObject, WKScriptMessageHan
 
         case "haptic":
             let kind = (payload["kind"] as? String) ?? "tap"
-            CozyHapticsEngine.shared.play(kind: kind)
+            CozyHapticsEngine.shared.play(kind: Self.mapHapticKind(kind))
+
+        case "voiceAudioSession":
+            let active = (payload["active"] as? Bool) ?? false
+            AppDelegate.configureAudioSession(voiceActive: active)
 
         case "snapshot":
             if let data = try? JSONSerialization.data(withJSONObject: payload),

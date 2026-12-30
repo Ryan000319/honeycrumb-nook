@@ -5,14 +5,22 @@ export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const PROTOCOL_VERSION = 1;
 const STORAGE_ROOM_KEY = 'hcn_room_code';
+const DEVICE_ID_KEY = 'second_home_device_id';
+const HOST_TOKEN_PREFIX = 'second_home_host_token_';
+const ROLE_HINT_PREFIX = 'second_home_role_';
+const HOST_PIN_CACHE_PREFIX = 'second_home_host_pin_';
 const SESSION_ROLE_KEY = 'hcn_tab_role';
+const SESSION_TAB_ROLE_PREFIX = 'hcn_tab_role_';
 const BC_CHANNEL_PREFIX = 'honeycrumb_room_';
 
 const WS_PING_INTERVAL_MS = 15000;
 const WS_WAKE_PONG_TIMEOUT_MS = 4500;
 const WS_RECONNECT_BASE_MS = 1000;
 const WS_RECONNECT_MAX_MS = 15000;
+const CLOUD_RETRY_BASE_MS = 15000;
+const CLOUD_RETRY_MAX_MS = 120000;
 const HEALTH_TIMEOUT_MS = 3000;
+const MAX_LAST_REMOTE_SEQ_ENTRIES = 64;
 
 const BC_HEARTBEAT_INTERVAL_MS = 8000;
 const BC_PEER_STALE_MS = 24000;
@@ -28,6 +36,17 @@ const TYPING_HEARTBEAT_MS = 2500;
 
 const VALID_ROLES = new Set(['you', 'her']);
 const NON_PET_ACTIONS = new Set(['rename', 'move', 'walk', 'idle']);
+
+const MEMORY_HOST_TOKENS = new Map();
+const MEMORY_HOST_PINS = new Map();
+let memoryDeviceId = '';
+
+function getRttBucket(rttMs) {
+  if (typeof rttMs !== 'number' || !Number.isFinite(rttMs)) return 'unknown';
+  if (rttMs < 90) return 'good';
+  if (rttMs < 220) return 'fair';
+  return 'poor';
+}
 
 function getOppositeRole(role) {
   return role === 'her' ? 'you' : 'her';
@@ -67,6 +86,18 @@ function generateSenderId() {
   return `p_${hex}`;
 }
 
+function generateDeviceId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `dev_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+  }
+  const bytes = randomBytes(10);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    hex += bytes[i].toString(16).padStart(2, '0');
+  }
+  return `dev_${hex}`;
+}
+
 function safeStorageGet(storage, key) {
   try {
     return storage ? storage.getItem(key) : null;
@@ -82,6 +113,16 @@ function safeStorageSet(storage, key, value) {
     }
   } catch {
     // Ignore storage quota or private-mode restrictions
+  }
+}
+
+function safeStorageRemove(storage, key) {
+  try {
+    if (storage) {
+      storage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage restrictions
   }
 }
 
@@ -136,15 +177,18 @@ function extractMsgId(raw, payload) {
 }
 
 function buildCrossTransportKey(type, role, raw, payload) {
+  const msgId = extractMsgId(raw, payload) || '';
+  const seqVal = payload.seq ?? raw.seq;
+  const seqPart = seqVal !== undefined && seqVal !== null && seqVal !== '' ? String(seqVal) : '';
   switch (type) {
     case 'chat':
-      return `${type}|${role}|${String(payload.text ?? raw.text ?? '')}`;
+      return `${type}|${role}|${msgId}|${String(payload.text ?? raw.text ?? '')}`;
     case 'emote':
       return `${type}|${role}|${String(payload.emoteId ?? payload.emote ?? raw.emoteId ?? raw.emote ?? '')}`;
     case 'typing':
       return `${type}|${role}|${Boolean(payload.active ?? payload.isTyping ?? payload.typing ?? raw.active ?? raw.typing)}`;
     case 'move':
-      return `${type}|${role}|${Math.round(Number(payload.x ?? raw.x ?? 0))}|${Math.round(Number(payload.y ?? raw.y ?? 0))}|${String(payload.roomId ?? payload.spotId ?? raw.roomId ?? raw.spotId ?? '')}|${String(payload.seatId ?? raw.seatId ?? '')}|${Boolean(payload.moving ?? raw.moving)}`;
+      return `${type}|${role}|${seqPart}|${Math.round(Number(payload.x ?? raw.x ?? 0))}|${Math.round(Number(payload.y ?? raw.y ?? 0))}|${String(payload.roomId ?? payload.spotId ?? raw.roomId ?? raw.spotId ?? '')}|${String(payload.seatId ?? raw.seatId ?? '')}|${Boolean(payload.moving ?? raw.moving)}`;
     case 'room_interact':
       return `${type}|${role}|${String(payload.propId ?? raw.propId ?? '')}|${String(payload.roomId ?? raw.roomId ?? '')}`;
     case 'pet_action':
@@ -162,11 +206,25 @@ function buildCrossTransportKey(type, role, raw, payload) {
     case 'spinner_spin':
       return `${type}|${role}|${String(payload.result ?? payload.index ?? payload.seed ?? raw.result ?? '')}`;
     case 'game_invite':
-      return `${type}|${role}|${String(payload.gameId ?? raw.gameId ?? '')}|${String(payload.action ?? payload.status ?? raw.action ?? '')}`;
-    case 'game_sync':
-      return `${type}|${role}|${String(payload.gameId ?? raw.gameId ?? '')}|${String(payload.kind ?? payload.action ?? payload.op ?? raw.kind ?? '')}|${String(payload.seq ?? payload.turn ?? payload.x ?? raw.x ?? '')}`;
+      return `${type}|${role}|${String(payload.gameId ?? raw.gameId ?? '')}|${String(payload.action ?? payload.status ?? raw.action ?? '')}|${msgId}`;
+    case 'game_sync': {
+      const token = seqPart || (payload.turn !== undefined ? String(payload.turn) : '') || msgId || String(payload.x ?? raw.x ?? '');
+      return `${type}|${role}|${String(payload.gameId ?? raw.gameId ?? '')}|${String(payload.kind ?? payload.action ?? payload.op ?? raw.kind ?? '')}|${token}`;
+    }
     case 'voice_signal':
-      return `${type}|${role}|${String(raw.msgId ?? payload.msgId ?? payload.kind ?? '')}|${String(raw.ts ?? '')}`;
+      return `${type}|${role}|${msgId || String(payload.kind ?? '')}|${String(raw.ts ?? '')}`;
+    case 'tv_sync':
+      return `${type}|${role}|${String(payload.action ?? '')}|${String(payload.videoId ?? '')}|${String(payload.updatedAt ?? raw.ts ?? '')}`;
+    case 'tv_react':
+      return `${type}|${role}|${String(payload.reactionId ?? '')}|${String(payload.xPct ?? '')}|${msgId}`;
+    case 'focus_sync':
+      return `${type}|${role}|${String(payload.action ?? '')}|${String(payload.endsAt ?? '')}|${String(payload.updatedAt ?? raw.ts ?? '')}`;
+    case 'desk_sync':
+      return `${type}|${role}|${String(payload.ownerRole ?? role)}|${String(payload.desk?.updatedAt ?? raw.ts ?? '')}`;
+    case 'garden_sync':
+      return `${type}|${role}|${String(payload.action ?? '')}|${String(payload.plotId ?? '')}|${String(payload.bouquetRoomId ?? '')}|${String(payload.plot?.updatedAt ?? raw.ts ?? '')}`;
+    case 'house_fx':
+      return `${type}|${role}|${String(payload.roomId ?? '')}|${String(payload.action ?? '')}|${msgId || String(raw.ts ?? '')}`;
     case 'presence':
       return `${type}|${role}|${Boolean((payload.online ?? raw.online) !== false)}|${String(payload.status ?? raw.status ?? '')}`;
     case 'state_sync': {
@@ -180,7 +238,7 @@ function buildCrossTransportKey(type, role, raw, payload) {
       return `${type}|${role}|${summary}`;
     }
     default:
-      return `${type}|${role}`;
+      return `${type}|${role}|${seqPart || msgId}`;
   }
 }
 
@@ -212,47 +270,136 @@ function getNativeApiOrigin() {
   return NATIVE_CLOUD_ORIGIN;
 }
 
-export function buildPartnerInviteUrl(roomCode, myRole = 'you') {
+function resolveApiBaseUrl(options = {}, allowLocalDev = true) {
+  if (typeof options.healthPath === 'string' && /^https?:\/\//i.test(options.healthPath)) {
+    try {
+      return new URL(options.healthPath).origin;
+    } catch {
+      return '';
+    }
+  }
+  if (typeof options.baseUrl === 'string' && options.baseUrl) {
+    return options.baseUrl.replace(/\/+$/, '');
+  }
+  if (isNativeIosShell()) {
+    return getNativeApiOrigin();
+  }
+  if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+    if (window.location.protocol === 'file:') return null;
+    const host = window.location.hostname || '';
+    if (host.endsWith('github.io')) {
+      return NATIVE_CLOUD_ORIGIN;
+    }
+    if (!allowLocalDev && (host === '127.0.0.1' || host === 'localhost')) {
+      return null;
+    }
+    return window.location.origin.replace(/\/+$/, '');
+  }
+  return null;
+}
+
+export function getDeviceId() {
+  const win = typeof window !== 'undefined' ? window : null;
+  const stored = safeStorageGet(win?.localStorage, DEVICE_ID_KEY);
+  if (stored && stored.trim().length >= 8) {
+    memoryDeviceId = stored.trim();
+    return memoryDeviceId;
+  }
+  if (!memoryDeviceId) {
+    memoryDeviceId = generateDeviceId();
+  }
+  safeStorageSet(win?.localStorage, DEVICE_ID_KEY, memoryDeviceId);
+  return memoryDeviceId;
+}
+
+export function getHostToken(roomCode) {
+  const code = normalizeRoomCode(roomCode);
+  if (!code) return '';
+  const win = typeof window !== 'undefined' ? window : null;
+  const stored = safeStorageGet(win?.localStorage, `${HOST_TOKEN_PREFIX}${code}`);
+  if (stored && stored.trim()) {
+    const clean = stored.trim().toLowerCase();
+    MEMORY_HOST_TOKENS.set(code, clean);
+    return clean;
+  }
+  return MEMORY_HOST_TOKENS.get(code) || '';
+}
+
+export function setHostToken(roomCode, token) {
+  const code = normalizeRoomCode(roomCode);
+  const clean = typeof token === 'string' ? token.trim().toLowerCase() : '';
+  if (!code || !clean) return '';
+  MEMORY_HOST_TOKENS.set(code, clean);
+  const win = typeof window !== 'undefined' ? window : null;
+  safeStorageSet(win?.localStorage, `${HOST_TOKEN_PREFIX}${code}`, clean);
+  return clean;
+}
+
+export function clearHostToken(roomCode) {
+  const code = normalizeRoomCode(roomCode);
+  if (!code) return;
+  MEMORY_HOST_TOKENS.delete(code);
+  MEMORY_HOST_PINS.delete(code);
+  const win = typeof window !== 'undefined' ? window : null;
+  safeStorageRemove(win?.localStorage, `${HOST_TOKEN_PREFIX}${code}`);
+  safeStorageRemove(win?.sessionStorage, `${HOST_PIN_CACHE_PREFIX}${code}`);
+}
+
+export function getCachedHostPin(roomCode) {
+  const code = normalizeRoomCode(roomCode);
+  if (!code) return '';
+  const mem = MEMORY_HOST_PINS.get(code);
+  if (mem && /^\d{4}$/.test(mem)) return mem;
+  const win = typeof window !== 'undefined' ? window : null;
+  const stored = safeStorageGet(win?.sessionStorage, `${HOST_PIN_CACHE_PREFIX}${code}`);
+  if (stored && /^\d{4}$/.test(stored.trim())) {
+    MEMORY_HOST_PINS.set(code, stored.trim());
+    return stored.trim();
+  }
+  return '';
+}
+
+function setCachedHostPinInternal(roomCode, pin) {
+  const code = normalizeRoomCode(roomCode);
+  const clean = typeof pin === 'string' ? pin.trim() : '';
+  if (!code) return '';
+  const win = typeof window !== 'undefined' ? window : null;
+  if (!/^\d{4}$/.test(clean)) {
+    MEMORY_HOST_PINS.delete(code);
+    safeStorageRemove(win?.sessionStorage, `${HOST_PIN_CACHE_PREFIX}${code}`);
+    return '';
+  }
+  MEMORY_HOST_PINS.set(code, clean);
+  safeStorageSet(win?.sessionStorage, `${HOST_PIN_CACHE_PREFIX}${code}`, clean);
+  return clean;
+}
+
+export function buildPartnerInviteUrl(roomCode, myRole = 'you', options = {}) {
   const partnerRole = getOppositeRole(normalizeRole(myRole) || 'you');
   const safeCode = normalizeRoomCode(roomCode) || String(roomCode || '').trim().toUpperCase();
+  const isSplit = Boolean(options && options.split === true);
+  const query = isSplit
+    ? `?room=${encodeURIComponent(safeCode)}&role=${partnerRole}&split=1`
+    : `?room=${encodeURIComponent(safeCode)}&invite=partner`;
   if (typeof window === 'undefined' || !window.location) {
-    return `?room=${encodeURIComponent(safeCode)}&role=${partnerRole}`;
+    return query;
   }
   if (isNativeIosShell() || window.location.protocol === 'file:') {
-    return `${getNativeApiOrigin()}/?room=${encodeURIComponent(safeCode)}&role=${partnerRole}`;
+    return `${getNativeApiOrigin()}/${query}`;
   }
   const hasOrigin = window.location.origin && window.location.origin !== 'null';
   const origin = hasOrigin
     ? window.location.origin
     : `${window.location.protocol}//${window.location.host || ''}`;
   const pathname = window.location.pathname || '/';
-  return `${origin}${pathname}?room=${encodeURIComponent(safeCode)}&role=${partnerRole}`;
+  return `${origin}${pathname}${query}`;
 }
 
 export async function fetchRoomState(roomCode, options = {}) {
   const code = normalizeRoomCode(roomCode);
   if (!code || typeof fetch !== 'function') return null;
-  let baseUrl = '';
-  if (typeof options.healthPath === 'string' && /^https?:\/\//i.test(options.healthPath)) {
-    try {
-      baseUrl = new URL(options.healthPath).origin;
-    } catch {
-      baseUrl = '';
-    }
-  } else if (typeof options.baseUrl === 'string' && options.baseUrl) {
-    baseUrl = options.baseUrl.replace(/\/+$/, '');
-  } else if (isNativeIosShell()) {
-    baseUrl = getNativeApiOrigin();
-  } else if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
-    const host = window.location.hostname || '';
-    if (host.endsWith('github.io')) {
-      baseUrl = NATIVE_CLOUD_ORIGIN;
-    } else if (host === '127.0.0.1' || host === 'localhost') {
-      return null;
-    }
-  } else {
-    return null;
-  }
+  const baseUrl = resolveApiBaseUrl(options, false);
+  if (baseUrl === null) return null;
 
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
@@ -272,6 +419,144 @@ export async function fetchRoomState(roomCode, options = {}) {
   }
 }
 
+export async function fetchRoomIdentity(roomCode, options = {}) {
+  const code = normalizeRoomCode(roomCode);
+  if (!code) return { ok: false, error: 'invalid_room_code', code: '' };
+  if (typeof fetch !== 'function') return { ok: false, offline: true, error: 'no_fetch', code };
+  const baseUrl = resolveApiBaseUrl(options, true);
+  if (baseUrl === null) return { ok: false, offline: true, error: 'offline', code };
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+  try {
+    const res = await fetch(`${baseUrl}/api/room/${encodeURIComponent(code)}/identity`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        error: data?.error || 'identity_fetch_failed',
+        code,
+      };
+    }
+    return data && typeof data === 'object' ? data : { ok: false, error: 'invalid_response', code };
+  } catch {
+    return { ok: false, offline: true, error: 'network_error', code };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function claimRoomRole(roomCode, options = {}) {
+  const code = normalizeRoomCode(roomCode);
+  if (!code) return { ok: false, error: 'invalid_room_code', code: '' };
+  if (typeof fetch !== 'function') return { ok: false, offline: true, error: 'no_fetch', code };
+  const baseUrl = resolveApiBaseUrl(options, true);
+  if (baseUrl === null) return { ok: false, offline: true, error: 'offline', code };
+
+  const requestedRole = normalizeRole(options.requestedRole ?? options.role) || 'you';
+  const action = typeof options.action === 'string' && options.action.trim() ? options.action.trim().toLowerCase() : 'claim';
+  const deviceId = typeof options.deviceId === 'string' && options.deviceId.trim() ? options.deviceId.trim() : getDeviceId();
+  const displayName = typeof (options.displayName ?? options.name) === 'string'
+    ? String(options.displayName ?? options.name).trim().slice(0, 24)
+    : '';
+  const hostToken = typeof options.hostToken === 'string'
+    ? options.hostToken.trim().toLowerCase()
+    : (requestedRole === 'you' ? getHostToken(code) : '');
+  const hostPin = typeof options.hostPin === 'string' ? options.hostPin.trim() : '';
+
+  const payload = {
+    action,
+    requestedRole,
+    deviceId,
+    displayName,
+    takeover: Boolean(options.takeover),
+  };
+  if (hostToken) payload.hostToken = hostToken;
+  if (hostPin) payload.hostPin = hostPin;
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
+  try {
+    const res = await fetch(`${baseUrl}/api/room/${encodeURIComponent(code)}/claim`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify(payload),
+      signal: controller ? controller.signal : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data !== 'object') {
+      return { ok: false, status: res.status, error: 'invalid_response', code };
+    }
+    if (res.ok && data.ok && data.role === 'you') {
+      if (typeof data.hostToken === 'string' && data.hostToken) {
+        setHostToken(code, data.hostToken);
+      }
+      if (typeof data.hostPin === 'string' && data.hostPin) {
+        setCachedHostPinInternal(code, data.hostPin);
+      }
+    }
+    return { ...data, status: res.status };
+  } catch {
+    return { ok: false, offline: true, error: 'network_error', code };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function updateHostPin(roomCode, options = {}) {
+  const code = normalizeRoomCode(roomCode);
+  if (!code) return { ok: false, error: 'invalid_room_code', code: '' };
+  if (typeof fetch !== 'function') return { ok: false, offline: true, error: 'no_fetch', code };
+  const baseUrl = resolveApiBaseUrl(options, true);
+  if (baseUrl === null) return { ok: false, offline: true, error: 'offline', code };
+
+  const hostToken = typeof options.hostToken === 'string' && options.hostToken.trim()
+    ? options.hostToken.trim().toLowerCase()
+    : getHostToken(code);
+  const deviceId = typeof options.deviceId === 'string' && options.deviceId.trim()
+    ? options.deviceId.trim()
+    : getDeviceId();
+
+  const body = {
+    hostToken,
+    deviceId,
+    revokeOtherDevices: Boolean(options.revokeOtherDevices),
+  };
+  if (options.newPin !== undefined && options.newPin !== null && String(options.newPin).trim() !== '') {
+    body.newPin = String(options.newPin).trim();
+  }
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
+  try {
+    const res = await fetch(`${baseUrl}/api/room/${encodeURIComponent(code)}/pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify(body),
+      signal: controller ? controller.signal : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data !== 'object') {
+      return { ok: false, status: res.status, error: 'invalid_response', code };
+    }
+    if (res.ok && data.ok && typeof data.hostPin === 'string' && data.hostPin) {
+      setCachedHostPinInternal(code, data.hostPin);
+    }
+    return { ...data, status: res.status };
+  } catch {
+    return { ok: false, offline: true, error: 'network_error', code };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export class RoomNet {
   constructor(options = {}) {
     const win = typeof window !== 'undefined' ? window : null;
@@ -279,17 +564,70 @@ export class RoomNet {
 
     const urlRoom = normalizeRoomCode(params.get('room') || '');
     const urlRole = normalizeRole(params.get('role') || '');
+    const urlInvite = (params.get('invite') || '').trim().toLowerCase();
+    const urlSplit = params.get('split') === '1' || params.get('split') === 'true';
     const optRoom = normalizeRoomCode(options.roomCode || '');
     const optRole = normalizeRole(options.role || '');
 
     const storedRoom = normalizeRoomCode(safeStorageGet(win?.localStorage, STORAGE_ROOM_KEY) || '');
-    const savedTabRole = normalizeRole(safeStorageGet(win?.sessionStorage, SESSION_ROLE_KEY) || '');
 
-    // Public state properties (URL ?room= always overrides stored/default roomCode so invite links always join)
+    // Public identity & connection state
+    this.deviceId = getDeviceId();
     this.senderId = generateSenderId();
     this.roomCode = urlRoom || optRoom || storedRoom || generateRoomCode();
-    this.explicitRole = urlRole || optRole || null;
-    this.role = this.explicitRole || savedTabRole || 'you';
+    this.hadUrlRoom = Boolean(urlRoom);
+    this.hadUrlRole = Boolean(urlRole);
+    this.isPartnerInvite = urlInvite === 'partner';
+
+    const savedSplitRole = normalizeRole(
+      safeStorageGet(win?.sessionStorage, `${SESSION_TAB_ROLE_PREFIX}${this.roomCode}`) || '',
+    );
+    this.isSplitTab = Boolean(urlSplit || (savedSplitRole && !urlInvite));
+    if (urlSplit && urlRole) {
+      safeStorageSet(win?.sessionStorage, `${SESSION_TAB_ROLE_PREFIX}${this.roomCode}`, urlRole);
+    }
+
+    const storedRoleHint = normalizeRole(
+      safeStorageGet(win?.localStorage, `${ROLE_HINT_PREFIX}${this.roomCode}`) || '',
+    );
+    const savedTabRole = normalizeRole(safeStorageGet(win?.sessionStorage, SESSION_ROLE_KEY) || '');
+    const hasLocalHostToken = !this.isSplitTab && Boolean(getHostToken(this.roomCode));
+
+    if (this.isSplitTab && (urlRole || savedSplitRole)) {
+      this.role = urlRole || savedSplitRole;
+      this.explicitRole = this.role;
+      this._initialRoleSource = 'split_tab';
+    } else if (optRole) {
+      this.role = optRole;
+      this.explicitRole = optRole;
+      this._initialRoleSource = 'init';
+    } else if (hasLocalHostToken) {
+      // Trusted Host device always auto-recognizes as Host ('you'), even if opening an invite link
+      this.role = 'you';
+      this.explicitRole = 'you';
+      this._initialRoleSource = 'init';
+    } else if (this.isPartnerInvite) {
+      this.role = 'her';
+      this.explicitRole = 'her';
+      this._initialRoleSource = 'init';
+    } else if (urlRole) {
+      this.role = urlRole;
+      this.explicitRole = urlRole;
+      this._initialRoleSource = 'init';
+    } else if (storedRoleHint) {
+      this.role = storedRoleHint;
+      this.explicitRole = storedRoleHint;
+      this._initialRoleSource = 'init';
+    } else {
+      this.role = savedTabRole || 'you';
+      this.explicitRole = this.role;
+      this._initialRoleSource = 'init';
+    }
+
+    this.hostVerified = false;
+    this.authRequired = false;
+    this._pendingHostPin = '';
+    this._pendingTakeover = false;
     this.wsConnected = false;
     this.partnerOnline = false;
     this.peers = { you: null, her: null };
@@ -297,6 +635,7 @@ export class RoomNet {
 
     // Configuration
     this._wsBase = typeof options.wsBase === 'string' ? options.wsBase : '';
+    this._apiBase = typeof options.baseUrl === 'string' ? options.baseUrl.replace(/\/+$/, '') : '';
     this._healthUrl = typeof options.healthPath === 'string'
       ? options.healthPath
       : (isNativeIosShell() ? `${getNativeApiOrigin()}/api/health` : '/api/health');
@@ -312,7 +651,10 @@ export class RoomNet {
     this._ws = null;
     this._bc = null;
     this._hadWsOpen = false;
-    this._cloudBackendAvailable = null; // null = unknown, true = cloud, false = local-only
+    this._permanentlyLocalOnly = false;
+    this._cloudBackendAvailable = null; // null = unknown, true = cloud, false = temporarily unavailable (backoff retry)
+    this._cloudRetryAttempts = 0;
+    this._cloudRetryTimer = null;
     this._healthCheckPromise = null;
     this._reconnectAttempts = 0;
     this._reconnectTimer = null;
@@ -321,6 +663,9 @@ export class RoomNet {
     this._lastPongAt = 0;
     this._lastPingSentAt = 0;
     this.rttMs = null;
+    this._lastEmittedRttMs = null;
+    this._lastEmittedRttBucket = null;
+    this._roomStateRev = 0;
     this._moveSeq = 0;
     this._gameSeq = 0;
     this._lastRemoteSeq = new Map();
@@ -338,7 +683,7 @@ export class RoomNet {
     // Deduplication and ordering state
     this._seenMsgIds = new Map(); // msgId -> ts
     this._crossTransport = new Map(); // `${source}|${key}` -> { count, ts }
-    this._lastRemoteTs = new Map(); // `${type}|${role}` -> ts
+    this._lastRemoteTs = new Map(); // `${type}|${role}|${senderId}` -> ts
 
     // Throttling state
     this._lastMoveSentAt = 0;
@@ -362,8 +707,10 @@ export class RoomNet {
     this._recentPetActions = new Map(); // role -> { role, senderId, action, payload, ts }
     this._lastPetDoubleAt = 0;
 
-    // Persist room code + tab role and clean &role= from visible URL
-    safeStorageSet(win?.localStorage, STORAGE_ROOM_KEY, this.roomCode);
+    // Persist room code + tab role (never overwrite Host localStorage when in split tab)
+    if (!this.isSplitTab) {
+      safeStorageSet(win?.localStorage, STORAGE_ROOM_KEY, this.roomCode);
+    }
     safeStorageSet(win?.sessionStorage, SESSION_ROLE_KEY, this.role);
     this._syncBrowserUrl();
 
@@ -422,16 +769,27 @@ export class RoomNet {
 
   _clonePeers() {
     return {
-      you: this.peers.you ? { ...this.peers.you } : null,
-      her: this.peers.her ? { ...this.peers.her } : null,
+      you: this.peers.you
+        ? { ...this.peers.you, extra: isPlainObject(this.peers.you.extra) ? { ...this.peers.you.extra } : {} }
+        : null,
+      her: this.peers.her
+        ? { ...this.peers.her, extra: isPlainObject(this.peers.her.extra) ? { ...this.peers.her.extra } : {} }
+        : null,
     };
   }
 
   _emitStatus() {
+    this._lastEmittedRttMs = this.rttMs;
+    this._lastEmittedRttBucket = getRttBucket(this.rttMs);
     this._emit('status', {
       roomCode: this.roomCode,
       role: this.role,
       senderId: this.senderId,
+      deviceId: this.deviceId,
+      hostVerified: this.hostVerified,
+      authRequired: this.authRequired,
+      isSplitTab: this.isSplitTab,
+      isPartnerInvite: this.isPartnerInvite,
       wsConnected: this.wsConnected,
       partnerOnline: this.partnerOnline,
       transportMode: this.transportMode,
@@ -441,19 +799,245 @@ export class RoomNet {
   }
 
   /* ========================================================================
+     Host / Partner Identity & Role API
+     ======================================================================== */
+
+  _getApiOptions(extra = {}) {
+    return {
+      healthPath: this._healthUrl,
+      baseUrl: this._apiBase || undefined,
+      ...extra,
+    };
+  }
+
+  getDeviceId() {
+    if (!this.deviceId) {
+      this.deviceId = getDeviceId();
+    }
+    return this.deviceId;
+  }
+
+  getHostToken(code = this.roomCode) {
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    if (!normalized) return '';
+    if (this.isSplitTab && this.role === 'her' && normalized === this.roomCode) {
+      return '';
+    }
+    return getHostToken(normalized);
+  }
+
+  setHostToken(code = this.roomCode, token = '') {
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    if (!normalized || this.isSplitTab) return '';
+    return setHostToken(normalized, token);
+  }
+
+  clearHostToken(code = this.roomCode) {
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    if (!normalized) return;
+    if (normalized === this.roomCode) {
+      this.hostVerified = false;
+    }
+    if (this.isSplitTab) return;
+    clearHostToken(normalized);
+  }
+
+  getCachedHostPin(code = this.roomCode) {
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    if (!normalized) return '';
+    if (normalized === this.roomCode && this.role === 'her') {
+      return '';
+    }
+    return getCachedHostPin(normalized);
+  }
+
+  setCachedHostPin(code = this.roomCode, pin = '') {
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    if (!normalized) return '';
+    if (normalized === this.roomCode && this.role === 'her') {
+      return '';
+    }
+    return setCachedHostPinInternal(normalized, pin);
+  }
+
+  hasTrustedHostToken(code = this.roomCode) {
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    if (!normalized || this.isSplitTab) return false;
+    return Boolean(getHostToken(normalized));
+  }
+
+  async fetchRoomIdentity(code = this.roomCode, opts = {}) {
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    return fetchRoomIdentity(normalized, this._getApiOptions(opts));
+  }
+
+  async claimRoomRole(code = this.roomCode, opts = {}) {
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    if (!normalized) return { ok: false, error: 'invalid_room_code', code: '' };
+
+    const targetRole = normalizeRole(opts.requestedRole ?? opts.role) || 'you';
+    const tokenToSend =
+      typeof opts.hostToken === 'string'
+        ? opts.hostToken
+        : targetRole === 'you'
+          ? this.getHostToken(normalized)
+          : '';
+
+    const result = await claimRoomRole(
+      normalized,
+      this._getApiOptions({
+        ...opts,
+        requestedRole: targetRole,
+        deviceId: this.getDeviceId(),
+        displayName: opts.displayName ?? opts.name ?? this._displayName,
+        hostToken: tokenToSend,
+      }),
+    );
+
+    if (result && result.ok) {
+      const win = typeof window !== 'undefined' ? window : null;
+      const verifiedRole = normalizeRole(result.role) || targetRole;
+      if (verifiedRole === 'you') {
+        if (typeof result.hostToken === 'string' && result.hostToken) {
+          this.setHostToken(normalized, result.hostToken);
+        }
+        if (typeof result.hostPin === 'string' && result.hostPin) {
+          setCachedHostPinInternal(normalized, result.hostPin);
+        }
+      }
+      if (!this.isSplitTab) {
+        safeStorageSet(win?.localStorage, `${ROLE_HINT_PREFIX}${normalized}`, verifiedRole);
+      }
+
+      const shouldApply = opts.apply !== false && (opts.connect === true || normalized === this.roomCode);
+      if (shouldApply) {
+        if (normalized !== this.roomCode) {
+          this.switchRoomCode(normalized, {
+            role: verifiedRole,
+            source: 'user_claim',
+            hostPin: verifiedRole === 'you' ? (opts.hostPin || '') : '',
+            takeover: Boolean(opts.takeover),
+          });
+          if (verifiedRole === 'you') {
+            this.hostVerified = Boolean(result.hostVerified);
+          }
+        } else {
+          this.hostVerified = verifiedRole === 'you' && Boolean(result.hostVerified);
+          this.authRequired = false;
+          this.setDesiredRole(verifiedRole, {
+            source: 'user_claim',
+            reconnect: opts.reconnect !== false,
+            hostPin: verifiedRole === 'you' ? (opts.hostPin || '') : '',
+            takeover: Boolean(opts.takeover),
+          });
+        }
+      }
+
+      this._emit('identity_updated', {
+        roomCode: normalized,
+        role: verifiedRole,
+        hostVerified: verifiedRole === 'you' && Boolean(result.hostVerified),
+        hostPin: verifiedRole === 'you' ? (result.hostPin || this.getCachedHostPin(normalized)) : '',
+        hostName: result.hostName || '',
+        partnerName: result.partnerName || '',
+        created: Boolean(result.created),
+        migratedLegacy: Boolean(result.migratedLegacy),
+      });
+    }
+
+    return result;
+  }
+
+  async updateHostPin(code = this.roomCode, opts = {}) {
+    const normalized = normalizeRoomCode(code || this.roomCode);
+    if (!normalized) return { ok: false, error: 'invalid_room_code', code: '' };
+
+    const result = await updateHostPin(
+      normalized,
+      this._getApiOptions({
+        ...opts,
+        hostToken: typeof opts.hostToken === 'string' ? opts.hostToken : this.getHostToken(normalized),
+        deviceId: this.getDeviceId(),
+      }),
+    );
+
+    if (result && result.ok && typeof result.hostPin === 'string' && result.hostPin) {
+      setCachedHostPinInternal(normalized, result.hostPin);
+      this._emit('identity_updated', {
+        roomCode: normalized,
+        role: this.role,
+        hostVerified: this.hostVerified,
+        hostPin: result.hostPin,
+        trustedDeviceCount: result.trustedDeviceCount,
+      });
+    }
+
+    return result;
+  }
+
+  setDesiredRole(role, opts = {}) {
+    const nextRole = normalizeRole(role);
+    if (!nextRole) return false;
+
+    const source = typeof opts.source === 'string' && opts.source ? opts.source : 'user_claim';
+    const win = typeof window !== 'undefined' ? window : null;
+
+    this.explicitRole = nextRole;
+    this.authRequired = false;
+    this.isPartnerInvite = false;
+    this._pendingHostPin =
+      nextRole === 'you' && typeof opts.hostPin === 'string' ? opts.hostPin.trim() : '';
+    this._pendingTakeover = Boolean(opts.takeover);
+
+    if (nextRole === 'her') {
+      this.hostVerified = false;
+    }
+
+    if (this.isSplitTab) {
+      safeStorageSet(win?.sessionStorage, `${SESSION_TAB_ROLE_PREFIX}${this.roomCode}`, nextRole);
+    } else {
+      safeStorageSet(win?.localStorage, `${ROLE_HINT_PREFIX}${this.roomCode}`, nextRole);
+    }
+
+    this._applyAssignedRole(nextRole, source, null);
+    this._syncBrowserUrl(true);
+
+    if (!this._disconnected) {
+      if (!isNativeIosShell()) {
+        this._sendBcHello();
+      }
+      if (
+        opts.reconnect !== false &&
+        !this._permanentlyLocalOnly &&
+        this._cloudBackendAvailable !== false
+      ) {
+        this._forceReconnectNow();
+      }
+    }
+
+    return true;
+  }
+
+  /* ========================================================================
      URL & Lifecycle Helpers
      ======================================================================== */
 
-  _syncBrowserUrl() {
+  _syncBrowserUrl(cleanInvite = false) {
     if (typeof window === 'undefined' || !window.location || !window.history) return;
     if (window.location.protocol === 'file:' || window.location.origin === 'null') return;
     try {
       const url = new URL(window.location.href);
       const hadRole = url.searchParams.has('role');
+      const hadInvite = cleanInvite && url.searchParams.has('invite');
+      const hadSplit = cleanInvite && url.searchParams.has('split');
       const currentRoom = url.searchParams.get('room');
-      if (hadRole || currentRoom !== this.roomCode) {
+      if (hadRole || hadInvite || hadSplit || currentRoom !== this.roomCode) {
         url.searchParams.set('room', this.roomCode);
         url.searchParams.delete('role');
+        if (cleanInvite) {
+          url.searchParams.delete('invite');
+          url.searchParams.delete('split');
+        }
         const nextRelative = `${url.pathname}${url.search}${url.hash}`;
         window.history.replaceState(window.history.state, '', nextRelative);
       }
@@ -495,6 +1079,9 @@ export class RoomNet {
     } else if (typeof document !== 'undefined' && document.hidden) {
       this._clearPingTimer();
       this._clearBcHeartbeatTimer();
+      this._clearReconnectTimer();
+      this._clearWakePongTimer();
+      this._clearCloudRetryTimer();
     }
   }
 
@@ -506,15 +1093,18 @@ export class RoomNet {
   }
 
   _handleOnline() {
-    if (this._disconnected) return;
-    if (this._cloudBackendAvailable !== false) {
-      this._reconnectAttempts = 0;
-      this._clearReconnectTimer();
-      if (!this.wsConnected) {
-        this._openWebSocket();
-      } else {
-        this._probeLiveSocket();
-      }
+    if (this._disconnected || this._permanentlyLocalOnly || this.authRequired) return;
+    if (this._cloudBackendAvailable === false) {
+      this._cloudRetryAttempts = 0;
+      this._retryCloudNow();
+      return;
+    }
+    this._reconnectAttempts = 0;
+    this._clearReconnectTimer();
+    if (!this.wsConnected) {
+      this._openWebSocket();
+    } else {
+      this._probeLiveSocket();
     }
   }
 
@@ -561,7 +1151,12 @@ export class RoomNet {
       }
     }
 
-    if (this._cloudBackendAvailable === false) return;
+    if (this._permanentlyLocalOnly || this.authRequired) return;
+    if (this._cloudBackendAvailable === false) {
+      this._cloudRetryAttempts = 0;
+      this._retryCloudNow();
+      return;
+    }
 
     const ws = this._ws;
     if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
@@ -605,7 +1200,7 @@ export class RoomNet {
     this.wsConnected = false;
     this._reconnectAttempts = 0;
     this._clearReconnectTimer();
-    if (!this._disconnected && this._cloudBackendAvailable !== false) {
+    if (!this._disconnected && !this._permanentlyLocalOnly && !this.authRequired && this._cloudBackendAvailable !== false) {
       this._openWebSocket();
     }
     this._emitStatus();
@@ -645,7 +1240,7 @@ export class RoomNet {
         role: this.role,
         previousRole: null,
         explicit: Boolean(this.explicitRole),
-        source: 'init',
+        source: this._initialRoleSource || 'init',
         peers: this._clonePeers(),
         roomCode: this.roomCode,
       });
@@ -660,10 +1255,24 @@ export class RoomNet {
     const isFileProtocol = typeof window !== 'undefined' && window.location?.protocol === 'file:';
     const hasWebSocket = typeof WebSocket !== 'undefined';
 
-    if (isFileProtocol || !hasWebSocket || this._cloudBackendAvailable === false) {
+    if (isFileProtocol || !hasWebSocket) {
+      this._permanentlyLocalOnly = true;
       this._cloudBackendAvailable = false;
       this.wsConnected = false;
       this.transportMode = 'local-tabs';
+      this._emitStatus();
+      return;
+    }
+
+    if (this._cloudBackendAvailable === false) {
+      this.wsConnected = false;
+      this.transportMode = 'local-tabs';
+      this._emitStatus();
+      this._scheduleCloudRetry();
+      return;
+    }
+
+    if (this.authRequired) {
       this._emitStatus();
       return;
     }
@@ -699,23 +1308,39 @@ export class RoomNet {
 
     this.wsConnected = false;
     this.partnerOnline = false;
+    this.rttMs = null;
+    this._lastEmittedRttMs = null;
+    this._lastEmittedRttBucket = null;
+    this._roomStateRev = 0;
     this.peers = { you: null, her: null };
     this._bcPeers.clear();
     this._lastRemoteSeq.clear();
+    this._lastRemoteTs.clear();
     this._recentPetActions.clear();
     this._emitStatus();
   }
 
-  switchRoomCode(newCode) {
+  switchRoomCode(newCode, opts = {}) {
     const normalized = normalizeRoomCode(newCode);
     if (!normalized) return null;
 
+    const requestedRole = normalizeRole(opts.role ?? opts.requestedRole);
     if (normalized === this.roomCode && !this._disconnected) {
-      this._syncBrowserUrl();
+      if (requestedRole && requestedRole !== this.role) {
+        this.setDesiredRole(requestedRole, {
+          source: opts.source || 'user_claim',
+          hostPin: opts.hostPin || '',
+          takeover: Boolean(opts.takeover),
+          reconnect: true,
+        });
+      } else {
+        this._syncBrowserUrl();
+      }
       return this.roomCode;
     }
 
     const wasActive = !this._disconnected;
+    const win = typeof window !== 'undefined' ? window : null;
 
     // Notify peers on the old room before leaving
     this._postBcRaw({
@@ -730,14 +1355,44 @@ export class RoomNet {
 
     this._clearThrottleAndPending();
     this._clearReconnectTimer();
+    this._clearCloudRetryTimer();
     this._clearPingTimer();
     this._clearWakePongTimer();
     this._closeBroadcastChannel();
     this._closeWebSocket(true);
 
     this.roomCode = normalized;
+    this.hostVerified = false;
+    this.authRequired = false;
+    this.isPartnerInvite = false;
+    this._pendingHostPin = typeof opts.hostPin === 'string' ? opts.hostPin.trim() : '';
+    this._pendingTakeover = Boolean(opts.takeover);
+
+    if (requestedRole) {
+      this.role = requestedRole;
+      this.explicitRole = requestedRole;
+      this._initialRoleSource = opts.source || 'user_claim';
+    } else if (!this.isSplitTab && getHostToken(normalized)) {
+      this.role = 'you';
+      this.explicitRole = 'you';
+      this._initialRoleSource = 'init';
+    } else if (!this.isSplitTab) {
+      const hint = normalizeRole(safeStorageGet(win?.localStorage, `${ROLE_HINT_PREFIX}${normalized}`) || '');
+      if (hint) {
+        this.role = hint;
+        this.explicitRole = hint;
+      }
+      this._initialRoleSource = opts.source || 'init';
+    } else {
+      this._initialRoleSource = 'split_tab';
+    }
+
     this.wsConnected = false;
     this.partnerOnline = false;
+    this.rttMs = null;
+    this._lastEmittedRttMs = null;
+    this._lastEmittedRttBucket = null;
+    this._roomStateRev = 0;
     this.peers = { you: null, her: null };
     this._bcPeers.clear();
     this._seenMsgIds.clear();
@@ -745,16 +1400,29 @@ export class RoomNet {
     this._lastRemoteTs.clear();
     this._lastRemoteSeq.clear();
     this._moveSeq = 0;
+    this._gameSeq = 0;
+    this._lastMoveSentAt = 0;
+    this._lastMoveMoving = false;
+    this._lastMoveRoom = undefined;
+    this._lastMoveRoomId = undefined;
+    this._lastMoveSpotId = undefined;
+    this._lastMoveScene = undefined;
+    this._lastMoveZone = undefined;
+    this._lastGameCursorSentAt = 0;
+    this._lastTypingActive = false;
+    this._lastTypingSentAt = 0;
     this._recentPetActions.clear();
     this._lastPetDoubleAt = 0;
     this._reconnectAttempts = 0;
     this._joinedAt = Date.now();
     this._roleAssignedEmitted = false;
 
-    if (typeof window !== 'undefined') {
-      safeStorageSet(window.localStorage, STORAGE_ROOM_KEY, this.roomCode);
+    if (win && !this.isSplitTab) {
+      safeStorageSet(win.localStorage, STORAGE_ROOM_KEY, this.roomCode);
+      safeStorageSet(win.localStorage, `${ROLE_HINT_PREFIX}${this.roomCode}`, this.role);
     }
-    this._syncBrowserUrl();
+    safeStorageSet(win?.sessionStorage, SESSION_ROLE_KEY, this.role);
+    this._syncBrowserUrl(true);
 
     if (wasActive) {
       this._disconnected = true;
@@ -883,7 +1551,7 @@ export class RoomNet {
   }
 
   openSplitPartnerTab() {
-    const url = buildPartnerInviteUrl(this.roomCode, this.role);
+    const url = buildPartnerInviteUrl(this.roomCode, this.role, { split: true });
     if (typeof window === 'undefined' || typeof window.open !== 'function') {
       return null;
     }
@@ -909,24 +1577,37 @@ export class RoomNet {
     };
   }
 
-  _buildHelloPayload(summary) {
+  _buildHelloPayload(summary, opts = {}) {
     const base = isPlainObject(summary) ? { ...summary } : {};
     if (typeof base.name === 'string' && base.name.trim()) {
       this._displayName = base.name.trim().slice(0, 24);
     } else if (typeof base.displayName === 'string' && base.displayName.trim()) {
       this._displayName = base.displayName.trim().slice(0, 24);
     }
-    return {
+    const payload = {
       ...base,
       name: this._displayName || base.name || '',
       role: this.role,
-      explicit: Boolean(this.explicitRole),
-      explicitRole: this.explicitRole,
+      requestedRole: this.role,
+      explicit: true,
+      explicitRole: this.explicitRole || this.role,
+      deviceId: this.getDeviceId(),
+      takeover: Boolean(this._pendingTakeover),
       joinedAt: this._joinedAt,
       status: this._myStatus,
       extra: { ...this._myExtra },
       roomStateSummary: summary ?? null,
     };
+
+    // Never include Host secrets on BroadcastChannel; attach strictly on WS hello
+    delete payload.hostToken;
+    delete payload.hostPin;
+    if (opts.forWs === true && this.role === 'you') {
+      const token = this.getHostToken(this.roomCode);
+      if (token) payload.hostToken = token;
+      if (this._pendingHostPin) payload.hostPin = this._pendingHostPin;
+    }
+    return payload;
   }
 
   sendHello(roomStateSummary) {
@@ -934,9 +1615,13 @@ export class RoomNet {
       this._lastHelloSummary = roomStateSummary;
     }
     const summary = this._resolveRoomStateSummary();
-    const msg = this._makeEnvelope('hello', this._buildHelloPayload(summary));
-    this._sendDual(msg);
-    return msg;
+    const bcMsg = this._makeEnvelope('hello', this._buildHelloPayload(summary, { forWs: false }));
+    const wsMsg = this._makeEnvelope('hello', this._buildHelloPayload(summary, { forWs: true }));
+    if (!this._disconnected) {
+      this._postBcRaw(bcMsg);
+      this._sendWsJson(wsMsg);
+    }
+    return wsMsg;
   }
 
   sendPresence(status = 'online', extra = {}) {
@@ -1048,7 +1733,7 @@ export class RoomNet {
       seq: Number.isFinite(Number(pose.seq)) ? Math.floor(Number(pose.seq)) : this._moveSeq,
     };
     const msg = this._makeEnvelope('move', cleanPose, now);
-    this._sendDual(msg);
+    this._sendDual(msg, { skipBcIfCloudAlone: true });
   }
 
   sendEmote(emoteId) {
@@ -1192,6 +1877,18 @@ export class RoomNet {
 
   sendVoiceSignal(payload = {}) {
     if (!isPlainObject(payload)) return null;
+    const sigKind = String(payload.kind || '').toLowerCase();
+    if (sigKind === 'join' || sigKind === 'leave') {
+      const nextInVoice = sigKind === 'join';
+      this._myExtra = { ...this._myExtra, inVoice: nextInVoice };
+      if (this.peers[this.role]) {
+        const prevExtra = isPlainObject(this.peers[this.role].extra) ? this.peers[this.role].extra : {};
+        this.peers[this.role] = {
+          ...this.peers[this.role],
+          extra: { ...prevExtra, inVoice: nextInVoice },
+        };
+      }
+    }
     const msg = this._makeEnvelope('voice_signal', {
       ...payload,
       role: this.role,
@@ -1249,6 +1946,10 @@ export class RoomNet {
     const payload = hasNestedState
       ? { ...roomStatePatch }
       : { patch: { ...roomStatePatch } };
+
+    if (payload.baseRev === undefined && Number.isInteger(this._roomStateRev) && this._roomStateRev > 0) {
+      payload.baseRev = this._roomStateRev;
+    }
 
     const msg = this._makeEnvelope('state_sync', payload);
     this._sendDual(msg);
@@ -1311,17 +2012,152 @@ export class RoomNet {
     if (isCursor) {
       this._lastGameCursorSentAt = now;
     }
+    this._gameSeq += 1;
     const data = { ...payload };
     const inferredKind =
       data.kind ??
       (data.type && data.type !== 'game_sync' ? data.type : undefined) ??
       (isCursor ? 'cursor' : undefined);
+    const seq = Number.isFinite(Number(data.seq)) ? Math.floor(Number(data.seq)) : this._gameSeq;
 
     const msg = this._makeEnvelope(
       'game_sync',
       {
         ...data,
         ...(inferredKind !== undefined ? { kind: inferredKind } : {}),
+        seq,
+      },
+      now,
+    );
+    this._sendDual(msg, { skipBcIfCloudAlone: isCursor });
+    return msg;
+  }
+
+  /* ========================================================================
+     Full 7-Room House Sync Senders (TV, Focus Timer, Desk, Garden, Kitchen/Bath)
+     ======================================================================== */
+
+  sendTvSync(payload = {}) {
+    if (!isPlainObject(payload)) return null;
+    const now = Date.now();
+    const msg = this._makeEnvelope(
+      'tv_sync',
+      {
+        ...payload,
+        updatedAt: Number.isFinite(Number(payload.updatedAt)) ? Math.floor(Number(payload.updatedAt)) : now,
+        updatedBy: this.role,
+      },
+      now,
+    );
+    this._sendDual(msg);
+    return msg;
+  }
+
+  sendTvReact(reactionId, extra = {}) {
+    let id = '';
+    let base = isPlainObject(extra) ? { ...extra } : {};
+    if (typeof reactionId === 'string') {
+      id = reactionId.trim().toLowerCase();
+    } else if (isPlainObject(reactionId)) {
+      base = { ...reactionId, ...base };
+      id = String(reactionId.reactionId ?? reactionId.reaction ?? reactionId.id ?? '')
+        .trim()
+        .toLowerCase();
+    }
+    if (!id) return null;
+    const rawX = Number(base.xPct);
+    const xPct = Number.isFinite(rawX) ? Math.max(5, Math.min(95, Math.round(rawX))) : 50;
+    const msg = this._makeEnvelope('tv_react', {
+      ...base,
+      reactionId: id,
+      xPct,
+    });
+    this._sendDual(msg);
+    return msg;
+  }
+
+  sendFocusSync(payload = {}) {
+    if (!isPlainObject(payload)) return null;
+    const now = Date.now();
+    const msg = this._makeEnvelope(
+      'focus_sync',
+      {
+        ...payload,
+        startedBy: normalizeRole(payload.startedBy) || this.role,
+        updatedAt: Number.isFinite(Number(payload.updatedAt)) ? Math.floor(Number(payload.updatedAt)) : now,
+      },
+      now,
+    );
+    this._sendDual(msg);
+    return msg;
+  }
+
+  sendDeskSync(ownerRole, desk) {
+    let owner = this.role;
+    let deskObj = null;
+    let extra = {};
+    if (isPlainObject(ownerRole)) {
+      extra = { ...ownerRole };
+      owner = normalizeRole(ownerRole.ownerRole ?? ownerRole.owner) || this.role;
+      deskObj = isPlainObject(ownerRole.desk) ? { ...ownerRole.desk } : null;
+    } else {
+      owner = normalizeRole(ownerRole) || this.role;
+      deskObj = isPlainObject(desk) ? { ...desk } : null;
+    }
+    if (!deskObj) return null;
+    const now = Date.now();
+    if (!Number.isFinite(Number(deskObj.updatedAt))) {
+      deskObj.updatedAt = now;
+    }
+    const msg = this._makeEnvelope(
+      'desk_sync',
+      {
+        ...extra,
+        ownerRole: owner,
+        desk: deskObj,
+      },
+      now,
+    );
+    this._sendDual(msg);
+    return msg;
+  }
+
+  sendGardenSync(payload = {}) {
+    if (!isPlainObject(payload)) return null;
+    const now = Date.now();
+    const msg = this._makeEnvelope(
+      'garden_sync',
+      {
+        ...payload,
+        updatedAt: Number.isFinite(Number(payload.updatedAt)) ? Math.floor(Number(payload.updatedAt)) : now,
+      },
+      now,
+    );
+    this._sendDual(msg);
+    return msg;
+  }
+
+  sendHouseFx(roomId, action, data = {}) {
+    let cleanRoom = '';
+    let cleanAction = '';
+    let fxData = {};
+    if (isPlainObject(roomId)) {
+      cleanRoom = String(roomId.roomId ?? '').trim().toLowerCase();
+      cleanAction = String(roomId.action ?? '').trim().toLowerCase();
+      fxData = isPlainObject(roomId.data) ? { ...roomId.data } : {};
+    } else {
+      cleanRoom = String(roomId ?? '').trim().toLowerCase();
+      cleanAction = String(action ?? '').trim().toLowerCase();
+      fxData = isPlainObject(data) ? { ...data } : {};
+    }
+    if (!cleanRoom || !cleanAction) return null;
+    const now = Date.now();
+    const msg = this._makeEnvelope(
+      'house_fx',
+      {
+        roomId: cleanRoom,
+        action: cleanAction,
+        data: fxData,
       },
       now,
     );
@@ -1421,10 +2257,13 @@ export class RoomNet {
     return this._lastHelloSummary;
   }
 
-  _sendDual(msg) {
+  _sendDual(msg, opts = {}) {
     if (this._disconnected) return;
-    // BroadcastChannel for zero-latency local-tab sync
-    this._postBcRaw(msg);
+    const skipBc = Boolean(opts.skipBcIfCloudAlone) && this.wsConnected && this._bcPeers.size === 0;
+    if (!skipBc) {
+      // BroadcastChannel for zero-latency local-tab sync
+      this._postBcRaw(msg);
+    }
     // Durable Object WebSocket for cloud cross-device sync
     this._sendWsJson(msg);
   }
@@ -1453,13 +2292,14 @@ export class RoomNet {
      ======================================================================== */
 
   _buildWsUrl() {
+    // Never place hostToken or hostPin in URL query params; auth happens in WS hello
     const params = new URLSearchParams({
       clientId: this.senderId,
+      deviceId: this.getDeviceId(),
+      requestedRole: this.role,
       role: this.role,
+      explicit: '1',
     });
-    if (this.explicitRole) {
-      params.set('explicit', '1');
-    }
     if (this._displayName) {
       params.set('name', this._displayName);
     }
@@ -1476,7 +2316,7 @@ export class RoomNet {
   }
 
   _openWebSocket() {
-    if (this._disconnected || typeof WebSocket === 'undefined') return;
+    if (this._disconnected || this._permanentlyLocalOnly || this.authRequired || typeof WebSocket === 'undefined') return;
     if (this._cloudBackendAvailable === false) return;
 
     this._closeWebSocket(false);
@@ -1505,6 +2345,8 @@ export class RoomNet {
       openedThisSocket = true;
       this._hadWsOpen = true;
       this._cloudBackendAvailable = true;
+      this._cloudRetryAttempts = 0;
+      this._clearCloudRetryTimer();
       this._reconnectAttempts = 0;
       this._lastPongAt = Date.now();
       this.wsConnected = true;
@@ -1513,9 +2355,9 @@ export class RoomNet {
       this._startPingTimer();
       this._emitStatus();
 
-      // Send hello over WS with latest room state summary
+      // Send WS hello with Host credentials (never sent over BroadcastChannel)
       const summary = this._resolveRoomStateSummary();
-      this._sendWsJson(this._makeEnvelope('hello', this._buildHelloPayload(summary)));
+      this._sendWsJson(this._makeEnvelope('hello', this._buildHelloPayload(summary, { forWs: true })));
     };
 
     ws.onmessage = (event) => {
@@ -1529,7 +2371,13 @@ export class RoomNet {
         if (this._lastPingSentAt > 0) {
           const sample = Math.max(1, nowPong - this._lastPingSentAt);
           this.rttMs = this.rttMs === null ? sample : Math.round(this.rttMs * 0.65 + sample * 0.35);
-          this._emitStatus();
+          const nextBucket = getRttBucket(this.rttMs);
+          const bucketChanged = nextBucket !== this._lastEmittedRttBucket;
+          const deltaExceeded =
+            this._lastEmittedRttMs === null || Math.abs(this.rttMs - this._lastEmittedRttMs) >= 35;
+          if (bucketChanged || deltaExceeded) {
+            this._emitStatus();
+          }
         }
         this._clearWakePongTimer();
         return;
@@ -1560,7 +2408,7 @@ export class RoomNet {
       // Handled cleanly in onclose to avoid duplicate failure handling or console noise
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       if (this._ws !== ws) return;
       this._ws = null;
       this._clearPingTimer();
@@ -1571,6 +2419,27 @@ export class RoomNet {
 
       if (this._disconnected) return;
 
+      const closeCode = typeof event?.code === 'number' ? event.code : 0;
+      if (closeCode === 4003 || this.authRequired) {
+        // Host verification required; wait for Comic Role Picker instead of reconnect-looping
+        this.authRequired = true;
+        this._clearReconnectTimer();
+        this._emitStatus();
+        return;
+      }
+
+      if (closeCode === 4001) {
+        // Session taken over by another device; notify app and pause reconnect loop
+        this._clearReconnectTimer();
+        this._emit('session_taken_over', {
+          roomCode: this.roomCode,
+          role: this.role,
+          reason: typeof event?.reason === 'string' ? event.reason : 'Session moved',
+        });
+        this._emitStatus();
+        return;
+      }
+
       if (!openedThisSocket && !this._hadWsOpen && this._cloudBackendAvailable === null) {
         this._handleWsInitialFailure();
         return;
@@ -1579,6 +2448,7 @@ export class RoomNet {
       if (this._cloudBackendAvailable === false) {
         this.transportMode = 'local-tabs';
         if (wasConnected) this._emitStatus();
+        this._scheduleCloudRetry();
         return;
       }
 
@@ -1609,6 +2479,7 @@ export class RoomNet {
   }
 
   async _handleWsInitialFailure() {
+    if (this._permanentlyLocalOnly) return;
     const healthy = await this._probeCloudHealth();
     if (this._disconnected) return;
 
@@ -1618,19 +2489,61 @@ export class RoomNet {
       this.wsConnected = false;
       this.transportMode = 'local-tabs';
       this._emitStatus();
+      this._scheduleCloudRetry();
       return;
     }
 
     this._cloudBackendAvailable = true;
+    this._cloudRetryAttempts = 0;
+    this._clearCloudRetryTimer();
     this.transportMode = 'cloud';
     this._emitStatus();
     this._scheduleReconnect();
   }
 
+  _scheduleCloudRetry() {
+    if (this._disconnected || this._permanentlyLocalOnly || this.wsConnected || this.authRequired) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (this._cloudRetryTimer) return;
+
+    const delayMs = Math.min(
+      CLOUD_RETRY_MAX_MS,
+      CLOUD_RETRY_BASE_MS * Math.pow(2, this._cloudRetryAttempts),
+    );
+    this._cloudRetryAttempts += 1;
+
+    this._cloudRetryTimer = setTimeout(() => {
+      this._cloudRetryTimer = null;
+      if (this._disconnected || this._permanentlyLocalOnly || this.wsConnected || this.authRequired) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      this._retryCloudNow();
+    }, delayMs);
+  }
+
+  async _retryCloudNow() {
+    if (this._disconnected || this._permanentlyLocalOnly || this.wsConnected || this.authRequired) return;
+    this._clearCloudRetryTimer();
+    const healthy = await this._probeCloudHealth();
+    if (this._disconnected || this.wsConnected || this.authRequired) return;
+    if (healthy) {
+      this._cloudBackendAvailable = true;
+      this._cloudRetryAttempts = 0;
+      this._reconnectAttempts = 0;
+      this.transportMode = 'cloud';
+      this._emitStatus();
+      this._openWebSocket();
+    } else {
+      this._cloudBackendAvailable = false;
+      this.transportMode = 'local-tabs';
+      this._scheduleCloudRetry();
+    }
+  }
+
   async _probeCloudHealth() {
+    if (this._permanentlyLocalOnly) return false;
     if (this._healthCheckPromise) return this._healthCheckPromise;
 
-    this._healthCheckPromise = (async () => {
+    const probe = (async () => {
       if (typeof fetch !== 'function') return false;
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS) : null;
@@ -1646,7 +2559,7 @@ export class RoomNet {
         if (ct.includes('text/html')) return false;
         if (ct.includes('application/json')) {
           const body = await res.json().catch(() => null);
-          return Boolean(body && body.ok !== false);
+          return Boolean(body && body.ok !== false && body.ws !== false && body.mode !== 'local-dev');
         }
         const text = (await res.text().catch(() => '')).trim().toLowerCase();
         return text.length > 0 && !text.startsWith('<!doctype') && !text.startsWith('<html');
@@ -1657,9 +2570,16 @@ export class RoomNet {
       }
     })();
 
-    const ok = await this._healthCheckPromise;
-    this._cloudBackendAvailable = ok;
-    return ok;
+    this._healthCheckPromise = probe;
+    try {
+      const ok = await probe;
+      this._cloudBackendAvailable = ok;
+      return ok;
+    } finally {
+      if (this._healthCheckPromise === probe) {
+        this._healthCheckPromise = null;
+      }
+    }
   }
 
   _startPingTimer() {
@@ -1677,7 +2597,8 @@ export class RoomNet {
   }
 
   _scheduleReconnect() {
-    if (this._disconnected || this._cloudBackendAvailable === false) return;
+    if (this._disconnected || this._permanentlyLocalOnly || this.authRequired || this._cloudBackendAvailable === false) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (this._reconnectTimer) return;
 
     const expDelay = Math.min(
@@ -1689,7 +2610,7 @@ export class RoomNet {
 
     this._reconnectTimer = setTimeout(() => {
       this._reconnectTimer = null;
-      if (!this._disconnected && !this.wsConnected && this._cloudBackendAvailable !== false) {
+      if (!this._disconnected && !this._permanentlyLocalOnly && !this.authRequired && !this.wsConnected && this._cloudBackendAvailable !== false) {
         this._openWebSocket();
       }
     }, expDelay + jitter);
@@ -1728,7 +2649,7 @@ export class RoomNet {
 
   _sendBcHello() {
     const summary = this._resolveRoomStateSummary();
-    this._postBcRaw(this._makeEnvelope('hello', this._buildHelloPayload(summary)));
+    this._postBcRaw(this._makeEnvelope('hello', this._buildHelloPayload(summary, { forWs: false })));
   }
 
   _startBcHeartbeat() {
@@ -1823,7 +2744,12 @@ export class RoomNet {
       if (raw.senderId && raw.senderId === this.senderId) return;
       const remoteRole = normalizeRole(raw.role ?? payload.role) || getOppositeRole(this.role);
       if (remoteRole !== this.role) {
+        this._clearRemoteSeqFor(remoteRole, raw.senderId || payload.clientId || null);
         const prevOnline = this.partnerOnline;
+        const prevExtra = isPlainObject(this.peers[remoteRole]?.extra) ? this.peers[remoteRole].extra : {};
+        const nextExtra = isPlainObject(payload.extra)
+          ? (Object.keys(payload.extra).length > 0 ? { ...prevExtra, ...payload.extra } : { ...prevExtra })
+          : { ...prevExtra };
         this.peers[remoteRole] = {
           ...(this.peers[remoteRole] || {}),
           senderId: raw.senderId || payload.clientId || null,
@@ -1837,7 +2763,7 @@ export class RoomNet {
           roomId: payload.roomId || this.peers[remoteRole]?.roomId || 'bakery',
           spotId: payload.spotId !== undefined ? payload.spotId : (this.peers[remoteRole]?.spotId ?? null),
           facing: payload.facing || this.peers[remoteRole]?.facing || 'left',
-          extra: isPlainObject(payload.extra) ? { ...payload.extra } : {},
+          extra: nextExtra,
           lastSeen: now,
         };
         this._recomputePartnerOnline();
@@ -1848,6 +2774,7 @@ export class RoomNet {
           senderId: raw.senderId || payload.clientId || null,
           online: true,
           status: payload.status || 'online',
+          extra: { ...nextExtra },
           partnerOnline: this.partnerOnline,
           peers: this._clonePeers(),
           payload,
@@ -1860,18 +2787,88 @@ export class RoomNet {
       return;
     }
 
+    // Server identity verification responses (never filtered by self senderId)
+    if (source === 'ws' && type === 'auth_ok') {
+      const verifiedRole = normalizeRole(payload.role ?? raw.role) || this.role;
+      const isHostVerified = verifiedRole === 'you' && Boolean(payload.hostVerified);
+      this.hostVerified = isHostVerified;
+      this.authRequired = false;
+      this._pendingHostPin = '';
+      this._pendingTakeover = false;
+
+      if (verifiedRole === 'you') {
+        if (typeof payload.hostToken === 'string' && payload.hostToken) {
+          this.setHostToken(this.roomCode, payload.hostToken);
+        }
+        if (typeof payload.hostPin === 'string' && payload.hostPin) {
+          setCachedHostPinInternal(this.roomCode, payload.hostPin);
+        }
+      }
+      if (!this.isSplitTab && typeof window !== 'undefined') {
+        safeStorageSet(window.localStorage, `${ROLE_HINT_PREFIX}${this.roomCode}`, verifiedRole);
+      }
+
+      this._applyAssignedRole(verifiedRole, 'auth_ok', raw);
+      const authPayload = {
+        ok: true,
+        roomCode: this.roomCode,
+        role: verifiedRole,
+        hostVerified: isHostVerified,
+        hostPin: verifiedRole === 'you' ? (payload.hostPin || this.getCachedHostPin(this.roomCode)) : '',
+        hostName: payload.hostName || '',
+        partnerName: payload.partnerName || '',
+        migratedLegacy: Boolean(payload.migratedLegacy),
+        payload,
+        ts: raw.ts || now,
+      };
+      this._emit('auth_ok', authPayload);
+      this._emit('identity_updated', authPayload);
+      this._emitStatus();
+      return;
+    }
+
+    if (source === 'ws' && type === 'auth_required') {
+      this.hostVerified = false;
+      this.authRequired = true;
+      this._pendingHostPin = '';
+      this._clearReconnectTimer();
+      if (payload.tokenInvalid === true) {
+        this.clearHostToken(this.roomCode);
+      }
+      // NEVER silently flip this.role to 'her'; notify UI to open Comic Role Picker
+      this._emit('auth_required', {
+        ok: false,
+        roomCode: this.roomCode,
+        error: payload.error || 'host_pin_required',
+        tokenInvalid: Boolean(payload.tokenInvalid),
+        requestedRole: normalizeRole(payload.requestedRole) || this.role,
+        hostName: payload.hostName || '',
+        partnerName: payload.partnerName || '',
+        retryAfterSec: Number(payload.retryAfterSec || 0),
+        payload,
+        ts: raw.ts || now,
+      });
+      this._emitStatus();
+      return;
+    }
+
     // Server role assignment & snapshot messages (never filtered by self senderId)
     if (type === 'role_assigned' || type === 'welcome' || type === 'assigned') {
       const assigned = normalizeRole(
         payload.assignedRole ?? payload.role ?? raw.assignedRole ?? raw.role ?? raw.yourRole,
       );
-      if (assigned) {
-        this._applyAssignedRole(assigned, source === 'ws' ? 'server' : 'local', raw);
+      // Never silently demote an explicit role on welcome/snapshot
+      if (assigned && (!this.explicitRole || assigned === this.role)) {
+        this._applyAssignedRole(assigned, 'snapshot', raw);
       }
       const rawPeers = payload.peers ?? raw.peers;
       if (rawPeers) {
         this._syncPeersFromServer(rawPeers);
         this._emitStatus();
+      }
+      const snapRev = Number.isInteger(payload.rev) ? payload.rev : (Number.isInteger(raw.rev) ? raw.rev : null);
+      if (snapRev !== null && snapRev >= 0) {
+        this._roomStateRev = snapRev;
       }
       const roomState = payload.roomState ?? payload.state ?? raw.roomState ?? raw.state ?? null;
       if (
@@ -1880,6 +2877,8 @@ export class RoomNet {
         payload.recentChat !== undefined ||
         raw.snapshot !== undefined
       ) {
+        this._lastRemoteSeq.clear();
+        this._lastRemoteTs.clear();
         this._emit('snapshot', {
           ...payload,
           ...raw,
@@ -1889,6 +2888,7 @@ export class RoomNet {
           assignedRole: this.role,
           roomState,
           state: roomState,
+          rev: snapRev !== null ? snapRev : this._roomStateRev,
           recentChat: Array.isArray(payload.recentChat) ? payload.recentChat : [],
           peers: this._clonePeers(),
           peerList: Array.isArray(rawPeers) ? rawPeers : undefined,
@@ -1902,12 +2902,19 @@ export class RoomNet {
       const assigned = normalizeRole(
         payload.assignedRole ?? payload.role ?? raw.assignedRole ?? raw.role ?? raw.yourRole,
       );
-      if (assigned) {
-        this._applyAssignedRole(assigned, source === 'ws' ? 'server' : 'local', raw);
+      // Strict non-demoting rule: snapshot NEVER flips an explicitly chosen role
+      if (assigned && !this.explicitRole && assigned !== this.role) {
+        this._applyAssignedRole(assigned, 'snapshot', raw);
       }
       const rawPeers = payload.peers ?? raw.peers;
       if (rawPeers) {
         this._syncPeersFromServer(rawPeers);
+      }
+      this._lastRemoteSeq.clear();
+      this._lastRemoteTs.clear();
+      const snapRev = Number.isInteger(payload.rev) ? payload.rev : (Number.isInteger(raw.rev) ? raw.rev : 0);
+      if (snapRev >= 0) {
+        this._roomStateRev = snapRev;
       }
       const roomState = payload.roomState ?? payload.state ?? payload.roomStateSummary ?? raw.roomState ?? raw.state ?? null;
       this._emit('snapshot', {
@@ -1917,16 +2924,35 @@ export class RoomNet {
         roomCode: this.roomCode,
         role: this.role,
         assignedRole: this.role,
+        hostVerified: Boolean(this.hostVerified || payload.hostVerified),
+        pendingAuth: Boolean(payload.pendingAuth),
         roomState,
         state: roomState,
         recentChat: Array.isArray(payload.recentChat) ? payload.recentChat : [],
-        rev: Number.isInteger(payload.rev) ? payload.rev : 0,
+        rev: snapRev,
         onlineCount: Number.isInteger(payload.onlineCount) ? payload.onlineCount : (this.partnerOnline ? 2 : 1),
         peers: this._clonePeers(),
         peerList: Array.isArray(rawPeers) ? rawPeers : undefined,
         payload,
       });
       this._emitStatus();
+      return;
+    }
+
+    if (type === 'state_ack') {
+      const ackRev = Number.isInteger(payload.rev) ? payload.rev : (Number.isInteger(raw.rev) ? raw.rev : null);
+      if (ackRev !== null && ackRev >= 0) {
+        if (ackRev > this._roomStateRev) {
+          this._roomStateRev = ackRev;
+        }
+        this._emit('state_ack', {
+          type: 'state_ack',
+          roomCode: this.roomCode,
+          rev: ackRev,
+          payload,
+          ts: raw.ts || now,
+        });
+      }
       return;
     }
 
@@ -1971,22 +2997,31 @@ export class RoomNet {
               ? Boolean(raw.online)
               : statusStr !== 'offline';
 
+      if (type === 'peer_joined' || type === 'peer_left' || !isOnline) {
+        this._clearRemoteSeqFor(peerRole, raw.senderId || payload.clientId || null);
+      }
+
       if (peerRole && peerRole !== this.role) {
         if (isOnline) {
+          const prevPeer = this.peers[peerRole] || {};
+          const prevExtra = isPlainObject(prevPeer.extra) ? prevPeer.extra : {};
+          const mergedExtra = isPlainObject(payload.extra)
+            ? (Object.keys(payload.extra).length > 0 ? { ...prevExtra, ...payload.extra } : { ...prevExtra })
+            : { ...prevExtra };
           this.peers[peerRole] = {
-            ...(this.peers[peerRole] || {}),
-            senderId: raw.senderId || payload.clientId || this.peers[peerRole]?.senderId || null,
-            clientId: payload.clientId || raw.senderId || this.peers[peerRole]?.clientId || null,
+            ...prevPeer,
+            senderId: raw.senderId || payload.clientId || prevPeer.senderId || null,
+            clientId: payload.clientId || raw.senderId || prevPeer.clientId || null,
             role: peerRole,
-            name: payload.name || this.peers[peerRole]?.name || '',
+            name: payload.name || prevPeer.name || '',
             online: true,
             status: statusStr || 'online',
-            x: payload.x ?? this.peers[peerRole]?.x,
-            y: payload.y ?? this.peers[peerRole]?.y,
-            roomId: payload.roomId || this.peers[peerRole]?.roomId || 'bakery',
-            spotId: payload.spotId !== undefined ? payload.spotId : (this.peers[peerRole]?.spotId ?? null),
-            facing: payload.facing || this.peers[peerRole]?.facing || 'left',
-            extra: isPlainObject(payload.extra) ? { ...payload.extra } : {},
+            x: payload.x ?? prevPeer.x,
+            y: payload.y ?? prevPeer.y,
+            roomId: payload.roomId || prevPeer.roomId || 'bakery',
+            spotId: payload.spotId !== undefined ? payload.spotId : (prevPeer.spotId ?? null),
+            facing: payload.facing || prevPeer.facing || 'left',
+            extra: mergedExtra,
             lastSeen: now,
           };
           if (source === 'bc' && raw.senderId) {
@@ -1999,14 +3034,18 @@ export class RoomNet {
       }
 
       const partnerRole = getOppositeRole(this.role);
+      const effectiveRole = peerRole || partnerRole;
+      const syncedExtra = isPlainObject(this.peers[effectiveRole]?.extra)
+        ? { ...this.peers[effectiveRole].extra }
+        : (isPlainObject(payload.extra) ? { ...payload.extra } : {});
       this._emit('presence', {
         ...payload,
         ...raw,
         type: 'presence',
-        role: peerRole || partnerRole,
+        role: effectiveRole,
         online: peerRole ? isOnline : this.partnerOnline,
         status: statusStr || (isOnline ? 'online' : 'offline'),
-        extra: isPlainObject(payload.extra) ? { ...payload.extra } : {},
+        extra: syncedExtra,
         partnerOnline: this.partnerOnline,
         peers: this._clonePeers(),
         payload,
@@ -2031,28 +3070,38 @@ export class RoomNet {
     // Zero-duplicate filter across WebSocket + BroadcastChannel
     if (this._isDuplicatePacket(source, type, raw, payload, now)) return;
 
-    // Drop stale out-of-order position / cursor packets using monotonic seq (fallback to ts)
+    // Drop stale out-of-order position / cursor packets using monotonic seq keyed by senderId (fallback to ts)
     const remoteRole = normalizeRole(raw.role ?? payload.role) || getOppositeRole(this.role);
+    const remoteSenderId = raw.senderId || payload.clientId || 'anon';
     const isStaleSensitive =
       type === 'move' || (type === 'game_sync' && isGameCursorPacket(payload));
     const rawSeq = payload.seq ?? raw.seq;
     const packetSeq = Number.isFinite(Number(rawSeq)) ? Math.floor(Number(rawSeq)) : null;
     const packetTs = typeof raw.ts === 'number' ? raw.ts : (typeof payload.ts === 'number' ? payload.ts : null);
     if (isStaleSensitive) {
-      const orderKey = `${type}|${remoteRole}`;
+      const orderKey = `${type}|${remoteRole}|${remoteSenderId}`;
       if (packetSeq !== null) {
         const lastSeq = this._lastRemoteSeq.get(orderKey);
         if (lastSeq !== undefined && packetSeq < lastSeq) return;
+        this._lastRemoteSeq.delete(orderKey);
         this._lastRemoteSeq.set(orderKey, packetSeq);
+        while (this._lastRemoteSeq.size > MAX_LAST_REMOTE_SEQ_ENTRIES) {
+          const oldest = this._lastRemoteSeq.keys().next().value;
+          if (oldest === undefined) break;
+          this._lastRemoteSeq.delete(oldest);
+        }
       } else if (packetTs !== null) {
         const lastTs = this._lastRemoteTs.get(orderKey) || 0;
         if (packetTs < lastTs) return;
+        this._lastRemoteTs.delete(orderKey);
         this._lastRemoteTs.set(orderKey, packetTs);
       }
-      if (this._lastRemoteTs.size > 120) {
+      if (this._lastRemoteTs.size > MAX_LAST_REMOTE_SEQ_ENTRIES) {
         for (const [k, ts] of this._lastRemoteTs.entries()) {
-          if (now - ts > 60000 || this._lastRemoteTs.size > 100) {
+          if (now - ts > 60000 || this._lastRemoteTs.size > MAX_LAST_REMOTE_SEQ_ENTRIES) {
             this._lastRemoteTs.delete(k);
+          } else {
+            break;
           }
         }
       }
@@ -2109,6 +3158,10 @@ export class RoomNet {
     if (type === 'state_sync') {
       const patch = payload.patch ?? payload.roomState ?? payload.state ?? payload;
       const roomState = payload.roomState ?? payload.state ?? payload.patch ?? payload;
+      const syncRev = Number.isInteger(payload.rev) ? payload.rev : undefined;
+      if (syncRev !== undefined && syncRev > this._roomStateRev) {
+        this._roomStateRev = syncRev;
+      }
       this._emit('state_sync', {
         ...payload,
         ...raw,
@@ -2117,7 +3170,7 @@ export class RoomNet {
         patch,
         roomState,
         state: roomState,
-        rev: Number.isInteger(payload.rev) ? payload.rev : undefined,
+        rev: syncRev,
         payload,
         ts: raw.ts || now,
       });
@@ -2137,6 +3190,26 @@ export class RoomNet {
       return;
     }
 
+    if (type === 'voice_signal') {
+      const sigKind = String(payload.kind || '').toLowerCase();
+      if ((sigKind === 'join' || sigKind === 'leave') && this.peers[remoteRole]) {
+        const prevExtra = isPlainObject(this.peers[remoteRole].extra) ? this.peers[remoteRole].extra : {};
+        this.peers[remoteRole] = {
+          ...this.peers[remoteRole],
+          extra: { ...prevExtra, inVoice: sigKind === 'join' },
+        };
+      }
+      this._emit('voice_signal', {
+        ...payload,
+        ...raw,
+        type: 'voice_signal',
+        role: remoteRole,
+        payload,
+        ts: raw.ts || now,
+      });
+      return;
+    }
+
     switch (type) {
       case 'emote':
       case 'chat':
@@ -2148,7 +3221,12 @@ export class RoomNet {
       case 'spinner_spin':
       case 'game_invite':
       case 'game_sync':
-      case 'voice_signal':
+      case 'tv_sync':
+      case 'tv_react':
+      case 'focus_sync':
+      case 'desk_sync':
+      case 'garden_sync':
+      case 'house_fx':
         this._emit(type, {
           ...payload,
           ...raw,
@@ -2163,9 +3241,36 @@ export class RoomNet {
     }
   }
 
+  _clearRemoteSeqFor(role = null, senderId = null) {
+    if (!role && !senderId) {
+      this._lastRemoteSeq.clear();
+      this._lastRemoteTs.clear();
+      return;
+    }
+    const roleTag = role ? `|${role}|` : null;
+    const senderSuffix = senderId ? `|${senderId}` : null;
+    const matches = (key) =>
+      (roleTag && key.includes(roleTag)) || (senderSuffix && key.endsWith(senderSuffix));
+    for (const key of Array.from(this._lastRemoteSeq.keys())) {
+      if (matches(key)) this._lastRemoteSeq.delete(key);
+    }
+    for (const key of Array.from(this._lastRemoteTs.keys())) {
+      if (matches(key)) this._lastRemoteTs.delete(key);
+    }
+  }
+
   /* ========================================================================
      BroadcastChannel Peer Negotiation & Snapshot Handoff
      ======================================================================== */
+
+  _isRoleLockedLocally() {
+    return Boolean(
+      this.hostVerified ||
+      this.hasTrustedHostToken(this.roomCode) ||
+      this.isSplitTab ||
+      this.explicitRole,
+    );
+  }
 
   _handleBcHello(raw, payload, now) {
     if (!raw.senderId || raw.senderId === this.senderId) return;
@@ -2173,20 +3278,33 @@ export class RoomNet {
     let peerRole = normalizeRole(raw.role ?? payload.role) || getOppositeRole(this.role);
     let assignRole = null;
 
-    // Resolve role slot conflict locally when server is not connected
+    // Never auto-flip a verified, trusted-token, split-tab, or explicitly chosen role
     if (!this.wsConnected && peerRole === this.role) {
-      const myWins = this._doesLocalTabKeepSlot(raw, payload);
-      if (myWins) {
-        peerRole = getOppositeRole(this.role);
-        assignRole = peerRole;
+      if (this._isRoleLockedLocally()) {
+        // Keep our role intact; do not silently flip Host to Partner
+        if (this.role === 'you' && !payload.isSplitTab && !payload.explicit) {
+          peerRole = 'her';
+          assignRole = 'her';
+        }
       } else {
-        const nextMyRole = getOppositeRole(this.role);
-        this._applyAssignedRole(nextMyRole, 'local', raw);
+        const myWins = this._doesLocalTabKeepSlot(raw, payload);
+        if (myWins) {
+          peerRole = getOppositeRole(this.role);
+          assignRole = peerRole;
+        } else {
+          const nextMyRole = getOppositeRole(this.role);
+          this._applyAssignedRole(nextMyRole, 'local', raw);
+        }
       }
     }
 
+    this._clearRemoteSeqFor(peerRole, raw.senderId);
     this._bcPeers.set(raw.senderId, { role: peerRole, lastSeen: now });
     const prevOnline = this.partnerOnline;
+    const prevExtra = isPlainObject(this.peers[peerRole]?.extra) ? this.peers[peerRole].extra : {};
+    const nextExtra = isPlainObject(payload.extra)
+      ? (Object.keys(payload.extra).length > 0 ? { ...prevExtra, ...payload.extra } : { ...prevExtra })
+      : { ...prevExtra };
     this.peers[peerRole] = {
       senderId: raw.senderId,
       clientId: raw.senderId,
@@ -2194,7 +3312,7 @@ export class RoomNet {
       name: payload.name || '',
       online: true,
       status: payload.status || 'online',
-      extra: isPlainObject(payload.extra) ? { ...payload.extra } : {},
+      extra: nextExtra,
       lastSeen: now,
     };
     this._recomputePartnerOnline();
@@ -2229,7 +3347,7 @@ export class RoomNet {
       name: payload.name || '',
       online: true,
       status: payload.status || 'online',
-      extra: isPlainObject(payload.extra) ? { ...payload.extra } : {},
+      extra: { ...nextExtra },
       partnerOnline: this.partnerOnline,
       peers: this._clonePeers(),
       payload,
@@ -2247,7 +3365,7 @@ export class RoomNet {
     if (targetId && targetId !== this.senderId) return;
 
     const assigned = normalizeRole(payload.assignRole ?? raw.assignRole);
-    if (!this.wsConnected && assigned && assigned !== this.role) {
+    if (!this.wsConnected && !this._isRoleLockedLocally() && assigned && assigned !== this.role) {
       this._applyAssignedRole(assigned, 'local', raw);
       this._postBcRaw(
         this._makeEnvelope(
@@ -2266,6 +3384,10 @@ export class RoomNet {
     const peerRole = normalizeRole(raw.role) || getOppositeRole(this.role);
     this._bcPeers.set(raw.senderId, { role: peerRole, lastSeen: now });
     const prevOnline = this.partnerOnline;
+    const prevExtra = isPlainObject(this.peers[peerRole]?.extra) ? this.peers[peerRole].extra : {};
+    const nextExtra = isPlainObject(payload.extra)
+      ? (Object.keys(payload.extra).length > 0 ? { ...prevExtra, ...payload.extra } : { ...prevExtra })
+      : { ...prevExtra };
     this.peers[peerRole] = {
       senderId: raw.senderId,
       clientId: raw.senderId,
@@ -2273,13 +3395,15 @@ export class RoomNet {
       name: payload.name || '',
       online: true,
       status: payload.status || 'online',
-      extra: isPlainObject(payload.extra) ? { ...payload.extra } : {},
+      extra: nextExtra,
       lastSeen: now,
     };
     this._recomputePartnerOnline();
 
     const summary = payload.roomStateSummary ?? payload.roomState ?? null;
     if (!this.wsConnected && summary !== null) {
+      this._lastRemoteSeq.clear();
+      this._lastRemoteTs.clear();
       this._emit('snapshot', {
         type: 'snapshot',
         roomCode: this.roomCode,
@@ -2303,7 +3427,7 @@ export class RoomNet {
       name: payload.name || '',
       online: true,
       status: payload.status || 'online',
-      extra: isPlainObject(payload.extra) ? { ...payload.extra } : {},
+      extra: { ...nextExtra },
       partnerOnline: this.partnerOnline,
       peers: this._clonePeers(),
       payload,
@@ -2323,6 +3447,10 @@ export class RoomNet {
 
     if (peerRole !== this.role) {
       const prevOnline = this.partnerOnline;
+      const prevExtra = isPlainObject(this.peers[peerRole]?.extra) ? this.peers[peerRole].extra : {};
+      const nextExtra = isPlainObject(payload.extra)
+        ? (Object.keys(payload.extra).length > 0 ? { ...prevExtra, ...payload.extra } : { ...prevExtra })
+        : { ...prevExtra };
       this.peers[peerRole] = {
         ...(this.peers[peerRole] || {}),
         senderId: raw.senderId,
@@ -2331,7 +3459,7 @@ export class RoomNet {
         name: payload.name || this.peers[peerRole]?.name || '',
         online: true,
         status: payload.status || 'online',
-        extra: isPlainObject(payload.extra) ? { ...payload.extra } : {},
+        extra: nextExtra,
         lastSeen: now,
       };
       this._recomputePartnerOnline();
@@ -2342,7 +3470,7 @@ export class RoomNet {
           senderId: raw.senderId,
           online: true,
           status: payload.status || 'online',
-          extra: isPlainObject(payload.extra) ? { ...payload.extra } : {},
+          extra: { ...nextExtra },
           partnerOnline: this.partnerOnline,
           peers: this._clonePeers(),
           payload,
@@ -2359,6 +3487,7 @@ export class RoomNet {
     this._bcPeers.delete(raw.senderId);
 
     const peerRole = normalizeRole(raw.role) || tracked?.role || getOppositeRole(this.role);
+    this._clearRemoteSeqFor(peerRole, raw.senderId);
     if (peerRole === this.role) return;
 
     const existing = this.peers[peerRole];
@@ -2429,11 +3558,12 @@ export class RoomNet {
 
     this._recomputePartnerOnline();
 
-    if (changed || source === 'server') {
+    if (changed || source === 'user_claim' || source === 'auth_ok' || source === 'split_tab') {
       this._emit('role_assigned', {
         role: this.role,
         previousRole,
         explicit: Boolean(this.explicitRole),
+        hostVerified: this.hostVerified,
         source,
         peers: this._clonePeers(),
         roomCode: this.roomCode,
@@ -2504,6 +3634,7 @@ export class RoomNet {
     }
 
     if (!this._disconnected) {
+      const serverSelfExtra = isPlainObject(next[this.role]?.extra) ? next[this.role].extra : {};
       next[this.role] = {
         ...(next[this.role] || {}),
         senderId: this.senderId,
@@ -2512,7 +3643,7 @@ export class RoomNet {
         name: this._displayName,
         online: true,
         status: this._myStatus,
-        extra: { ...this._myExtra },
+        extra: { ...serverSelfExtra, ...this._myExtra },
         lastSeen: now,
       };
     }
@@ -2541,7 +3672,7 @@ export class RoomNet {
       role: remoteRole,
       online: true,
       status: existing?.status || 'online',
-      extra: existing?.extra || {},
+      extra: isPlainObject(existing?.extra) ? { ...existing.extra } : {},
       lastSeen: now,
     };
     this._recomputePartnerOnline();
@@ -2552,7 +3683,7 @@ export class RoomNet {
         senderId: senderId || null,
         online: true,
         status: this.peers[remoteRole].status,
-        extra: this.peers[remoteRole].extra,
+        extra: { ...this.peers[remoteRole].extra },
         partnerOnline: this.partnerOnline,
         peers: this._clonePeers(),
         ts: now,
@@ -2651,6 +3782,13 @@ export class RoomNet {
     }
   }
 
+  _clearCloudRetryTimer() {
+    if (this._cloudRetryTimer) {
+      clearTimeout(this._cloudRetryTimer);
+      this._cloudRetryTimer = null;
+    }
+  }
+
   _clearPingTimer() {
     if (this._pingTimer) {
       clearInterval(this._pingTimer);
@@ -2687,6 +3825,7 @@ export class RoomNet {
 
   _clearAllTimers() {
     this._clearReconnectTimer();
+    this._clearCloudRetryTimer();
     this._clearPingTimer();
     this._clearWakePongTimer();
     this._clearBcHeartbeatTimer();

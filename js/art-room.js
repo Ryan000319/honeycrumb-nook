@@ -19,7 +19,14 @@ import {
   renderWallCalendarProp,
   buildSortedDepthStage,
   extractDepthActors,
+  getCachedRoomShell,
 } from './art-room-scenes.js';
+import {
+  renderHouseRoomDiorama,
+  renderHouseSpotThumbnail,
+  renderLivingBouquetSvg,
+  ensureHouseRoomStyles,
+} from './art-house-rooms.js';
 
 const BLEED_H = WORLD_BLEED.botY - WORLD_BLEED.topY;
 
@@ -51,31 +58,29 @@ function getActiveTier(state, spotId) {
   return 0;
 }
 
+const VALID_HOUSE_ROOMS = new Set(['bakery', 'living', 'kitchen', 'office', 'garden', 'loft', 'bath']);
+
+const ROOM_STYLE_DEFAULTS = {
+  bakery: { wall: 'wall_honey_plaster', floor: 'floor_warm_oak', sky: 'sky_meadow' },
+  living: { wall: 'wall_cottage_brick', floor: 'floor_warm_oak', sky: 'sky_meadow' },
+  kitchen: { wall: 'wall_butter_gingham', floor: 'floor_terracotta_check', sky: 'sky_meadow' },
+  office: { wall: 'wall_sage_botanical', floor: 'floor_white_birch', sky: 'sky_rainy' },
+  garden: { wall: 'wall_sage_botanical', floor: 'floor_mossy_cobble', sky: 'sky_sakura' },
+  loft: { wall: 'wall_starry_midnight', floor: 'floor_white_birch', sky: 'sky_rainy' },
+  bath: { wall: 'wall_honey_plaster', floor: 'floor_white_birch', sky: 'sky_sakura' },
+};
+
 function resolveActiveRoomId(state) {
   const id = state?.activeRoomId || state?.roomId || 'bakery';
-  if (id === 'garden' || id === 'loft') return id;
+  if (VALID_HOUSE_ROOMS.has(id)) return id;
   return 'bakery';
 }
 
 function resolveRoomStyle(state, activeRoomId) {
-  const defaultWall =
-    activeRoomId === 'garden'
-      ? 'wall_sage_botanical'
-      : activeRoomId === 'loft'
-        ? 'wall_starry_midnight'
-        : WALLPAPERS[0]?.id || 'wall_honey_plaster';
-  const defaultFloor =
-    activeRoomId === 'garden'
-      ? 'floor_mossy_cobble'
-      : activeRoomId === 'loft'
-        ? 'floor_white_birch'
-        : FLOORINGS[0]?.id || 'floor_warm_oak';
-  const defaultSky =
-    activeRoomId === 'garden'
-      ? 'sky_sakura'
-      : activeRoomId === 'loft'
-        ? 'sky_rainy'
-        : SKY_VIEWS[0]?.id || 'sky_meadow';
+  const defs = ROOM_STYLE_DEFAULTS[activeRoomId] || ROOM_STYLE_DEFAULTS.bakery;
+  const defaultWall = defs.wall || WALLPAPERS[0]?.id || 'wall_honey_plaster';
+  const defaultFloor = defs.floor || FLOORINGS[0]?.id || 'floor_warm_oak';
+  const defaultSky = defs.sky || SKY_VIEWS[0]?.id || 'sky_meadow';
 
   const styleSrc = state?.roomStyle || state?.roomStyles?.[activeRoomId] || null;
   return {
@@ -1013,8 +1018,8 @@ function renderStickyNoteMarkup(isUnread) {
     <g class="counter-note${isUnread ? ' is-unread' : ''}" data-action="open-note" style="cursor:pointer">
       <!-- Generous tap area (tightened so floor clicks nearby stay walkable) -->
       <rect x="122" y="226" width="36" height="34" fill="transparent"/>
-      <g transform="translate(138, 241)">
-        <g class="hcr-note-pad" transform="rotate(-8)">
+      <g transform="translate(138, 241) rotate(-8)">
+        <g class="hcr-note-pad">
           <!-- Paper pad shadow & underside sheets -->
           <rect x="-12" y="-12" width="26" height="26" rx="2.5" fill="${SHADOW}" transform="translate(2, 3)"/>
           <rect x="-12" y="-10" width="26" height="25" rx="2" fill="#EAD075" stroke="${INK}" stroke-width="2"/>
@@ -1245,25 +1250,27 @@ const WAINSCOT_PALETTES = {
 function renderRoomShell(uid, roomStyle) {
   const wallId = roomStyle?.wallId || WALLPAPERS[0]?.id || 'wall_honey_plaster';
   const floorId = roomStyle?.floorId || FLOORINGS[0]?.id || 'floor_warm_oak';
-  const wallCfg = WALLPAPERS.find((w) => w.id === wallId);
-  const isDefaultWall = wallId === 'wall_honey_plaster' || wallId === 'wall_cream_plaster';
-  const wingInk = '#3B2820';
 
-  const pal = WAINSCOT_PALETTES[wallId] || {
-    fill: wallCfg?.secondary || '#CBEAD0',
-    groove: '#9DCBA4',
-    rail: '#FFFDF8',
-    beam: wallCfg?.trim || '#E6AE6E',
-    base: wallCfg?.trim || '#DDA264',
-  };
+  return getCachedRoomShell(`bakery-shell|${uid}|${wallId}|${floorId}`, () => {
+    const wallCfg = WALLPAPERS.find((w) => w.id === wallId);
+    const isDefaultWall = wallId === 'wall_honey_plaster' || wallId === 'wall_cream_plaster';
+    const wingInk = '#3B2820';
 
-  const beadLines = [];
-  for (let gx = WORLD_BLEED.x; gx <= WORLD_BLEED.x + WORLD_BLEED.w; gx += 20) {
-    if (gx >= 158 && gx <= 276) continue;
-    beadLines.push(`<line x1="${gx}" y1="176" x2="${gx}" y2="230"/>`);
-  }
+    const pal = WAINSCOT_PALETTES[wallId] || {
+      fill: wallCfg?.secondary || '#CBEAD0',
+      groove: '#9DCBA4',
+      rail: '#FFFDF8',
+      beam: wallCfg?.trim || '#E6AE6E',
+      base: wallCfg?.trim || '#DDA264',
+    };
 
-  return `
+    const beadLines = [];
+    for (let gx = WORLD_BLEED.x; gx <= WORLD_BLEED.x + WORLD_BLEED.w; gx += 20) {
+      if (gx >= 158 && gx <= 276) continue;
+      beadLines.push(`<line x1="${gx}" y1="176" x2="${gx}" y2="230"/>`);
+    }
+
+    return `
     <defs>
       <radialGradient id="${uid}-win-glow" cx="214" cy="116" r="196" gradientUnits="userSpaceOnUse">
         <stop offset="0%" stop-color="#FFFDF8" stop-opacity="0.54"/>
@@ -1622,6 +1629,7 @@ function renderRoomShell(uid, roomStyle) {
       </g>
     </g>
   `;
+  });
 }
 
 // ============================================================================
@@ -1688,14 +1696,18 @@ function renderBakeryJukeboxProp(activeTrackId, uid = 'hcr') {
       <!-- Rising musical notes when playing -->
       ${
         isPlaying
-          ? `<g class="hcr-music-a" transform="translate(-8, -82)" pointer-events="none">
-               <path d="M0 9 L0 -2 L8 -4 L8 7" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-               <ellipse cx="-2" cy="9.5" rx="2.6" ry="1.9" transform="rotate(-18 -2 9.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.2"/>
-               <ellipse cx="6" cy="7.5" rx="2.6" ry="1.9" transform="rotate(-18 6 7.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.2"/>
+          ? `<g transform="translate(-8, -82)" pointer-events="none">
+               <g class="hcr-music-a">
+                 <path d="M0 9 L0 -2 L8 -4 L8 7" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                 <ellipse cx="-2" cy="9.5" rx="2.6" ry="1.9" transform="rotate(-18 -2 9.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.2"/>
+                 <ellipse cx="6" cy="7.5" rx="2.6" ry="1.9" transform="rotate(-18 6 7.5)" fill="#FFE27A" stroke="${INK}" stroke-width="1.2"/>
+               </g>
              </g>
-             <g class="hcr-music-b" transform="translate(10, -76)" pointer-events="none">
-               <path d="M0 8 L0 -2 Q5 -1 6 3" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
-               <ellipse cx="-1.8" cy="8.4" rx="2.3" ry="1.7" transform="rotate(-18 -1.8 8.4)" fill="#F295A3" stroke="${INK}" stroke-width="1.2"/>
+             <g transform="translate(10, -76)" pointer-events="none">
+               <g class="hcr-music-b">
+                 <path d="M0 8 L0 -2 Q5 -1 6 3" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+                 <ellipse cx="-1.8" cy="8.4" rx="2.3" ry="1.7" transform="rotate(-18 -1.8 8.4)" fill="#F295A3" stroke="${INK}" stroke-width="1.2"/>
+               </g>
              </g>`
           : ''
       }
@@ -1980,8 +1992,7 @@ function buildWindowClipPath(windowTier) {
   return `<rect x="160" y="56" width="108" height="114" rx="5"/>`;
 }
 
-const DIORAMA_STYLE = `
-  <style>
+const DIORAMA_STYLE_CSS = `
     .room-diorama-svg .hcr-cloud-a { animation: hcr-cloud 16s ease-in-out infinite alternate; }
     .room-diorama-svg .hcr-cloud-b { animation: hcr-cloud 22s ease-in-out infinite alternate-reverse; }
     .room-diorama-svg .hcr-mote-a  { animation: hcr-mote 7s ease-in-out infinite; }
@@ -2019,7 +2030,8 @@ const DIORAMA_STYLE = `
       transform-origin: center;
       animation: hcr-wiggle 2.4s ease-in-out infinite;
     }
-    .room-diorama-svg .counter-note.is-unread .hcr-unread-badge {
+    .room-diorama-svg .counter-note.is-unread .hcr-unread-badge,
+    .room-diorama-svg .question-jar-prop.is-unread .hcr-unread-badge {
       transform-box: fill-box;
       transform-origin: center;
       animation: hcr-badge-bob 1.8s ease-in-out infinite;
@@ -2056,10 +2068,10 @@ const DIORAMA_STYLE = `
       100% { transform: translateY(-7px); opacity: 0; }
     }
     @keyframes hcr-wiggle {
-      0%, 64%, 100% { transform: rotate(-8deg); }
-      72%           { transform: rotate(-14deg); }
-      80%           { transform: rotate(-2deg); }
-      88%           { transform: rotate(-11deg); }
+      0%, 64%, 100% { transform: rotate(0deg); }
+      72%           { transform: rotate(-6deg); }
+      80%           { transform: rotate(6deg); }
+      88%           { transform: rotate(-3deg); }
     }
     @keyframes hcr-badge-bob {
       0%, 100% { transform: translateY(0) scale(1); }
@@ -2119,8 +2131,18 @@ const DIORAMA_STYLE = `
     @media (prefers-reduced-motion: reduce) {
       .room-diorama-svg * { animation: none !important; }
     }
-  </style>
 `;
+
+export function ensureDioramaStyles() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('sh-diorama-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'sh-diorama-styles';
+  style.textContent = DIORAMA_STYLE_CSS;
+  document.head.appendChild(style);
+}
+
+ensureDioramaStyles();
 
 function renderBakeryAtmosphereFx(lighting) {
   const isDusk = lighting === 'dusk';
@@ -2180,6 +2202,8 @@ function renderBakeryAtmosphereFx(lighting) {
 // ============================================================================
 
 export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup = '') {
+  ensureDioramaStyles();
+  ensureHouseRoomStyles();
   const lighting = state?.lighting || 'day';
   const uid = 'hcr';
   const activeRoomId = resolveActiveRoomId(state);
@@ -2191,6 +2215,22 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   const decorFilter = state?.ui?.decorFilter || null;
   const justUpgradedSpot = state?.ui?.justUpgradedSpot || null;
 
+  const activeDestId = state?.travel?.activeDestId && isDestinationId(state.travel.activeDestId)
+    ? state.travel.activeDestId
+    : null;
+  if (activeDestId) {
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="${activeDestId}">
+      ${renderTravelDioramaBody({
+        destId: activeDestId,
+        state,
+        lighting,
+        uid,
+        avatarStageMarkup,
+        petStageMarkup,
+      })}
+    </svg>`;
+  }
+
   const spotGroup = (spotId, inner, extraAttrs = '') => {
     const upgradedCls = justUpgradedSpot === spotId ? ' just-upgraded' : '';
     const previewCls = state?.spots?.[spotId]?.isPreview ? ' is-previewing' : '';
@@ -2198,20 +2238,7 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     return `<g class="room-spot spot-${spotId}${upgradedCls}${previewCls}" data-action="tap-spot" data-spot-id="${spotId}"${attrStr} style="cursor:pointer">${inner}</g>`;
   };
 
-  const sharedDefs = `
-      <linearGradient id="${uid}-wall" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#FFFDF5"/>
-        <stop offset="54%" stop-color="#FFF2D8"/>
-        <stop offset="100%" stop-color="#FDE5C0"/>
-      </linearGradient>
-      <linearGradient id="${uid}-floor" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#F5C88B"/>
-        <stop offset="48%" stop-color="#EDB672"/>
-        <stop offset="100%" stop-color="#E4A65E"/>
-      </linearGradient>
-      <linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
-        ${buildSkyGradientStops(lighting)}
-      </linearGradient>
+  const lightingDefs = `
       <linearGradient id="${uid}-beam-day" x1="0.5" y1="0" x2="0.2" y2="1">
         <stop offset="0%" stop-color="#FFF5B8" stop-opacity="0.26"/>
         <stop offset="62%" stop-color="#FFF5B8" stop-opacity="0.11"/>
@@ -2227,6 +2254,82 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         <stop offset="55%" stop-color="#FFE68C" stop-opacity="0.18"/>
         <stop offset="100%" stop-color="#FFE68C" stop-opacity="0"/>
       </radialGradient>
+  `;
+
+  if (
+    activeRoomId === 'living' ||
+    activeRoomId === 'kitchen' ||
+    activeRoomId === 'office' ||
+    activeRoomId === 'bath'
+  ) {
+    return renderHouseRoomDiorama(state, {
+      roomId: activeRoomId,
+      lighting,
+      uid,
+      roomStyle,
+      avatarStageMarkup,
+      petStageMarkup,
+      showChalkAnchors,
+      decorFilter,
+      justUpgradedSpot,
+      spotGroup,
+      lightingDefs,
+    });
+  }
+
+  if (activeRoomId === 'garden') {
+    const gardenChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'garden') : '';
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="garden">
+      <defs>${lightingDefs}</defs>
+      ${renderGardenDioramaBody({
+        state,
+        lighting,
+        uid,
+        roomStyle,
+        avatarStageMarkup,
+        petStageMarkup,
+        chalkAnchorsMarkup: gardenChalk,
+        spotGroup,
+      })}
+      ${renderExtraRoomLighting(lighting, 'garden', uid)}
+      ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'garden') : ''}
+    </svg>`;
+  }
+
+  if (activeRoomId === 'loft') {
+    const loftChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'loft') : '';
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="loft">
+      <defs>${lightingDefs}</defs>
+      ${renderLoftDioramaBody({
+        state,
+        lighting,
+        uid,
+        roomStyle,
+        avatarStageMarkup,
+        petStageMarkup,
+        chalkAnchorsMarkup: loftChalk,
+        spotGroup,
+      })}
+      ${renderExtraRoomLighting(lighting, 'loft', uid)}
+      ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'loft') : ''}
+    </svg>`;
+  }
+
+  const sharedDefs = `
+      <linearGradient id="${uid}-wall" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFDF5"/>
+        <stop offset="54%" stop-color="#FFF2D8"/>
+        <stop offset="100%" stop-color="#FDE5C0"/>
+      </linearGradient>
+      <linearGradient id="${uid}-floor" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#F5C88B"/>
+        <stop offset="48%" stop-color="#EDB672"/>
+        <stop offset="100%" stop-color="#E4A65E"/>
+      </linearGradient>
+      <linearGradient id="${uid}-sky" x1="0" y1="0" x2="0" y2="1">
+        ${buildSkyGradientStops(lighting)}
+      </linearGradient>
+      ${lightingDefs}
       <linearGradient id="${uid}-ao-beam" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#3B2820" stop-opacity="0.08"/>
         <stop offset="100%" stop-color="#3B2820" stop-opacity="0"/>
@@ -2256,64 +2359,6 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
       </linearGradient>
   `;
 
-  const activeDestId = state?.travel?.activeDestId && isDestinationId(state.travel.activeDestId)
-    ? state.travel.activeDestId
-    : null;
-  if (activeDestId) {
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="${activeDestId}">
-      ${DIORAMA_STYLE}
-      <defs>${sharedDefs}</defs>
-      ${renderTravelDioramaBody({
-        destId: activeDestId,
-        state,
-        lighting,
-        uid,
-        avatarStageMarkup,
-        petStageMarkup,
-      })}
-    </svg>`;
-  }
-
-  if (activeRoomId === 'garden') {
-    const gardenChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'garden') : '';
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="garden">
-      ${DIORAMA_STYLE}
-      <defs>${sharedDefs}</defs>
-      ${renderGardenDioramaBody({
-        state,
-        lighting,
-        uid,
-        roomStyle,
-        avatarStageMarkup,
-        petStageMarkup,
-        chalkAnchorsMarkup: gardenChalk,
-        spotGroup,
-      })}
-      ${renderExtraRoomLighting(lighting, 'garden', uid)}
-      ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'garden') : ''}
-    </svg>`;
-  }
-
-  if (activeRoomId === 'loft') {
-    const loftChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'loft') : '';
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="loft">
-      ${DIORAMA_STYLE}
-      <defs>${sharedDefs}</defs>
-      ${renderLoftDioramaBody({
-        state,
-        lighting,
-        uid,
-        roomStyle,
-        avatarStageMarkup,
-        petStageMarkup,
-        chalkAnchorsMarkup: loftChalk,
-        spotGroup,
-      })}
-      ${renderExtraRoomLighting(lighting, 'loft', uid)}
-      ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'loft') : ''}
-    </svg>`;
-  }
-
   const tiers = {
     spot_window: getActiveTier(state, 'spot_window'),
     spot_wall: getActiveTier(state, 'spot_wall'),
@@ -2337,7 +2382,6 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   const showInteractiveOverlays = activeDrawer !== 'decor';
 
   return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="bakery">
-    ${DIORAMA_STYLE}
     <defs>
       ${sharedDefs}
       <clipPath id="${uid}-win-clip">
@@ -2367,6 +2411,23 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
           <circle cx="0" cy="0" r="8" fill="#FFE27A" stroke="${INK}" stroke-width="1.5"/>
           <path d="M0 -4 L1 -1 L4 0 L1 1 L0 4 L-1 1 L-4 0 L-1 -1 Z" fill="#FFFDF7"/>
         </g>
+        <!-- Wall Mini Pantry Jar Rack (bakery_pantry -> pantry) -->
+        <g class="room-game-prop bakery-pantry-prop" transform="translate(118, 186)" data-action="furniture-game" data-game-id="pantry" data-prop-id="bakery_pantry" role="button" tabindex="0" aria-label="Jam Pantry Rack: Play Pantry Shelf Sort" style="cursor:pointer">
+          <rect x="-22" y="-18" width="44" height="34" fill="transparent"/>
+          <rect x="-19" y="5" width="38" height="6" rx="2.5" fill="#DFAA74" stroke="${INK}" stroke-width="1.8"/>
+          <path d="M-14 11 L-14 15 L-9 11 Z M14 11 L14 15 L9 11 Z" fill="#C48A56" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>
+          <!-- Three cozy jam & tea jars -->
+          <rect x="-15" y="-8" width="9" height="13" rx="2.8" fill="#F28594" stroke="${INK}" stroke-width="1.5"/>
+          <rect x="-14" y="-11" width="7" height="3.2" rx="1.2" fill="#FFF6E8" stroke="${INK}" stroke-width="1.2"/>
+          <rect x="-4.5" y="-10" width="9" height="15" rx="2.8" fill="#FFE072" stroke="${INK}" stroke-width="1.5"/>
+          <rect x="-3.5" y="-13" width="7" height="3.2" rx="1.2" fill="#F8C2CA" stroke="${INK}" stroke-width="1.2"/>
+          <rect x="6" y="-8" width="9" height="13" rx="2.8" fill="#98C97E" stroke="${INK}" stroke-width="1.5"/>
+          <rect x="7" y="-11" width="7" height="3.2" rx="1.2" fill="#FFF6E8" stroke="${INK}" stroke-width="1.2"/>
+          <g transform="translate(18, -11)" pointer-events="none">
+            <circle cx="0" cy="0" r="6.5" fill="#C9E3B6" stroke="${INK}" stroke-width="1.4"/>
+            <path d="M0 -3 L0.8 -0.8 L3 0 L0.8 0.8 L0 3 L-0.8 0.8 L-3 0 L-0.8 -0.8 Z" fill="#FFFDF7"/>
+          </g>
+        </g>
       </g>
     ` : ''}
 
@@ -2376,6 +2437,10 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${renderBakeryFloorFig()}
       ${spotGroup('spot_counter', counterAndGift)}
+      ${renderLivingBouquetSvg(state?.house?.garden?.bouquets?.bakery, 158, 246, {
+        roomId: 'bakery',
+        interactive: showInteractiveOverlays,
+      })}
       ${showInteractiveOverlays ? `
         <g class="bakery-counter-hotspots">
           ${renderBakeryServiceBell()}
@@ -2391,6 +2456,61 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
       ${renderBakeryJukeboxProp(activeTrackId, uid)}
       ${showInteractiveOverlays ? `
         <ellipse cx="258" cy="358" rx="88" ry="38" fill="transparent" data-action="sit-seat" data-seat-id="seat_bakery_lounge" role="button" tabindex="0" aria-label="Sit Together in Lounge" style="cursor:pointer"/>
+        <!-- Honey-Oak 3-Tile Cafe Tray (bakery_tiles -> tiles) -->
+        <g class="room-game-prop bakery-tiles-prop" transform="translate(128, 396)" data-action="furniture-game" data-game-id="tiles" data-prop-id="bakery_tiles" role="button" tabindex="0" aria-label="Cafe Tile Tray: Play Bakery 3-Tile Tray" style="cursor:pointer">
+          <rect x="-24" y="-18" width="48" height="34" fill="transparent"/>
+          <ellipse cx="0" cy="9" rx="22" ry="6.5" fill="${SHADOW}"/>
+          <rect x="-20" y="-8" width="40" height="18" rx="5" fill="#DFAA74" stroke="${INK}" stroke-width="1.9"/>
+          <rect x="-16" y="-5" width="9.5" height="11" rx="2.2" fill="#FFF9EE" stroke="${INK}" stroke-width="1.3"/>
+          <circle cx="-11.2" cy="0.5" r="2.6" fill="#F28B9A"/>
+          <rect x="-4.7" y="-5" width="9.5" height="11" rx="2.2" fill="#FFF9EE" stroke="${INK}" stroke-width="1.3"/>
+          <circle cx="0" cy="0.5" r="2.6" fill="#98C97E"/>
+          <rect x="6.5" y="-5" width="9.5" height="11" rx="2.2" fill="#FFF9EE" stroke="${INK}" stroke-width="1.3"/>
+          <circle cx="11.2" cy="0.5" r="2.6" fill="#F4B65A"/>
+          <g transform="translate(18, -10)" pointer-events="none">
+            <circle cx="0" cy="0" r="6.8" fill="#F8B4BA" stroke="${INK}" stroke-width="1.4"/>
+            <path d="M0 -3.2 L0.9 -0.9 L3.2 0 L0.9 0.9 L0 3.2 L-0.9 0.9 L-3.2 0 L-0.9 -0.9 Z" fill="#FFFDF7"/>
+          </g>
+        </g>
+        <!-- Pastel Travel Postcards Fan (bakery_postcards -> memoryPair) -->
+        <g class="room-game-prop bakery-postcards-prop" transform="translate(288, 422)" data-action="furniture-game" data-game-id="memoryPair" data-prop-id="bakery_postcards" role="button" tabindex="0" aria-label="Travel Postcard Box: Play Postcard Memory Pair" style="cursor:pointer">
+          <rect x="-24" y="-18" width="48" height="34" fill="transparent"/>
+          <ellipse cx="0" cy="9" rx="20" ry="6" fill="${SHADOW}"/>
+          <g transform="rotate(-10)">
+            <rect x="-15" y="-8" width="22" height="15" rx="2.5" fill="#FFF9EE" stroke="${INK}" stroke-width="1.6"/>
+            <rect x="-12" y="-5" width="9" height="8" rx="1" fill="#A8DCF4" stroke="${INK}" stroke-width="1"/>
+          </g>
+          <g transform="translate(5, -2) rotate(8)">
+            <rect x="-12" y="-7" width="22" height="15" rx="2.5" fill="#FFFDF7" stroke="${INK}" stroke-width="1.7"/>
+            <rect x="-9" y="-4" width="10" height="8" rx="1" fill="#FAD2DC" stroke="${INK}" stroke-width="1"/>
+            <circle cx="6" cy="2" r="2.6" fill="#E87282" stroke="${INK}" stroke-width="1"/>
+          </g>
+          <g transform="translate(17, -11)" pointer-events="none">
+            <circle cx="0" cy="0" r="6.8" fill="#B6DDF7" stroke="${INK}" stroke-width="1.4"/>
+            <path d="M0 -3.2 L0.9 -0.9 L3.2 0 L0.9 0.9 L0 3.2 L-0.9 0.9 L-3.2 0 L-0.9 -0.9 Z" fill="#FFFDF7"/>
+          </g>
+        </g>
+        <!-- Biscuit Mouse Muffin Tin Nook (bakery_mouse -> mouseBoop) -->
+        <g class="room-game-prop bakery-mouse-prop" transform="translate(368, 392)" data-action="furniture-game" data-game-id="mouseBoop" data-prop-id="bakery_mouse" role="button" tabindex="0" aria-label="Biscuit Tin Mouse: Play Biscuit Mouse Boop" style="cursor:pointer">
+          <rect x="-22" y="-20" width="44" height="36" fill="transparent"/>
+          <ellipse cx="0" cy="10" rx="18" ry="5.5" fill="${SHADOW}"/>
+          <!-- Warm golden muffin tin -->
+          <path d="M-15 0 L-12 10 L12 10 L15 0 Z" fill="#D59A62" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+          <ellipse cx="0" cy="0" rx="15" ry="5.2" fill="#F2C88E" stroke="${INK}" stroke-width="1.8"/>
+          <!-- Peeking round-ear biscuit mouse -->
+          <circle cx="-6" cy="-8" r="4.2" fill="#E8B986" stroke="${INK}" stroke-width="1.5"/>
+          <circle cx="-6" cy="-8" r="2" fill="#F9B4C0"/>
+          <circle cx="6" cy="-8" r="4.2" fill="#E8B986" stroke="${INK}" stroke-width="1.5"/>
+          <circle cx="6" cy="-8" r="2" fill="#F9B4C0"/>
+          <path d="M-8 0 C-8 -8 8 -8 8 0 Z" fill="#F4CFA2" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+          <circle cx="-3" cy="-3.5" r="1.1" fill="${INK}"/>
+          <circle cx="3" cy="-3.5" r="1.1" fill="${INK}"/>
+          <circle cx="0" cy="-1.6" r="1.3" fill="#F07A8A"/>
+          <g transform="translate(13, -14)" pointer-events="none">
+            <circle cx="0" cy="0" r="6.8" fill="#FFE27A" stroke="${INK}" stroke-width="1.4"/>
+            <path d="M0 -3.2 L0.9 -0.9 L3.2 0 L0.9 0.9 L0 3.2 L-0.9 0.9 L-3.2 0 L-0.9 -0.9 Z" fill="#FFFDF7"/>
+          </g>
+        </g>
       ` : ''}
       <!-- Cozy lower foreground grounding props (grounded clear below walkBounds maxY) -->
       <g class="bakery-lower-fg" transform="translate(0, 12)">
@@ -2480,6 +2600,15 @@ export function renderSpotThumbnail(spotId, tier) {
   const safeTier = clampTier(tier);
   if (typeof spotId === 'string' && (spotId.startsWith('patio_') || spotId.startsWith('loft_'))) {
     return renderExtraSpotThumbnail(spotId, safeTier);
+  }
+  if (
+    typeof spotId === 'string' &&
+    (spotId.startsWith('living_') ||
+      spotId.startsWith('kitchen_') ||
+      spotId.startsWith('office_') ||
+      spotId.startsWith('bath_'))
+  ) {
+    return renderHouseSpotThumbnail(spotId, safeTier);
   }
   const uid = `hct-${spotId}-${safeTier}`;
   const frames = THUMB_FRAMING[spotId] || THUMB_FRAMING.spot_window;
