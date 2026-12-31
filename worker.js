@@ -2089,7 +2089,7 @@ export default {
         {
           ok: true,
           mode: "pwa",
-          version: "5.9.0",
+          version: "5.10.0",
           minIosVersion: "16.0",
           bundleId,
           appStoreUrl: "",

@@ -4985,11 +4985,6 @@ html[data-view="ipad-landscape"] {
   --sketchbook-w: min(336px, 35vw);
 }
 
-html[data-view="desktop"] .notebook-column.is-collapsed,
-html[data-view="ipad-landscape"] .notebook-column.is-collapsed {
-  transform: translateX(calc(100% + 14px));
-}
-
 /* Stitched spine & 6 Protruding Bookmark Tabs on Left Edge of Sketchbook */
 html[data-view="desktop"] .bottom-dock,
 html[data-view="ipad-landscape"] .bottom-dock {
@@ -7199,6 +7194,7 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .stage-con
 html[data-view="desktop"] .notebook-column,
 html[data-view="ipad-landscape"] .notebook-column {
   top: 62px !important;
+  left: auto !important;
   right: 16px !important;
   bottom: 16px !important;
   border: 2.5px solid var(--ink) !important;
@@ -7217,10 +7213,14 @@ html[data-view="ipad-landscape"] {
 /* Collapsed sketchbook shifts completely clear while dock tabs stay 14px inside right edge! */
 html[data-view="desktop"] .notebook-column.is-collapsed,
 html[data-view="ipad-landscape"] .notebook-column.is-collapsed {
-  transform: translate3d(calc(100% + 16px), 0, 0) !important;
+  transform: translate3d(calc(var(--sketchbook-w) + 16px), 0, 0) !important;
   border-color: transparent !important;
   background: transparent !important;
   box-shadow: none !important;
+}
+
+.notebook-column.is-view-switching {
+  transition: none !important;
 }
 
 html[data-view="desktop"] .bottom-dock,
@@ -7417,7 +7417,7 @@ html[data-view="iphone"] .mobile-room-trigger {
   padding: 5px 9px !important;
   font-size: 11.5px !important;
   min-width: 0;
-  max-width: 106px;
+  max-width: 168px;
 }
 
 html[data-view="iphone"] .mobile-room-trigger span {
@@ -7450,7 +7450,7 @@ html[data-view="iphone"] .pebble-tool-btn {
   html[data-view="iphone"] .mobile-room-trigger {
     padding: 5px 7px !important;
     font-size: 11px !important;
-    max-width: 92px;
+    max-width: 150px;
   }
   html[data-view="iphone"] .dream-jar-medallion svg {
     width: 44px;
@@ -10611,7 +10611,7 @@ html[data-view="ipad-portrait"] .studio-header .studio-pill-btn {
 
 /* Keep iPhone SE (375x667) & iPhone 15 (393x852) top awning zero-overflow with Role Pill */
 html[data-view="iphone"] .mobile-room-trigger {
-  max-width: 112px;
+  max-width: 168px;
   min-height: 34px;
   padding: 5px 8px !important;
   font-size: 11.5px;
@@ -10636,7 +10636,7 @@ html[data-view="iphone"] .mobile-room-trigger > span {
     gap: 4px !important;
   }
   html[data-view="iphone"] .mobile-room-trigger {
-    max-width: 98px;
+    max-width: 150px;
     padding: 4px 7px !important;
     font-size: 11px;
     gap: 3px;
@@ -12040,6 +12040,10 @@ html[data-power-mode="cool"] .coop-hand-link__heart,
   font-size: 13px;
 }
 
+.hf-cinema-title-short {
+  display: none;
+}
+
 /* Mobile & Portrait Stacked Theater Layout (Stage Pinned Top + Bottom Sheet) */
 @media (max-width: 780px) {
   .hf-modal-card.hf-modal-card--cinema {
@@ -12048,14 +12052,8 @@ html[data-power-mode="cool"] .coop-hand-link__heart,
     height: min(94dvh, 800px);
     border-radius: 20px;
   }
-  .hf-cinema-title-full {
-    display: none;
-  }
-  .hf-cinema-title-short {
-    display: inline;
-  }
-  .hf-cinema-head__actions [data-hf-action="tv-cycle-blanket"] span:last-child {
-    display: none;
+  .hf-cinema-head {
+    padding: 5px 10px;
   }
   .hf-cinema-head__actions {
     gap: 4px;
@@ -12063,13 +12061,6 @@ html[data-power-mode="cool"] .coop-hand-link__heart,
   .hf-cinema-head__actions .hf-btn--sm {
     padding: 4px 7px;
     font-size: 11px;
-  }
-  .hf-cinema-head {
-    padding: 5px 8px;
-  }
-  .hf-cinema-head__actions .hf-btn--sm {
-    padding: 3px 7px;
-    font-size: 10.5px;
   }
   .hf-cinema-body {
     display: flex;
@@ -12089,6 +12080,38 @@ html[data-power-mode="cool"] .coop-hand-link__heart,
     flex: 1 1 0;
     min-height: 0;
     padding: 7px;
+  }
+}
+
+@media (max-width: 540px) {
+  .hf-cinema-title-full {
+    display: none;
+  }
+  .hf-cinema-title-short {
+    display: inline;
+  }
+  .hf-cinema-head {
+    padding: 5px 8px;
+  }
+  .hf-cinema-head__actions [data-hf-action="tv-cycle-blanket"] span:last-child {
+    display: none;
+  }
+  .hf-cinema-head__actions .hf-btn--sm {
+    padding: 3px 7px;
+    font-size: 10.5px;
+  }
+}
+
+@media (max-width: 420px) {
+  .special-card__best {
+    display: block;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 9.5px;
+    padding-inline: 6px;
   }
 }
 
@@ -12125,24 +12148,39 @@ html[data-view="ipad-portrait"] .hf-cinema-side {
 }
 
 @media (max-width: 520px) {
-  .sh-tv-wall-bar {
-    gap: 3px;
-    padding: 2px 5px;
-    bottom: 5px;
+  #living-tv-player-portal[data-mode="wall"] .sh-tv-theater-btn {
+    top: 4px;
+    right: 5px;
+    padding: 1.5px 6px;
+    font-size: 8.5px;
+    line-height: 1.2;
   }
-  .sh-tv-pill {
+  #living-tv-player-portal[data-mode="wall"] .sh-tv-idle {
+    padding: 20px 6px 28px;
+    gap: 4px;
+  }
+  #living-tv-player-portal[data-mode="wall"] .sh-tv-idle__label {
     font-size: 9.5px;
-    padding: 2px 6px;
   }
-  .sh-tv-idle {
-    padding: 6px 6px 34px;
-    gap: 5px;
+  #living-tv-player-portal[data-mode="wall"] .sh-tv-idle-card__badge {
+    display: none;
   }
-  .sh-tv-idle__label {
-    font-size: 10px;
+  #living-tv-player-portal[data-mode="wall"] .sh-tv-idle-card__label {
+    left: 4px;
+    right: 4px;
+    bottom: 3px;
+    font-size: 8.5px;
   }
-  .sh-tv-idle-card__label {
-    font-size: 9px;
+  #living-tv-player-portal[data-mode="wall"] .sh-tv-wall-bar {
+    bottom: 4px;
+    padding: 2px 4px;
+    gap: 2px;
+    max-width: calc(100% - 8px);
+  }
+  #living-tv-player-portal[data-mode="wall"] .sh-tv-pill {
+    font-size: 8.5px;
+    padding: 1.5px 4.5px;
+    border-width: 1.4px;
   }
 }
 
@@ -12186,9 +12224,6 @@ html[data-view="ipad-portrait"] .hf-cinema-side {
 .room-diorama-svg [role="button"]:focus-visible {
   outline: none !important;
   stroke: none !important;
-}
-.hf-cinema-title-short {
-  display: none;
 }
 
 html[data-motion="reduced"] #living-tv-player-portal,

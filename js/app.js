@@ -1304,6 +1304,11 @@ function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
   const view = computeResolvedView(pref);
   const root = document.documentElement;
   const prevView = root.dataset.view;
+  const viewChanged = prevView !== view;
+
+  if (viewChanged && dom.notebookColumn) {
+    dom.notebookColumn.classList.add('is-view-switching');
+  }
 
   root.dataset.format = pref;
   root.dataset.view = view;
@@ -1315,7 +1320,7 @@ function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
     root.dataset.drawerOpen = 'false';
   }
 
-  if (fromUserSwitch || prevView !== view) {
+  if (fromUserSwitch || viewChanged) {
     if (view !== 'iphone') {
       mobileRoomMenuOpen = false;
     }
@@ -1329,20 +1334,34 @@ function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
       renderPlayOverlay();
     }
     coopCtrl?.syncRoomDom?.();
+  } else if (dom.notebookColumn) {
+    const collapsed = isSplitStageView(view) && Boolean(state.ui.sketchbookCollapsed || !state.ui.activeDrawer);
+    dom.notebookColumn.classList.toggle('is-collapsed', collapsed);
+    dom.gameScreen?.classList.toggle('is-sketchbook-collapsed', collapsed);
+  }
+
+  if (viewChanged && dom.notebookColumn) {
+    void dom.notebookColumn.offsetWidth;
   }
 
   // Never unmount an active mini-game canvas when switching formats!
   updatePreviewScale(pref);
   coopCtrl?.invalidateProjection?.();
+  window.dispatchEvent(new CustomEvent('secondhome:layout-change'));
   requestAnimationFrame(() => {
+    if (viewChanged && dom.notebookColumn) {
+      dom.notebookColumn.classList.remove('is-view-switching');
+    }
     updatePreviewScale(pref);
     coopCtrl?.invalidateProjection?.();
+    window.dispatchEvent(new CustomEvent('secondhome:layout-change'));
   });
 }
 
 function setupViewportListeners() {
   bindSaveFlushLifecycle();
   window.addEventListener('resize', () => {
+    applyResponsiveFormat({ fromUserSwitch: false });
     if (resizeRafId) return;
     resizeRafId = requestAnimationFrame(() => {
       resizeRafId = 0;

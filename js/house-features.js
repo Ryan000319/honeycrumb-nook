@@ -1862,6 +1862,8 @@ export function createHouseFeaturesController(ctx = {}) {
   let tvPortalEl = null;
   let cinemaDimVeilEl = null;
   let tvSlotResizeObserver = null;
+  let tvHostResizeObserver = null;
+  let tvHostObservedNodes = new Set();
   let tvSlotScrollEl = null;
   let tvPortalGeomRaf = 0;
   let tvModeTransitionTimer = null;
@@ -2079,9 +2081,15 @@ export function createHouseFeaturesController(ctx = {}) {
     }
   }
 
+  function onLayoutChange() {
+    syncPortalGeometryNow();
+    schedulePortalGeometrySync();
+  }
+
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', onGlobalKeydown);
     window.addEventListener('resize', schedulePortalGeometrySync, { passive: true });
+    window.addEventListener('secondhome:layout-change', onLayoutChange);
   }
 
   function onFeaturePointerDown(e) {
@@ -2943,7 +2951,48 @@ export function createHouseFeaturesController(ctx = {}) {
     return false;
   }
 
+  function syncLivingHostResizeObserver(inLivingRoom) {
+    if (typeof ResizeObserver !== 'function' || typeof document === 'undefined') return;
+    if (!inLivingRoom || destroyed) {
+      if (tvHostResizeObserver) {
+        try { tvHostResizeObserver.disconnect(); } catch { /* ignore */ }
+        tvHostResizeObserver = null;
+      }
+      tvHostObservedNodes.clear();
+      return;
+    }
+    const targets = [];
+    const host = getHostContainer();
+    if (host) targets.push(host);
+    const stage = document.getElementById('room-stage');
+    if (stage) targets.push(stage);
+    const svg = stage?.querySelector('.room-diorama-svg') || document.querySelector('.room-diorama-svg');
+    if (svg) targets.push(svg);
+    let same = tvHostResizeObserver && targets.length === tvHostObservedNodes.size;
+    if (same) {
+      for (const el of targets) {
+        if (!tvHostObservedNodes.has(el)) {
+          same = false;
+          break;
+        }
+      }
+    }
+    if (same) return;
+    if (tvHostResizeObserver) {
+      try { tvHostResizeObserver.disconnect(); } catch { /* ignore */ }
+    }
+    tvHostObservedNodes = new Set(targets);
+    tvHostResizeObserver = new ResizeObserver(() => {
+      syncPortalGeometryNow();
+      schedulePortalGeometrySync();
+    });
+    for (const el of targets) {
+      tvHostResizeObserver.observe(el);
+    }
+  }
+
   function syncLivingOcclusionObserver(inLivingRoom) {
+    syncLivingHostResizeObserver(inLivingRoom);
     if (typeof MutationObserver !== 'function' || typeof document === 'undefined') return;
     if (!inLivingRoom || destroyed) {
       if (tvOcclusionObserver) {
@@ -3327,7 +3376,7 @@ export function createHouseFeaturesController(ctx = {}) {
 
   function renderTvTransportHtml(tv) {
     if (!tv?.videoId) {
-      return '<span class="hf-cinema-hint">Pick a video on the right to start</span>';
+      return '<span class="hf-cinema-hint">Pick a video to start</span>';
     }
     return `
       <button type="button" class="hf-btn hf-btn--sm ${tv.playing ? 'hf-btn--butter' : 'hf-btn--primary'}" data-hf-action="tv-toggle-play">
@@ -6418,6 +6467,7 @@ export function createHouseFeaturesController(ctx = {}) {
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', onGlobalKeydown);
       window.removeEventListener('resize', schedulePortalGeometrySync);
+      window.removeEventListener('secondhome:layout-change', onLayoutChange);
     }
     if (tvPortalEl) {
       tvPortalEl.remove();

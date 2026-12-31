@@ -1056,10 +1056,10 @@ export function renderGardenSpotArt(spotId) {
     return `<image href="./assets/furniture/garden-picnic-table.webp" x="74" y="344" width="164" height="72" pointer-events="none"/>`;
   }
   if (spotId === 'patio_pond') {
-    return `<image href="./assets/rooms/bg-garden.webp" x="-280" y="-116" width="960" height="540" pointer-events="none"/>`;
+    return `<image href="./assets/rooms/bg-garden.webp" x="-320" y="-124" width="1040" height="585" pointer-events="none"/>`;
   }
   if (spotId === 'patio_pergola') {
-    return `<image href="./assets/rooms/bg-garden.webp" x="-280" y="-116" width="960" height="540" pointer-events="none"/>`;
+    return `<image href="./assets/rooms/bg-garden.webp" x="-320" y="-124" width="1040" height="585" pointer-events="none"/>`;
   }
   return '';
 }
@@ -1279,13 +1279,13 @@ function renderLoftShelfPlushies(state) {
 
 export function renderLoftSpotArt(spotId) {
   if (spotId === 'loft_vinyl') {
-    return `<image href="./assets/furniture/loft-vinyl-console.webp" x="286" y="196" width="92" height="74" pointer-events="none"/>`;
+    return `<image href="./assets/furniture/loft-vinyl-console.webp" x="286" y="224" width="92" height="74" pointer-events="none"/>`;
   }
   if (spotId === 'loft_bed') {
     return `<image href="./assets/furniture/loft-cloud-bed.webp" x="128" y="326" width="204" height="82" pointer-events="none"/>`;
   }
   if (spotId === 'loft_skylight' || spotId === 'loft_shelf') {
-    return `<image href="./assets/rooms/bg-loft.webp" x="-280" y="-124" width="960" height="540" pointer-events="none"/>`;
+    return `<image href="./assets/rooms/bg-loft.webp" x="-320" y="-132" width="1040" height="585" pointer-events="none"/>`;
   }
   return '';
 }
