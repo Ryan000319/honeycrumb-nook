@@ -6225,6 +6225,9 @@ export function createCoopController(config = {}) {
     addSub('room_interact', (msg) => {
       markPeerOnline(true);
       const propId = msg?.propId || msg?.payload?.propId;
+      if (typeof propId === 'string' && propId.startsWith('fx:')) {
+        return;
+      }
       if (propId) {
         triggerRoomProp(propId, { fromRemote: true });
       }
@@ -7152,6 +7155,9 @@ export function createCoopController(config = {}) {
   };
 
   function triggerRoomProp(propId, opts = {}) {
+    if (typeof propId === 'string' && propId.startsWith('fx:')) {
+      return false;
+    }
     const cfg = PROP_REACTIONS[propId];
     if (!cfg) return false;
     spawnBurstAtRoomPoint(cfg.x, cfg.y, cfg.burst);

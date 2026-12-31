@@ -9,6 +9,7 @@ import * as Catalog from './catalog.js';
 import { ICONS, renderIcon as rawRenderIcon } from './icons.js';
 import { renderChibiAvatar } from './art-avatars.js';
 import { renderFlowerSvg, renderLivingBouquetSvg } from './art-house-rooms.js';
+import { getLivingTvScreenRectFromLayout } from './room-layout.js';
 import { sound as defaultSound } from './audio.js';
 import {
   ALL_HOUSE_ROOM_IDS,
@@ -92,7 +93,6 @@ const TV_IDLE_QUICKSTARTS = [
   { videoId: 'L_LUpnjgPso', label: 'Cabin Hearth', title: 'Crackling Cabin Hearth Fire', color: '#FDE9E0' },
 ];
 
-const FALLBACK_LIVING_TV_SVG_RECT = { x: 84, y: 32, w: 232, h: 135 };
 const WALL_BAR_HIDE_MS = 3200;
 
 function buildCozyThumbDataUri(title = 'Cozy Channel', bgHex = '#FDE8ED') {
@@ -2532,7 +2532,7 @@ export function createHouseFeaturesController(ctx = {}) {
       const svg = document.querySelector('#diorama-stage > svg');
       const ctm = svg && typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
       if (ctm && typeof DOMPoint === 'function') {
-        const r = FALLBACK_LIVING_TV_SVG_RECT;
+        const r = getLivingTvScreenRectFromLayout();
         const tl = new DOMPoint(r.x, r.y).matrixTransform(ctm);
         const br = new DOMPoint(r.x + r.w, r.y + r.h).matrixTransform(ctm);
         const width = Math.max(0, (br.x - tl.x) / hostInfo.scaleX);

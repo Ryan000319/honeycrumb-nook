@@ -5,21 +5,40 @@
 import { ROOM_SPOTS, WALLPAPERS, FLOORINGS, SKY_VIEWS, isDestinationId } from './catalog.js';
 import { renderCounterGiftParcelSVG } from './rewards.js';
 import { renderTravelDioramaBody } from './art-travel.js';
-import { getRoomLayout, getPreStagePropsForRoom, getDepthPropsForRoom } from './room-layout.js';
+import {
+  getRoomLayout,
+  getRoomShell,
+  getWallSpotsForRoom,
+  getPreStagePropsForRoom,
+  getDepthPropsForRoom,
+} from './room-layout.js';
+import {
+  ensureRoomDynamicStyles,
+  renderVolumetricLightLayer,
+} from './art-room-dynamic.js';
+import { ensureWallSpotStyles } from './art-spots-wall.js';
+import {
+  renderWallSpotTier,
+  renderSpotThumbnailSvg,
+} from './art-spots-tiers.js';
 import {
   WORLD_BLEED,
-  renderGhibliBackdropLayer,
   renderLayoutHitBoxRect,
   renderLayoutPropSprite,
   renderFloatingMusicNotes,
   renderBackgroundSwatchSVG,
   renderGardenDioramaBody,
   renderLoftDioramaBody,
-  renderExtraSpotThumbnail,
   renderQuestionJarProp,
   renderWallCalendarProp,
   buildSortedDepthStage,
   extractDepthActors,
+  resolveEffectiveRoomFx,
+  getRoomFxAttrs,
+  buildSpotTiersMap,
+  getEffectiveSpotTier,
+  resolveEffectiveRoomStyle,
+  renderCachedSkyAndShell,
 } from './art-room-scenes.js';
 import {
   renderHouseRoomDiorama,
@@ -62,17 +81,7 @@ function resolveActiveRoomId(state) {
 }
 
 function resolveRoomStyle(state, activeRoomId) {
-  const defs = ROOM_STYLE_DEFAULTS[activeRoomId] || ROOM_STYLE_DEFAULTS.bakery;
-  const defaultWall = defs.wall || WALLPAPERS[0]?.id || 'wall_honey_plaster';
-  const defaultFloor = defs.floor || FLOORINGS[0]?.id || 'floor_warm_oak';
-  const defaultSky = defs.sky || SKY_VIEWS[0]?.id || 'sky_meadow';
-
-  const styleSrc = state?.roomStyle || state?.roomStyles?.[activeRoomId] || null;
-  return {
-    wallId: styleSrc?.wallId || state?.wallId || defaultWall,
-    floorId: styleSrc?.floorId || state?.floorId || defaultFloor,
-    skyId: styleSrc?.skyId || state?.skyId || defaultSky,
-  };
+  return resolveEffectiveRoomStyle(state, activeRoomId);
 }
 
 // ============================================================================
@@ -109,7 +118,7 @@ function renderBakeryCounterPartnerTreat(treatId, showInteractive) {
   }
 
   return `
-    <g class="counter-treat" transform="translate(116, 274)">
+    <g class="counter-treat" transform="translate(116, 264)">
       <g pointer-events="none">
         <g transform="translate(-2, -12)"><g class="hcr-steam"><path d="M0 4 C-2 0 2 -4 0 -8" fill="none" stroke="${CREAM_HI}" stroke-width="1.5" stroke-linecap="round"/></g></g>
         <g transform="translate(3, -13)"><g class="hcr-steam-b"><path d="M0 4 C2 0 -2 -4 0 -8" fill="none" stroke="${CREAM_HI}" stroke-width="1.4" stroke-linecap="round"/></g></g>
@@ -170,7 +179,7 @@ function renderCounterGiftLayer(counterGift) {
   if (!rawSvg) return '';
   const sizedSvg = rawSvg.replace('<svg ', '<svg width="120" height="112" ');
   return `
-    <g class="room-counter-gift" transform="translate(16, 232) scale(0.36)">
+    <g class="room-counter-gift" transform="translate(18, 224) scale(0.34)">
       <g pointer-events="none">${sizedSvg}</g>
       <rect class="room-hitbox-rect" x="6" y="8" width="108" height="98" rx="14" fill="transparent"
             data-action="tap-counter-gift" role="button" tabindex="0" aria-label="Open Wrapped Counter Gift" style="cursor:pointer"/>
@@ -464,6 +473,8 @@ function renderChalkAnchors(decorFilter, roomId = 'bakery') {
 export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup = '') {
   ensureDioramaStyles();
   ensureHouseRoomStyles();
+  ensureRoomDynamicStyles();
+  ensureWallSpotStyles();
   const lighting = state?.lighting || 'day';
   const uid = 'hcr';
   const activeRoomId = resolveActiveRoomId(state);
@@ -533,8 +544,16 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   }
 
   if (activeRoomId === 'garden') {
+    const gardenShell = getRoomShell('garden');
+    const gardenFx = resolveEffectiveRoomFx(state, 'garden');
     const gardenChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'garden') : '';
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="garden">
+    const gardenGrade =
+      lighting === 'dusk'
+        ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#262044" fill-opacity="0.10" pointer-events="none"/>`
+        : lighting === 'golden'
+          ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#FFD59E" fill-opacity="0.05" pointer-events="none"/>`
+          : '';
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="garden" data-floor-fill="${gardenShell?.floorFill || '#DFC7A0'}" ${getRoomFxAttrs(gardenFx)}>
       <defs>${lightingDefs}</defs>
       ${renderGardenDioramaBody({
         state,
@@ -545,14 +564,22 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         petStageMarkup,
         chalkAnchorsMarkup: gardenChalk,
       })}
-      ${renderExtraRoomLighting(lighting, 'garden', uid)}
+      ${gardenGrade}
       ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'garden') : ''}
     </svg>`;
   }
 
   if (activeRoomId === 'loft') {
+    const loftShell = getRoomShell('loft');
+    const loftFx = resolveEffectiveRoomFx(state, 'loft');
     const loftChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'loft') : '';
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="loft">
+    const loftGrade =
+      lighting === 'dusk'
+        ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#262044" fill-opacity="0.10" pointer-events="none"/>`
+        : lighting === 'golden'
+          ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#FFD59E" fill-opacity="0.05" pointer-events="none"/>`
+          : '';
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="loft" data-floor-fill="${loftShell?.floorFill || '#D4B48E'}" ${getRoomFxAttrs(loftFx)}>
       <defs>${lightingDefs}</defs>
       ${renderLoftDioramaBody({
         state,
@@ -563,18 +590,44 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         petStageMarkup,
         chalkAnchorsMarkup: loftChalk,
       })}
-      ${renderExtraRoomLighting(lighting, 'loft', uid)}
+      ${loftGrade}
       ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'loft') : ''}
     </svg>`;
   }
 
-  // BAKERY ROOM (Studio Ghibli bg-bakery.webp + 2.5D transparent-alpha furniture sprites)
-  const _bakeryLayout = getRoomLayout('bakery');
+  // BAKERY ROOM (v24 5-Layer Dynamic Modular Room Engine)
+  const bakeryLayout = getRoomLayout('bakery');
+  const bakeryShell = getRoomShell('bakery');
+  const bakeryFx = resolveEffectiveRoomFx(state, 'bakery');
+  const spotTiers = buildSpotTiersMap(state);
   const treatId = state?.partnerTrace?.treatId || 'warm_matcha';
   const isUnread = Boolean(state?.partnerTrace?.unread);
   const activeTrackId = state?.activeTrackId || state?.jukebox?.activeTrackId || 'track_none';
   const isPlayingMusic = Boolean(activeTrackId && activeTrackId !== 'track_none');
   const bakeryChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'bakery') : '';
+
+  const wallCtx = {
+    ...bakeryFx,
+    roomFx: bakeryFx,
+    state,
+    decorMode,
+    showInteractive,
+    interactive: showInteractive,
+  };
+  const wallSpotsMarkup = getWallSpotsForRoom('bakery')
+    .map((spot) => {
+      const sid = spot.spotId || spot.id;
+      const tier = clampTier(spotTiers[sid] ?? getEffectiveSpotTier(state, sid));
+      return renderWallSpotTier(sid, tier, {
+        ...wallCtx,
+        justUpgraded: justUpgradedSpot === sid,
+        isPreview: Boolean(
+          state?.spots?.[sid]?.isPreview ||
+            (state?.ui?.preview?.type === 'decor' && state.ui.preview.spotId === sid)
+        ),
+      });
+    })
+    .join('\n');
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const preProps = getPreStagePropsForRoom('bakery');
@@ -583,10 +636,13 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   const prePropsMarkup = preProps
     .map((prop) =>
       renderLayoutPropSprite(prop, {
+        state,
+        roomFx: bakeryFx,
+        spotTiers,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        isPlayingMusic,
       })
     )
     .join('\n');
@@ -626,8 +682,8 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         : '';
       const bouquet = renderLivingBouquetSvg(
         state?.house?.garden?.bouquets?.bakery,
-        prop.x + 142,
-        prop.y + 30,
+        prop.x + 128,
+        prop.y + 10,
         { roomId: 'bakery', interactive: showInteractive, scale: 0.78 }
       );
       overlayMarkup = `
@@ -647,74 +703,62 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     return {
       depthY: prop.depthY,
       markup: renderLayoutPropSprite(prop, {
+        state,
+        roomFx: bakeryFx,
+        spotTiers,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        isPlayingMusic,
         overlayMarkup,
       }),
     };
   });
 
-  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="bakery" data-floor-fill="${_bakeryLayout?.backdrop?.floorFill || '#D4A16A'}">
+  const skyAndShellMarkup = renderCachedSkyAndShell('bakery', roomStyle, lighting, uid, bakeryLayout, spotTiers);
+  const lightLayerMarkup = renderVolumetricLightLayer('bakery', lighting, uid, bakeryLayout, {
+    spotTiers,
+    roomFx: bakeryFx,
+  });
+  const bakeryGrade =
+    lighting === 'dusk'
+      ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#262044" fill-opacity="0.10" pointer-events="none"/>`
+      : lighting === 'golden'
+        ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#FFD59E" fill-opacity="0.05" pointer-events="none"/>`
+        : '';
+
+  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="bakery" data-floor-fill="${bakeryShell?.floorFill || '#D4A16A'}" ${getRoomFxAttrs(bakeryFx)}>
     <defs>${lightingDefs}</defs>
 
-    <!-- 1. Studio Ghibli Bakery Backdrop + Seamless Tall-Phone Floor Extension -->
-    ${renderGhibliBackdropLayer('bakery', uid)}
+    <!-- Layer 0: Live Sky + Layer 1: Empty Room Shell, Live Wallpaper & Flooring -->
+    ${skyAndShellMarkup}
 
-    <!-- 2. Gentle Brick Hearth Amber Glow & Couple Wall Props -->
-    <g class="bakery-hearth-glow" pointer-events="none">
-      <ellipse cx="394" cy="146" rx="34" ry="20" fill="#FFD27A" fill-opacity="0.22"/>
+    <!-- Layer 2: Upgradeable Back-Wall Spots (Window, Memory Wall, Hearth) + Couple Wall Widgets -->
+    <g id="room-layer-wall-spots" class="room-layer room-layer-wall-spots">
+      ${wallSpotsMarkup}
+      ${renderWallCalendarProp(state, 364, 70, { scale: 0.82 })}
+      ${renderQuestionJarProp(state, 314, 78, { shelf: true, scale: 0.82 })}
     </g>
-    ${renderWallCalendarProp(state, 56, 56, { scale: 0.86 })}
-    ${renderQuestionJarProp(state, 316, 86, { shelf: true, scale: 0.84 })}
 
-    ${
-      showInteractive
-        ? `<g class="room-interactive-zones">
-             <rect class="room-hitbox-rect" x="-118" y="4" width="204" height="58" rx="10" fill="transparent"
-                   data-action="room-prop" data-prop-id="bakery_wall" role="button" tabindex="0" aria-label="Sway Memory Twine Photos" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="-108" y="58" width="48" height="82" rx="10" fill="transparent"
-                   data-action="room-prop" data-prop-id="bakery_plant" role="button" tabindex="0" aria-label="Rustle Hanging Pothos Basket" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="-48" y="88" width="118" height="48" rx="8" fill="transparent"
-                   data-action="furniture-game" data-game-id="pantry" data-game="pantry" data-prop-id="bakery_pantry" role="button" tabindex="0" aria-label="Jam Pantry Shelf: Play Pantry Shelf Sort" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="98" y="14" width="204" height="168" rx="14" fill="transparent"
-                   data-action="room-prop" data-prop-id="bakery_window" role="button" tabindex="0" aria-label="Breeze Sunny Bay Window" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="96" y="186" width="208" height="62" rx="12" fill="transparent"
-                   data-action="sit-seat" data-seat-id="seat_bakery_window" role="button" tabindex="0" aria-label="Sit on Sunny Window Bench" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="332" y="96" width="142" height="164" rx="14" fill="transparent"
-                   data-action="furniture-game" data-game-id="kayaToast" data-game="kayaToast" data-prop-id="bakery_stove" role="button" tabindex="0" aria-label="Brick Bread Oven: Play Kaya Toast Flip" style="cursor:pointer"/>
-           </g>`
-        : decorMode
-          ? `<g class="room-decor-backdrop-spots">
-               ${renderLayoutHitBoxRect({ x: -118, y: 4, w: 204, h: 136 }, { type: 'tap-spot', spotId: 'spot_wall', label: 'Customize Memory Wall' })}
-               ${renderLayoutHitBoxRect({ x: 96, y: 12, w: 208, h: 236 }, { type: 'tap-spot', spotId: 'spot_window', label: 'Customize Bay Window' })}
-               ${renderLayoutHitBoxRect({ x: 332, y: 64, w: 146, h: 198 }, { type: 'tap-spot', spotId: 'spot_hearth', label: 'Customize Brick Hearth' })}
-             </g>`
-          : ''
-    }
+    <!-- Layer 3: Volumetric God Rays, Light Scattering, Dust Motes & Breeze Petals -->
+    ${lightLayerMarkup}
 
     ${petStageShell}
 
-    <!-- 3. Single Base Furniture Stage strictly BEFORE #room-depth-stage -->
+    <!-- Layer 4a: Single Base Furniture Stage strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${prePropsMarkup}
     </g>
 
-    <!-- 3a. Chalk Anchor Badges (Decor mode only) -->
+    <!-- Chalk Anchor Badges (Decor mode only) -->
     ${bakeryChalk}
 
-    <!-- 4. 2.5D Y-Sorted Depth Stage -->
+    <!-- Layer 4b: 2.5D Y-Sorted Depth Stage -->
     ${buildSortedDepthStage([...actors, ...depthItems])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
 
-    <!-- 5. GPU-Composited Studio Ghibli Dust Motes & Kettle Steam -->
-    ${renderBakeryAtmosphereFx(lighting)}
-
-    <!-- 6. Subtle Warm Sunbeam / Twilight Halo Overlay -->
-    ${renderLightingAtmosphere(lighting, uid)}
-
-    <!-- 7. Celebratory Upgrade Sparkles -->
+    <!-- Gentle Lighting Grade & Upgrade Sparkles -->
+    ${bakeryGrade}
     ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'bakery') : ''}
   </svg>`;
 }
@@ -724,50 +768,6 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
 // Crisp 110x86 Studio Ghibli Previews for All 25 Decor Cards
 // ============================================================================
 
-const BAKERY_THUMB_SOURCES = {
-  spot_counter: { kind: 'sprite', href: './assets/furniture/bakery-counter.webp' },
-  spot_lounge: { kind: 'sprite', href: './assets/furniture/bakery-lounge.webp' },
-  spot_window: { kind: 'crop', href: './assets/rooms/bg-bakery.webp', x: -86, y: -16, w: 282, h: 158 },
-  spot_wall: { kind: 'crop', href: './assets/rooms/bg-bakery.webp', x: -34, y: -14, w: 282, h: 158 },
-  spot_hearth: { kind: 'crop', href: './assets/rooms/bg-bakery.webp', x: -162, y: -22, w: 282, h: 158 },
-};
-
 export function renderSpotThumbnail(spotId, tier) {
-  const safeTier = clampTier(tier);
-  if (typeof spotId === 'string' && (spotId.startsWith('patio_') || spotId.startsWith('loft_'))) {
-    return renderExtraSpotThumbnail(spotId, safeTier);
-  }
-  if (
-    typeof spotId === 'string' &&
-    (spotId.startsWith('living_') ||
-      spotId.startsWith('kitchen_') ||
-      spotId.startsWith('office_') ||
-      spotId.startsWith('bath_'))
-  ) {
-    return renderHouseSpotThumbnail(spotId, safeTier);
-  }
-
-  const clipId = `hct-${spotId}-${safeTier}`;
-  const cfg = BAKERY_THUMB_SOURCES[spotId] || BAKERY_THUMB_SOURCES.spot_window;
-
-  const imageMarkup =
-    cfg.kind === 'crop'
-      ? `<defs><clipPath id="${clipId}"><rect x="6" y="6" width="98" height="74" rx="11"/></clipPath></defs>
-         <g clip-path="url(#${clipId})" pointer-events="none">
-           <image href="${cfg.href}" x="${cfg.x}" y="${cfg.y}" width="${cfg.w}" height="${cfg.h}" preserveAspectRatio="xMidYMid slice" pointer-events="none"/>
-         </g>`
-      : `<ellipse cx="55" cy="72" rx="34" ry="6" fill="${SHADOW}" pointer-events="none"/>
-         <image href="${cfg.href}" x="11" y="10" width="88" height="64" preserveAspectRatio="xMidYMid meet" pointer-events="none"/>`;
-
-  const tierSparkles =
-    safeTier >= 2
-      ? `<path d="M96 14 C96.7 17 98 18.3 101 19 C98 19.7 96.7 21 96 24 C95.3 21 94 19.7 91 19 C94 18.3 95.3 17 96 14 Z" fill="#FFE27A" stroke="${INK}" stroke-width="1.1" pointer-events="none"/>
-         ${safeTier === 3 ? `<circle cx="15" cy="18" r="2.2" fill="#F6AEB6" stroke="${INK}" stroke-width="1" pointer-events="none"/>` : ''}`
-      : '';
-
-  return `<svg class="spot-thumb-svg" viewBox="0 0 110 86" fill="none" aria-hidden="true">
-    <rect x="3" y="3" width="104" height="80" rx="14" fill="#FFF9EE" pointer-events="none"/>
-    ${imageMarkup}
-    ${tierSparkles}
-  </svg>`;
+  return renderSpotThumbnailSvg(spotId, clampTier(tier));
 }

@@ -989,6 +989,56 @@ function createFallbackRoomCode() {
   return code;
 }
 
+export const DEFAULT_ROOM_FX = {
+  bakery:  { windowOpen: false, curtainsOpen: true,  ovenOpen: false, lampOn: true },
+  living:  { windowOpen: false, curtainsOpen: true,  drawerOpen: false, lampOn: true },
+  kitchen: { windowOpen: false, fridgeOpen: false,   ovenOpen: false, drawerOpen: false },
+  office:  { windowOpen: false, curtainsOpen: true,  drawerOpen: false, lampOn: true },
+  garden:  { windowOpen: false, lanternOn: true,     spoutOn: true,   basketOpen: false },
+  loft:    { windowOpen: false, curtainsOpen: true,  drawerOpen: false, lampOn: true },
+  bath:    { windowOpen: false, cabinetOpen: false,  steamBoost: false, lampOn: true },
+};
+
+export function createDefaultRoomFx() {
+  const out = {};
+  for (const [rid, defaults] of Object.entries(DEFAULT_ROOM_FX)) {
+    out[rid] = { ...defaults };
+  }
+  return out;
+}
+
+export function ensureRoomFxState(s, roomId) {
+  if (!s || typeof s !== 'object') {
+    const all = createDefaultRoomFx();
+    return roomId ? (all[roomId] || { ...DEFAULT_ROOM_FX.bakery }) : all;
+  }
+  if (!s.ui || typeof s.ui !== 'object') {
+    s.ui = createInitialUI();
+  }
+  if (!s.ui.roomFx || typeof s.ui.roomFx !== 'object') {
+    s.ui.roomFx = createDefaultRoomFx();
+  } else {
+    for (const [rid, defaults] of Object.entries(DEFAULT_ROOM_FX)) {
+      if (!s.ui.roomFx[rid] || typeof s.ui.roomFx[rid] !== 'object') {
+        s.ui.roomFx[rid] = { ...defaults };
+      } else {
+        for (const [k, defVal] of Object.entries(defaults)) {
+          if (typeof s.ui.roomFx[rid][k] !== 'boolean') {
+            s.ui.roomFx[rid][k] = defVal;
+          }
+        }
+      }
+    }
+  }
+  if (roomId) {
+    if (!s.ui.roomFx[roomId] || typeof s.ui.roomFx[roomId] !== 'object') {
+      s.ui.roomFx[roomId] = { ...(DEFAULT_ROOM_FX[roomId] || DEFAULT_ROOM_FX.bakery) };
+    }
+    return s.ui.roomFx[roomId];
+  }
+  return s.ui.roomFx;
+}
+
 export function createInitialUI() {
   return {
     activeDrawer: null,      // null | 'play' | 'decor' | 'closet' | 'pets' | 'rewards' | 'coop'
@@ -1039,6 +1089,7 @@ export function createInitialUI() {
     spinnerOpen: false,
     travelModalOpen: false,
     travelTab: 'trips',
+    roomFx: createDefaultRoomFx(),
   };
 }
 
@@ -2822,6 +2873,7 @@ export function applySyncSnapshot(state, incoming) {
 
   Object.assign(state, merged);
   state.ui = keepUi;
+  ensureRoomFxState(state);
   return true;
 }
 

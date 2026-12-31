@@ -6,12 +6,33 @@
 
 import { ROOM_SPOTS } from './catalog.js';
 import { renderCounterGiftParcelSVG } from './rewards.js';
-import { getRoomLayout, getPreStagePropsForRoom, getDepthPropsForRoom } from './room-layout.js';
 import {
-  WORLD_BLEED,
-  renderGhibliBackdropLayer,
+  getRoomShell,
+  getWallSpotsForRoom,
+  getPreStagePropsForRoom,
+  getDepthPropsForRoom,
+  getRoomLayout,
+  getLivingTvScreenRectFromLayout,
+} from './room-layout.js';
+import {
+  ensureRoomDynamicStyles,
+  renderRoomSkyLayer,
+  renderRoomShellLayer,
+  renderVolumetricLightLayer,
+} from './art-room-dynamic.js';
+import {
+  ensureWallSpotStyles,
+  KITCHEN_FRIDGE_NOTE_SLOTS,
+  renderRoomFixedWallWindows,
+} from './art-spots-wall.js';
+import {
+  renderWallSpotTier,
+  renderForegroundSpotTier,
+  renderFixedAccentPropSvg,
+  renderSpotThumbnailSvg,
+} from './art-spots-tiers.js';
+import {
   renderLayoutHitBoxRect,
-  renderLayoutPropSprite,
   renderFloatingMusicNotes,
   renderQuestionJarProp,
   renderWallCalendarProp,
@@ -68,7 +89,7 @@ function clampStage(val) {
 }
 
 function normLighting(lighting) {
-  if (lighting === 'golden' || lighting === 'dusk') return lighting;
+  if (lighting === 'golden' || lighting === 'dusk' || lighting === 'night') return lighting;
   return 'day';
 }
 
@@ -83,14 +104,155 @@ function escSvgText(val, maxLen = 40) {
     .replace(/'/g, '&#39;');
 }
 
+function camelToKebab(key) {
+  return String(key || '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .toLowerCase();
+}
+
+function getEffectiveSpotTier(state, spotId) {
+  if (!spotId) return 0;
+  const entry = state?.spots?.[spotId];
+  if (entry == null) return 0;
+  if (typeof entry === 'number') return clampTier(entry);
+  if (entry.previewTier !== undefined && entry.previewTier !== null) return clampTier(entry.previewTier);
+  if (entry.effectiveTier !== undefined && entry.effectiveTier !== null) return clampTier(entry.effectiveTier);
+  if (entry.activeTier !== undefined && entry.activeTier !== null) return clampTier(entry.activeTier);
+  return clampTier(entry.tier);
+}
+
+function buildSpotTiersMap(state) {
+  const out = {};
+  const spots = state?.spots;
+  if (!spots || typeof spots !== 'object') return out;
+  for (const spotId of Object.keys(spots)) {
+    out[spotId] = getEffectiveSpotTier(state, spotId);
+  }
+  return out;
+}
+
+function resolveRoomFxState(state, roomId, layout) {
+  const resolved = {};
+  const defs = Array.isArray(layout?.interactiveFx) ? layout.interactiveFx : [];
+  for (const item of defs) {
+    if (item?.fxKey) resolved[item.fxKey] = Boolean(item.defaultValue);
+  }
+  const stored = state?.ui?.roomFx?.[roomId];
+  if (stored && typeof stored === 'object') {
+    for (const [key, val] of Object.entries(stored)) {
+      if (typeof val === 'boolean') resolved[key] = val;
+    }
+  }
+  return resolved;
+}
+
+function buildRootFxAttrs(roomId, state, roomFx) {
+  const attrs = [];
+  for (const [key, val] of Object.entries(roomFx || {})) {
+    attrs.push(`data-fx-${camelToKebab(key)}="${val ? 'true' : 'false'}"`);
+  }
+  if (roomId === 'living') {
+    const fireplaceOn = state?.house?.living?.fireplaceOn !== false;
+    attrs.push(`data-fx-fireplace-on="${fireplaceOn ? 'true' : 'false'}"`);
+  } else if (roomId === 'bath') {
+    const candlesOn = state?.house?.bath?.candlesOn !== false;
+    attrs.push(`data-fx-candles-on="${candlesOn ? 'true' : 'false'}"`);
+  }
+  return attrs.join(' ');
+}
+
 function resolveHouseRoomStyle(state, roomId) {
+  const shell = getRoomShell(roomId);
   const defs = HOUSE_DEFAULT_STYLES[roomId] || HOUSE_DEFAULT_STYLES.living;
   const styleSrc = state?.roomStyle || state?.roomStyles?.[roomId] || null;
   return {
-    wallId: styleSrc?.wallId || state?.wallId || defs.wallId,
-    floorId: styleSrc?.floorId || state?.floorId || defs.floorId,
-    skyId: styleSrc?.skyId || state?.skyId || defs.skyId,
+    wallId: styleSrc?.previewWallId || styleSrc?.wallId || state?.wallId || shell?.defaultWallId || defs.wallId,
+    floorId: styleSrc?.previewFloorId || styleSrc?.floorId || state?.floorId || shell?.defaultFloorId || defs.floorId,
+    skyId: styleSrc?.previewSkyId || styleSrc?.skyId || state?.skyId || shell?.defaultSkyId || defs.skyId,
   };
+}
+
+function renderHouseForegroundProp(prop, ctx = {}) {
+  if (!prop) return '';
+  const {
+    state,
+    showInteractive = true,
+    decorMode = false,
+    justUpgradedSpot = null,
+    roomFx = {},
+    blanketColor,
+    bathColor,
+    playing = false,
+    beforeHitMarkup = '',
+    overlayMarkup = '',
+    skipDefaultHitBoxes = false,
+    skipDecorHitBox = false,
+  } = ctx;
+
+  const isSpot = Boolean(prop.spotId);
+  const effectiveTier = isSpot ? getEffectiveSpotTier(state, prop.spotId) : 0;
+  const isPreview = Boolean(isSpot && state?.spots?.[prop.spotId]?.isPreview);
+  const fgCtx = {
+    state,
+    roomFx,
+    ...roomFx,
+    decorMode,
+    showInteractive,
+    interactive: showInteractive,
+    isPreview,
+    part: prop.part,
+    blanketColor,
+    bathColor,
+    playing,
+  };
+
+  let artMarkup = isSpot
+    ? renderForegroundSpotTier(prop.spotId, effectiveTier, fgCtx)
+    : renderFixedAccentPropSvg(prop.id, fgCtx);
+
+  let hoistedFxHits = '';
+  if (showInteractive && typeof artMarkup === 'string' && artMarkup.includes('toggle-room-fx')) {
+    const fxMatches = [];
+    artMarkup = artMarkup.replace(/<rect\b[^>]*data-action="toggle-room-fx"[^>]*\/>/g, (m) => {
+      fxMatches.push(m);
+      return '';
+    });
+    hoistedFxHits = fxMatches.join('\n');
+  }
+
+  let hitMarkup = '';
+  if (decorMode && isSpot && !skipDecorHitBox) {
+    const hb = prop.hitBox || { x: prop.x, y: prop.y, w: prop.w, h: prop.h };
+    hitMarkup = renderLayoutHitBoxRect(hb, {
+      type: 'tap-spot',
+      spotId: prop.spotId,
+      label: `Customize ${prop.spotId}`,
+    });
+  } else if (showInteractive && !skipDefaultHitBoxes) {
+    if (Array.isArray(prop.hitBoxes) && prop.hitBoxes.length > 0) {
+      hitMarkup = prop.hitBoxes.map((hb) => renderLayoutHitBoxRect(hb)).join('\n');
+    } else if (prop.hitBox && prop.action) {
+      hitMarkup = renderLayoutHitBoxRect(prop.hitBox, prop.action);
+    }
+  }
+
+  const spotClasses = isSpot
+    ? ` room-spot spot-${prop.spotId}${justUpgradedSpot === prop.spotId ? ' just-upgraded' : ''}${isPreview ? ' is-previewing' : ''}`
+    : '';
+  const isDepth = prop.layer === 'depth' && Number.isFinite(Number(prop.depthY));
+  const outerClass = isDepth
+    ? `depth-furniture-prop prop-${prop.id}${spotClasses}`
+    : `base-furniture-prop prop-${prop.id}${spotClasses}`;
+  const depthAttr = isDepth ? ` data-depth-y="${f1(prop.depthY)}"` : '';
+  const spotAttr = isSpot ? ` data-spot-id="${prop.spotId}"` : '';
+
+  return `<g class="${outerClass}"${depthAttr}${spotAttr}>
+    ${artMarkup}
+    ${beforeHitMarkup}
+    ${hitMarkup}
+    ${hoistedFxHits}
+    ${overlayMarkup}
+  </g>`;
 }
 
 function embedHouseGiftParcel(gift, x, y, scale = 0.38) {
@@ -575,7 +737,36 @@ const BLANKET_TINTS = {
   lavender: { tint: '#B89AF6', stripe: '#EFE6FF' },
 };
 
-function renderLivingRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, chalkAnchorsMarkup }) {
+function renderWallSpotsLayer(roomId, wallSpots, wallCtx, state, extraWallMarkup = '') {
+  const fixedWindows = renderRoomFixedWallWindows(roomId, wallCtx);
+  const spotsMarkup = (Array.isArray(wallSpots) ? wallSpots : [])
+    .map((spot) => {
+      const effectiveTier = getEffectiveSpotTier(state, spot.id);
+      return renderWallSpotTier(spot.id, effectiveTier, {
+        ...wallCtx,
+        isPreview: Boolean(state?.spots?.[spot.id]?.isPreview),
+        justUpgraded: state?.ui?.justUpgradedSpot === spot.id,
+      });
+    })
+    .join('\n');
+  return `<g id="room-layer-wall-spots" class="room-layer room-layer-wall-spots">
+    ${fixedWindows}
+    ${spotsMarkup}
+    ${extraWallMarkup}
+  </g>`;
+}
+
+function renderLivingRoomBody({
+  state,
+  lighting,
+  uid,
+  layout,
+  roomStyle,
+  spotTiers,
+  roomFx,
+  avatarStageMarkup,
+  petStageMarkup,
+}) {
   const decorMode = state?.ui?.activeDrawer === 'decor';
   const showInteractive = !decorMode;
   const justUpgradedSpot = state?.ui?.justUpgradedSpot || null;
@@ -590,8 +781,18 @@ function renderLivingRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
     blanketKey !== 'cream' && blanketKey !== 'blush' ? BLANKET_TINTS[blanketKey] || null : null;
   const bouquetFlowerId = state?.house?.garden?.bouquets?.living || '';
 
-  const layout = getRoomLayout('living');
-  const tvRect = layout?.tvScreenRect || { x: 84, y: 32, w: 232, h: 135 };
+  const tvRect = getLivingTvScreenRectFromLayout();
+  const wallSpots = getWallSpotsForRoom('living');
+  const wallCtx = {
+    state,
+    roomFx,
+    ...roomFx,
+    decorMode,
+    showInteractive,
+    interactive: showInteractive,
+    fireplaceOn,
+    tv,
+  };
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const preProps = getPreStagePropsForRoom('living');
@@ -599,11 +800,13 @@ function renderLivingRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
 
   const prePropsMarkup = preProps
     .map((prop) =>
-      renderLayoutPropSprite(prop, {
+      renderHouseForegroundProp(prop, {
+        state,
+        roomFx,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        blanketColor: blanketKey,
       })
     )
     .join('\n');
@@ -630,11 +833,14 @@ function renderLivingRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
 
     return {
       depthY: prop.depthY,
-      markup: renderLayoutPropSprite(prop, {
+      markup: renderHouseForegroundProp(prop, {
+        state,
+        roomFx,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        blanketColor: blanketKey,
+        playing: isPlayingMusic,
         overlayMarkup,
       }),
     };
@@ -643,7 +849,6 @@ function renderLivingRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
   const safeTitle = escSvgText(tv.title || 'Watch Together', 26);
   const tvScreenOverlay = hasVideo
     ? `<g class="living-tv-svg-fallback" pointer-events="none">
-         <ellipse cx="${f1(tvRect.x + tvRect.w * 0.5)}" cy="${f1(tvRect.y + tvRect.h * 0.5)}" rx="134" ry="82" fill="#9ED4FF" fill-opacity="0.22"/>
          <rect x="${f1(tvRect.x + 6)}" y="${f1(tvRect.y + tvRect.h - 24)}" width="${f1(tvRect.w - 12)}" height="18" rx="5" fill="#181320" fill-opacity="0.72"/>
          ${
            tv.playing !== false
@@ -656,64 +861,25 @@ function renderLivingRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
        </g>`
     : `<g class="living-tv-svg-fallback" pointer-events="none"></g>`;
 
-  const fireplaceFx = fireplaceOn
-    ? `<g class="living-fireplace-fx" pointer-events="none">
-         <ellipse cx="200" cy="252" rx="48" ry="14" fill="#FFCE6E" fill-opacity="0.28"/>
-         <g transform="translate(200, 248)">
-           <g class="hcr-flame-dance">
-             <ellipse cx="-12" cy="-5" rx="7" ry="10" fill="#FFB84D" fill-opacity="0.34"/>
-             <ellipse cx="0" cy="-8" rx="9" ry="13" fill="#FFE27A" fill-opacity="0.38"/>
-             <ellipse cx="12" cy="-5" rx="7" ry="9" fill="#FF9E48" fill-opacity="0.34"/>
-           </g>
-         </g>
-       </g>`
-    : `<rect x="161" y="217" width="78" height="42" rx="3" fill="#1B1311" fill-opacity="0.62" pointer-events="none"/>`;
+  const extraWallMarkup = `
+    ${tvScreenOverlay}
+    ${renderWallCalendarProp(state, 44, 34, { scale: 0.62 })}
+    ${renderQuestionJarProp(state, 340, 130, { shelf: false, scale: 0.72 })}
+    ${renderLivingBouquetSvg(bouquetFlowerId, 368, 141, { roomId: 'living', interactive: showInteractive, scale: 0.72 })}
+  `;
 
   return `
-    ${renderGhibliBackdropLayer('living', uid)}
-
-    <!-- Dynamic TV Glow, Fireplace Shimmer, Bouquet & Couple Props -->
-    ${tvScreenOverlay}
-    ${fireplaceFx}
-    ${renderWallCalendarProp(state, 44, 114, { scale: 0.72 })}
-    ${renderQuestionJarProp(state, 348, 194, { shelf: false, scale: 0.76 })}
-    ${renderLivingBouquetSvg(bouquetFlowerId, 54, 198, { roomId: 'living', interactive: showInteractive, scale: 0.8 })}
-
-    ${
-      showInteractive
-        ? `<g class="room-interactive-zones">
-             <rect class="room-hitbox-rect" x="${tvRect.x}" y="${tvRect.y}" width="${tvRect.w}" height="${tvRect.h}" rx="6" fill="transparent"
-                   data-action="open-living-tv" role="button" tabindex="0" aria-label="Open Synced Watch-Together Cinema TV" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="158" y="214" width="84" height="48" rx="5" fill="transparent"
-                   data-action="toggle-fireplace" role="button" tabindex="0" aria-label="Toggle Cozy Fireplace" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="36" y="214" width="106" height="50" rx="5" fill="transparent"
-                   data-action="furniture-game" data-game-id="teaMerge" data-game="teaMerge" data-prop-id="living_console" role="button" tabindex="0" aria-label="Retro Console Dock: Play Teacup Merge" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="258" y="214" width="106" height="50" rx="5" fill="transparent"
-                   data-action="room-prop" data-prop-id="living_vinyl" role="button" tabindex="0" aria-label="Vinyl Record Stack: Spin Cozy Tunes" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="14" y="56" width="60" height="78" rx="5" fill="transparent"
-                   data-action="open-scrapbook" role="button" tabindex="0" aria-label="Framed Sunset Art: Open Couple Photo Scrapbook" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="364" y="72" width="32" height="48" rx="6" fill="transparent"
-                   data-action="toggle-cinema-dim" role="button" tabindex="0" aria-label="Wall Sconce: Toggle Cinema Lights" style="cursor:pointer"/>
-           </g>`
-        : decorMode
-          ? `<g class="room-decor-backdrop-spots">
-               ${renderLayoutHitBoxRect(tvRect, { type: 'tap-spot', spotId: 'living_tv', label: 'Customize Cinema TV' })}
-               ${renderLayoutHitBoxRect({ x: 158, y: 214, w: 84, h: 48 }, { type: 'tap-spot', spotId: 'living_fireplace', label: 'Customize Fireplace' })}
-             </g>`
-          : ''
-    }
+    ${renderRoomSkyLayer('living', roomStyle.skyId, lighting, uid, layout, { spotTiers })}
+    ${renderRoomShellLayer('living', { ...roomStyle, spotTiers }, lighting, uid, layout)}
+    ${renderWallSpotsLayer('living', wallSpots, wallCtx, state, extraWallMarkup)}
+    ${renderVolumetricLightLayer('living', lighting, uid, layout, { spotTiers, roomFx })}
 
     ${petStageShell}
 
-    <!-- Single Base Furniture Stage strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 142, 396, 0.38)}
     </g>
-
-    ${chalkAnchorsMarkup}
-
-    <!-- 2.5D Y-Sorted Depth Stage -->
     ${buildSortedDepthStage([...actors, ...depthItems])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
   `;
@@ -732,29 +898,21 @@ const STICKY_COLORS = {
 };
 
 function renderKitchenFridgeNotesOverlay(fridgeNotes) {
-  const notes = Array.isArray(fridgeNotes) ? fridgeNotes.slice(0, 6) : [];
+  const notes = Array.isArray(fridgeNotes) ? fridgeNotes.slice(0, KITCHEN_FRIDGE_NOTE_SLOTS.length) : [];
   if (!notes.length) return '';
-  const coords = [
-    [-20, 48, -6],
-    [2, 45, 5],
-    [20, 52, -4],
-    [-16, 102, 6],
-    [6, 106, -5],
-    [22, 98, 4],
-  ];
   return `<g class="kitchen-fridge-notes-overlay" pointer-events="none">
     ${notes
       .map((n, idx) => {
-        const [nx, ny, rot] = coords[idx];
+        const [nx, ny, rot] = KITCHEN_FRIDGE_NOTE_SLOTS[idx];
         const col = STICKY_COLORS[n?.color] || STICKY_COLORS.butter;
         return `<g transform="translate(${nx}, ${ny}) rotate(${rot})">
-          <rect x="-6" y="-6" width="12" height="12" rx="1.6" fill="${col}" stroke="${INK}" stroke-width="1.1"/>
-          <circle cx="0" cy="-4.6" r="1.4" fill="#E86A7C"/>
+          <rect x="-5.5" y="-5.5" width="11" height="11" rx="1.5" fill="${col}" stroke="${INK}" stroke-width="1"/>
+          <circle cx="0" cy="-4.2" r="1.2" fill="#E86A7C"/>
           ${
             n?.done
-              ? `<path d="M-2.8 0.8 L-0.7 2.9 L3.2 -1.4" fill="none" stroke="#3F8E44" stroke-width="1.4" stroke-linecap="round"/>`
-              : `<line x1="-3.4" y1="0" x2="3.4" y2="0" stroke="${INK}" stroke-width="0.95" opacity="0.55"/>
-                 <line x1="-3.4" y1="2.8" x2="1.8" y2="2.8" stroke="${INK}" stroke-width="0.95" opacity="0.55"/>`
+              ? `<path d="M-2.5 0.6 L-0.6 2.5 L2.9 -1.2" fill="none" stroke="#3F8E44" stroke-width="1.3" stroke-linecap="round"/>`
+              : `<line x1="-3" y1="0" x2="3" y2="0" stroke="${INK}" stroke-width="0.9" opacity="0.55"/>
+                 <line x1="-3" y1="2.4" x2="1.6" y2="2.4" stroke="${INK}" stroke-width="0.9" opacity="0.55"/>`
           }
         </g>`;
       })
@@ -765,7 +923,7 @@ function renderKitchenFridgeNotesOverlay(fridgeNotes) {
 function renderKitchenPlatedDishSvg(counterDish, showInteractive) {
   if (!counterDish || !(Number(counterDish.servingsLeft) > 0)) {
     return showInteractive
-      ? `<rect class="room-hitbox-rect" x="122" y="290" width="44" height="24" rx="6" fill="transparent"
+      ? `<rect class="room-hitbox-rect" x="120" y="298" width="44" height="24" rx="6" fill="transparent"
                data-action="open-cooking" role="button" tabindex="0" aria-label="Cutting Board: Open Couple Cookbook" style="cursor:pointer"/>`
       : '';
   }
@@ -841,7 +999,7 @@ function renderKitchenPlatedDishSvg(counterDish, showInteractive) {
   }
 
   return `
-    <g class="room-prop kitchen-counter-dish" transform="translate(144, 302)">
+    <g class="room-prop kitchen-counter-dish" transform="translate(142, 312)">
       <g pointer-events="none">
         <ellipse cx="0" cy="6" rx="17" ry="5" fill="${SHADOW}"/>
         ${foodArt}
@@ -870,7 +1028,17 @@ function renderKitchenPlatedDishSvg(counterDish, showInteractive) {
   `;
 }
 
-function renderKitchenRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, chalkAnchorsMarkup }) {
+function renderKitchenRoomBody({
+  state,
+  lighting,
+  uid,
+  layout,
+  roomStyle,
+  spotTiers,
+  roomFx,
+  avatarStageMarkup,
+  petStageMarkup,
+}) {
   const decorMode = state?.ui?.activeDrawer === 'decor';
   const showInteractive = !decorMode;
   const justUpgradedSpot = state?.ui?.justUpgradedSpot || null;
@@ -878,17 +1046,28 @@ function renderKitchenRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, 
   const houseKitchen = state?.house?.kitchen || {};
   const counterDish = houseKitchen.counterDish || null;
 
+  const wallSpots = getWallSpotsForRoom('kitchen');
+  const wallCtx = {
+    state,
+    roomFx,
+    ...roomFx,
+    decorMode,
+    showInteractive,
+    interactive: showInteractive,
+  };
+
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const preProps = getPreStagePropsForRoom('kitchen');
   const rawDepthProps = getDepthPropsForRoom('kitchen');
 
   const prePropsMarkup = preProps
     .map((prop) =>
-      renderLayoutPropSprite(prop, {
+      renderHouseForegroundProp(prop, {
+        state,
+        roomFx,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
       })
     )
     .join('\n');
@@ -908,10 +1087,10 @@ function renderKitchenRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, 
           )
         : '';
       const dishMarkup = renderKitchenPlatedDishSvg(counterDish, showInteractive);
-      const bouquetMarkup = renderLivingBouquetSvg(bouquetFlowerId, 198, 302, {
+      const bouquetMarkup = renderLivingBouquetSvg(bouquetFlowerId, 198, 310, {
         roomId: 'kitchen',
         interactive: showInteractive,
-        scale: 0.82,
+        scale: 0.78,
       });
       overlayMarkup = `${bentoHit}${dishMarkup}${bouquetMarkup}`;
     } else if (prop.id === 'kitchen_breakfast_table' && showInteractive) {
@@ -928,67 +1107,43 @@ function renderKitchenRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, 
 
     return {
       depthY: prop.depthY,
-      markup: renderLayoutPropSprite(prop, {
+      markup: renderHouseForegroundProp(prop, {
+        state,
+        roomFx,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
         overlayMarkup,
       }),
     };
   });
 
-  return `
-    ${renderGhibliBackdropLayer('kitchen', uid)}
-
-    <!-- Live Fridge Sticky Notes, Couple Props & Simmering Stove Steam Wisps -->
+  const extraWallMarkup = `
     ${renderKitchenFridgeNotesOverlay(houseKitchen.fridgeNotes)}
-    ${renderWallCalendarProp(state, 74, 48, { scale: 0.82 })}
-    ${renderQuestionJarProp(state, 282, 50, { shelf: true, scale: 0.82 })}
+    ${renderWallCalendarProp(state, 63, 78, { scale: 0.76 })}
+    ${renderQuestionJarProp(state, 320, 224, { shelf: true, scale: 0.72 })}
     <g class="kitchen-stove-steam" pointer-events="none">
-      <g transform="translate(148, 96)">
+      <g transform="translate(174, 174)">
         <g class="hcr-steam-drift"><path d="M0 5 C-3 0 3 -5 0 -11" fill="none" stroke="${CREAM_HI}" stroke-width="1.9" stroke-linecap="round" opacity="0.72"/></g>
       </g>
-      <g transform="translate(157, 98)">
+      <g transform="translate(192, 176)">
         <g class="hcr-steam-drift-b"><path d="M0 5 C3 0 -3 -5 0 -10" fill="none" stroke="${CREAM_HI}" stroke-width="1.6" stroke-linecap="round" opacity="0.62"/></g>
       </g>
     </g>
+  `;
 
-    ${
-      showInteractive
-        ? `<g class="room-interactive-zones">
-             <rect class="room-hitbox-rect" x="-78" y="14" width="118" height="238" rx="12" fill="transparent"
-                   data-action="open-fridge" role="button" tabindex="0" aria-label="Open Couple Fridge Sticky-Note Board" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="114" y="14" width="128" height="122" rx="10" fill="transparent"
-                   data-action="open-cooking" role="button" tabindex="0" aria-label="Open Stove and Couple Cookbook" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="180" y="106" width="52" height="28" rx="6" fill="transparent"
-                   data-action="furniture-game" data-game-id="pancake" data-game="pancake" data-prop-id="kitchen_griddle" role="button" tabindex="0" aria-label="Stove Griddle: Play Pancake Stack" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="126" y="150" width="106" height="84" rx="8" fill="transparent"
-                   data-action="furniture-game" data-game-id="blockBake" data-game="blockBake" data-prop-id="kitchen_oven" role="button" tabindex="0" aria-label="Pastry Oven: Play Block Bake" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="234" y="98" width="64" height="38" rx="6" fill="transparent"
-                   data-action="furniture-game" data-game-id="kayaToast" data-game="kayaToast" data-prop-id="kitchen_toaster" role="button" tabindex="0" aria-label="Retro Pink Toaster: Play Kaya Toast Flip" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="320" y="88" width="168" height="66" rx="8" fill="transparent"
-                   data-action="furniture-game" data-game-id="matchaPour" data-game="matchaPour" data-prop-id="kitchen_kettle" role="button" tabindex="0" aria-label="Herb Window and Matcha Teapot: Play Matcha Pour" style="cursor:pointer"/>
-           </g>`
-        : decorMode
-          ? `<g class="room-decor-backdrop-spots">
-               ${renderLayoutHitBoxRect({ x: -78, y: 14, w: 118, h: 238 }, { type: 'tap-spot', spotId: 'kitchen_fridge', label: 'Customize Fridge' })}
-               ${renderLayoutHitBoxRect({ x: 114, y: 14, w: 132, h: 236 }, { type: 'tap-spot', spotId: 'kitchen_range', label: 'Customize Chef Range' })}
-             </g>`
-          : ''
-    }
+  return `
+    ${renderRoomSkyLayer('kitchen', roomStyle.skyId, lighting, uid, layout, { spotTiers })}
+    ${renderRoomShellLayer('kitchen', { ...roomStyle, spotTiers }, lighting, uid, layout)}
+    ${renderWallSpotsLayer('kitchen', wallSpots, wallCtx, state, extraWallMarkup)}
+    ${renderVolumetricLightLayer('kitchen', lighting, uid, layout, { spotTiers, roomFx })}
 
     ${petStageShell}
 
-    <!-- Single Base Furniture Stage strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${prePropsMarkup}
-      ${embedHouseGiftParcel(state?.counterGift, 226, 344, 0.38)}
+      ${embedHouseGiftParcel(state?.counterGift, 222, 356, 0.36)}
     </g>
-
-    ${chalkAnchorsMarkup}
-
-    <!-- 2.5D Y-Sorted Depth Stage -->
     ${buildSortedDepthStage([...actors, ...depthItems])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
   `;
@@ -1239,9 +1394,9 @@ function renderOfficeDeskTopOverlay(ownerRole, deskCfg, ownerName, showInteracti
 
   return `
     <g class="office-personal-desk-overlay office-desk-${ownerRole}">
-      ${renderCustomDeskPegboard(cfg.wall || (isHer ? 'fairy_postcards' : 'headphones_polaroids'), pegCx, 118)}
+      ${renderCustomDeskPegboard(cfg.wall || (isHer ? 'fairy_postcards' : 'headphones_polaroids'), pegCx, 122)}
       <g transform="translate(${cx}, 212)" pointer-events="none">
-        ${finish.tint ? `<rect x="-78" y="-5" width="156" height="10" rx="3" fill="${finish.tint}" fill-opacity="0.28"/>` : ''}
+        ${finish.tint ? `<rect x="-66" y="-5" width="132" height="10" rx="3" fill="${finish.tint}" fill-opacity="0.28"/>` : ''}
         <rect x="-34" y="-4" width="68" height="9" rx="2.5" fill="${mat.fill}" stroke="${mat.border}" stroke-width="1.2"/>
         ${mat.accent === 'stars' ? `<circle cx="-24" cy="0.5" r="1" fill="#FFE285"/><circle cx="22" cy="-0.5" r="1" fill="#FFE285"/>` : ''}
         ${mat.accent === 'grid' ? `<line x1="-18" y1="-3.5" x2="-18" y2="4.5" stroke="#8CC280" stroke-width="0.9"/><line x1="18" y1="-3.5" x2="18" y2="4.5" stroke="#8CC280" stroke-width="0.9"/>` : ''}
@@ -1252,23 +1407,23 @@ function renderOfficeDeskTopOverlay(ownerRole, deskCfg, ownerName, showInteracti
         <rect x="-14" y="-2.2" width="23" height="4.4" rx="1.4" fill="${kb.body}" stroke="${INK}" stroke-width="1.1"/>
         <line x1="-11.5" y1="0" x2="6.5" y2="0" stroke="${kb.keys}" stroke-width="1.6" stroke-dasharray="2 1.1"/>
         <ellipse cx="15.5" cy="0" rx="3" ry="2" fill="${kb.mouse}" stroke="${INK}" stroke-width="1.1"/>
-        <g transform="translate(${isHer ? 58 : -58}, -4)">
+        <g transform="translate(${isHer ? 54 : -54}, -4)">
           ${renderCustomDeskLamp(cfg.lamp || (isHer ? 'mushroom_glow' : 'brass_banker'))}
         </g>
-        <g transform="translate(${isHer ? -56 : 56}, -3)">
+        <g transform="translate(${isHer ? -50 : 50}, -3)">
           ${renderCustomDeskDrink(cfg.drink || (isHer ? 'boba_cup' : 'matcha_mug'))}
         </g>
-        <g transform="translate(${isHer ? 38 : -40}, -4)">
+        <g transform="translate(${isHer ? 38 : -38}, -4)">
           ${renderCustomDeskBuddy(cfg.buddy || (isHer ? 'mini_plush' : 'succulent'))}
         </g>
-        <g transform="translate(${isHer ? 52 : -52}, 15)">
+        <g transform="translate(${isHer ? 44 : -44}, 15)">
           <rect x="-22" y="-5.8" width="44" height="11.6" rx="5.8" fill="${pillFill}" stroke="${INK}" stroke-width="1.3"/>
           <text x="0" y="2.5" text-anchor="middle" font-family="'Quicksand', 'Nunito', ui-rounded, sans-serif" font-size="6.8" font-weight="700" fill="${INK}">${safeName}</text>
         </g>
       </g>
       ${
         showInteractive
-          ? `<rect class="room-hitbox-rect" x="${cx - 78}" y="96" width="156" height="124" rx="10" fill="transparent"
+          ? `<rect class="room-hitbox-rect" x="${isHer ? 226 : 48}" y="100" width="126" height="122" rx="10" fill="transparent"
                    data-action="open-desk-designer" data-desk-owner="${ownerRole}" role="button" tabindex="0" aria-label="Customize ${safeName} Desk Setup" style="cursor:pointer"/>
              <rect class="room-hitbox-rect" x="${cx - 34}" y="222" width="68" height="66" rx="10" fill="transparent"
                    data-action="sit-seat" data-seat-id="seat_office_desks" role="button" tabindex="0" aria-label="Sit at ${safeName} Studio Desk" style="cursor:pointer"/>`
@@ -1278,13 +1433,13 @@ function renderOfficeDeskTopOverlay(ownerRole, deskCfg, ownerName, showInteracti
   `;
 }
 
-function renderOfficeFocusClockProp(focusTimer, showInteractive) {
+function renderOfficeFocusClockProp(focusTimer, showInteractive, cx = 200, cy = 178) {
   const active = Boolean(focusTimer?.active);
   const modeLabel = focusTimer?.mode === 'break' ? 'BREAK' : active ? 'FOCUS' : '25:00';
   const badgeFill = active ? (focusTimer?.mode === 'break' ? '#BCEAC2' : '#FFE27A') : '#FFF9EE';
 
   return `
-    <g class="room-prop office-focus-clock" transform="translate(200, 178)">
+    <g class="room-prop office-focus-clock" transform="translate(${f1(cx)}, ${f1(cy)})">
       <g pointer-events="none">
         ${
           active
@@ -1309,7 +1464,17 @@ function renderOfficeFocusClockProp(focusTimer, showInteractive) {
   `;
 }
 
-function renderOfficeRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, chalkAnchorsMarkup }) {
+function renderOfficeRoomBody({
+  state,
+  lighting,
+  uid,
+  layout,
+  roomStyle,
+  spotTiers,
+  roomFx,
+  avatarStageMarkup,
+  petStageMarkup,
+}) {
   const decorMode = state?.ui?.activeDrawer === 'decor';
   const showInteractive = !decorMode;
   const justUpgradedSpot = state?.ui?.justUpgradedSpot || null;
@@ -1319,6 +1484,17 @@ function renderOfficeRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
   const hostName = state?.roleNames?.you || state?.playerName || 'Host';
   const partnerName = state?.roleNames?.her || state?.partnerName || 'Partner';
   const bouquetFlowerId = state?.house?.garden?.bouquets?.office || '';
+
+  const wallSpots = getWallSpotsForRoom('office');
+  const focusClock = wallSpots.find((s) => s.id === 'office_window')?.focusClock || { cx: 200, cy: 178 };
+  const wallCtx = {
+    state,
+    roomFx,
+    ...roomFx,
+    decorMode,
+    showInteractive,
+    interactive: showInteractive,
+  };
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const preProps = getPreStagePropsForRoom('office');
@@ -1331,7 +1507,9 @@ function renderOfficeRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
           ${renderOfficeDeskTopOverlay('you', houseOffice.desks?.you, hostName, showInteractive)}
           ${renderOfficeDeskTopOverlay('her', houseOffice.desks?.her, partnerName, showInteractive)}
         `;
-        return renderLayoutPropSprite(prop, {
+        return renderHouseForegroundProp(prop, {
+          state,
+          roomFx,
           showInteractive,
           decorMode,
           justUpgradedSpot,
@@ -1339,11 +1517,12 @@ function renderOfficeRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
           overlayMarkup: desksOverlay,
         });
       }
-      return renderLayoutPropSprite(prop, {
+      return renderHouseForegroundProp(prop, {
+        state,
+        roomFx,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
       });
     })
     .join('\n');
@@ -1358,7 +1537,7 @@ function renderOfficeRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
           )
         : '';
       const notes = isPlayingMusic ? renderFloatingMusicNotes(prop.x + 22, prop.y + 56) : '';
-      const bouquet = renderLivingBouquetSvg(bouquetFlowerId, prop.x + 50, prop.y + 2, {
+      const bouquet = renderLivingBouquetSvg(bouquetFlowerId, prop.x + 50, prop.y + 4, {
         roomId: 'office',
         interactive: showInteractive,
         scale: 0.74,
@@ -1378,50 +1557,35 @@ function renderOfficeRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, c
 
     return {
       depthY: prop.depthY,
-      markup: renderLayoutPropSprite(prop, {
+      markup: renderHouseForegroundProp(prop, {
+        state,
+        roomFx,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
         overlayMarkup,
       }),
     };
   });
 
+  const extraWallMarkup = `
+    ${renderQuestionJarProp(state, 70, 44, { shelf: true, scale: 0.72 })}
+    ${renderWallCalendarProp(state, 330, 44, { scale: 0.72 })}
+    ${renderOfficeFocusClockProp(houseOffice.focusTimer, showInteractive, focusClock.cx, focusClock.cy)}
+  `;
+
   return `
-    ${renderGhibliBackdropLayer('office', uid)}
-
-    <!-- Couple Props & Live Pomodoro Wall Clock at (200, 178) -->
-    ${renderQuestionJarProp(state, 56, 52, { shelf: true, scale: 0.82 })}
-    ${renderWallCalendarProp(state, 344, 52, { scale: 0.82 })}
-    ${renderOfficeFocusClockProp(houseOffice.focusTimer, showInteractive)}
-
-    ${
-      showInteractive
-        ? `<g class="room-interactive-zones">
-             <rect class="room-hitbox-rect" x="132" y="14" width="136" height="142" rx="14" fill="transparent"
-                   data-action="furniture-game" data-game-id="paperGlide" data-game="paperGlide" data-prop-id="office_plane" role="button" tabindex="0" aria-label="Studio Arched Window: Play Paper Plane Breeze" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="392" y="-12" width="68" height="36" rx="8" fill="transparent"
-                   data-action="toggle-room-dim" role="button" tabindex="0" aria-label="Brass Picture Light: Toggle Studio Dim" style="cursor:pointer"/>
-           </g>`
-        : decorMode
-          ? `<g class="room-decor-backdrop-spots">
-               ${renderLayoutHitBoxRect({ x: 126, y: 10, w: 148, h: 150 }, { type: 'tap-spot', spotId: 'office_window', label: 'Customize Studio View' })}
-             </g>`
-          : ''
-    }
+    ${renderRoomSkyLayer('office', roomStyle.skyId, lighting, uid, layout, { spotTiers })}
+    ${renderRoomShellLayer('office', { ...roomStyle, spotTiers }, lighting, uid, layout)}
+    ${renderWallSpotsLayer('office', wallSpots, wallCtx, state, extraWallMarkup)}
+    ${renderVolumetricLightLayer('office', lighting, uid, layout, { spotTiers, roomFx })}
 
     ${petStageShell}
 
-    <!-- SINGLE Base Furniture Stage strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 184, 348, 0.38)}
     </g>
-
-    ${chalkAnchorsMarkup}
-
-    <!-- 2.5D Y-Sorted Depth Stage -->
     ${buildSortedDepthStage([...actors, ...depthItems])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
   `;
@@ -1476,7 +1640,17 @@ function renderBathTubToppingsAndSteam(bomb) {
   `;
 }
 
-function renderBathRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, chalkAnchorsMarkup }) {
+function renderBathRoomBody({
+  state,
+  lighting,
+  uid,
+  layout,
+  roomStyle,
+  spotTiers,
+  roomFx,
+  avatarStageMarkup,
+  petStageMarkup,
+}) {
   const decorMode = state?.ui?.activeDrawer === 'decor';
   const showInteractive = !decorMode;
   const justUpgradedSpot = state?.ui?.justUpgradedSpot || null;
@@ -1484,6 +1658,18 @@ function renderBathRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, cha
   const candlesOn = houseBath.candlesOn !== false;
   const bomb = BATH_BOMB_STYLES[houseBath.activeBombId] || BATH_BOMB_STYLES.bomb_sakura;
   const bouquetFlowerId = state?.house?.garden?.bouquets?.bath || '';
+
+  const wallSpots = getWallSpotsForRoom('bath');
+  const candleLedge = wallSpots.find((s) => s.id === 'bath_window')?.candleLedge || { x: 348, y: 112, w: 44, h: 28 };
+  const wallCtx = {
+    state,
+    roomFx,
+    ...roomFx,
+    decorMode,
+    showInteractive,
+    interactive: showInteractive,
+    candlesOn,
+  };
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const preProps = getPreStagePropsForRoom('bath');
@@ -1493,22 +1679,26 @@ function renderBathRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, cha
     .map((prop) => {
       if (prop.id === 'bath_tub_back') {
         const waterEllipse = `
-          <ellipse cx="250" cy="332" rx="72" ry="14" fill="${bomb.water}" fill-opacity="0.62" stroke="${bomb.rim}" stroke-width="1.4" stroke-opacity="0.58" pointer-events="none"/>
+          <ellipse class="bath-water-ellipse" cx="250" cy="332" rx="72" ry="14" fill="${bomb.water}" fill-opacity="0.72" stroke="${bomb.rim}" stroke-width="1.4" stroke-opacity="0.68" pointer-events="none"/>
         `;
-        return renderLayoutPropSprite(prop, {
+        return renderHouseForegroundProp(prop, {
+          state,
+          roomFx,
           showInteractive,
           decorMode,
           justUpgradedSpot,
+          bathColor: bomb.water,
           skipDecorHitBox: true,
-          isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
           overlayMarkup: waterEllipse,
         });
       }
-      return renderLayoutPropSprite(prop, {
+      return renderHouseForegroundProp(prop, {
+        state,
+        roomFx,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        bathColor: bomb.water,
       });
     })
     .join('\n');
@@ -1519,143 +1709,62 @@ function renderBathRoomBody({ state, uid, avatarStageMarkup, petStageMarkup, cha
     if (prop.id === 'bath_tub_front') {
       beforeHitMarkup = renderBathTubToppingsAndSteam(bomb);
       if (showInteractive) {
-        overlayMarkup = `<rect class="room-hitbox-rect" x="226" y="276" width="48" height="34" rx="8" fill="transparent"
+        overlayMarkup = `<rect class="room-hitbox-rect" x="196" y="344" width="108" height="30" rx="8" fill="transparent"
                                data-action="open-spa-tub" role="button" tabindex="0" aria-label="Customize Aromatic Bath Bomb" style="cursor:pointer"/>`;
       }
     }
     return {
       depthY: prop.depthY,
-      markup: renderLayoutPropSprite(prop, {
+      markup: renderHouseForegroundProp(prop, {
+        state,
+        roomFx,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        bathColor: bomb.water,
         beforeHitMarkup,
         overlayMarkup,
       }),
     };
   });
 
+  const cx = candleLedge.x + candleLedge.w * 0.5;
+  const cy = candleLedge.y + candleLedge.h * 0.4;
   const candleGlowMarkup = candlesOn
     ? `<g class="bath-candle-flames" pointer-events="none">
-         <circle cx="424" cy="88" r="18" fill="#FFE494" fill-opacity="0.34"/>
-         <g transform="translate(418, 88)"><g class="hcr-flame-dance"><path d="M0 0 C-2.2 -2.8 -1.8 -6.5 0 -8.2 C1.8 -6.5 2.2 -2.8 0 0 Z" fill="#FFC845"/></g></g>
-         <g transform="translate(432, 85)"><g class="hcr-flame-dance"><path d="M0 0 C-2.2 -2.8 -1.8 -6.5 0 -8.2 C1.8 -6.5 2.2 -2.8 0 0 Z" fill="#FFE072"/></g></g>
+         <circle cx="${f1(cx)}" cy="${f1(cy)}" r="16" fill="#FFE494" fill-opacity="0.32"/>
+         <g transform="translate(${f1(cx - 8)}, ${f1(cy + 2)})"><g class="hcr-flame-dance"><path d="M0 0 C-2 -2.6 -1.6 -6 0 -7.6 C1.6 -6 2 -2.6 0 0 Z" fill="#FFC845"/></g></g>
+         <g transform="translate(${f1(cx + 8)}, ${f1(cy)})"><g class="hcr-flame-dance"><path d="M0 0 C-2 -2.6 -1.6 -6 0 -7.6 C1.6 -6 2 -2.6 0 0 Z" fill="#FFE072"/></g></g>
        </g>`
     : '';
 
-  return `
-    ${renderGhibliBackdropLayer('bath', uid)}
-
-    <!-- Live Vanity Bouquet, Candle Glow & Couple Props -->
+  const extraWallMarkup = `
     ${candleGlowMarkup}
-    ${renderLivingBouquetSvg(bouquetFlowerId, 52, 174, { roomId: 'bath', interactive: showInteractive, scale: 0.82 })}
-    ${renderQuestionJarProp(state, 172, 74, { shelf: true, scale: 0.8 })}
-    ${renderWallCalendarProp(state, 376, 76, { scale: 0.8 })}
+    ${renderLivingBouquetSvg(bouquetFlowerId, 46, 178, { roomId: 'bath', interactive: showInteractive, scale: 0.72 })}
+    ${renderQuestionJarProp(state, 182, 74, { shelf: true, scale: 0.72 })}
+    ${renderWallCalendarProp(state, 370, 70, { scale: 0.72 })}
+  `;
 
-    ${
-      showInteractive
-        ? `<g class="room-interactive-zones">
-             <rect class="room-hitbox-rect" x="-40" y="24" width="188" height="116" rx="12" fill="transparent"
-                   data-action="open-closet" role="button" tabindex="0" aria-label="Twin Vanity Mirrors: Open Wardrobe Closet" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="196" y="204" width="160" height="52" rx="10" fill="transparent"
-                   data-action="sit-seat" data-seat-id="seat_bath_bench" role="button" tabindex="0" aria-label="Sit on Hinoki Cedar Dressing Bench" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="356" y="64" width="154" height="70" rx="10" fill="transparent"
-                   data-action="toggle-candles" role="button" tabindex="0" aria-label="Toggle Scented Spa Candles" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="380" y="198" width="120" height="72" rx="16" fill="transparent"
-                   data-action="furniture-game" data-game-id="creekHop" data-game="creekHop" data-prop-id="bath_ducky" role="button" tabindex="0" aria-label="Bamboo Onsen Basin: Play Creek Hop" style="cursor:pointer"/>
-           </g>`
-        : decorMode
-          ? `<g class="room-decor-backdrop-spots">
-               ${renderLayoutHitBoxRect({ x: -40, y: 24, w: 192, h: 230 }, { type: 'tap-spot', spotId: 'bath_vanity', label: 'Customize Twin Vanity' })}
-               ${renderLayoutHitBoxRect({ x: 196, y: 6, w: 160, h: 194 }, { type: 'tap-spot', spotId: 'bath_window', label: 'Customize Onsen Arch' })}
-             </g>`
-          : ''
-    }
+  return `
+    ${renderRoomSkyLayer('bath', roomStyle.skyId, lighting, uid, layout, { spotTiers })}
+    ${renderRoomShellLayer('bath', { ...roomStyle, spotTiers }, lighting, uid, layout)}
+    ${renderWallSpotsLayer('bath', wallSpots, wallCtx, state, extraWallMarkup)}
+    ${renderVolumetricLightLayer('bath', lighting, uid, layout, { spotTiers, roomFx })}
 
     ${petStageShell}
 
-    <!-- Single Base Furniture Stage strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 102, 356, 0.38)}
     </g>
-
-    ${chalkAnchorsMarkup}
-
-    <!-- 2.5D Y-Sorted Depth Stage: Avatars soak between bath_tub_back (water) and bath_tub_front! -->
     ${buildSortedDepthStage([...actors, ...depthItems])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
   `;
 }
 
 // ============================================================================
-// 6. ATMOSPHERE, SUBTLE LIGHTING, CHALK ANCHORS & SPOT THUMBNAILS
+// 6. CHALK ANCHORS, UPGRADE SPARKLES & SPOT THUMBNAILS
 // ============================================================================
-
-function renderHouseAtmosphereAndLighting(roomId, lighting, uid) {
-  const mode = normLighting(lighting);
-  const bleedH = WORLD_BLEED.botY - WORLD_BLEED.topY;
-  const bx = WORLD_BLEED.x;
-  const by = WORLD_BLEED.topY;
-  const bw = WORLD_BLEED.w;
-
-  const motes = [
-    [124, 138, 'ghibli-mote-1'],
-    [214, 122, 'ghibli-mote-2'],
-    [286, 176, 'ghibli-mote-3'],
-    [164, 286, 'ghibli-mote-1'],
-    [262, 304, 'ghibli-mote-2'],
-  ];
-
-  const moteMarkup = motes
-    .map(
-      ([mx, my, cls]) => `
-      <g transform="translate(${mx}, ${my})">
-        <g class="${cls}">
-          <circle cx="0" cy="0" r="4" fill="#FFE89C" fill-opacity="0.22"/>
-          <circle cx="0" cy="0" r="1.7" fill="#FFF9D6"/>
-        </g>
-      </g>`
-    )
-    .join('');
-
-  const bathAmbientSteam =
-    roomId === 'bath'
-      ? `
-      <g transform="translate(198, 294)"><g class="hcr-steam-drift"><path d="M0 7 C-4 1 4 -6 0 -13" fill="none" stroke="#FFFDF9" stroke-width="2" stroke-linecap="round" opacity="0.45"/></g></g>
-      <g transform="translate(292, 292)"><g class="hcr-steam-drift-b"><path d="M0 7 C4 1 -4 -6 0 -13" fill="none" stroke="#FFFDF9" stroke-width="1.8" stroke-linecap="round" opacity="0.4"/></g></g>`
-      : '';
-
-  if (mode === 'dusk') {
-    return `
-      <g class="room-atmosphere-fx house-atmosphere-fx" pointer-events="none">${moteMarkup}${bathAmbientSteam}</g>
-      <g class="room-lighting-overlay" pointer-events="none">
-        <rect x="${bx}" y="${by}" width="${bw}" height="${bleedH}" fill="#262044" fill-opacity="0.16"/>
-        <circle cx="200" cy="128" r="82" fill="url(#${uid}-lamp-halo)" opacity="0.68"/>
-        <circle cx="${roomId === 'living' ? '200' : '96'}" cy="224" r="76" fill="url(#${uid}-lamp-halo)" opacity="0.64"/>
-        <circle cx="242" cy="336" r="84" fill="url(#${uid}-lamp-halo)" opacity="0.6"/>
-      </g>
-    `;
-  }
-
-  const isGolden = mode === 'golden';
-  const beamId = isGolden ? `${uid}-beam-golden` : `${uid}-beam-day`;
-  const beamPoly =
-    roomId === 'living'
-      ? '0,44 76,44 172,430 22,430'
-      : roomId === 'kitchen'
-        ? '316,52 396,52 302,430 192,430'
-        : '148,46 252,46 226,430 82,430';
-
-  return `
-    <g class="room-atmosphere-fx house-atmosphere-fx" pointer-events="none">${moteMarkup}${bathAmbientSteam}</g>
-    <g class="room-lighting-overlay" pointer-events="none">
-      ${isGolden ? `<rect x="${bx}" y="${by}" width="${bw}" height="${bleedH}" fill="#FFD59E" fill-opacity="0.08"/>` : ''}
-      <polygon points="${beamPoly}" fill="url(#${beamId})" opacity="0.62"/>
-    </g>
-  `;
-}
 
 function renderHouseChalkAnchors(decorFilter, roomId) {
   const catalogSpots = Array.isArray(ROOM_SPOTS)
@@ -1712,52 +1821,12 @@ function renderHouseUpgradeSparkles(spotId, roomId) {
   `;
 }
 
-const HOUSE_THUMB_SOURCES = {
-  living_sofa: { kind: 'sprite', href: './assets/furniture/living-sofa-back.webp' },
-  living_tv: { kind: 'crop', href: './assets/rooms/bg-living.webp', x: -78, y: -18, w: 266, h: 150 },
-  living_fireplace: { kind: 'crop', href: './assets/rooms/bg-living.webp', x: -92, y: -64, w: 294, h: 165 },
-  kitchen_island: { kind: 'sprite', href: './assets/furniture/kitchen-island.webp' },
-  kitchen_fridge: { kind: 'crop', href: './assets/rooms/bg-kitchen.webp', x: -24, y: -20, w: 294, h: 165 },
-  kitchen_range: { kind: 'crop', href: './assets/rooms/bg-kitchen.webp', x: -86, y: -24, w: 282, h: 158 },
-  office_bookcase: { kind: 'sprite', href: './assets/furniture/office-bookcase.webp' },
-  office_nook: { kind: 'sprite', href: './assets/furniture/office-reading-nook.webp' },
-  office_window: { kind: 'crop', href: './assets/rooms/bg-office.webp', x: -86, y: -10, w: 282, h: 158 },
-  bath_tub: { kind: 'sprite', href: './assets/furniture/bath-tub.webp' },
-  bath_vanity: { kind: 'crop', href: './assets/rooms/bg-bath.webp', x: -34, y: -26, w: 282, h: 158 },
-  bath_window: { kind: 'crop', href: './assets/rooms/bg-bath.webp', x: -104, y: -14, w: 282, h: 158 },
-};
-
-export function renderHouseSpotArt(spotId) {
-  const cfg = HOUSE_THUMB_SOURCES[spotId];
-  if (!cfg) return '';
-  return `<image href="${cfg.href}" x="10" y="10" width="90" height="66" preserveAspectRatio="xMidYMid meet" pointer-events="none"/>`;
+export function renderHouseSpotArt(spotId, tier = 0) {
+  return renderSpotThumbnailSvg(spotId, clampTier(tier));
 }
 
 export function renderHouseSpotThumbnail(spotId, tier = 0) {
-  const safeTier = clampTier(tier);
-  const clipId = nextHouseUid(`hth-${spotId}`);
-  const cfg = HOUSE_THUMB_SOURCES[spotId] || HOUSE_THUMB_SOURCES.living_sofa;
-
-  const imageMarkup =
-    cfg.kind === 'crop'
-      ? `<defs><clipPath id="${clipId}"><rect x="6" y="6" width="98" height="74" rx="11"/></clipPath></defs>
-         <g clip-path="url(#${clipId})" pointer-events="none">
-           <image href="${cfg.href}" x="${cfg.x}" y="${cfg.y}" width="${cfg.w}" height="${cfg.h}" preserveAspectRatio="xMidYMid slice" pointer-events="none"/>
-         </g>`
-      : `<ellipse cx="55" cy="72" rx="34" ry="6" fill="${SHADOW}" pointer-events="none"/>
-         <image href="${cfg.href}" x="11" y="10" width="88" height="64" preserveAspectRatio="xMidYMid meet" pointer-events="none"/>`;
-
-  const tierSparkles =
-    safeTier >= 2
-      ? `<path d="M96 14 C96.7 17 98 18.3 101 19 C98 19.7 96.7 21 96 24 C95.3 21 94 19.7 91 19 C94 18.3 95.3 17 96 14 Z" fill="#FFE27A" stroke="${INK}" stroke-width="1.1" pointer-events="none"/>
-         ${safeTier === 3 ? `<circle cx="15" cy="18" r="2.2" fill="#F6AEB6" stroke="${INK}" stroke-width="1" pointer-events="none"/>` : ''}`
-      : '';
-
-  return `<svg class="spot-thumb-svg" viewBox="0 0 110 86" fill="none" aria-hidden="true">
-    <rect x="3" y="3" width="104" height="80" rx="14" fill="#FFF9EE" pointer-events="none"/>
-    ${imageMarkup}
-    ${tierSparkles}
-  </svg>`;
+  return renderSpotThumbnailSvg(spotId, clampTier(tier));
 }
 
 // ============================================================================
@@ -1766,6 +1835,8 @@ export function renderHouseSpotThumbnail(spotId, tier = 0) {
 
 export function renderHouseRoomDiorama(state, opts = {}, maybePetMarkup = '') {
   ensureHouseRoomStyles();
+  ensureRoomDynamicStyles();
+  ensureWallSpotStyles();
 
   const normalizedOpts =
     typeof opts === 'string'
@@ -1776,7 +1847,11 @@ export function renderHouseRoomDiorama(state, opts = {}, maybePetMarkup = '') {
   const roomId = ['living', 'kitchen', 'office', 'bath'].includes(rawRoomId) ? rawRoomId : 'living';
   const lighting = normLighting(normalizedOpts.lighting || state?.lighting || 'day');
   const uid = normalizedOpts.uid || 'hcr';
+  const layout = getRoomLayout(roomId);
   const roomStyle = normalizedOpts.roomStyle || resolveHouseRoomStyle(state, roomId);
+  const spotTiers = normalizedOpts.spotTiers || buildSpotTiersMap(state);
+  const roomFx = normalizedOpts.roomFx || resolveRoomFxState(state, roomId, layout);
+  const fxAttrs = buildRootFxAttrs(roomId, state, roomFx);
   const avatarStageMarkup = normalizedOpts.avatarStageMarkup || '';
   const petStageMarkup = normalizedOpts.petStageMarkup || '';
 
@@ -1796,34 +1871,16 @@ export function renderHouseRoomDiorama(state, opts = {}, maybePetMarkup = '') {
         ? renderHouseChalkAnchors(decorFilter, roomId)
         : '';
 
-  const lightingDefs =
-    normalizedOpts.lightingDefs ||
-    `
-      <linearGradient id="${uid}-beam-day" x1="0.5" y1="0" x2="0.2" y2="1">
-        <stop offset="0%" stop-color="#FFF7C4" stop-opacity="0.22"/>
-        <stop offset="62%" stop-color="#FFF7C4" stop-opacity="0.08"/>
-        <stop offset="100%" stop-color="#FFF7C4" stop-opacity="0"/>
-      </linearGradient>
-      <linearGradient id="${uid}-beam-golden" x1="0.5" y1="0" x2="0.2" y2="1">
-        <stop offset="0%" stop-color="#FFE69A" stop-opacity="0.28"/>
-        <stop offset="65%" stop-color="#FFCA7A" stop-opacity="0.1"/>
-        <stop offset="100%" stop-color="#FFCA7A" stop-opacity="0"/>
-      </linearGradient>
-      <radialGradient id="${uid}-lamp-halo" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#FFE898" stop-opacity="0.46"/>
-        <stop offset="55%" stop-color="#FFE898" stop-opacity="0.16"/>
-        <stop offset="100%" stop-color="#FFE898" stop-opacity="0"/>
-      </radialGradient>
-    `;
-
   const bodyCtx = {
     state,
     lighting,
     uid,
+    layout,
     roomStyle,
+    spotTiers,
+    roomFx,
     avatarStageMarkup,
     petStageMarkup,
-    chalkAnchorsMarkup,
   };
 
   let bodyMarkup = '';
@@ -1837,10 +1894,9 @@ export function renderHouseRoomDiorama(state, opts = {}, maybePetMarkup = '') {
     bodyMarkup = renderBathRoomBody(bodyCtx);
   }
 
-  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="${roomId}">
-    <defs>${lightingDefs}</defs>
+  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="${roomId}"${fxAttrs ? ` ${fxAttrs}` : ''}>
     ${bodyMarkup}
-    ${renderHouseAtmosphereAndLighting(roomId, lighting, uid)}
+    ${chalkAnchorsMarkup}
     ${justUpgradedSpot ? renderHouseUpgradeSparkles(justUpgradedSpot, roomId) : ''}
   </svg>`;
 }

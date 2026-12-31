@@ -187,6 +187,7 @@ import {
   exportSavePayload,
   importSavePayload,
   ensureHouseState,
+  ensureRoomFxState,
   getActiveHouseBuffs,
   getMinigameRecord,
   updateMinigameRecord,
@@ -520,6 +521,7 @@ ensureRewardsState(state);
 ensureRewardsStyles();
 ensureCoupleQolState(state);
 ensureCoupleQolStyles();
+ensureRoomFxState(state);
 
 let activeGameHandle = null;
 let activeGameNetUnsub = null;
@@ -531,6 +533,7 @@ let saveFlushBound = false;
 let waitingInviteTimer = null;
 let lastSfxSliderChimeAt = 0;
 let lastPlayedGameId = '';
+let lastRenderedRoomSig = '';
 const avatarReactionTimers = { you: null, her: null };
 const bumpTimers = new WeakMap();
 const bumpRafs = new WeakMap();
@@ -917,11 +920,52 @@ function renderIdentityCardHtml() {
   return houseFeatures ? houseFeatures.renderRoomIdentityCard(state, net) : renderRoomIdentityCard(state, net);
 }
 
-function computeRoomVisualKey(s) {
+function toKebabCase(str) {
+  return String(str || '').replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+function applyRoomFxToSvg(svg, roomId) {
+  if (!svg || typeof svg.setAttribute !== 'function') return;
+  const resolvedRoomId = roomId || state.activeRoomId || 'bakery';
+  const fx = ensureRoomFxState(state, resolvedRoomId);
+  for (const [k, rawVal] of Object.entries(fx)) {
+    const boolVal = Boolean(rawVal);
+    svg.setAttribute(`data-fx-${toKebabCase(k)}`, String(boolVal));
+    if (typeof svg.querySelectorAll === 'function') {
+      svg.querySelectorAll(`[data-fx-target="${k}"]`).forEach((el) => {
+        el.classList.toggle('is-fx-open', boolVal);
+        el.setAttribute('data-fx-state', boolVal ? 'open' : 'closed');
+      });
+      svg.querySelectorAll(`[data-action="toggle-room-fx"][data-fx-key="${k}"]`).forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(boolVal));
+      });
+    }
+  }
+  if (resolvedRoomId === 'living') {
+    svg.setAttribute('data-fx-fireplace-on', String(Boolean(state.house?.living?.fireplaceOn)));
+  }
+  if (resolvedRoomId === 'bath') {
+    svg.setAttribute('data-fx-candles-on', String(Boolean(state.house?.bath?.candlesOn)));
+  }
+}
+
+function getRoomRenderSignature(renderState) {
+  const s = renderState || state;
   const dest = getActiveDestination(s);
-  const rs = getEffectiveRoomStyle(s);
+  const rs = s?.roomStyle || getEffectiveRoomStyle(s);
   const roomId = s?.activeRoomId || 'bakery';
-  const spotTiers = (getActiveRoomSpots(s) || []).map((sp) => `${sp.id}:${getEffectiveSpotTier(s, sp.id)}`).join(',');
+  const preview = s?.ui?.preview;
+  const spotTiers = (getActiveRoomSpots(s) || []).map((sp) => {
+    const entry = s?.spots?.[sp.id];
+    const hasPrepared = entry && Object.prototype.hasOwnProperty.call(entry, 'isPreview');
+    const effTier = hasPrepared
+      ? Number(entry.activeTier ?? entry.tier ?? 0)
+      : getEffectiveSpotTier(s, sp.id);
+    const isPrev = hasPrepared
+      ? Boolean(entry.isPreview)
+      : Boolean(preview?.type === 'decor' && preview.spotId === sp.id);
+    return `${sp.id}:${effTier}:${isPrev ? 1 : 0}`;
+  }).join(',');
   const av = s?.avatars || {};
   const lookSig = (l) => (l ? `${l.style || ''}|${l.skin || ''}|${l.hairColor || ''}|${l.hair || ''}|${l.face || ''}|${l.outfit || ''}|${l.hat || ''}|${l.prop || ''}` : '');
   const pets = s?.pets || {};
@@ -929,6 +973,9 @@ function computeRoomVisualKey(s) {
     ? [...pets.activeIds].sort()
     : [pets.activeId || 'pet_cat'];
   const petAccSig = activePets.map((id) => `${id}:${pets.accessories?.[id] || ''}:${pets.names?.[id] || ''}`).join(',');
+  const plushSig = roomId === 'loft' && Array.isArray(s?.ownedPlushies)
+    ? [...s.ownedPlushies].sort().join(',')
+    : '';
   const cg = s?.counterGift || {};
   const house = s?.house || {};
   let houseSig = '';
@@ -972,11 +1019,16 @@ function computeRoomVisualKey(s) {
     rs?.floorId,
     rs?.skyId,
     spotTiers,
+    s?.ui?.activeDrawer === 'decor',
+    s?.ui?.decorSubTab || 'spots',
+    s?.ui?.decorFilter || 'all',
+    s?.ui?.justUpgradedSpot || '',
     lookSig(av.you),
     s?.playerName || s?.youName || '',
     lookSig(av.her),
     s?.partnerName || '',
     petAccSig,
+    plushSig,
     Boolean(cg.wrapped),
     Boolean(cg.opened),
     cg.itemId || '',
@@ -992,6 +1044,10 @@ function computeRoomVisualKey(s) {
     s?.calendar?.anniversaryDate || '',
     houseSig,
   ]);
+}
+
+function computeRoomVisualKey(s) {
+  return getRoomRenderSignature(s);
 }
 
 function switchRoom(roomId, { skipEarlyReturnGuard = false, silent = false } = {}) {
@@ -2803,9 +2859,19 @@ function syncDioramaViewportPalette(renderState) {
   dom.dioramaViewport.style.setProperty('--vp-floor-low', lowFloor);
 }
 
-function renderRoom() {
+function renderRoom({ force = false } = {}) {
   const renderState = buildRenderState();
+  const sig = getRoomRenderSignature(renderState);
+  const roomId = renderState.activeRoomId || 'bakery';
+  const existingSvg = dom.dioramaStage?.querySelector?.('.room-diorama-svg');
+
   syncDioramaViewportPalette(renderState);
+
+  if (!force && existingSvg && sig === lastRenderedRoomSig) {
+    applyRoomFxToSvg(existingSvg, roomId);
+    houseFeatures?.syncLivingTvStageOverlay?.();
+    return;
+  }
 
   const avatarStageMarkup = buildWalkableAvatarStageMarkup(renderState);
   const petStageMarkup = renderPetStageInRoom(renderState);
@@ -2826,6 +2892,12 @@ function renderRoom() {
   }
 
   dom.dioramaStage.innerHTML = roomSvg;
+  lastRenderedRoomSig = sig;
+
+  const nextSvg = dom.dioramaStage?.querySelector?.('.room-diorama-svg');
+  if (nextSvg) {
+    applyRoomFxToSvg(nextSvg, roomId);
+  }
 
   // Keep 60fps walk controller, pet controller, and live Living Room TV overlay cleanly bound after SVG swap
   coopCtrl?.syncRoomDom?.();
@@ -6123,6 +6195,35 @@ async function handleAction(action, target) {
       break;
     }
 
+    case 'toggle-room-fx': {
+      if (state.ui.activeDrawer === 'decor') break;
+      const fxKey = target.dataset.fxKey;
+      const roomId = target.dataset.roomId || state.activeRoomId || 'bakery';
+      const roomFx = ensureRoomFxState(state, roomId);
+      if (!fxKey || !Object.prototype.hasOwnProperty.call(roomFx, fxKey)) break;
+      const nextVal = !Boolean(roomFx[fxKey]);
+      roomFx[fxKey] = nextVal;
+      const svg = dom.dioramaStage?.querySelector?.('.room-diorama-svg');
+      if (svg) applyRoomFxToSvg(svg, roomId);
+      const allowedSounds = new Set(['woodClick', 'paper', 'pop', 'bell']);
+      const requestedSound = target.dataset.fxSound;
+      const sfxName = allowedSounds.has(requestedSound) ? requestedSound : 'pop';
+      if (typeof sound?.[sfxName] === 'function') {
+        sound[sfxName]();
+      }
+      const rect = target.getBoundingClientRect?.();
+      const svgRect = svg?.getBoundingClientRect?.();
+      if (rect && svgRect && svgRect.width > 0 && svgRect.height > 0) {
+        const rx = ((rect.left + rect.width * 0.5 - svgRect.left) / svgRect.width) * 1000;
+        const ry = ((rect.top + rect.height * 0.5 - svgRect.top) / svgRect.height) * 562.5;
+        coopCtrl?.spawnFxAt?.(rx, ry, 'sparkles');
+      } else {
+        coopCtrl?.spawnFxAt?.(500, 280, 'sparkles');
+      }
+      net?.sendRoomInteract?.({ propId: `fx:${roomId}:${fxKey}`, value: nextVal, roomId });
+      break;
+    }
+
     /* --- Live Co-Op Emotes & Couple Duets --- */
     case 'trigger-emote': {
       const emoteId = target.dataset.emoteId;
@@ -9069,6 +9170,25 @@ function bootControllers() {
       syncDemandDrivenTickTimer();
     });
   }
+
+  // Zero-rebuild remote room FX toggles (`fx:<roomId>:<fxKey>`)
+  net.on('room_interact', (msg) => {
+    const data = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;
+    const propId = typeof data?.propId === 'string' ? data.propId : '';
+    if (!propId.startsWith('fx:')) return;
+    const parts = propId.split(':');
+    if (parts.length < 3) return;
+    const remoteRoomId = parts[1];
+    const fxKey = parts[2];
+    if (!ALL_HOUSE_ROOM_IDS.includes(remoteRoomId)) return;
+    const roomFx = ensureRoomFxState(state, remoteRoomId);
+    if (!Object.prototype.hasOwnProperty.call(roomFx, fxKey)) return;
+    roomFx[fxKey] = Boolean(data.value);
+    if (state.activeRoomId === remoteRoomId) {
+      const svg = dom.dioramaStage?.querySelector?.('.room-diorama-svg');
+      if (svg) applyRoomFxToSvg(svg, remoteRoomId);
+    }
+  });
 
   net.on('game_invite', (msg) => {
     const data = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;

@@ -12304,3 +12304,165 @@ html[data-motion="reduced"] .depth-furniture-prop .room-game-prop {
   font-weight: 800;
   color: #3B2820;
 }
+
+/* ==========================================================================
+   SECOND HOME v24: Interactive Room FX & Ambient GPU Animations
+   GPU-only (transform, opacity). Zero blur, zero drop-shadow filters.
+   ========================================================================== */
+
+.room-diorama-svg .fx-part {
+  transition: transform 0.34s cubic-bezier(0.28, 1.24, 0.58, 1), opacity 0.28s ease;
+  will-change: transform, opacity;
+}
+
+.room-diorama-svg .fx-part .fx-when-open,
+.room-diorama-svg .fx-part .fx-open-only {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s ease, transform 0.34s cubic-bezier(0.28, 1.24, 0.58, 1);
+}
+
+.room-diorama-svg .fx-part .fx-when-closed,
+.room-diorama-svg .fx-part .fx-closed-only {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.22s ease;
+}
+
+.room-diorama-svg .fx-part.is-fx-open .fx-when-open,
+.room-diorama-svg .fx-part.is-fx-open .fx-open-only {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.room-diorama-svg .fx-part.is-fx-open .fx-when-closed,
+.room-diorama-svg .fx-part.is-fx-open .fx-closed-only {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.room-diorama-svg .fx-part.fx-drawer.is-fx-open {
+  transform: translate3d(0, 8px, 0);
+}
+
+.room-diorama-svg .fx-part .fx-pop {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transform: translate3d(0, 4px, 0) scale3d(0.92, 0.12, 1);
+  transition: transform 0.34s cubic-bezier(0.28, 1.24, 0.58, 1), opacity 0.26s ease;
+}
+
+.room-diorama-svg .fx-part.is-fx-open .fx-pop {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+}
+
+/* Volumetric god-ray boost & breeze petals when room window is open */
+svg.room-diorama-svg[data-fx-window-open="true"] #room-layer-light .god-ray-group,
+svg.room-diorama-svg[data-fx-window-open="true"] .room-layer-light .god-ray-group {
+  opacity: 0.94;
+}
+
+svg.room-diorama-svg[data-fx-window-open="true"] #room-layer-light .breeze-petal-emitter,
+svg.room-diorama-svg[data-fx-window-open="true"] .room-layer-light .breeze-petal-emitter {
+  opacity: 1;
+}
+
+/* Foreground ambient fgx-* GPU-only animations */
+@keyframes fgx-steam {
+  0% { transform: translate3d(0, 3px, 0) scale3d(0.9, 0.9, 1); opacity: 0; }
+  35% { opacity: 0.82; }
+  100% { transform: translate3d(2px, -11px, 0) scale3d(1.08, 1.08, 1); opacity: 0; }
+}
+
+@keyframes fgx-steam-b {
+  0% { transform: translate3d(0, 3px, 0) scale3d(0.88, 0.88, 1); opacity: 0; }
+  40% { opacity: 0.78; }
+  100% { transform: translate3d(-2px, -12px, 0) scale3d(1.1, 1.1, 1); opacity: 0; }
+}
+
+@keyframes fgx-bubble {
+  0% { transform: translate3d(0, 3px, 0) scale3d(0.8, 0.8, 1); opacity: 0; }
+  30% { opacity: 0.9; }
+  100% { transform: translate3d(-2px, -14px, 0) scale3d(1.12, 1.12, 1); opacity: 0; }
+}
+
+@keyframes fgx-bubble-b {
+  0% { transform: translate3d(0, 3px, 0) scale3d(0.76, 0.76, 1); opacity: 0; }
+  35% { opacity: 0.86; }
+  100% { transform: translate3d(2px, -15px, 0) scale3d(1.14, 1.14, 1); opacity: 0; }
+}
+
+@keyframes fgx-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@keyframes fgx-twinkle-b {
+  0%, 100% { opacity: 0.92; }
+  45% { opacity: 0.38; }
+}
+
+@keyframes fgx-flicker {
+  0% { transform: scale3d(0.96, 0.94, 1); opacity: 0.82; }
+  100% { transform: scale3d(1.03, 1.05, 1); opacity: 1; }
+}
+
+@keyframes fgx-glow {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 1; }
+}
+
+@keyframes fgx-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes fgx-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+@keyframes fgx-bob {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -1.4px, 0); }
+}
+
+.room-diorama-svg .fgx-steam { animation: fgx-steam 3.6s ease-in-out infinite; }
+.room-diorama-svg .fgx-steam-b { animation: fgx-steam-b 4.2s ease-in-out 1.7s infinite; }
+.room-diorama-svg .fgx-bubble { animation: fgx-bubble 3.4s ease-in-out infinite; }
+.room-diorama-svg .fgx-bubble-b { animation: fgx-bubble-b 4.1s ease-in-out 1.5s infinite; }
+.room-diorama-svg .fgx-twinkle { animation: fgx-twinkle 2.8s ease-in-out infinite; }
+.room-diorama-svg .fgx-twinkle-b { animation: fgx-twinkle-b 3.5s ease-in-out 1.1s infinite; }
+.room-diorama-svg .fgx-glow { animation: fgx-glow 3.8s ease-in-out infinite; }
+.room-diorama-svg .fgx-flicker {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: fgx-flicker 1.7s ease-in-out infinite alternate;
+}
+.room-diorama-svg .fgx-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fgx-spin 3.2s linear infinite;
+}
+.room-diorama-svg .fgx-sway {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: fgx-sway 4.6s ease-in-out infinite;
+}
+.room-diorama-svg .fgx-bob { animation: fgx-bob 2.6s ease-in-out infinite; }
+
+/* Strict thermal, saver, occlusion & reduced-motion pause rules */
+#game-screen[data-scene-paused="true"] .room-diorama-svg *,
+html[data-power-mode="cool"] .room-diorama-svg *,
+html[data-power-mode="saver"] .room-diorama-svg * {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-diorama-svg * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

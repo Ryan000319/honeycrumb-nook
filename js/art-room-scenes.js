@@ -7,7 +7,27 @@ import { renderPlushieShelfItemSVG } from './minigames-extra.js';
 import { renderCounterGiftParcelSVG } from './rewards.js';
 import { getEffectivePlotGrowth } from './state.js';
 import { renderFlowerSvg, renderLivingBouquetSvg, ensureHouseRoomStyles } from './art-house-rooms.js';
-import { getRoomLayout, getPreStagePropsForRoom, getDepthPropsForRoom } from './room-layout.js';
+import {
+  getRoomLayout,
+  getRoomShell,
+  getWallSpotsForRoom,
+  getPreStagePropsForRoom,
+  getDepthPropsForRoom,
+  getActiveWindowCutouts,
+} from './room-layout.js';
+import {
+  ensureRoomDynamicStyles,
+  renderRoomSkyLayer,
+  renderRoomShellLayer,
+  renderVolumetricLightLayer,
+} from './art-room-dynamic.js';
+import { ensureWallSpotStyles, LOFT_SHELF_CUBBY_SLOTS } from './art-spots-wall.js';
+import {
+  renderWallSpotTier,
+  renderForegroundSpotTier,
+  renderFixedAccentPropSvg,
+  renderSpotThumbnailSvg,
+} from './art-spots-tiers.js';
 
 const INK = '#4A352A';
 const GRAIN = '#6E5041';
@@ -163,6 +183,152 @@ function clampTier(val) {
   return Math.max(0, Math.min(3, Math.floor(n)));
 }
 
+const DEFAULT_SCENE_ROOM_FX = {
+  bakery: { windowOpen: false, curtainsOpen: true, ovenOpen: false, lampOn: true },
+  garden: { windowOpen: false, lanternOn: true, spoutOn: true, basketOpen: false },
+  loft: { windowOpen: false, curtainsOpen: true, drawerOpen: false, lampOn: true },
+};
+
+export function toKebabFx(key) {
+  return String(key || '').replace(/([A-Z])/g, '-$1').toLowerCase();
+}
+
+export function resolveEffectiveRoomFx(state, roomId) {
+  const base = DEFAULT_SCENE_ROOM_FX[roomId] || {};
+  const src = state?.ui?.roomFx?.[roomId];
+  if (!src || typeof src !== 'object') return { ...base };
+  const merged = { ...base };
+  for (const [k, v] of Object.entries(src)) {
+    if (typeof v === 'boolean') merged[k] = v;
+  }
+  return merged;
+}
+
+export function getRoomFxAttrs(roomFx = {}) {
+  if (!roomFx || typeof roomFx !== 'object') return '';
+  return Object.entries(roomFx)
+    .filter(([, v]) => typeof v === 'boolean')
+    .map(([k, v]) => `data-fx-${toKebabFx(k)}="${v ? 'true' : 'false'}"`)
+    .join(' ');
+}
+
+export function buildSpotTiersMap(state) {
+  const out = {};
+  const spots = state?.spots;
+  if (spots && typeof spots === 'object') {
+    for (const [id, val] of Object.entries(spots)) {
+      if (val && typeof val === 'object') {
+        out[id] = clampTier(val.activeTier ?? val.tier ?? 0);
+      } else if (Number.isFinite(Number(val))) {
+        out[id] = clampTier(val);
+      }
+    }
+  }
+  const prev = state?.ui?.preview;
+  if (prev && prev.type === 'decor' && prev.spotId && prev.tier !== undefined) {
+    out[prev.spotId] = clampTier(prev.tier);
+  }
+  return out;
+}
+
+export function getEffectiveSpotTier(state, spotId) {
+  if (!spotId) return 0;
+  const prev = state?.ui?.preview;
+  if (prev && prev.type === 'decor' && prev.spotId === spotId && prev.tier !== undefined) {
+    return clampTier(prev.tier);
+  }
+  const s = state?.spots?.[spotId];
+  if (s && typeof s === 'object') return clampTier(s.activeTier ?? s.tier ?? 0);
+  if (Number.isFinite(Number(s))) return clampTier(s);
+  return 0;
+}
+
+export function resolveEffectiveRoomStyle(state, roomId, fallbackStyle = null) {
+  const shell = getRoomShell(roomId);
+  const src = state?.roomStyle || state?.roomStyles?.[roomId] || state?.roomBackgrounds?.[roomId] || {};
+  const prev = state?.ui?.preview || null;
+  let wallId =
+    fallbackStyle?.wallId ||
+    src.wallId ||
+    src.wall ||
+    src.wallpaperId ||
+    src.wallpaper ||
+    state?.wallId ||
+    shell?.defaultWallId ||
+    WALLPAPERS[0]?.id ||
+    'wall_honey_plaster';
+  let floorId =
+    fallbackStyle?.floorId ||
+    src.floorId ||
+    src.floor ||
+    src.flooringId ||
+    src.flooring ||
+    state?.floorId ||
+    shell?.defaultFloorId ||
+    FLOORINGS[0]?.id ||
+    'floor_warm_oak';
+  let skyId =
+    fallbackStyle?.skyId ||
+    src.skyId ||
+    src.sky ||
+    src.skyViewId ||
+    src.skyView ||
+    state?.skyId ||
+    shell?.defaultSkyId ||
+    SKY_VIEWS[0]?.id ||
+    'sky_meadow';
+  if (prev?.type === 'wall' && prev.itemId) wallId = prev.itemId;
+  if (prev?.type === 'floor' && prev.itemId) floorId = prev.itemId;
+  if (prev?.type === 'sky' && prev.itemId) skyId = prev.itemId;
+  return { wallId, floorId, skyId };
+}
+
+function makeSpotTierCacheKey(layout, spotTiers) {
+  const ids = [];
+  for (const ws of layout?.wallSpots || []) {
+    if (ws?.spotId) ids.push(ws.spotId);
+  }
+  for (const pr of layout?.props || []) {
+    if (pr?.spotId) ids.push(pr.spotId);
+  }
+  const uniq = [...new Set(ids)].sort();
+  return uniq.map((id) => `${id}:${clampTier(spotTiers?.[id] ?? 0)}`).join(',');
+}
+
+export function renderCachedSkyAndShell(roomId, roomStyle, lighting, uid, layout, spotTiers) {
+  const mode = normLighting(lighting);
+  const wallId = roomStyle?.wallId || layout?.shell?.defaultWallId || 'wall_honey_plaster';
+  const floorId = roomStyle?.floorId || layout?.shell?.defaultFloorId || 'floor_warm_oak';
+  const skyId = roomStyle?.skyId || layout?.shell?.defaultSkyId || 'sky_meadow';
+  const spotTierKey = makeSpotTierCacheKey(layout, spotTiers);
+  const cacheKey = `${roomId}|${wallId}|${floorId}|${skyId}|${mode}|${spotTierKey}`;
+  return getCachedRoomShell(cacheKey, () => {
+    // Call getActiveWindowCutouts so cache generation reflects tier-gated apertures.
+    getActiveWindowCutouts(roomId, { spotTiers });
+    const skyLayer = renderRoomSkyLayer(roomId, skyId, mode, uid, layout, { spotTiers });
+    const shellLayer = renderRoomShellLayer(
+      roomId,
+      { wallId, floorId, skyId, spotTiers },
+      mode,
+      uid,
+      layout
+    );
+    return `${skyLayer}\n${shellLayer}`;
+  });
+}
+
+function hoistToggleFxHitRects(markup) {
+  const hoisted = [];
+  const stripped = String(markup || '').replace(
+    /<rect\b[^>]*\bdata-action="toggle-room-fx"[^>]*\/>/g,
+    (match) => {
+      hoisted.push(match);
+      return '';
+    }
+  );
+  return { markup: stripped, hoistedMarkup: hoisted.join('\n') };
+}
+
 function normLighting(lighting) {
   if (lighting === 'golden' || lighting === 'dusk') return lighting;
   return 'day';
@@ -288,27 +454,71 @@ export function renderLayoutHitBoxRect(hb, actionObj = null, extraClass = '') {
 
 export function renderLayoutPropSprite(prop, opts = {}) {
   if (!prop) return '';
-  const href = prop.sprite || prop.href;
-  if (!href) return '';
 
   const showInteractive = opts.showInteractive !== false;
   const decorMode = Boolean(opts.decorMode);
   const justUpgradedSpot = opts.justUpgradedSpot || null;
-  const isPreview = Boolean(opts.isPreview);
+  const isPreview = Boolean(
+    opts.isPreview ||
+      (prop.spotId &&
+        (opts.state?.spots?.[prop.spotId]?.isPreview ||
+          (opts.state?.ui?.preview?.type === 'decor' &&
+            opts.state.ui.preview.spotId === prop.spotId)))
+  );
+  const useSvg = prop.renderMode === 'svg';
 
-  let imageMarkup = `<image href="${escAttr(href)}" x="${f1(prop.x)}" y="${f1(prop.y)}" width="${f1(prop.w)}" height="${f1(prop.h)}" pointer-events="none"/>`;
+  let imageMarkup = '';
+  let hoistedFxHits = '';
 
-  if (Number.isFinite(Number(prop.clipSplitY))) {
-    const clipId = nextUid(`clip-${prop.id || 'prop'}`);
-    const splitY = Number(prop.clipSplitY);
-    const clipRect =
-      prop.clipPart === 'top'
-        ? `<rect x="${f1(prop.x - 6)}" y="${f1(prop.y - 12)}" width="${f1(prop.w + 12)}" height="${f1(Math.max(1, splitY - (prop.y - 12)))}"/>`
-        : `<rect x="${f1(prop.x - 6)}" y="${f1(splitY)}" width="${f1(prop.w + 12)}" height="${f1(Math.max(1, prop.y + prop.h + 12 - splitY))}"/>`;
-    imageMarkup = `
-      <defs><clipPath id="${clipId}">${clipRect}</clipPath></defs>
-      <g clip-path="url(#${clipId})" pointer-events="none">${imageMarkup}</g>
-    `;
+  if (useSvg) {
+    const roomFx = opts.roomFx || {};
+    const fgCtx = {
+      ...roomFx,
+      roomFx,
+      state: opts.state,
+      part: prop.part,
+      interactive: showInteractive && !decorMode,
+      showInteractive: showInteractive && !decorMode,
+      decorMode,
+      playing: Boolean(opts.playing ?? opts.isPlayingMusic),
+      blanketColor: opts.blanketColor ?? opts.state?.house?.living?.blanketColor,
+      bathColor: opts.bathColor ?? opts.state?.house?.bath?.bathColor,
+    };
+    const rawSvg = prop.spotId
+      ? renderForegroundSpotTier(
+          prop.spotId,
+          clampTier(
+            opts.tier ??
+              opts.spotTiers?.[prop.spotId] ??
+              getEffectiveSpotTier(opts.state, prop.spotId)
+          ),
+          fgCtx
+        )
+      : renderFixedAccentPropSvg(prop.id, fgCtx);
+
+    if (showInteractive && !decorMode) {
+      const split = hoistToggleFxHitRects(rawSvg);
+      imageMarkup = split.markup;
+      hoistedFxHits = split.hoistedMarkup;
+    } else {
+      imageMarkup = rawSvg;
+    }
+  } else {
+    const href = prop.sprite || prop.href;
+    if (!href) return '';
+    imageMarkup = `<image href="${escAttr(href)}" x="${f1(prop.x)}" y="${f1(prop.y)}" width="${f1(prop.w)}" height="${f1(prop.h)}" pointer-events="none"/>`;
+    if (Number.isFinite(Number(prop.clipSplitY))) {
+      const clipId = nextUid(`clip-${prop.id || 'prop'}`);
+      const splitY = Number(prop.clipSplitY);
+      const clipRect =
+        prop.clipPart === 'top'
+          ? `<rect x="${f1(prop.x - 6)}" y="${f1(prop.y - 12)}" width="${f1(prop.w + 12)}" height="${f1(Math.max(1, splitY - (prop.y - 12)))}"/>`
+          : `<rect x="${f1(prop.x - 6)}" y="${f1(splitY)}" width="${f1(prop.w + 12)}" height="${f1(Math.max(1, prop.y + prop.h + 12 - splitY))}"/>`;
+      imageMarkup = `
+        <defs><clipPath id="${clipId}">${clipRect}</clipPath></defs>
+        <g clip-path="url(#${clipId})" pointer-events="none">${imageMarkup}</g>
+      `;
+    }
   }
 
   let hitMarkup = '';
@@ -341,6 +551,7 @@ export function renderLayoutPropSprite(prop, opts = {}) {
     ${opts.beforeHitMarkup || ''}
     ${hitMarkup}
     ${opts.overlayMarkup || ''}
+    ${hoistedFxHits}
   </g>`;
 }
 
@@ -990,14 +1201,14 @@ export function renderBackgroundSwatchSVG(category, id, lighting = 'day') {
 // 3. SUNLIT GARDEN PATIO (garden) - Studio Ghibli Backdrop & 2.5D Sprites
 // ============================================================================
 
-// Exact centers of the 6 dark soil cells inside garden-nursery-frame.webp (x: 264..380, y: 348..410)
+// Exact centers of the 6 soil mounds inside fgProp_garden_nursery_frame (x: 264..380, y: 348..408)
 const GARDEN_PLOT_COORDS = [
-  { id: 'plot_0', x: 292, y: 360 },
-  { id: 'plot_1', x: 322, y: 360 },
-  { id: 'plot_2', x: 352, y: 360 },
-  { id: 'plot_3', x: 289, y: 373 },
-  { id: 'plot_4', x: 322, y: 373 },
-  { id: 'plot_5', x: 355, y: 373 },
+  { id: 'plot_0', x: 288.5, y: 360.4 },
+  { id: 'plot_1', x: 322, y: 360.4 },
+  { id: 'plot_2', x: 355.5, y: 360.4 },
+  { id: 'plot_3', x: 288.5, y: 373.4 },
+  { id: 'plot_4', x: 322, y: 373.4 },
+  { id: 'plot_5', x: 355.5, y: 373.4 },
 ];
 
 function renderGardenNurseryPlots(state, showInteractive = true) {
@@ -1048,18 +1259,13 @@ function renderGardenNurseryPlots(state, showInteractive = true) {
   return `<g class="garden-nursery-bed">${plotsMarkup}</g>`;
 }
 
-export function renderGardenSpotArt(spotId) {
-  if (spotId === 'patio_swing') {
-    return `<image href="./assets/furniture/garden-swing.webp" x="42" y="176" width="126" height="112" pointer-events="none"/>`;
+export function renderGardenSpotArt(spotId, tier = 0) {
+  const t = clampTier(tier);
+  if (spotId === 'patio_swing' || spotId === 'patio_picnic') {
+    return renderForegroundSpotTier(spotId, t, { interactive: false });
   }
-  if (spotId === 'patio_picnic') {
-    return `<image href="./assets/furniture/garden-picnic-table.webp" x="74" y="344" width="164" height="72" pointer-events="none"/>`;
-  }
-  if (spotId === 'patio_pond') {
-    return `<image href="./assets/rooms/bg-garden.webp" x="-320" y="-124" width="1040" height="585" pointer-events="none"/>`;
-  }
-  if (spotId === 'patio_pergola') {
-    return `<image href="./assets/rooms/bg-garden.webp" x="-320" y="-124" width="1040" height="585" pointer-events="none"/>`;
+  if (spotId === 'patio_pond' || spotId === 'patio_pergola') {
+    return renderWallSpotTier(spotId, t, { showInteractive: false });
   }
   return '';
 }
@@ -1068,16 +1274,48 @@ export function renderGardenDioramaBody({
   state,
   lighting,
   uid = 'hcg',
+  roomStyle = null,
   avatarStageMarkup = '',
   petStageMarkup = '',
   chalkAnchorsMarkup = '',
 } = {}) {
+  ensureRoomDynamicStyles();
+  ensureWallSpotStyles();
   const mode = normLighting(lighting || state?.lighting || 'day');
   const decorMode = state?.ui?.activeDrawer === 'decor';
   const showInteractive = !decorMode;
   const justUpgradedSpot = state?.ui?.justUpgradedSpot || null;
   const activeTrack = state?.activeTrackId || state?.jukebox?.activeTrackId || 'track_none';
   const isPlayingMusic = Boolean(activeTrack && activeTrack !== 'track_none');
+
+  const layout = getRoomLayout('garden');
+  const effStyle = resolveEffectiveRoomStyle(state, 'garden', roomStyle);
+  const spotTiers = buildSpotTiersMap(state);
+  const roomFx = resolveEffectiveRoomFx(state, 'garden');
+  const wallSpots = getWallSpotsForRoom('garden');
+
+  const wallCtx = {
+    ...roomFx,
+    roomFx,
+    state,
+    decorMode,
+    showInteractive,
+    interactive: showInteractive,
+  };
+  const wallSpotsMarkup = wallSpots
+    .map((spot) => {
+      const sid = spot.spotId || spot.id;
+      const tier = clampTier(spotTiers[sid] ?? getEffectiveSpotTier(state, sid));
+      return renderWallSpotTier(sid, tier, {
+        ...wallCtx,
+        justUpgraded: justUpgradedSpot === sid,
+        isPreview: Boolean(
+          state?.spots?.[sid]?.isPreview ||
+            (state?.ui?.preview?.type === 'decor' && state.ui.preview.spotId === sid)
+        ),
+      });
+    })
+    .join('\n');
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const preProps = getPreStagePropsForRoom('garden');
@@ -1087,19 +1325,24 @@ export function renderGardenDioramaBody({
     .map((prop) => {
       if (prop.id === 'garden_nursery_frame') {
         return renderLayoutPropSprite(prop, {
+          state,
+          roomFx,
+          spotTiers,
           showInteractive,
           decorMode,
           justUpgradedSpot,
-          isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
           skipDefaultHitBoxes: true,
           overlayMarkup: renderGardenNurseryPlots(state, showInteractive),
         });
       }
       return renderLayoutPropSprite(prop, {
+        state,
+        roomFx,
+        spotTiers,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        isPlayingMusic,
       });
     })
     .join('\n');
@@ -1111,16 +1354,16 @@ export function renderGardenDioramaBody({
     } else if (prop.id === 'garden_picnic_table') {
       const basketHit = showInteractive
         ? renderLayoutHitBoxRect(
-            { x: prop.x + 36, y: prop.y, w: 46, h: 32, rx: 8 },
+            { x: prop.x + 12, y: prop.y + 4, w: 38, h: 28, rx: 8 },
             {
               type: 'furniture-game',
               gameId: 'bentoPack',
               propId: 'garden_bento',
-              label: 'Picnic Basket: Play Bento Pack',
+              label: 'Picnic Treats: Play Bento Pack',
             }
           )
         : '';
-      const bouquet = renderLivingBouquetSvg(state?.house?.garden?.bouquets?.garden, prop.x + 114, prop.y + 18, {
+      const bouquet = renderLivingBouquetSvg(state?.house?.garden?.bouquets?.garden, prop.x + 126, prop.y + 22, {
         roomId: 'garden',
         interactive: showInteractive,
         scale: 0.78,
@@ -1131,62 +1374,38 @@ export function renderGardenDioramaBody({
     return {
       depthY: prop.depthY,
       markup: renderLayoutPropSprite(prop, {
+        state,
+        roomFx,
+        spotTiers,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        isPlayingMusic,
         overlayMarkup,
       }),
     };
   });
 
-  const gardenPetals = [
-    [76, 86, '#FFADBF', 'ghibli-petal-1'],
-    [164, 58, '#CDB5F7', 'ghibli-petal-2'],
-    [258, 76, '#FFD4E0', 'ghibli-petal-3'],
-    [336, 92, '#CDB5F7', 'ghibli-petal-1'],
-    [126, 206, '#FFADBF', 'ghibli-petal-2'],
-    [292, 194, '#E0CCFF', 'ghibli-petal-3'],
-  ];
-  const gardenMotes =
-    mode === 'dusk' || mode === 'golden'
-      ? [
-          [84, 176, 'ghibli-firefly-1'],
-          [198, 148, 'ghibli-firefly-2'],
-          [318, 178, 'ghibli-firefly-1'],
-          [238, 274, 'ghibli-firefly-2'],
-        ]
-      : [
-          [146, 132, 'ghibli-mote-1'],
-          [224, 118, 'ghibli-mote-2'],
-          [284, 168, 'ghibli-mote-3'],
-        ];
+  const skyAndShellMarkup = renderCachedSkyAndShell('garden', effStyle, mode, uid, layout, spotTiers);
+  const lightLayerMarkup = renderVolumetricLightLayer('garden', mode, uid, layout, { spotTiers, roomFx });
 
   return `
-    ${renderGhibliBackdropLayer('garden', uid)}
+    <!-- Layer 0: Live Sky + Layer 1: Outdoor Terrace Shell & Live Flooring -->
+    ${skyAndShellMarkup}
 
-    <!-- Back-wall Couple Props & Painted Backdrop Hitboxes (Pergola & Koi Pond) -->
-    ${renderQuestionJarProp(state, 198, 122, { shelf: false, scale: 0.82 })}
-    ${renderWallCalendarProp(state, 238, 156, { scale: 0.78 })}
-    ${
-      showInteractive
-        ? `<g class="room-interactive-zones">
-             <rect class="room-hitbox-rect" x="72" y="4" width="256" height="44" rx="14" fill="transparent"
-                   data-action="room-prop" data-prop-id="garden_pergola" role="button" tabindex="0" aria-label="Shake Wisteria and Sakura Pergola Petals" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="248" y="256" width="140" height="56" rx="24" fill="transparent"
-                   data-action="furniture-game" data-game-id="lanternFish" data-game="lanternFish" data-prop-id="garden_pond" role="button" tabindex="0" aria-label="Koi Pond: Play Lantern Pond Fishing" style="cursor:pointer"/>
-           </g>`
-        : decorMode
-          ? `<g class="room-decor-backdrop-spots">
-               ${renderLayoutHitBoxRect({ x: 72, y: 4, w: 256, h: 48 }, { type: 'tap-spot', spotId: 'patio_pergola', label: 'Customize Pergola' })}
-               ${renderLayoutHitBoxRect({ x: 248, y: 256, w: 140, h: 56, rx: 24 }, { type: 'tap-spot', spotId: 'patio_pond', label: 'Customize Koi Pond' })}
-             </g>`
-          : ''
-    }
+    <!-- Layer 2: Upgradeable Wall/Overhead Spots (Pergola & Pond) + Couple Props -->
+    <g id="room-layer-wall-spots" class="room-layer room-layer-wall-spots">
+      ${wallSpotsMarkup}
+      ${renderQuestionJarProp(state, 206, 212, { shelf: false, scale: 0.72 })}
+      ${renderWallCalendarProp(state, 260, 224, { scale: 0.68 })}
+    </g>
+
+    <!-- Layer 3: Volumetric Sun Shafts, Pergola Sunbars, Ambient Petals & Fireflies -->
+    ${lightLayerMarkup}
 
     ${petStageShell}
 
-    <!-- Base Furniture Stage strictly BEFORE #room-depth-stage -->
+    <!-- Layer 4a: Base Furniture Stage strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${prePropsMarkup}
       ${embedCounterGiftParcel(state?.counterGift, 214, 304, 0.38)}
@@ -1194,60 +1413,15 @@ export function renderGardenDioramaBody({
 
     ${chalkAnchorsMarkup}
 
-    <!-- 2.5D Y-Sorted Depth Stage -->
+    <!-- Layer 4b: 2.5D Y-Sorted Depth Stage -->
     ${buildSortedDepthStage([...actors, ...depthItems])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
-
-    <!-- GPU-Composited Drifting Sakura/Wisteria Petals & Fireflies -->
-    <g class="room-atmosphere-fx garden-atmosphere-fx" pointer-events="none">
-      ${gardenPetals
-        .map(
-          ([px, py, col, cls]) => `
-          <g transform="translate(${px}, ${py})">
-            <g class="${cls}">
-              <ellipse cx="0" cy="0" rx="4.1" ry="2.3" fill="${col}" stroke="#3B2820" stroke-width="0.65" stroke-opacity="0.4"/>
-            </g>
-          </g>`
-        )
-        .join('')}
-      ${gardenMotes
-        .map(
-          ([fx, fy, cls]) => `
-          <g transform="translate(${fx}, ${fy})">
-            <g class="${cls}">
-              <circle cx="0" cy="0" r="${mode === 'day' ? '4.2' : '6.2'}" fill="#FFE488" fill-opacity="${mode === 'day' ? '0.22' : '0.34'}"/>
-              <circle cx="0" cy="0" r="${mode === 'day' ? '1.6' : '2.1'}" fill="#FFF9C4"/>
-            </g>
-          </g>`
-        )
-        .join('')}
-    </g>
   `;
 }
 
 // ============================================================================
 // 4. STARLIGHT ATTIC LOFT (loft) - Studio Ghibli Backdrop & 2.5D Sprites
 // ============================================================================
-
-// Exact shelf cubby slots inside the painted wooden stepped bookcase on bg-loft.webp (x: -28..78, y: 86..206)
-const LOFT_PAINTED_CUBBY_SLOTS = [
-  // Top stepped cubby row (plank y=118)
-  { x: 15, y: 99 },
-  { x: 40, y: 99 },
-  { x: 58, y: 99 },
-  // Middle cubby row (plank y=164)
-  { x: -18, y: 145 },
-  { x: 10, y: 145 },
-  { x: 31, y: 145 },
-  { x: 53, y: 145 },
-  // Lower cubby row (plank y=204, divided at x=26)
-  { x: -20, y: 185 },
-  { x: 2, y: 185 },
-  { x: 31, y: 185 },
-  { x: 53, y: 185 },
-  // Bonus 12th keepsake slot on left skylight ledge
-  { x: 96, y: 146 },
-];
 
 const VALID_CLAW_PLUSHIE_IDS = new Set(CLAW_PLUSHIES.map((p) => p.id));
 
@@ -1259,7 +1433,7 @@ function renderLoftShelfPlushies(state) {
     if (!seen.has(id) && (VALID_CLAW_PLUSHIE_IDS.has(id) || CLAW_PLUSHIES.some((p) => p.id === id))) {
       seen.add(id);
       won.push(id);
-      if (won.length >= LOFT_PAINTED_CUBBY_SLOTS.length) break;
+      if (won.length >= LOFT_SHELF_CUBBY_SLOTS.length) break;
     }
   }
   if (!won.length) return '';
@@ -1267,7 +1441,7 @@ function renderLoftShelfPlushies(state) {
   return `<g class="loft-plushie-display" pointer-events="none">
     ${won
       .map((plushId, idx) => {
-        const slot = LOFT_PAINTED_CUBBY_SLOTS[idx];
+        const slot = LOFT_SHELF_CUBBY_SLOTS[idx];
         if (!slot) return '';
         return `<g class="loft-shelf-plushie" data-plushie-id="${escAttr(plushId)}" transform="translate(${slot.x}, ${slot.y}) scale(0.28)">
           ${renderPlushieShelfItemSVG(plushId, { size: 64 })}
@@ -1277,31 +1451,63 @@ function renderLoftShelfPlushies(state) {
   </g>`;
 }
 
-export function renderLoftSpotArt(spotId) {
-  if (spotId === 'loft_vinyl') {
-    return `<image href="./assets/furniture/loft-vinyl-console.webp" x="286" y="224" width="92" height="74" pointer-events="none"/>`;
-  }
-  if (spotId === 'loft_bed') {
-    return `<image href="./assets/furniture/loft-cloud-bed.webp" x="128" y="326" width="204" height="82" pointer-events="none"/>`;
+export function renderLoftSpotArt(spotId, tier = 0) {
+  const t = clampTier(tier);
+  if (spotId === 'loft_vinyl' || spotId === 'loft_bed') {
+    return renderForegroundSpotTier(spotId, t, { interactive: false });
   }
   if (spotId === 'loft_skylight' || spotId === 'loft_shelf') {
-    return `<image href="./assets/rooms/bg-loft.webp" x="-320" y="-132" width="1040" height="585" pointer-events="none"/>`;
+    return renderWallSpotTier(spotId, t, { showInteractive: false });
   }
   return '';
 }
 
 export function renderLoftDioramaBody({
   state,
+  lighting,
   uid = 'hcl',
+  roomStyle = null,
   avatarStageMarkup = '',
   petStageMarkup = '',
   chalkAnchorsMarkup = '',
 } = {}) {
+  ensureRoomDynamicStyles();
+  ensureWallSpotStyles();
+  const mode = normLighting(lighting || state?.lighting || 'day');
   const decorMode = state?.ui?.activeDrawer === 'decor';
   const showInteractive = !decorMode;
   const justUpgradedSpot = state?.ui?.justUpgradedSpot || null;
   const activeTrack = state?.activeTrackId || state?.jukebox?.activeTrackId || 'track_none';
   const isPlayingMusic = Boolean(activeTrack && activeTrack !== 'track_none');
+
+  const layout = getRoomLayout('loft');
+  const effStyle = resolveEffectiveRoomStyle(state, 'loft', roomStyle);
+  const spotTiers = buildSpotTiersMap(state);
+  const roomFx = resolveEffectiveRoomFx(state, 'loft');
+  const wallSpots = getWallSpotsForRoom('loft');
+
+  const wallCtx = {
+    ...roomFx,
+    roomFx,
+    state,
+    decorMode,
+    showInteractive,
+    interactive: showInteractive,
+  };
+  const wallSpotsMarkup = wallSpots
+    .map((spot) => {
+      const sid = spot.spotId || spot.id;
+      const tier = clampTier(spotTiers[sid] ?? getEffectiveSpotTier(state, sid));
+      return renderWallSpotTier(sid, tier, {
+        ...wallCtx,
+        justUpgraded: justUpgradedSpot === sid,
+        isPreview: Boolean(
+          state?.spots?.[sid]?.isPreview ||
+            (state?.ui?.preview?.type === 'decor' && state.ui.preview.spotId === sid)
+        ),
+      });
+    })
+    .join('\n');
 
   const { actors, petStageShell, leftoverMarkup } = extractDepthActors(avatarStageMarkup, petStageMarkup);
   const preProps = getPreStagePropsForRoom('loft');
@@ -1320,10 +1526,13 @@ export function renderLoftDioramaBody({
         overlayMarkup = `${notes}${bouquet}`;
       }
       return renderLayoutPropSprite(prop, {
+        state,
+        roomFx,
+        spotTiers,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        isPlayingMusic,
         overlayMarkup,
       });
     })
@@ -1345,93 +1554,49 @@ export function renderLoftDioramaBody({
     return {
       depthY: prop.depthY,
       markup: renderLayoutPropSprite(prop, {
+        state,
+        roomFx,
+        spotTiers,
         showInteractive,
         decorMode,
         justUpgradedSpot,
-        isPreview: Boolean(prop.spotId && state?.spots?.[prop.spotId]?.isPreview),
+        isPlayingMusic,
         overlayMarkup,
       }),
     };
   });
 
-  const loftStars = [
-    [152, 72, 0.9, 'ghibli-star-1'],
-    [236, 58, 0.85, 'ghibli-star-2'],
-    [186, 118, 0.82, 'ghibli-star-1'],
-    [262, 106, 0.76, 'ghibli-star-2'],
-    [330, 86, 0.8, 'ghibli-star-1'],
-  ];
-  const loftAmberMotes = [
-    [118, 224, 1.9, 'ghibli-mote-1'],
-    [206, 246, 2.1, 'ghibli-mote-2'],
-    [276, 274, 1.8, 'ghibli-mote-3'],
-    [154, 308, 2.0, 'ghibli-mote-1'],
-  ];
+  const skyAndShellMarkup = renderCachedSkyAndShell('loft', effStyle, mode, uid, layout, spotTiers);
+  const lightLayerMarkup = renderVolumetricLightLayer('loft', mode, uid, layout, { spotTiers, roomFx });
 
   return `
-    ${renderGhibliBackdropLayer('loft', uid)}
+    <!-- Layer 0: Live Sky + Layer 1: Attic Loft Shell, Live Wallpaper & Flooring -->
+    ${skyAndShellMarkup}
 
-    <!-- Live Collectible Plushies in Painted Left Bookcase Cubbies + Couple Props -->
-    ${renderLoftShelfPlushies(state)}
-    ${renderWallCalendarProp(state, 96, 62, { scale: 0.78 })}
-    ${renderQuestionJarProp(state, 336, 112, { shelf: true, scale: 0.8 })}
-    ${embedCounterGiftParcel(state?.counterGift, 122, 134, 0.36)}
+    <!-- Layer 2: Upgradeable Wall Spots (Skylight & Plushie Shelf) + Live Plushies & Couple Props -->
+    <g id="room-layer-wall-spots" class="room-layer room-layer-wall-spots">
+      ${wallSpotsMarkup}
+      ${renderLoftShelfPlushies(state)}
+      ${renderWallCalendarProp(state, 62, 66, { scale: 0.78 })}
+      ${renderQuestionJarProp(state, 336, 124, { shelf: true, scale: 0.8 })}
+    </g>
 
-    ${
-      showInteractive
-        ? `<g class="room-interactive-zones">
-             <rect class="room-hitbox-rect" x="110" y="24" width="180" height="132" rx="10" fill="transparent"
-                   data-action="room-prop" data-prop-id="loft_skylight" role="button" tabindex="0" aria-label="Wish on a Shooting Star" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="96" y="162" width="208" height="62" rx="10" fill="transparent"
-                   data-action="sit-seat" data-seat-id="seat_loft_window" role="button" tabindex="0" aria-label="Sit Together on Skylight Bench" style="cursor:pointer"/>
-             <rect class="room-hitbox-rect" x="-26" y="86" width="104" height="168" rx="8" fill="transparent"
-                   data-action="furniture-game" data-game-id="plushieClaw" data-game="plushieClaw" data-prop-id="loft_claw" role="button" tabindex="0" aria-label="Plushie Cubbies: Play Plushie Claw" style="cursor:pointer"/>
-           </g>`
-        : decorMode
-          ? `<g class="room-decor-backdrop-spots">
-               ${renderLayoutHitBoxRect({ x: 108, y: 24, w: 184, h: 140 }, { type: 'tap-spot', spotId: 'loft_skylight', label: 'Customize Skylight' })}
-               ${renderLayoutHitBoxRect({ x: -26, y: 86, w: 104, h: 168 }, { type: 'tap-spot', spotId: 'loft_shelf', label: 'Customize Plushie Shelf' })}
-             </g>`
-          : ''
-    }
+    <!-- Layer 3: Volumetric Skylight Rays, Eave Fairy Bulbs & Star Projector -->
+    ${lightLayerMarkup}
 
     ${petStageShell}
 
-    <!-- Base Furniture Stage strictly BEFORE #room-depth-stage -->
+    <!-- Layer 4a: Base Furniture Stage strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${prePropsMarkup}
+      ${embedCounterGiftParcel(state?.counterGift, 18, 258, 0.36)}
     </g>
 
     ${chalkAnchorsMarkup}
 
-    <!-- 2.5D Y-Sorted Depth Stage -->
+    <!-- Layer 4b: 2.5D Y-Sorted Depth Stage -->
     ${buildSortedDepthStage([...actors, ...depthItems])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
-
-    <!-- GPU-Composited Twinkling Stars & Warm Amber Dust Motes -->
-    <g class="room-atmosphere-fx loft-atmosphere-fx" pointer-events="none">
-      ${loftStars
-        .map(
-          ([sx, sy, sc, cls]) => `
-          <g transform="translate(${sx}, ${sy}) scale(${sc})">
-            <g class="${cls}">
-              <path d="M0 -5.5 C0.8 -1.8 1.8 -0.8 5.5 0 C1.8 0.8 0.8 1.8 0 5.5 C-0.8 1.8 -1.8 0.8 -5.5 0 C-1.8 -0.8 -0.8 -1.8 0 -5.5 Z" fill="#FFF8D2"/>
-            </g>
-          </g>`
-        )
-        .join('')}
-      ${loftAmberMotes
-        .map(
-          ([mx, my, r, cls]) => `
-          <g transform="translate(${mx}, ${my})">
-            <g class="${cls}">
-              <circle cx="0" cy="0" r="${(r * 2.4).toFixed(1)}" fill="#FFE084" fill-opacity="0.22"/>
-              <circle cx="0" cy="0" r="${r}" fill="#FFF1B8"/>
-            </g>
-          </g>`
-        )
-        .join('')}
-    </g>
   `;
 }
 
@@ -1439,40 +1604,6 @@ export function renderLoftDioramaBody({
 // 5. EXTRA SPOT THUMBNAILS (110x86 Studio Ghibli Previews for patio_* & loft_*)
 // ============================================================================
 
-const EXTRA_THUMB_SOURCES = {
-  patio_swing: { kind: 'sprite', href: './assets/furniture/garden-swing.webp' },
-  patio_picnic: { kind: 'sprite', href: './assets/furniture/garden-picnic-table.webp' },
-  patio_pergola: { kind: 'crop', href: './assets/rooms/bg-garden.webp', x: -58, y: 4, w: 226, h: 127 },
-  patio_pond: { kind: 'crop', href: './assets/rooms/bg-garden.webp', x: -136, y: -74, w: 280, h: 158 },
-  loft_vinyl: { kind: 'sprite', href: './assets/furniture/loft-vinyl-console.webp' },
-  loft_bed: { kind: 'sprite', href: './assets/furniture/loft-cloud-bed.webp' },
-  loft_skylight: { kind: 'crop', href: './assets/rooms/bg-loft.webp', x: -86, y: -24, w: 282, h: 158 },
-  loft_shelf: { kind: 'crop', href: './assets/rooms/bg-loft.webp', x: -56, y: -56, w: 282, h: 158 },
-};
-
 export function renderExtraSpotThumbnail(spotId, tier = 0) {
-  const safeTier = clampTier(tier);
-  const clipId = nextUid(`eth-${spotId}`);
-  const cfg = EXTRA_THUMB_SOURCES[spotId] || EXTRA_THUMB_SOURCES.patio_swing;
-
-  const imageMarkup =
-    cfg.kind === 'crop'
-      ? `<defs><clipPath id="${clipId}"><rect x="6" y="6" width="98" height="74" rx="11"/></clipPath></defs>
-         <g clip-path="url(#${clipId})" pointer-events="none">
-           <image href="${cfg.href}" x="${cfg.x}" y="${cfg.y}" width="${cfg.w}" height="${cfg.h}" preserveAspectRatio="xMidYMid slice" pointer-events="none"/>
-         </g>`
-      : `<ellipse cx="55" cy="72" rx="34" ry="6" fill="${SHADOW}" pointer-events="none"/>
-         <image href="${cfg.href}" x="11" y="10" width="88" height="64" preserveAspectRatio="xMidYMid meet" pointer-events="none"/>`;
-
-  const tierSparkles =
-    safeTier >= 2
-      ? `<path d="M96 14 C96.7 17 98 18.3 101 19 C98 19.7 96.7 21 96 24 C95.3 21 94 19.7 91 19 C94 18.3 95.3 17 96 14 Z" fill="#FFE27A" stroke="${INK}" stroke-width="1.1" pointer-events="none"/>
-         ${safeTier === 3 ? `<circle cx="15" cy="18" r="2.2" fill="#F6AEB6" stroke="${INK}" stroke-width="1" pointer-events="none"/>` : ''}`
-      : '';
-
-  return `<svg class="spot-thumb-svg" viewBox="0 0 110 86" fill="none" aria-hidden="true">
-    <rect x="3" y="3" width="104" height="80" rx="14" fill="#FFF9EE" pointer-events="none"/>
-    ${imageMarkup}
-    ${tierSparkles}
-  </svg>`;
+  return renderSpotThumbnailSvg(spotId, clampTier(tier));
 }
