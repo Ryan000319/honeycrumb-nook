@@ -3971,15 +3971,13 @@ export function renderChibiAvatar(look, options = {}) {
     ? `<ellipse cx="60" cy="40" rx="28" ry="12" fill="#C9E6FF" fill-opacity="0.28" pointer-events="none"/>`
     : '';
 
+  const outfitMeta = CLOSET_CATALOG?.outfits?.find((o) => o.id === resolved.outfit);
   const outfitBackFill = escapeXml(
-    resolved.outfit?.includes('sage') ? '#A8CFA0'
-      : resolved.outfit?.includes('blue') ? '#9EC4E8'
-      : resolved.outfit?.includes('star') ? '#7B88C4'
-      : who === 'her' ? '#F6B8C8' : '#8EBAA6'
+    outfitMeta?.color || (who === 'her' ? '#F6B8C8' : '#8EBAA6')
   );
-  const hairBackFill = escapeXml(hc.main);
+  const hairBackFill = escapeXml(hc.fill || '#5C4033');
   const hairHiFill = escapeXml(hc.hi || '#FFF8E8');
-  const skinMainFill = escapeXml(skin.main);
+  const skinMainFill = escapeXml(skin.fill || '#FFE8D6');
 
   // Local +x ALWAYS points toward partner on the sofa (slot 0 facing:1 unflipped; slot 1 facing:-1 flipped around center).
   const rearArmAroundMarkup = normActivity === 'watch_tv_arm' || normActivity === 'watch_tv_kiss'
@@ -4028,7 +4026,7 @@ export function renderChibiAvatar(look, options = {}) {
         <g class="chibi-breathe-wrap">
           ${rearArmAroundMarkup}
           <!--Cozy rounded shoulders & back of outfit facing UP toward the Plasma TV-->
-          <rect x="34" y="76" width="52" height="36" rx="16" fill="${outfitBackFill}" stroke="#3B2820" stroke-width="2.6"/>
+          <rect x="34" y="76" width="52" height="52" rx="16" fill="${outfitBackFill}" stroke="#3B2820" stroke-width="2.6"/>
           <path d="M40 86 Q60 94 80 86" fill="none" stroke="#FFFDF7" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
           <circle cx="34" cy="96" r="8" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.2"/>
           ${normActivity === 'watch_tv_arm' || normActivity === 'watch_tv_kiss' ? '' : `<circle cx="86" cy="96" r="8" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.2"/>`}
@@ -4103,7 +4101,7 @@ export function renderChibiAvatar(look, options = {}) {
   const characterLayers = `
     ${painterlyDefs}
     <g class="chibi-body-layers"${flipX ? ' transform="translate(120 0) scale(-1 1)"' : ''}>
-      ${renderGroundShadow(seated)}
+      ${isWatchTvRear ? '' : renderGroundShadow(seated)}
       ${bodyRigMarkup}
     </g>
     ${speechText ? renderSpeechSticker(speechText, 60, standalone ? 10 : -10, standalone) : ''}
@@ -4938,12 +4936,12 @@ function buildDuoStageData(state) {
   const youSeated = activeDuet
     ? false
     : freeWalk?.you
-      ? youRawPose === 'sit' || youRawPose === 'seated'
+      ? Boolean(freeWalk.you.seatId) || youRawPose === 'sit' || youRawPose === 'seated'
       : layout.seated;
   const herSeated = activeDuet
     ? false
     : freeWalk?.her
-      ? herRawPose === 'sit' || herRawPose === 'seated'
+      ? Boolean(freeWalk.her.seatId) || herRawPose === 'sit' || herRawPose === 'seated'
       : layout.seated;
 
   const youMoving = Boolean(freeWalk?.you && (freeWalk.you.moving || freeWalk.you.isWalking || freeWalk.you.walking)) && !youSeated && !activeDuet;
@@ -4952,8 +4950,18 @@ function buildDuoStageData(state) {
   const youFacing = youDuetCfg.forceFacing || normalizeFacing(freeWalk?.you?.facing, 'right');
   const herFacing = herDuetCfg.forceFacing || normalizeFacing(freeWalk?.her?.facing, 'left');
 
-  const youScale = freeWalk?.you ? computeFreeWalkScale(youY) : layout.scale;
-  const herScale = freeWalk?.her ? computeFreeWalkScale(herY) : layout.scale;
+  const youScale = freeWalk?.you
+    ? (Number.isFinite(freeWalk.you.seatScale) ? Number(freeWalk.you.seatScale) : computeFreeWalkScale(youY))
+    : layout.scale;
+  const herScale = freeWalk?.her
+    ? (Number.isFinite(freeWalk.her.seatScale) ? Number(freeWalk.her.seatScale) : computeFreeWalkScale(herY))
+    : layout.scale;
+
+  const youDepthY = Number.isFinite(freeWalk?.you?.seatDepthY) ? Number(freeWalk.you.seatDepthY) : youY;
+  const herDepthY = Number.isFinite(freeWalk?.her?.seatDepthY) ? Number(freeWalk.her.seatDepthY) : herY;
+
+  const youActivityPose = freeWalk?.you?.activityPose || null;
+  const herActivityPose = freeWalk?.her?.activityPose || null;
 
   const youTilt = (freeWalk?.you ? 0 : layout.youTilt) + youDuetCfg.tiltOffset;
   const herTilt = (freeWalk?.her ? 0 : layout.herTilt) + herDuetCfg.tiltOffset;
@@ -4969,10 +4977,12 @@ function buildDuoStageData(state) {
       look: youLook,
       x: youX,
       y: youY,
+      depthY: youDepthY,
       scale: youScale,
       tilt: youTilt,
       facing: youFacing,
       seated: youSeated,
+      activityPose: youActivityPose,
       moving: youMoving,
       pose: activeDuet || youRawPose,
       expression: youExpr,
@@ -4986,10 +4996,12 @@ function buildDuoStageData(state) {
       look: herLook,
       x: herX,
       y: herY,
+      depthY: herDepthY,
       scale: herScale,
       tilt: herTilt,
       facing: herFacing,
       seated: herSeated,
+      activityPose: herActivityPose,
       moving: herMoving,
       pose: activeDuet || herRawPose,
       expression: herExpr,
@@ -4998,8 +5010,8 @@ function buildDuoStageData(state) {
     },
   ];
 
-  // Y-depth sorting so closer actor (larger y) always paints in front
-  actors.sort((a, b) => a.y - b.y);
+  // Y-depth sorting so closer actor (larger depthY) always paints in front
+  actors.sort((a, b) => a.depthY - b.depthY);
 
   const actorByWho = { you: '', her: '' };
   const actorMarkup = actors
@@ -5008,6 +5020,7 @@ function buildDuoStageData(state) {
         who: actor.who,
         expression: actor.expression,
         seated: actor.seated,
+        activityPose: actor.activityPose,
         flipX: false,
         standalone: false,
         speechText: '',
@@ -5027,7 +5040,7 @@ function buildDuoStageData(state) {
       <g id="${actor.id}"
          class="duo-avatar-hit duo-avatar-${actor.who} coop-actor${walkClass}${seatedClass}${actor.animClass}"
          data-avatar-actor="${actor.who}"
-         data-depth-y="${Math.round(actor.y)}"
+         data-depth-y="${Math.round(actor.depthY)}"
          data-action="tap-avatar"
          data-who="${actor.who}"
          data-facing="${escapeXml(actor.facing)}"

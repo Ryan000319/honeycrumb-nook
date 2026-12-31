@@ -1400,6 +1400,11 @@ function buildRenderState() {
           facing: liveActors.you.facing < 0 ? 'left' : 'right',
           moving: Boolean(liveActors.you.moving),
           pose: liveActors.you.pose || 'idle',
+          activityPose: liveActors.you.activityPose || null,
+          seatId: liveActors.you.seatId || null,
+          seatSlot: Number.isInteger(liveActors.you.seatSlot) ? liveActors.you.seatSlot : null,
+          seatDepthY: Number.isFinite(liveActors.you.seatDepthY) ? liveActors.you.seatDepthY : null,
+          seatScale: Number.isFinite(liveActors.you.seatScale) ? liveActors.you.seatScale : null,
         },
         her: {
           x: liveActors.her.x,
@@ -1407,6 +1412,11 @@ function buildRenderState() {
           facing: liveActors.her.facing < 0 ? 'left' : 'right',
           moving: Boolean(liveActors.her.moving),
           pose: liveActors.her.pose || 'idle',
+          activityPose: liveActors.her.activityPose || null,
+          seatId: liveActors.her.seatId || null,
+          seatSlot: Number.isInteger(liveActors.her.seatSlot) ? liveActors.her.seatSlot : null,
+          seatDepthY: Number.isFinite(liveActors.her.seatDepthY) ? liveActors.her.seatDepthY : null,
+          seatScale: Number.isFinite(liveActors.her.seatScale) ? liveActors.her.seatScale : null,
         },
       }
     : undefined;
@@ -2625,11 +2635,13 @@ function buildWalkableAvatarStageMarkup(renderState) {
   // Wrap chibi avatars in coop.js's 60fps actor transform nodes so walking, facing flips,
   // overhead speech bubbles, and proximity duets always run at 60fps!
   const actors = coopCtrl?.getActors?.() || {
-    you: { x: 164, y: 346, facing: 1, moving: false, pose: 'idle', expression: 'idle' },
-    her: { x: 244, y: 346, facing: -1, moving: false, pose: 'idle', expression: 'idle' },
+    you: { x: 164, y: 346, facing: 1, moving: false, pose: 'idle', expression: 'idle', activityPose: null, seatId: null, seatSlot: null, seatDepthY: null, seatScale: null },
+    her: { x: 244, y: 346, facing: -1, moving: false, pose: 'idle', expression: 'idle', activityPose: null, seatId: null, seatSlot: null, seatDepthY: null, seatScale: null },
   };
 
-  const order = actors.you.y <= actors.her.y ? ['you', 'her'] : ['her', 'you'];
+  const youDepthY = Number.isFinite(actors.you.seatDepthY) ? actors.you.seatDepthY : actors.you.y;
+  const herDepthY = Number.isFinite(actors.her.seatDepthY) ? actors.her.seatDepthY : actors.her.y;
+  const order = youDepthY <= herDepthY ? ['you', 'her'] : ['her', 'you'];
   const groups = order.map((who) => {
     const actor = actors[who];
     const look = renderState.avatars[who];
@@ -2638,33 +2650,39 @@ function buildWalkableAvatarStageMarkup(renderState) {
       ? reaction.expression
       : (actor.expression || 'idle');
     const animCls = reaction.anim ? ` ${reaction.anim}` : '';
-    const walkCls = actor.moving ? ' is-walking' : '';
+    const isSeated = Boolean(actor.seatId) || actor.pose === 'seated' || actor.pose === 'sit';
+    const walkCls = actor.moving && !isSeated ? ' is-walking' : '';
+    const seatedCls = isSeated ? ' is-seated' : '';
     const facingDir = actor.facing < 0 ? -1 : 1;
+    const depthY = Number.isFinite(actor.seatDepthY) ? Math.round(actor.seatDepthY) : Math.round(actor.y);
+    const scaleVal = Number.isFinite(actor.seatScale) ? Number(actor.seatScale).toFixed(3) : '0.600';
     const chibi = renderChibiAvatar(look, {
       who,
       expression: expr,
-      seated: false,
+      seated: isSeated,
+      activityPose: actor.activityPose || null,
       flipX: false,
       standalone: false,
       speechText: reaction.speechText || '',
     });
 
     return `
-      <g class="coop-actor duo-avatar-hit duo-avatar-${who}${walkCls}${animCls}"
+      <g class="coop-actor duo-avatar-hit duo-avatar-${who}${walkCls}${seatedCls}${animCls}"
          id="coop-actor-${who}"
          data-avatar-actor="${who}"
          data-action="tap-avatar"
          data-who="${who}"
-         data-depth-y="${Math.round(actor.y)}"
+         data-depth-y="${depthY}"
          data-facing="${facingDir < 0 ? 'left' : 'right'}"
-         transform="translate(${actor.x.toFixed(1)}, ${actor.y.toFixed(1)}) scale(0.60)"
+         data-pose="${escapeHtml(actor.pose || 'idle')}"
+         transform="translate(${actor.x.toFixed(1)}, ${actor.y.toFixed(1)})"
          style="cursor:pointer"
          role="button"
          tabindex="0"
          aria-label="${who === 'her' ? 'Tap partner avatar' : 'Tap your avatar'}">
         <g class="coop-actor-motion">
           <g class="chibi-walk-rig">
-            <g class="coop-actor-pose-rig" transform="scale(1)">
+            <g class="coop-actor-pose-rig" transform="scale(${scaleVal})">
               <g class="coop-actor-flip-box" data-avatar-flip transform="scale(${facingDir}, 1)">
                 <g transform="translate(-60, -138)">
                   ${chibi}
@@ -9239,7 +9257,7 @@ function bootControllers() {
     sendChatMessage: (text) => submitLiveChat(text),
     onRoleClaimed: (res) => handleRoleClaimedResult(res),
     getTvScreenRect: () => coopCtrl?.getLivingTvScreenRect?.() || null,
-    sitOnSofa: (seatId) => coopCtrl?.sitOnSeat?.(seatId || 'seat_living_sofa', { silent: true }),
+    sitOnSofa: (seatId) => coopCtrl?.sitOnSeat?.(seatId || 'seat_living_sofa', { silent: true, forceSit: true }),
     triggerSofaCuddle: (kind) => coopCtrl?.triggerSofaCuddlePose?.(kind),
     onModalStateChange: () => {
       syncScenePauseState();

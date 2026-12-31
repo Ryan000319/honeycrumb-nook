@@ -14,6 +14,13 @@ import {
   isDestinationId,
 } from './catalog.js';
 import { renderAvatarFaceInner, renderChibiAvatar } from './art-avatars.js';
+import {
+  getRoomLayout,
+  getRoomObstacles,
+  getRoomSeatsFromLayout,
+  getRoomWalkBounds,
+  getLivingTvScreenRectFromLayout,
+} from './room-layout.js';
 
 const INK = '#4A352A';
 const WALK_SPEED = 115; // px per second in 400x440 room space
@@ -86,78 +93,8 @@ const DUET_POSE_IDS = new Set([
   'celebrate',
 ]);
 
-// Wall-safe rectangular and tier-aware elliptical obstacles per room & travel destination
+// Travel destination obstacles (all 7 house rooms compile from js/room-layout.js)
 const ROOM_OBSTACLES = {
-  bakery: [
-    // Cafe counter
-    { type: 'rect', x1: 0, y1: 230, x2: 176, y2: 332 },
-    // Baking hearth
-    { type: 'rect', x1: 278, y1: 230, x2: 400, y2: 276 },
-    // Grounded Floor-Standing Vintage Jukebox
-    { type: 'rect', x1: 24, y1: 336, x2: 92, y2: 402 },
-    // Center lounge furniture (when spot_lounge tier >= 1) - clear left & right aisles
-    { type: 'rect', x1: 204, y1: 326, x2: 328, y2: 374, spotId: 'spot_lounge', minTier: 1 },
-    // Center lounge floor pouf & tray (when spot_lounge tier === 0)
-    { cx: 256, cy: 356, rx: 34, ry: 18, spotId: 'spot_lounge', maxTier: 0 },
-  ],
-  living: [
-    // Huge Wall-mounted Plasma TV & wide media credenza
-    { type: 'rect', x1: 72, y1: 230, x2: 328, y2: 262 },
-    // Sleek corner fireplace right of Plasma TV
-    { type: 'rect', x1: 336, y1: 230, x2: 400, y2: 266 },
-    // Left Hi-Fi jukebox speaker
-    { type: 'rect', x1: 26, y1: 326, x2: 86, y2: 388 },
-    // Plush rear-facing cinema sofa
-    { type: 'rect', x1: 116, y1: 306, x2: 296, y2: 380 },
-  ],
-  kitchen: [
-    // Back wall SMEG fridge, range & herb counter
-    { type: 'rect', x1: 0, y1: 230, x2: 386, y2: 264 },
-    // Butcher-block center island & barstools
-    { type: 'rect', x1: 78, y1: 296, x2: 234, y2: 358 },
-    // Sunlit breakfast dining table
-    { type: 'rect', x1: 270, y1: 328, x2: 374, y2: 388 },
-  ],
-  office: [
-    // Left Host personal desk
-    { type: 'rect', x1: 30, y1: 230, x2: 188, y2: 266 },
-    // Right Partner personal desk
-    { type: 'rect', x1: 212, y1: 230, x2: 370, y2: 266 },
-    // Left studio bookshelf & speaker
-    { type: 'rect', x1: 20, y1: 300, x2: 96, y2: 378 },
-    // Comfy reading beanbag lounge & studio rug
-    { type: 'rect', x1: 244, y1: 322, x2: 374, y2: 386 },
-  ],
-  garden: [
-    // Back-left porch swing
-    { type: 'rect', x1: 0, y1: 230, x2: 192, y2: 274 },
-    // Right-side lily & duckling pond (tightened y2 to 322 for nursery aisle)
-    { type: 'rect', x1: 246, y1: 238, x2: 400, y2: 322 },
-    // Grounded Vintage Garden Gramophone
-    { type: 'rect', x1: 24, y1: 314, x2: 62, y2: 374 },
-    // Patio picnic area (when patio_picnic tier >= 1)
-    { type: 'rect', x1: 66, y1: 342, x2: 250, y2: 410, spotId: 'patio_picnic', minTier: 1 },
-    // Picnic basket (when patio_picnic tier === 0)
-    { cx: 114, cy: 368, rx: 24, ry: 14, spotId: 'patio_picnic', maxTier: 0 },
-    // Raised 6-plot Plant & Flower Nursery planter bed
-    { type: 'rect', x1: 272, y1: 348, x2: 376, y2: 412 },
-  ],
-  loft: [
-    // Left plushie bookcase
-    { type: 'rect', x1: 0, y1: 230, x2: 134, y2: 262 },
-    // Right vinyl & projector crate
-    { type: 'rect', x1: 278, y1: 230, x2: 400, y2: 264 },
-    // Foreground bed
-    { type: 'rect', x1: 150, y1: 336, x2: 340, y2: 406 },
-  ],
-  bath: [
-    // Double vanity & twin sinks
-    { type: 'rect', x1: 18, y1: 230, x2: 172, y2: 262 },
-    // Bamboo towel ladder
-    { type: 'rect', x1: 20, y1: 294, x2: 102, y2: 378 },
-    // Deep Hinoki / clawfoot soaking tub
-    { type: 'rect', x1: 172, y1: 294, x2: 354, y2: 376 },
-  ],
   // Travel destinations (locked Travel Gramophone & landmarks strictly inside floor bounds)
   dest_paris: [
     // Boulangerie pastry cart
@@ -262,7 +199,8 @@ const ROOM_OBSTACLES = {
 };
 
 export function getRoomSeats(roomId, state) {
-  const tier = (spotId) => Number(state?.spots?.[spotId]?.activeTier ?? state?.spots?.[spotId]?.tier ?? 0);
+  const layoutSeats = getRoomSeatsFromLayout(roomId, state);
+  if (layoutSeats) return layoutSeats;
   if (roomId === 'dest_paris') {
     return {
       seat_paris_bistro: {
@@ -353,226 +291,38 @@ export function getRoomSeats(roomId, state) {
       },
     };
   }
-  if (roomId === 'living') {
-    return {
-      seat_living_sofa: {
-        id: 'seat_living_sofa',
-        label: 'Cinema Sectional Sofa',
-        roomId: 'living',
-        depthY: 356,
-        scale: 0.62,
-        activityPose: 'watch_tv',
-        approach: { x: 201, y: 398 },
-        slots: [
-          { x: 174, y: 344, facing: 1 },
-          { x: 226, y: 344, facing: -1 },
-        ],
-      },
-    };
-  }
-  if (roomId === 'kitchen') {
-    return {
-      seat_kitchen_island: {
-        id: 'seat_kitchen_island',
-        label: 'Kitchen Island Stools',
-        roomId: 'kitchen',
-        depthY: 362,
-        scale: 0.59,
-        approach: { x: 156, y: 384 },
-        slots: [
-          { x: 122, y: 336, facing: 1 },
-          { x: 190, y: 336, facing: -1 },
-        ],
-      },
-      seat_kitchen_table: {
-        id: 'seat_kitchen_table',
-        label: 'Breakfast Table',
-        roomId: 'kitchen',
-        depthY: 390,
-        scale: 0.59,
-        approach: { x: 256, y: 396 },
-        slots: [
-          { x: 286, y: 356, facing: 1 },
-          { x: 352, y: 356, facing: -1 },
-        ],
-      },
-    };
-  }
-  if (roomId === 'office') {
-    return {
-      seat_office_beanbag: {
-        id: 'seat_office_beanbag',
-        label: 'Reading Beanbag Lounge',
-        roomId: 'office',
-        depthY: 384,
-        scale: 0.59,
-        approach: { x: 224, y: 372 },
-        slots: [
-          { x: 276, y: 348, facing: 1 },
-          { x: 342, y: 348, facing: -1 },
-        ],
-      },
-      seat_office_desks: {
-        id: 'seat_office_desks',
-        label: 'Couple Studio Desks',
-        roomId: 'office',
-        depthY: 268,
-        scale: 0.57,
-        activityPose: 'desk_type',
-        approach: { x: 200, y: 278 },
-        roleSlot: { you: 0, her: 1 },
-        slots: [
-          { x: 110, y: 246, facing: 1 },
-          { x: 290, y: 246, facing: -1 },
-        ],
-      },
-    };
-  }
-  if (roomId === 'bath') {
-    return {
-      seat_bath_tub: {
-        id: 'seat_bath_tub',
-        label: 'Hinoki Soaking Tub',
-        roomId: 'bath',
-        depthY: 352,
-        scale: 0.58,
-        activityPose: 'bath_soak',
-        approach: { x: 258, y: 396 },
-        slots: [
-          { x: 224, y: 332, facing: 1 },
-          { x: 292, y: 332, facing: -1 },
-        ],
-      },
-      seat_bath_bench: {
-        id: 'seat_bath_bench',
-        label: 'Cedar Dressing Bench',
-        roomId: 'bath',
-        depthY: 254,
-        scale: 0.56,
-        approach: { x: 256, y: 272 },
-        slots: [
-          { x: 226, y: 228, facing: 1 },
-          { x: 286, y: 228, facing: -1 },
-        ],
-      },
-    };
-  }
-  if (roomId === 'garden') {
-    const picTier = tier('patio_picnic');
-    return {
-      seat_garden_swing: {
-        id: 'seat_garden_swing',
-        label: 'Garden Swing',
-        roomId: 'garden',
-        depthY: 272,
-        scale: 0.56,
-        approach: { x: 116, y: 288 },
-        slots: [
-          { x: 86, y: 238, facing: 1 },
-          { x: 142, y: 238, facing: -1 },
-        ],
-      },
-      seat_garden_picnic: {
-        id: 'seat_garden_picnic',
-        label: picTier === 0 ? 'Picnic Blanket' : 'Garden Tea Table',
-        roomId: 'garden',
-        depthY: picTier === 0 ? 378 : 400,
-        scale: 0.59,
-        approach: { x: 158, y: 332 },
-        slots: picTier === 0
-          ? [{ x: 146, y: 374, facing: 1 }, { x: 204, y: 374, facing: -1 }]
-          : [{ x: 92, y: 376, facing: 1 }, { x: 224, y: 376, facing: -1 }],
-      },
-    };
-  }
-  if (roomId === 'loft') {
-    const bedTier = tier('loft_bed');
-    return {
-      seat_loft_bed: {
-        id: 'seat_loft_bed',
-        label: 'Cloud Bed',
-        roomId: 'loft',
-        depthY: bedTier === 0 ? 360 : 398,
-        scale: 0.60,
-        activityPose: 'cuddle_lean',
-        approach: { x: 134, y: 372 },
-        slots: [
-          { x: 210, y: 356, facing: 1 },
-          { x: 278, y: 356, facing: -1 },
-        ],
-      },
-      seat_loft_window: {
-        id: 'seat_loft_window',
-        label: 'Skylight Sill',
-        roomId: 'loft',
-        depthY: 170,
-        scale: 0.54,
-        approach: { x: 204, y: 266 },
-        slots: [
-          { x: 172, y: 168, facing: 1 },
-          { x: 236, y: 168, facing: -1 },
-        ],
-      },
-    };
-  }
-  const lngTier = tier('spot_lounge');
-  const lngDepth = lngTier === 0 ? 360 : lngTier === 1 ? 369 : lngTier === 2 ? 373 : 377;
-  return {
-    seat_bakery_window: {
-      id: 'seat_bakery_window',
-      label: 'Window Bench',
-      roomId: 'bakery',
-      depthY: 236,
-      scale: 0.56,
-      approach: { x: 214, y: 262 },
-      slots: [
-        { x: 184, y: 212, facing: 1 },
-        { x: 244, y: 212, facing: -1 },
-      ],
-    },
-    seat_bakery_lounge: {
-      id: 'seat_bakery_lounge',
-      label: lngTier === 0 ? 'Floor Poufs' : 'Cozy Lounge',
-      roomId: 'bakery',
-      depthY: lngDepth,
-      scale: 0.60,
-      approach: { x: 234, y: 392 },
-      slots: lngTier === 0
-        ? [{ x: 211, y: 344, facing: 1 }, { x: 299, y: 346, facing: -1 }]
-        : [{ x: 208, y: 344, facing: 1 }, { x: 286, y: 344, facing: -1 }],
-    },
-  };
+  return getRoomSeatsFromLayout('bakery', state) || {};
 }
 
 // Cozy default spawn spots per room and destination
 const ROOM_SPAWNS = {
   bakery: {
-    you: { x: 116, y: 374, facing: 1 },
-    her: { x: 204, y: 386, facing: -1 },
+    you: { x: 122, y: 368, facing: 1 },
+    her: { x: 224, y: 398, facing: -1 },
   },
   living: {
-    you: { x: 112, y: 396, facing: 1 },
-    her: { x: 306, y: 396, facing: -1 },
+    you: { x: 146, y: 424, facing: 1 },
+    her: { x: 254, y: 424, facing: -1 },
   },
   kitchen: {
-    you: { x: 112, y: 398, facing: 1 },
-    her: { x: 218, y: 398, facing: -1 },
+    you: { x: 116, y: 402, facing: 1 },
+    her: { x: 218, y: 402, facing: -1 },
   },
   office: {
-    you: { x: 136, y: 312, facing: 1 },
-    her: { x: 224, y: 312, facing: -1 },
+    you: { x: 136, y: 316, facing: 1 },
+    her: { x: 216, y: 316, facing: -1 },
   },
   garden: {
-    you: { x: 196, y: 312, facing: 1 },
-    her: { x: 242, y: 336, facing: -1 },
+    you: { x: 148, y: 322, facing: 1 },
+    her: { x: 214, y: 326, facing: -1 },
   },
   loft: {
     you: { x: 76, y: 324, facing: 1 },
-    her: { x: 120, y: 374, facing: -1 },
+    her: { x: 102, y: 374, facing: -1 },
   },
   bath: {
-    you: { x: 130, y: 356, facing: 1 },
-    her: { x: 188, y: 398, facing: -1 },
+    you: { x: 118, y: 356, facing: 1 },
+    her: { x: 196, y: 406, facing: -1 },
   },
   dest_paris: {
     you: { x: 142, y: 376, facing: 1 },
@@ -619,63 +369,65 @@ const ROOM_SPAWNS = {
 // Gentle scenic stroll waypoints per room & travel destination for the Partner Companion Bot
 const BOT_WAYPOINTS = {
   bakery: [
-    { x: 196, y: 290 },
-    { x: 254, y: 292 },
-    { x: 96, y: 356 },
-    { x: 148, y: 384 },
-    { x: 232, y: 388 },
-    { x: 312, y: 390 },
-    { x: 102, y: 386 },
+    { x: 204, y: 288 },
+    { x: 272, y: 292 },
+    { x: 118, y: 354 },
+    { x: 148, y: 398 },
+    { x: 242, y: 400 },
+    { x: 304, y: 414 },
+    { x: 342, y: 314 },
   ],
   living: [
-    { x: 104, y: 284 },
-    { x: 204, y: 282 },
-    { x: 312, y: 288 },
-    { x: 112, y: 396 },
-    { x: 204, y: 404 },
-    { x: 324, y: 396 },
+    { x: 108, y: 320 },
+    { x: 200, y: 320 },
+    { x: 316, y: 324 },
+    { x: 342, y: 338 },
+    { x: 136, y: 424 },
+    { x: 200, y: 424 },
+    { x: 316, y: 422 },
   ],
   kitchen: [
-    { x: 74, y: 278 },
-    { x: 184, y: 276 },
-    { x: 296, y: 282 },
-    { x: 108, y: 396 },
-    { x: 206, y: 402 },
-    { x: 256, y: 392 },
+    { x: 76, y: 288 },
+    { x: 184, y: 286 },
+    { x: 296, y: 290 },
+    { x: 240, y: 356 },
+    { x: 120, y: 404 },
+    { x: 224, y: 408 },
+    { x: 318, y: 414 },
   ],
   office: [
-    { x: 118, y: 282 },
-    { x: 200, y: 280 },
-    { x: 286, y: 282 },
-    { x: 144, y: 348 },
-    { x: 196, y: 396 },
-    { x: 284, y: 404 },
+    { x: 118, y: 298 },
+    { x: 200, y: 298 },
+    { x: 286, y: 300 },
+    { x: 144, y: 356 },
+    { x: 196, y: 404 },
+    { x: 304, y: 408 },
   ],
   garden: [
-    { x: 108, y: 296 },
-    { x: 172, y: 302 },
-    { x: 224, y: 314 },
-    { x: 262, y: 336 },
-    { x: 318, y: 336 },
-    { x: 260, y: 382 },
-    { x: 260, y: 416 },
+    { x: 105, y: 308 },
+    { x: 162, y: 326 },
+    { x: 208, y: 294 },
+    { x: 216, y: 336 },
+    { x: 286, y: 334 },
+    { x: 332, y: 334 },
+    { x: 64, y: 326 },
   ],
   loft: [
     { x: 78, y: 286 },
-    { x: 120, y: 304 },
-    { x: 76, y: 350 },
-    { x: 116, y: 384 },
-    { x: 206, y: 296 },
-    { x: 286, y: 296 },
-    { x: 344, y: 308 },
+    { x: 110, y: 312 },
+    { x: 76, y: 356 },
+    { x: 96, y: 394 },
+    { x: 204, y: 296 },
+    { x: 294, y: 300 },
+    { x: 230, y: 420 },
   ],
   bath: [
-    { x: 120, y: 278 },
-    { x: 248, y: 276 },
-    { x: 328, y: 278 },
-    { x: 132, y: 352 },
-    { x: 152, y: 398 },
-    { x: 264, y: 402 },
+    { x: 118, y: 284 },
+    { x: 248, y: 280 },
+    { x: 328, y: 284 },
+    { x: 120, y: 352 },
+    { x: 136, y: 406 },
+    { x: 256, y: 408 },
   ],
   dest_paris: [
     { x: 158, y: 296 },
@@ -752,42 +504,42 @@ const BOT_WAYPOINTS = {
 // Contextual curiosity spots the solo Companion Bot occasionally walks over to inspect
 const BOT_CURIOSITY_SPOTS = {
   bakery: [
-    { x: 108, y: 368, face: -1, lines: ['Ooh, this vinyl on the jukebox is a classic!', 'Should we spin a cozy tune next?'] },
-    { x: 214, y: 272, face: 1, lines: ['The window breeze smells like warm vanilla.', 'Love watching the sky from this bench!'] },
-    { x: 104, y: 396, face: -1, lines: ['Making sure {pet} has extra crunchy treats!', '{pet} definitely approves of this snack corner.'] },
-    { x: 288, y: 286, face: 1, lines: ['Warm hearth glow! Ready to bake something sweet?'] },
+    { x: 102, y: 386, face: -1, lines: ['Ooh, this vinyl on the jukebox is a classic!', 'Should we spin a cozy tune next?'] },
+    { x: 214, y: 276, face: 1, lines: ['The window breeze smells like warm vanilla.', 'Love watching the sky from this bench!'] },
+    { x: 112, y: 410, face: -1, lines: ['Making sure {pet} has extra crunchy treats!', '{pet} definitely approves of this snack corner.'] },
+    { x: 298, y: 286, face: 1, lines: ['Warm hearth glow! Ready to bake something sweet?'] },
   ],
   living: [
-    { x: 200, y: 282, face: 1, lines: ['What should we watch on our big Plasma TV tonight?', 'Browse YouTube and grab the popcorn!'] },
-    { x: 356, y: 288, face: 1, lines: ['This corner fireplace glow makes movie night feel so cozy.'] },
-    { x: 104, y: 284, face: -1, lines: ['Look how cute our scrapbook wall is right beside the cinema!'] },
-    { x: 108, y: 366, face: -1, lines: ['Testing our living room Hi-Fi speaker! Want a chill track?'] },
+    { x: 200, y: 318, face: 1, lines: ['What should we watch on our big Plasma TV tonight?', 'Browse YouTube and grab the popcorn!'] },
+    { x: 340, y: 334, face: 1, lines: ['This corner fireplace glow makes movie night feel so cozy.'] },
+    { x: 96, y: 320, face: -1, lines: ['Look how cute our scrapbook wall is right beside the cinema!'] },
+    { x: 96, y: 356, face: -1, lines: ['Testing our living room Hi-Fi speaker! Want a chill track?'] },
   ],
   kitchen: [
-    { x: 74, y: 278, face: -1, lines: ['Checking our sticky notes on the pastel fridge!', 'Should we leave a cute reminder note on the fridge?'] },
-    { x: 202, y: 276, face: 1, lines: ['The stove is warmed up! Want to cook ramen or pancakes together?'] },
-    { x: 156, y: 384, face: 1, lines: ['Saving the best barstool at the island for you and {pet}!'] },
+    { x: 74, y: 284, face: -1, lines: ['Checking our sticky notes on the pastel fridge!', 'Should we leave a cute reminder note on the fridge?'] },
+    { x: 202, y: 284, face: 1, lines: ['The stove is warmed up! Want to cook ramen or pancakes together?'] },
+    { x: 144, y: 402, face: 1, lines: ['Saving the best barstool at the island for you and {pet}!'] },
   ],
   office: [
-    { x: 200, y: 280, face: 1, lines: ['Ready for a cozy 25-minute Focus Timer session together?', 'Side-by-side studio desks are the best work-from-home setup!'] },
-    { x: 286, y: 282, face: 1, lines: ['Admiring how cute our custom desk accessories look right now!'] },
-    { x: 118, y: 344, face: -1, lines: ['Peeking at the studio bookshelf for a little inspiration!'] },
+    { x: 200, y: 298, face: 1, lines: ['Ready for a cozy 25-minute Focus Timer session together?', 'Side-by-side studio desks are the best work-from-home setup!'] },
+    { x: 286, y: 298, face: 1, lines: ['Admiring how cute our custom desk accessories look right now!'] },
+    { x: 112, y: 368, face: -1, lines: ['Peeking at the studio bookshelf for a little inspiration!'] },
   ],
   garden: [
-    { x: 224, y: 304, face: 1, lines: ['The koi are doing tiny loops by the lily pads!', 'Look at the pond ripples today.'] },
-    { x: 260, y: 382, face: 1, lines: ['Checking our flower nursery plots! Let us water them together for bonus growth!', 'Ooh, those sprouts are getting ready to bloom!'] },
-    { x: 98, y: 312, face: -1, lines: ['Garden gramophone sounds extra dreamy out here!'] },
-    { x: 136, y: 290, face: -1, lines: ['This porch swing is calling our names!'] },
+    { x: 224, y: 306, face: 1, lines: ['The koi are doing tiny loops by the lily pads!', 'Look at the pond ripples today.'] },
+    { x: 310, y: 334, face: 1, lines: ['Checking our flower nursery plots! Let us water them together for bonus growth!', 'Ooh, those sprouts are getting ready to bloom!'] },
+    { x: 86, y: 338, face: -1, lines: ['Garden gramophone sounds extra dreamy out here!'] },
+    { x: 112, y: 304, face: -1, lines: ['This porch swing is calling our names!'] },
   ],
   loft: [
-    { x: 120, y: 276, face: -1, lines: ['Our plushie shelf is looking dangerously cute!', 'Should we win another friend from the claw?'] },
-    { x: 204, y: 272, face: 1, lines: ['That skylight view never gets old.', 'Best cozy attic in the whole world.'] },
-    { x: 290, y: 278, face: 1, lines: ['Checking the vinyl crate for tonight movie vibes!'] },
+    { x: 96, y: 282, face: -1, lines: ['Our plushie shelf is looking dangerously cute!', 'Should we win another friend from the claw?'] },
+    { x: 200, y: 280, face: 1, lines: ['That skylight view never gets old.', 'Best cozy attic in the whole world.'] },
+    { x: 296, y: 290, face: 1, lines: ['Checking the vinyl crate for tonight movie vibes!'] },
   ],
   bath: [
-    { x: 154, y: 356, face: 1, lines: ['Warm Hinoki steam and sakura fizz! Ready for a Spa Glow soak?'] },
-    { x: 324, y: 278, face: 1, lines: ['Those scented spa candles make the whole room feel like an onsen!'] },
-    { x: 118, y: 278, face: -1, lines: ['Our matching twin toothbrushes on the vanity are peak couple goals.'] },
+    { x: 138, y: 356, face: 1, lines: ['Warm Hinoki steam and sakura fizz! Ready for a Spa Glow soak?'] },
+    { x: 328, y: 282, face: 1, lines: ['Those scented spa candles make the whole room feel like an onsen!'] },
+    { x: 118, y: 280, face: -1, lines: ['Our matching twin toothbrushes on the vanity are peak couple goals.'] },
   ],
   dest_paris: [
     { x: 200, y: 272, face: 1, lines: ['The Eiffel lights look straight out of a postcard!', 'Paris looks even better with you here.'] },
@@ -1098,6 +850,15 @@ const MOVE_KEY_MAP = {
    ========================================================================== */
 
 function getClampedRoomBounds(roomId) {
+  const layoutBounds = getRoomWalkBounds(roomId);
+  if (layoutBounds) {
+    return {
+      minX: layoutBounds.minX,
+      maxX: layoutBounds.maxX,
+      minY: layoutBounds.minY,
+      maxY: layoutBounds.maxY,
+    };
+  }
   const dest = isDestinationId(roomId) ? getDestinationConfig(roomId) : null;
   const rawRoom = dest || getRoomConfig(roomId);
   const matchedRoom = rawRoom && rawRoom.id === roomId ? rawRoom : null;
@@ -1108,6 +869,13 @@ function getClampedRoomBounds(roomId) {
     minY: Math.max(DEFAULT_WALK_BOUNDS.minY, Number.isFinite(b.minY) ? b.minY : DEFAULT_WALK_BOUNDS.minY),
     maxY: Math.min(DEFAULT_WALK_BOUNDS.maxY, Number.isFinite(b.maxY) ? b.maxY : DEFAULT_WALK_BOUNDS.maxY),
   };
+}
+
+function resolveObstaclesForRoom(roomId, stateOrTiers = null) {
+  if (getRoomLayout(roomId)) {
+    return getRoomObstacles(roomId, stateOrTiers);
+  }
+  return ROOM_OBSTACLES[roomId] || getRoomObstacles('bakery', stateOrTiers);
 }
 
 function resolveSpotTier(stateOrTiers, spotId) {
@@ -1125,6 +893,7 @@ function resolveSpotTier(stateOrTiers, spotId) {
 
 function isObstacleActive(obs, stateOrTiers) {
   if (!obs || !obs.spotId) return true;
+  if (!Number.isFinite(obs.minTier) && !Number.isFinite(obs.maxTier)) return true;
   const tier = resolveSpotTier(stateOrTiers, obs.spotId);
   if (Number.isFinite(obs.minTier) && tier < obs.minTier) return false;
   if (Number.isFinite(obs.maxTier) && tier > obs.maxTier) return false;
@@ -1132,9 +901,9 @@ function isObstacleActive(obs, stateOrTiers) {
 }
 
 export function clampToWalkMesh(roomId, x, y, stateOrTiers = null) {
-  const validRoomId = (ROOMS_CATALOG.some((r) => r.id === roomId) || isDestinationId(roomId)) ? roomId : 'bakery';
+  const validRoomId = isKnownStageRoomId(roomId) ? roomId : 'bakery';
   const bounds = getClampedRoomBounds(validRoomId);
-  const obstacles = ROOM_OBSTACLES[validRoomId] || ROOM_OBSTACLES.bakery;
+  const obstacles = resolveObstaclesForRoom(validRoomId, stateOrTiers);
 
   let px = Number.isFinite(Number(x)) ? Number(x) : 200;
   let py = Number.isFinite(Number(y)) ? Number(y) : 340;
@@ -1194,18 +963,27 @@ export function clampToWalkMesh(roomId, x, y, stateOrTiers = null) {
   return { x: px, y: py };
 }
 
-function isPointWalkable(roomId, px, py, stateOrTiers = null, pad = 2) {
-  const bounds = getClampedRoomBounds(roomId);
+export function isPointWalkable(roomId, px, py, stateOrTiers = null, pad = null) {
+  const validRoomId = isKnownStageRoomId(roomId) ? roomId : 'bakery';
+  const bounds = getClampedRoomBounds(validRoomId);
   if (px < bounds.minX || px > bounds.maxX || py < bounds.minY || py > bounds.maxY) return false;
-  const obstacles = ROOM_OBSTACLES[roomId] || ROOM_OBSTACLES.bakery;
+  const effectivePad = pad !== null ? pad : (getRoomLayout(validRoomId) ? 0 : 2);
+  const obstacles = resolveObstaclesForRoom(validRoomId, stateOrTiers);
   for (let i = 0; i < obstacles.length; i += 1) {
     const obs = obstacles[i];
     if (!isObstacleActive(obs, stateOrTiers)) continue;
     if (obs.type === 'rect') {
-      if (px > obs.x1 - pad && px < obs.x2 + pad && py > obs.y1 - pad && py < obs.y2 + pad) return false;
+      if (
+        px > obs.x1 - effectivePad &&
+        px < obs.x2 + effectivePad &&
+        py > obs.y1 - effectivePad &&
+        py < obs.y2 + effectivePad
+      ) {
+        return false;
+      }
     } else {
-      const rx = obs.rx + pad;
-      const ry = obs.ry + pad;
+      const rx = obs.rx + effectivePad;
+      const ry = obs.ry + effectivePad;
       const nx = (px - obs.cx) / rx;
       const ny = (py - obs.cy) / ry;
       if (nx * nx + ny * ny < 1) return false;
@@ -1214,13 +992,100 @@ function isPointWalkable(roomId, px, py, stateOrTiers = null, pad = 2) {
   return true;
 }
 
+export function moveWithCollision(roomId, curX, curY, nextX, nextY, stateOrTiers = null) {
+  const validRoomId = isKnownStageRoomId(roomId) ? roomId : 'bakery';
+  const bounds = getClampedRoomBounds(validRoomId);
+  const clampX = (v) => Math.max(bounds.minX, Math.min(bounds.maxX, v));
+  const clampY = (v) => Math.max(bounds.minY, Math.min(bounds.maxY, v));
+
+  let x = Number.isFinite(Number(curX)) ? Number(curX) : 200;
+  let y = Number.isFinite(Number(curY)) ? Number(curY) : 340;
+  if (!isPointWalkable(validRoomId, x, y, stateOrTiers, 0)) {
+    const safeStart = clampToWalkMesh(validRoomId, x, y, stateOrTiers);
+    x = safeStart.x;
+    y = safeStart.y;
+  }
+
+  const tx = Number.isFinite(Number(nextX)) ? Number(nextX) : x;
+  const ty = Number.isFinite(Number(nextY)) ? Number(nextY) : y;
+  const totalDx = tx - x;
+  const totalDy = ty - y;
+  const totalDist = Math.hypot(totalDx, totalDy);
+  if (totalDist < 0.0001) {
+    return clampToWalkMesh(validRoomId, x, y, stateOrTiers);
+  }
+
+  const steps = Math.max(1, Math.ceil(totalDist / 6));
+  const stepDx = totalDx / steps;
+  const stepDy = totalDy / steps;
+
+  for (let s = 0; s < steps; s += 1) {
+    const fullX = clampX(x + stepDx);
+    const fullY = clampY(y + stepDy);
+    if (isPointWalkable(validRoomId, fullX, fullY, stateOrTiers, 0)) {
+      x = fullX;
+      y = fullY;
+      continue;
+    }
+
+    let movedAxis = false;
+
+    // X-only axis slide
+    if (Math.abs(stepDx) > 1e-4) {
+      const tryX = clampX(x + stepDx);
+      if (Math.abs(tryX - x) > 1e-4 && isPointWalkable(validRoomId, tryX, y, stateOrTiers, 0)) {
+        x = tryX;
+        movedAxis = true;
+      } else {
+        const clampedX = clampToWalkMesh(validRoomId, tryX, y, stateOrTiers);
+        if (
+          Math.abs(clampedX.y - y) < 0.01 &&
+          Math.abs(clampedX.x - x) > 1e-4 &&
+          Math.abs(clampedX.x - x) <= Math.abs(stepDx) + 0.01 &&
+          isPointWalkable(validRoomId, clampedX.x, clampedX.y, stateOrTiers, 0)
+        ) {
+          x = clampedX.x;
+          movedAxis = true;
+        }
+      }
+    }
+
+    // Y-only axis slide
+    if (Math.abs(stepDy) > 1e-4) {
+      const tryY = clampY(y + stepDy);
+      if (Math.abs(tryY - y) > 1e-4 && isPointWalkable(validRoomId, x, tryY, stateOrTiers, 0)) {
+        y = tryY;
+        movedAxis = true;
+      } else {
+        const clampedY = clampToWalkMesh(validRoomId, x, tryY, stateOrTiers);
+        if (
+          Math.abs(clampedY.x - x) < 0.01 &&
+          Math.abs(clampedY.y - y) > 1e-4 &&
+          Math.abs(clampedY.y - y) <= Math.abs(stepDy) + 0.01 &&
+          isPointWalkable(validRoomId, clampedY.x, clampedY.y, stateOrTiers, 0)
+        ) {
+          y = clampedY.y;
+          movedAxis = true;
+        }
+      }
+    }
+
+    if (!movedAxis) {
+      break;
+    }
+  }
+
+  return clampToWalkMesh(validRoomId, x, y, stateOrTiers);
+}
+
 function isSegmentClear(roomId, ax, ay, bx, by, stateOrTiers = null) {
   const dist = Math.hypot(bx - ax, by - ay);
   if (dist < 4) return true;
-  const steps = Math.max(2, Math.ceil(dist / 7));
+  const segPad = getRoomLayout(roomId) ? 0 : 1.5;
+  const steps = Math.max(2, Math.ceil(dist / 6));
   for (let i = 1; i < steps; i += 1) {
     const t = i / steps;
-    if (!isPointWalkable(roomId, ax + (bx - ax) * t, ay + (by - ay) * t, stateOrTiers, 1.5)) {
+    if (!isPointWalkable(roomId, ax + (bx - ax) * t, ay + (by - ay) * t, stateOrTiers, segPad)) {
       return false;
     }
   }
@@ -1228,7 +1093,7 @@ function isSegmentClear(roomId, ax, ay, bx, by, stateOrTiers = null) {
 }
 
 export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
-  const validRoomId = (ROOMS_CATALOG.some((r) => r.id === roomId) || isDestinationId(roomId)) ? roomId : 'bakery';
+  const validRoomId = isKnownStageRoomId(roomId) ? roomId : 'bakery';
   const start = clampToWalkMesh(validRoomId, sx, sy, stateOrTiers);
   const goal = clampToWalkMesh(validRoomId, tx, ty, stateOrTiers);
   const totalDist = Math.hypot(goal.x - start.x, goal.y - start.y);
@@ -1238,7 +1103,8 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
   }
 
   const bounds = getClampedRoomBounds(validRoomId);
-  const cell = 14;
+  const cell = 8;
+  const gridPad = getRoomLayout(validRoomId) ? 0 : 1.5;
   const cols = Math.max(1, Math.floor((bounds.maxX - bounds.minX) / cell) + 1);
   const rows = Math.max(1, Math.floor((bounds.maxY - bounds.minY) / cell) + 1);
   const toCol = (x) => Math.max(0, Math.min(cols - 1, Math.round((x - bounds.minX) / cell)));
@@ -1252,7 +1118,7 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
   for (let r = 0; r < rows; r += 1) {
     const wy = toWorldY(r);
     for (let c = 0; c < cols; c += 1) {
-      walkable[idx(c, r)] = isPointWalkable(validRoomId, toWorldX(c), wy, stateOrTiers, 1.5) ? 1 : 0;
+      walkable[idx(c, r)] = isPointWalkable(validRoomId, toWorldX(c), wy, stateOrTiers, gridPad) ? 1 : 0;
     }
   }
 
@@ -1262,7 +1128,7 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
     if (walkable[idx(bc, br)]) return { c: bc, r: br };
     let best = null;
     let bestD = Infinity;
-    for (let rad = 1; rad <= 4; rad += 1) {
+    for (let rad = 1; rad <= 6; rad += 1) {
       for (let dr = -rad; dr <= rad; dr += 1) {
         for (let dc = -rad; dc <= rad; dc += 1) {
           const nc = bc + dc;
@@ -1285,7 +1151,11 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
   const gCell = snapCell(goal.x, goal.y);
   const startId = idx(sCell.c, sCell.r);
   const goalId = idx(gCell.c, gCell.r);
-  if (startId === goalId) return [goal];
+  if (startId === goalId) {
+    return isSegmentClear(validRoomId, start.x, start.y, goal.x, goal.y, stateOrTiers)
+      ? [goal]
+      : [{ x: toWorldX(sCell.c), y: toWorldY(sCell.r) }];
+  }
 
   const gScore = new Float32Array(size);
   gScore.fill(1e9);
@@ -1298,7 +1168,8 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
   fScore.fill(1e9);
 
   gScore[startId] = 0;
-  fScore[startId] = Math.hypot(gCell.c - sCell.c, gCell.r - sCell.r);
+  const startH = Math.hypot(gCell.c - sCell.c, gCell.r - sCell.r);
+  fScore[startId] = startH;
   inOpen[startId] = 1;
 
   const dirs = [
@@ -1307,8 +1178,10 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
   ];
 
   let found = false;
+  let bestHNode = startId;
+  let bestH = startH;
   let guard = 0;
-  while (open.length > 0 && guard < 1200) {
+  while (open.length > 0 && guard < 1800) {
     guard += 1;
     let bestI = 0;
     let bestF = fScore[open[0]];
@@ -1328,6 +1201,11 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
     closed[cur] = 1;
     const cc = cur % cols;
     const cr = (cur - cc) / cols;
+    const curH = Math.hypot(gCell.c - cc, gCell.r - cr);
+    if (curH < bestH) {
+      bestH = curH;
+      bestHNode = cur;
+    }
 
     for (let d = 0; d < dirs.length; d += 1) {
       const [dc, dr, cost] = dirs[d];
@@ -1351,10 +1229,13 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
     }
   }
 
-  if (!found) return [goal];
+  const endNode = found ? goalId : bestHNode;
+  if (!found && endNode === startId) {
+    return [start];
+  }
 
   const rawPts = [];
-  let trace = goalId;
+  let trace = endNode;
   while (trace !== -1 && trace !== startId) {
     const tc = trace % cols;
     const tr = (trace - tc) / cols;
@@ -1362,7 +1243,16 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
     trace = cameFrom[trace];
   }
   rawPts.reverse();
-  rawPts.push(goal);
+  if (found && isPointWalkable(validRoomId, goal.x, goal.y, stateOrTiers, gridPad)) {
+    const lastPt = rawPts[rawPts.length - 1] || start;
+    if (isSegmentClear(validRoomId, lastPt.x, lastPt.y, goal.x, goal.y, stateOrTiers)) {
+      rawPts.push(goal);
+    }
+  }
+
+  if (rawPts.length === 0) {
+    return [start];
+  }
 
   // String-pulling shortcut pass so avatars glide smoothly around corners
   const smooth = [];
@@ -1377,13 +1267,16 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
       }
     }
     const nextPt = rawPts[farthest];
-    if (smooth.length === 0 || Math.hypot(nextPt.x - smooth[smooth.length - 1].x, nextPt.y - smooth[smooth.length - 1].y) >= 8) {
+    if (
+      smooth.length === 0 ||
+      Math.hypot(nextPt.x - smooth[smooth.length - 1].x, nextPt.y - smooth[smooth.length - 1].y) >= 6
+    ) {
       smooth.push(nextPt);
     }
     anchor = nextPt;
     i = farthest + 1;
   }
-  return smooth.length > 0 ? smooth : [goal];
+  return smooth.length > 0 ? smooth : [rawPts[rawPts.length - 1]];
 }
 
 let cachedDepthSvg = null;
@@ -2418,6 +2311,7 @@ export function createCoopController(config = {}) {
       seatSlot: null,
       seatDepthY: null,
       seatScale: null,
+      activityPose: null,
     },
     her: {
       x: initSpawn.her.x,
@@ -2435,6 +2329,7 @@ export function createCoopController(config = {}) {
       seatSlot: null,
       seatDepthY: null,
       seatScale: null,
+      activityPose: null,
     },
   };
 
@@ -2457,6 +2352,11 @@ export function createCoopController(config = {}) {
   let walkQueue = [];    // array of { x, y }
   let draggingWalk = false;
   let activePointerId = null;
+  let dragStartClientX = 0;
+  let dragStartClientY = 0;
+  let dragSteerEngaged = false;
+  let lastDragPathMs = 0;
+  let lastHomingPathMs = 0;
   let pendingAvatarTap = null; // { who, pointerId, startX, startY }
   let lastConsumedStageClickAt = 0;
   let lastDragRippleMs = 0;
@@ -2492,6 +2392,7 @@ export function createCoopController(config = {}) {
   let lastSentSeatId = undefined;
   let lastSentSeatSlot = undefined;
   let lastSentPose = null;
+  let lastSentActivityPose = null;
   let localTypingActive = false;
   let localTypingTimer = null;
 
@@ -2534,6 +2435,7 @@ export function createCoopController(config = {}) {
     nextCuriosityAt: performance.now() + 18000,
     pendingCuriosity: null, // { face, lines }
     walkTarget: null, // { x, y, speed }
+    walkQueue: [],    // array of { x, y, speed }
     lastReplyIdx: { value: -1 },
     lastEmoteReplyAt: 0,
     replyTimer: null,
@@ -2541,6 +2443,7 @@ export function createCoopController(config = {}) {
     emoteTimer: null,
     greeted: false,
   };
+  let followPathCache = { at: 0, goalX: 0, goalY: 0, wp: null };
 
   // Cached DOM references (updated cleanly without innerHTML thrashing)
   let stageEl = null;
@@ -2936,8 +2839,36 @@ export function createCoopController(config = {}) {
         dst.seatSlot = src.seatSlot;
         dst.seatDepthY = src.seatDepthY;
         dst.seatScale = src.seatScale;
+        dst.activityPose = src.activityPose || null;
       }
     }
+  }
+
+  function setLocalWalkPath(roomId, destX, destY, st = safeGetState()) {
+    const myWho = getMyWho();
+    const myActor = actors[myWho];
+    const dest = clampToWalkMesh(roomId, destX, destY, st);
+    if (!myActor) return dest;
+    const path = findWalkPath(roomId, myActor.x, myActor.y, dest.x, dest.y, st);
+    walkTarget = path.shift() || dest;
+    walkQueue = path;
+    localStallMs = 0;
+    localSlideDir = 0;
+    return dest;
+  }
+
+  function setBotWalkPath(roomId, destX, destY, speed = BOT_STROLL_SPEED, st = safeGetState()) {
+    const partnerWho = getPartnerWho();
+    const partner = actors[partnerWho];
+    const dest = clampToWalkMesh(roomId, destX, destY, st);
+    if (!partner) return dest;
+    const path = findWalkPath(roomId, partner.x, partner.y, dest.x, dest.y, st);
+    const first = path.shift() || dest;
+    bot.walkTarget = { x: first.x, y: first.y, speed };
+    bot.walkQueue = path.map((pt) => ({ x: pt.x, y: pt.y, speed }));
+    botStallMs = 0;
+    botSlideDir = 0;
+    return dest;
   }
 
   /* ------------------------------------------------------------------------
@@ -3604,13 +3535,15 @@ export function createCoopController(config = {}) {
     const curSeatId = actor.seatId || null;
     const curSeatSlot = Number.isInteger(actor.seatSlot) ? actor.seatSlot : null;
     const curPose = actor.pose || 'idle';
+    const curActivityPose = actor.activityPose || null;
     const movedEnough = Math.hypot(actor.x - lastSentX, actor.y - lastSentY) >= 0.8;
     const stateChanged = Boolean(actor.moving) !== lastSentMoving;
     const metaChanged =
       roomId !== lastSentRoomId ||
       curSeatId !== lastSentSeatId ||
       curSeatSlot !== lastSentSeatSlot ||
-      curPose !== lastSentPose;
+      curPose !== lastSentPose ||
+      curActivityPose !== lastSentActivityPose;
 
     if (!force && !stateChanged && !metaChanged && (!movedEnough || now - lastMoveSentMs < MOVE_SEND_INTERVAL_MS)) {
       return;
@@ -3627,6 +3560,7 @@ export function createCoopController(config = {}) {
     lastSentSeatId = curSeatId;
     lastSentSeatSlot = curSeatSlot;
     lastSentPose = curPose;
+    lastSentActivityPose = curActivityPose;
 
     const rx = Math.round(actor.x * 10) / 10;
     const ry = Math.round(actor.y * 10) / 10;
@@ -3661,6 +3595,7 @@ export function createCoopController(config = {}) {
           payload.pose = curPose;
           payload.seatId = curSeatId;
           payload.seatSlot = curSeatSlot;
+          payload.activityPose = curActivityPose;
           if (!actor.moving) payload.stopped = true;
           if (force) payload.force = true;
         }
@@ -4131,6 +4066,7 @@ export function createCoopController(config = {}) {
     localStallMs = 0;
     pendingDuet = null;
     bot.walkTarget = null;
+    bot.walkQueue = [];
     botStallMs = 0;
     if (actors.you.seatId) clearSeatPoseInPlace('you');
     if (actors.her.seatId) clearSeatPoseInPlace('her');
@@ -4227,8 +4163,8 @@ export function createCoopController(config = {}) {
     if (peerLive) {
       // Walk toward live partner and wave so they see you coming
       const side = myActor.x <= partnerActor.x ? -44 : 44;
-      const dest = clampToWalkMesh(roomId, partnerActor.x + side, partnerActor.y, st);
-      walkTarget = dest;
+      const dest = setLocalWalkPath(roomId, partnerActor.x + side, partnerActor.y, st);
+      lastHomingPathMs = now;
       pendingDuet = {
         actionId: action.id,
         targetX: partnerActor.x,
@@ -4241,8 +4177,7 @@ export function createCoopController(config = {}) {
     } else if (!isBotActive()) {
       // Bot paused: walk player right beside the stationary partner
       const side = myActor.x <= partnerActor.x ? -44 : 44;
-      const dest = clampToWalkMesh(roomId, partnerActor.x + side, partnerActor.y, st);
-      walkTarget = dest;
+      const dest = setLocalWalkPath(roomId, partnerActor.x + side, partnerActor.y, st);
       pendingDuet = {
         actionId: action.id,
         targetX: partnerActor.x,
@@ -4260,12 +4195,8 @@ export function createCoopController(config = {}) {
         st,
       );
       const myOnLeft = myActor.x <= partnerActor.x;
-      const myDest = clampToWalkMesh(roomId, mid.x + (myOnLeft ? -22 : 22), mid.y, st);
-      const partnerDest = clampToWalkMesh(roomId, mid.x + (myOnLeft ? 22 : -22), mid.y, st);
-
-      walkTarget = myDest;
-      bot.walkTarget = { x: partnerDest.x, y: partnerDest.y, speed: BOT_HUG_SPEED };
-      botStallMs = 0;
+      setLocalWalkPath(roomId, mid.x + (myOnLeft ? -22 : 22), mid.y, st);
+      setBotWalkPath(roomId, mid.x + (myOnLeft ? 22 : -22), mid.y, BOT_HUG_SPEED, st);
       bot.nextStrollAt = now + 9000;
       pendingDuet = {
         actionId: action.id,
@@ -4315,9 +4246,9 @@ export function createCoopController(config = {}) {
       pushX = other.x + nx * inv * sepRx;
       pushY = other.y + ny * inv * sepRy;
     }
-    const clamped = clampToWalkMesh(activeRoom, pushX, pushY, st);
-    mover.x = clamped.x;
-    mover.y = clamped.y;
+    const pushed = moveWithCollision(activeRoom, mover.x, mover.y, pushX, pushY, st);
+    mover.x = pushed.x;
+    mover.y = pushed.y;
 
     // Gentle wall-squeeze tangent push if clamping pinned both avatars together
     const remDx = mover.x - other.x;
@@ -4325,7 +4256,14 @@ export function createCoopController(config = {}) {
     const remSq = (remDx / sepRx) ** 2 + (remDy / sepRy) ** 2;
     if (remSq < 0.85) {
       const tangentY = mover.y <= 325 ? 12 : -12;
-      const alt = clampToWalkMesh(activeRoom, mover.x + (moverKey === 'you' ? -8 : 8), mover.y + tangentY, st);
+      const alt = moveWithCollision(
+        activeRoom,
+        mover.x,
+        mover.y,
+        mover.x + (moverKey === 'you' ? -8 : 8),
+        mover.y + tangentY,
+        st,
+      );
       if ((alt.x - other.x) ** 2 + (alt.y - other.y) ** 2 > remDx * remDx + remDy * remDy + 4) {
         mover.x = alt.x;
         mover.y = alt.y;
@@ -4340,15 +4278,15 @@ export function createCoopController(config = {}) {
     const ux = dx / dist;
     const uy = dy / dist;
 
-    let next = clampToWalkMesh(roomId, curX + ux * step, curY + uy * step, st);
+    let next = moveWithCollision(roomId, curX, curY, curX + ux * step, curY + uy * step, st);
     let moved = Math.hypot(next.x - curX, next.y - curY);
     let stallMs = prevStallMs;
     const curSlide = isBot ? botSlideDir : localSlideDir;
 
     if (moved < step * 0.35) {
       // Sticky tangential nudges prevent frame-to-frame direction flipping on corners
-      const t1 = clampToWalkMesh(roomId, curX - uy * step, curY + ux * step, st);
-      const t2 = clampToWalkMesh(roomId, curX + uy * step, curY - ux * step, st);
+      const t1 = moveWithCollision(roomId, curX, curY, curX - uy * step, curY + ux * step, st);
+      const t2 = moveWithCollision(roomId, curX, curY, curX + uy * step, curY - ux * step, st);
       const m1 = Math.hypot(t1.x - curX, t1.y - curY);
       const m2 = Math.hypot(t2.x - curX, t2.y - curY);
       const d1 = Math.hypot(targetX - t1.x, targetY - t1.y);
@@ -4467,8 +4405,14 @@ export function createCoopController(config = {}) {
       wp2 = farFallback ? clampToWalkMesh(roomId, farFallback.x, farFallback.y, st) : wp1;
     }
 
-    walkTarget = wp1;
-    walkQueue = wp2 && Math.hypot(wp2.x - wp1.x, wp2.y - wp1.y) >= 18 ? [wp2] : [];
+    const leg1 = findWalkPath(roomId, myActor.x, myActor.y, wp1.x, wp1.y, st);
+    const leg1End = leg1[leg1.length - 1] || wp1;
+    const leg2 = wp2 && Math.hypot(wp2.x - leg1End.x, wp2.y - leg1End.y) >= 18
+      ? findWalkPath(roomId, leg1End.x, leg1End.y, wp2.x, wp2.y, st)
+      : [];
+    const fullPath = [...leg1, ...leg2];
+    walkTarget = fullPath.shift() || wp1;
+    walkQueue = fullPath;
 
     const quip = pickRandom(SELF_STROLL_QUIPS, lastSelfQuipIdx.value);
     lastSelfQuipIdx.value = quip.index;
@@ -4477,7 +4421,7 @@ export function createCoopController(config = {}) {
     spawnBurstAtRoomPoint(myActor.x, myActor.y - 68, 'sparkles');
     sound?.pop?.();
     syncSvgActors(false);
-    return [wp1, ...walkQueue];
+    return [walkTarget, ...walkQueue];
   }
 
   function handleTapAvatar(whoArg) {
@@ -4506,12 +4450,9 @@ export function createCoopController(config = {}) {
 
     if (dist > 58) {
       const side = myActor.x <= partnerActor.x ? -46 : 46;
-      const dest = clampToWalkMesh(roomId, partnerActor.x + side, partnerActor.y, st);
       duetAlign = null;
       pendingDuet = null;
-      walkQueue = [];
-      localStallMs = 0;
-      walkTarget = dest;
+      const dest = setLocalWalkPath(roomId, partnerActor.x + side, partnerActor.y, st);
       partnerActor.expression = 'happy';
       partnerActor.pose = 'wave';
       partnerActor.poseSeq = (partnerActor.poseSeq || 0) + 1;
@@ -4546,6 +4487,7 @@ export function createCoopController(config = {}) {
 
   function pauseBotImmediately() {
     bot.walkTarget = null;
+    bot.walkQueue = [];
     bot.pendingCuriosity = null;
     clearManagedTimeout(bot.replyTimer);
     clearManagedTimeout(bot.typingTimer);
@@ -4590,10 +4532,8 @@ export function createCoopController(config = {}) {
         const myActor = actors[getMyWho()];
         const partnerActor = actors[partnerWho];
         const side = partnerActor.x >= myActor.x ? HOLD_HANDS_SIDE : -HOLD_HANDS_SIDE;
-        const dest = clampToWalkMesh(getActiveRoomId(), myActor.x + side, myActor.y, safeGetState());
-        bot.walkTarget = { x: dest.x, y: dest.y, speed: BOT_HUG_SPEED };
+        setBotWalkPath(getActiveRoomId(), myActor.x + side, myActor.y, BOT_HUG_SPEED, safeGetState());
         bot.pendingCuriosity = null;
-        botStallMs = 0;
       } else if (wantsSit && !actors[partnerWho]?.seatId) {
         const roomId = getActiveRoomId();
         const seats = Object.values(getRoomSeats(roomId, safeGetState()));
@@ -4627,7 +4567,7 @@ export function createCoopController(config = {}) {
 
   function updateCompanionBot(dt, now) {
     if (!isBotActive()) {
-      if (bot.walkTarget) pauseBotImmediately();
+      if (bot.walkTarget || bot.walkQueue.length > 0) pauseBotImmediately();
       return;
     }
 
@@ -4650,6 +4590,7 @@ export function createCoopController(config = {}) {
     // Stay cozily seated while sitting together on furniture
     if (partner.seatId) {
       bot.walkTarget = null;
+      bot.walkQueue = [];
       bot.pendingCuriosity = null;
       botStallMs = 0;
       partner.moving = false;
@@ -4669,13 +4610,23 @@ export function createCoopController(config = {}) {
       const dist = Math.hypot(dx, dy);
       const speed = bot.walkTarget.speed || BOT_STROLL_SPEED;
 
-      if (dist <= 2.4) {
-        partner.x = bot.walkTarget.x;
-        partner.y = bot.walkTarget.y;
+      if (dist <= 2.8) {
+        const st = safeGetState();
+        const snapped = moveWithCollision(roomId, partner.x, partner.y, bot.walkTarget.x, bot.walkTarget.y, st);
+        partner.x = snapped.x;
+        partner.y = snapped.y;
         resolveAvatarSeparation(partnerWho);
+        if (bot.walkQueue.length > 0) {
+          bot.walkTarget = bot.walkQueue.shift();
+          botStallMs = 0;
+          botSlideDir = 0;
+          partner.moving = true;
+          return;
+        }
         partner.moving = false;
         const curiosity = bot.pendingCuriosity;
         bot.walkTarget = null;
+        bot.walkQueue = [];
         bot.pendingCuriosity = null;
         botStallMs = 0;
         bot.nextStrollAt = now + 5600 + Math.random() * 5200;
@@ -4715,12 +4666,17 @@ export function createCoopController(config = {}) {
         botStallMs = result.stallMs;
 
         if (botStallMs >= 280) {
-          bot.walkTarget = null;
-          bot.pendingCuriosity = null;
           botStallMs = 0;
           botSlideDir = 0;
-          partner.moving = false;
-          bot.nextStrollAt = now + 2600 + Math.random() * 2400;
+          if (bot.walkQueue.length > 0) {
+            bot.walkTarget = bot.walkQueue.shift();
+          } else {
+            bot.walkTarget = null;
+            bot.walkQueue = [];
+            bot.pendingCuriosity = null;
+            partner.moving = false;
+            bot.nextStrollAt = now + 2600 + Math.random() * 2400;
+          }
         } else {
           const prevBx = partner.x;
           const prevBy = partner.y;
@@ -4749,11 +4705,11 @@ export function createCoopController(config = {}) {
       const spots = BOT_CURIOSITY_SPOTS[roomId] || BOT_CURIOSITY_SPOTS.bakery;
       if (Array.isArray(spots) && spots.length > 0) {
         const picked = spots[Math.floor(Math.random() * spots.length)];
-        const dest = clampToWalkMesh(roomId, picked.x, picked.y, safeGetState());
+        const st = safeGetState();
+        const dest = clampToWalkMesh(roomId, picked.x, picked.y, st);
         if (Math.hypot(dest.x - partner.x, dest.y - partner.y) >= 18) {
-          bot.walkTarget = { x: dest.x, y: dest.y, speed: BOT_STROLL_SPEED };
+          setBotWalkPath(roomId, dest.x, dest.y, BOT_STROLL_SPEED, st);
           bot.pendingCuriosity = picked;
-          botStallMs = 0;
           bot.nextStrollAt = now + 10000 + Math.random() * 4500;
           return;
         }
@@ -4788,9 +4744,8 @@ export function createCoopController(config = {}) {
           st,
         );
       }
-      bot.walkTarget = { x: chosen.x, y: chosen.y, speed: BOT_STROLL_SPEED };
+      setBotWalkPath(roomId, chosen.x, chosen.y, BOT_STROLL_SPEED, st);
       bot.pendingCuriosity = null;
-      botStallMs = 0;
       bot.nextStrollAt = now + 7000 + Math.random() * 5000;
     }
 
@@ -5198,12 +5153,43 @@ export function createCoopController(config = {}) {
 
     if (dist > 64) {
       // Teleport / reconnect jump
-      partnerActor.x = targetX;
-      partnerActor.y = targetY;
+      const safeJump = clampToWalkMesh(partnerActor.roomId, targetX, targetY, st);
+      partnerActor.x = safeJump.x;
+      partnerActor.y = safeJump.y;
     } else {
       const alpha = 1 - Math.exp(-14 * dt);
-      partnerActor.x += dx * alpha;
-      partnerActor.y += dy * alpha;
+      const stepDx = dx * alpha;
+      const stepDy = dy * alpha;
+      const desiredStep = Math.hypot(stepDx, stepDy);
+      let moved = moveWithCollision(
+        partnerActor.roomId,
+        partnerActor.x,
+        partnerActor.y,
+        partnerActor.x + stepDx,
+        partnerActor.y + stepDy,
+        st,
+      );
+      const netMoved = Math.hypot(moved.x - partnerActor.x, moved.y - partnerActor.y);
+      if (desiredStep > 0.6 && netMoved < desiredStep * 0.25 && dist > 10) {
+        const detour = findWalkPath(partnerActor.roomId, partnerActor.x, partnerActor.y, targetX, targetY, st);
+        const wp = detour[0];
+        if (wp) {
+          const wdx = wp.x - partnerActor.x;
+          const wdy = wp.y - partnerActor.y;
+          const wdist = Math.hypot(wdx, wdy) || 1;
+          const stepLen = Math.min(wdist, Math.max(desiredStep, WALK_SPEED * dt));
+          moved = moveWithCollision(
+            partnerActor.roomId,
+            partnerActor.x,
+            partnerActor.y,
+            partnerActor.x + (wdx / wdist) * stepLen,
+            partnerActor.y + (wdy / wdist) * stepLen,
+            st,
+          );
+        }
+      }
+      partnerActor.x = moved.x;
+      partnerActor.y = moved.y;
     }
 
     if (targetFacing != null) {
@@ -5301,6 +5287,7 @@ export function createCoopController(config = {}) {
       localStallMs = 0;
       pendingDuet = null;
       bot.walkTarget = null;
+      bot.walkQueue = [];
       bot.pendingCuriosity = null;
       botStallMs = 0;
     }
@@ -5320,8 +5307,11 @@ export function createCoopController(config = {}) {
     if (duetAlign && now < duetAlign.until) {
       const alignAlpha = 1 - Math.exp(-16 * dt);
       for (const who of ['you', 'her']) {
-        actors[who].x += (duetAlign[who].x - actors[who].x) * alignAlpha;
-        actors[who].y += (duetAlign[who].y - actors[who].y) * alignAlpha;
+        const nextX = actors[who].x + (duetAlign[who].x - actors[who].x) * alignAlpha;
+        const nextY = actors[who].y + (duetAlign[who].y - actors[who].y) * alignAlpha;
+        const moved = moveWithCollision(activeRoom, actors[who].x, actors[who].y, nextX, nextY, st);
+        actors[who].x = moved.x;
+        actors[who].y = moved.y;
         actors[who].facing = duetAlign[who].facing;
         actors[who].moving = false;
       }
@@ -5358,8 +5348,10 @@ export function createCoopController(config = {}) {
           kx *= Math.SQRT1_2;
           ky *= Math.SQRT1_2;
         }
-        const next = clampToWalkMesh(
+        const next = moveWithCollision(
           activeRoom,
+          myActor.x,
+          myActor.y,
           myActor.x + kx * WALK_SPEED * dt,
           myActor.y + ky * WALK_SPEED * dt,
           st,
@@ -5380,7 +5372,14 @@ export function createCoopController(config = {}) {
         // Keep homing if walking toward a live partner for a hug
         if (pendingDuet && pendingDuet.homingPartner) {
           const side = myActor.x <= partnerActor.x ? -HOLD_HANDS_SIDE : HOLD_HANDS_SIDE;
-          walkTarget = clampToWalkMesh(activeRoom, partnerActor.x + side, partnerActor.y, st);
+          const homingGoal = clampToWalkMesh(activeRoom, partnerActor.x + side, partnerActor.y, st);
+          if (isSegmentClear(activeRoom, myActor.x, myActor.y, homingGoal.x, homingGoal.y, st)) {
+            walkTarget = homingGoal;
+            walkQueue = [];
+          } else if (now - lastHomingPathMs >= 120) {
+            lastHomingPathMs = now;
+            setLocalWalkPath(activeRoom, homingGoal.x, homingGoal.y, st);
+          }
         }
 
         const dx = walkTarget.x - myActor.x;
@@ -5388,8 +5387,9 @@ export function createCoopController(config = {}) {
         const dist = Math.hypot(dx, dy);
 
         if (dist <= 3.2) {
-          myActor.x = walkTarget.x;
-          myActor.y = walkTarget.y;
+          const snapped = moveWithCollision(activeRoom, myActor.x, myActor.y, walkTarget.x, walkTarget.y, st);
+          myActor.x = snapped.x;
+          myActor.y = snapped.y;
           resolveAvatarSeparation(myWho);
           if (walkQueue.length > 0) {
             walkTarget = walkQueue.shift();
@@ -5460,7 +5460,7 @@ export function createCoopController(config = {}) {
 
       // 3. Remote Partner Exponential Interpolation (ALWAYS runs when live, including Hold Hands!)
       if (peerLive) {
-        if (bot.walkTarget) pauseBotImmediately();
+        if (bot.walkTarget || bot.walkQueue.length > 0) pauseBotImmediately();
         stepRemotePartnerInterpolation(dt, now, activeRoom, st);
       }
 
@@ -5476,21 +5476,44 @@ export function createCoopController(config = {}) {
         const localSteering = Boolean(kx !== 0 || ky !== 0 || walkTarget || walkQueue.length > 0);
         const pastGrace = now - holdHandsStartedAt >= 1200;
 
+        const resolveFollowStepGoal = (desiredPt) => {
+          if (isSegmentClear(activeRoom, followerActor.x, followerActor.y, desiredPt.x, desiredPt.y, st)) {
+            followPathCache.wp = null;
+            return desiredPt;
+          }
+          const cacheStale =
+            !followPathCache.wp ||
+            now - followPathCache.at >= 100 ||
+            Math.hypot(desiredPt.x - followPathCache.goalX, desiredPt.y - followPathCache.goalY) > 16 ||
+            Math.hypot(followPathCache.wp.x - followerActor.x, followPathCache.wp.y - followerActor.y) < 4;
+          if (cacheStale) {
+            const path = findWalkPath(activeRoom, followerActor.x, followerActor.y, desiredPt.x, desiredPt.y, st);
+            followPathCache = {
+              at: now,
+              goalX: desiredPt.x,
+              goalY: desiredPt.y,
+              wp: path[0] || desiredPt,
+            };
+          }
+          return followPathCache.wp || desiredPt;
+        };
+
         if (!peerLive) {
-          // Solo mode: partner trails behind leader smoothly using obstacle-sliding
+          // Solo mode: partner trails behind leader smoothly using A* + obstacle-sliding
           const side = leaderActor.facing >= 0 ? -HOLD_HANDS_SIDE : HOLD_HANDS_SIDE;
           const desired = clampToWalkMesh(activeRoom, leaderActor.x + side, leaderActor.y + 2, st);
-          const fdx = desired.x - followerActor.x;
-          const fdy = desired.y - followerActor.y;
-          const fdist = Math.hypot(fdx, fdy);
+          const fdist = Math.hypot(desired.x - followerActor.x, desired.y - followerActor.y);
           if (fdist > 3.0) {
-            const followStep = Math.min(fdist, Math.max(WALK_SPEED * 0.92, fdist * 5.2) * dt);
-            const res = advanceWithSlide(activeRoom, st, followerActor.x, followerActor.y, desired.x, desired.y, followStep, dt, 0, true);
+            const stepGoal = resolveFollowStepGoal(desired);
+            const sdx = stepGoal.x - followerActor.x;
+            const sdist = Math.hypot(sdx, stepGoal.y - followerActor.y);
+            const followStep = Math.min(Math.max(sdist, 1), Math.max(WALK_SPEED * 0.92, fdist * 5.2) * dt);
+            const res = advanceWithSlide(activeRoom, st, followerActor.x, followerActor.y, stepGoal.x, stepGoal.y, followStep, dt, 0, true);
             followerActor.x = res.next.x;
             followerActor.y = res.next.y;
             resolveAvatarSeparation(followerWho);
             followerActor.moving = leaderActor.moving || fdist > 5;
-            if (Math.abs(fdx) > 1.6) followerActor.facing = leaderActor.facing;
+            if (Math.abs(sdx) > 1.6) followerActor.facing = leaderActor.facing;
           } else {
             followerActor.moving = false;
             followerActor.facing = leaderActor.facing;
@@ -5508,17 +5531,18 @@ export function createCoopController(config = {}) {
           } else {
             const side = leaderActor.facing >= 0 ? -HOLD_HANDS_SIDE : HOLD_HANDS_SIDE;
             const desired = clampToWalkMesh(activeRoom, leaderActor.x + side, leaderActor.y + 2, st);
-            const fdx = desired.x - followerActor.x;
-            const fdy = desired.y - followerActor.y;
-            const fdist = Math.hypot(fdx, fdy);
+            const fdist = Math.hypot(desired.x - followerActor.x, desired.y - followerActor.y);
             if (fdist > 3.0) {
-              const followStep = Math.min(fdist, Math.max(WALK_SPEED * 0.92, fdist * 5.2) * dt);
-              const res = advanceWithSlide(activeRoom, st, followerActor.x, followerActor.y, desired.x, desired.y, followStep, dt, 0, false);
+              const stepGoal = resolveFollowStepGoal(desired);
+              const sdx = stepGoal.x - followerActor.x;
+              const sdist = Math.hypot(sdx, stepGoal.y - followerActor.y);
+              const followStep = Math.min(Math.max(sdist, 1), Math.max(WALK_SPEED * 0.92, fdist * 5.2) * dt);
+              const res = advanceWithSlide(activeRoom, st, followerActor.x, followerActor.y, stepGoal.x, stepGoal.y, followStep, dt, 0, false);
               followerActor.x = res.next.x;
               followerActor.y = res.next.y;
               resolveAvatarSeparation(followerWho);
               followerActor.moving = leaderActor.moving || fdist > 5;
-              if (Math.abs(fdx) > 1.6) followerActor.facing = leaderActor.facing;
+              if (Math.abs(sdx) > 1.6) followerActor.facing = leaderActor.facing;
               emitNetMove(myWho);
             } else if (followerActor.moving) {
               followerActor.moving = false;
@@ -5612,7 +5636,9 @@ export function createCoopController(config = {}) {
     remoteTarget = null;
     remoteSnapBuffer.length = 0;
     bot.walkTarget = null;
+    bot.walkQueue = [];
     bot.pendingCuriosity = null;
+    followPathCache = { at: 0, goalX: 0, goalY: 0, wp: null };
 
     const myWho = getMyWho();
     const partnerWho = getPartnerWho();
@@ -5629,6 +5655,7 @@ export function createCoopController(config = {}) {
     actors[myWho].seatSlot = null;
     actors[myWho].seatDepthY = null;
     actors[myWho].seatScale = null;
+    actors[myWho].activityPose = null;
     actors[myWho].pose = 'idle';
     actors[myWho].roomId = valid;
     if (myWasSeated) swapActorSvgSeated(myWho, false);
@@ -5643,6 +5670,7 @@ export function createCoopController(config = {}) {
       actors[partnerWho].seatSlot = null;
       actors[partnerWho].seatDepthY = null;
       actors[partnerWho].seatScale = null;
+      actors[partnerWho].activityPose = null;
       actors[partnerWho].pose = 'idle';
       actors[partnerWho].roomId = valid;
       if (partnerWasSeated) swapActorSvgSeated(partnerWho, false);
@@ -5663,28 +5691,23 @@ export function createCoopController(config = {}) {
   function walkTo(x, y, whoArg) {
     const who = whoArg === 'you' || whoArg === 'her' ? whoArg : getMyWho();
     const roomId = getActiveRoomId();
-    const dest = clampToWalkMesh(roomId, x, y, safeGetState());
+    const st = safeGetState();
+    const dest = clampToWalkMesh(roomId, x, y, st);
 
     if (who === getMyWho()) {
       duetAlign = null;
       pendingDuet = null;
-      localStallMs = 0;
-      localSlideDir = 0;
       if (DUET_POSE_IDS.has(actors[who].pose)) {
         actors[who].pose = 'idle';
         actors[who].expression = 'idle';
         actorTimers[who].poseUntil = 0;
         onPoseUpdate?.(who, { ...actors[who] });
       }
-      const path = findWalkPath(roomId, actors[who].x, actors[who].y, dest.x, dest.y, safeGetState());
-      walkTarget = path.shift() || dest;
-      walkQueue = path;
+      setLocalWalkPath(roomId, dest.x, dest.y, st);
       spawnFloorRipple(dest.x, dest.y);
       syncSvgActors(false);
     } else if (!isLiveHumanPeerConnected()) {
-      bot.walkTarget = { x: dest.x, y: dest.y, speed: BOT_HUG_SPEED };
-      botStallMs = 0;
-      botSlideDir = 0;
+      setBotWalkPath(roomId, dest.x, dest.y, BOT_HUG_SPEED, st);
     }
     return dest;
   }
@@ -5750,23 +5773,25 @@ export function createCoopController(config = {}) {
     }
 
     const roomId = getActiveRoomId();
-    const dest = clampToWalkMesh(roomId, rawPt.x, rawPt.y, safeGetState());
+    const st = safeGetState();
+    const dest = clampToWalkMesh(roomId, rawPt.x, rawPt.y, st);
 
     if (actors[myWho]?.seatId) {
       standUp(myWho, { silent: true });
     }
     duetAlign = null;
     pendingDuet = null;
-    localStallMs = 0;
-    localSlideDir = 0;
-    const clickPath = findWalkPath(roomId, actors[myWho].x, actors[myWho].y, dest.x, dest.y, safeGetState());
-    walkTarget = clickPath.shift() || dest;
-    walkQueue = clickPath;
+    setLocalWalkPath(roomId, dest.x, dest.y, st);
     draggingWalk = true;
     activePointerId = e.pointerId;
-    lastDragRippleMs = performance.now();
+    dragStartClientX = e.clientX;
+    dragStartClientY = e.clientY;
+    dragSteerEngaged = false;
+    const nowMs = performance.now();
+    lastDragPathMs = nowMs;
+    lastDragRippleMs = nowMs;
     lastDragRipplePos = { x: dest.x, y: dest.y };
-    lastConsumedStageClickAt = performance.now();
+    lastConsumedStageClickAt = nowMs;
 
     spawnFloorRipple(dest.x, dest.y);
     playSoundCue('footTap');
@@ -5786,7 +5811,16 @@ export function createCoopController(config = {}) {
     if (isModalOrGameOpen()) {
       draggingWalk = false;
       activePointerId = null;
+      dragSteerEngaged = false;
       return;
+    }
+
+    if (!dragSteerEngaged) {
+      const moveFromDown = Math.hypot(e.clientX - dragStartClientX, e.clientY - dragStartClientY);
+      if (moveFromDown <= 12) {
+        return;
+      }
+      dragSteerEngaged = true;
     }
 
     const svg = resolveRoomSvg();
@@ -5794,12 +5828,23 @@ export function createCoopController(config = {}) {
     const rawPt = clientToRoomCoords(svg, e.clientX, e.clientY);
     if (!rawPt) return;
 
-    const dest = clampToWalkMesh(getActiveRoomId(), rawPt.x, rawPt.y, safeGetState());
-    walkQueue = [];
-    localStallMs = 0;
-    walkTarget = dest;
-
+    const roomId = getActiveRoomId();
+    const st = safeGetState();
+    const myActor = actors[getMyWho()];
+    const dest = clampToWalkMesh(roomId, rawPt.x, rawPt.y, st);
     const now = performance.now();
+
+    if (myActor && !isSegmentClear(roomId, myActor.x, myActor.y, dest.x, dest.y, st)) {
+      if (now - lastDragPathMs >= 120) {
+        lastDragPathMs = now;
+        setLocalWalkPath(roomId, dest.x, dest.y, st);
+      }
+    } else {
+      walkQueue = [];
+      localStallMs = 0;
+      walkTarget = dest;
+    }
+
     const moved = lastDragRipplePos
       ? Math.hypot(dest.x - lastDragRipplePos.x, dest.y - lastDragRipplePos.y)
       : 999;
@@ -5822,6 +5867,7 @@ export function createCoopController(config = {}) {
     if (e.pointerId === activePointerId) {
       draggingWalk = false;
       activePointerId = null;
+      dragSteerEngaged = false;
     }
   }
 
@@ -5895,6 +5941,7 @@ export function createCoopController(config = {}) {
     clearPressedKeys();
     draggingWalk = false;
     activePointerId = null;
+    dragSteerEngaged = false;
     pendingAvatarTap = null;
   }
 
@@ -5903,6 +5950,7 @@ export function createCoopController(config = {}) {
       clearPressedKeys();
       draggingWalk = false;
       activePointerId = null;
+      dragSteerEngaged = false;
       pendingAvatarTap = null;
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
@@ -5991,7 +6039,8 @@ export function createCoopController(config = {}) {
       actors[partnerWho].roomId = nextRoom;
       if (peerInfo.seatId) {
         const slot = Number.isInteger(peerInfo.seatSlot) ? peerInfo.seatSlot : 1;
-        applySeatPoseInPlace(partnerWho, peerInfo.seatId, slot, nextRoom);
+        const remoteActivityPose = peerInfo.activityPose || null;
+        applySeatPoseInPlace(partnerWho, peerInfo.seatId, slot, nextRoom, remoteActivityPose);
       } else if (Number.isFinite(Number(peerInfo.x)) && Number.isFinite(Number(peerInfo.y)) && !remoteTarget) {
         const clamped = clampToWalkMesh(nextRoom, peerInfo.x, peerInfo.y, safeGetState());
         actors[partnerWho].x = clamped.x;
@@ -6038,6 +6087,7 @@ export function createCoopController(config = {}) {
       const remoteSeatSlot = Number.isInteger(msg.seatSlot ?? msg.pose?.seatSlot)
         ? (msg.seatSlot ?? msg.pose?.seatSlot)
         : null;
+      const remoteActivityPose = msg.activityPose ?? msg.pose?.activityPose ?? null;
       const isMovingFlag = Boolean(msg.moving ?? msg.pose?.moving);
 
       const prevActorRoom = actors[partnerWho]?.roomId || targetRoom;
@@ -6046,9 +6096,10 @@ export function createCoopController(config = {}) {
           if (
             remoteSeatId !== actors[partnerWho].seatId ||
             remoteSeatSlot !== actors[partnerWho].seatSlot ||
-            targetRoom !== actors[partnerWho].roomId
+            targetRoom !== actors[partnerWho].roomId ||
+            (remoteActivityPose && remoteActivityPose !== actors[partnerWho].activityPose)
           ) {
-            applySeatPoseInPlace(partnerWho, remoteSeatId, remoteSeatSlot ?? 1, targetRoom);
+            applySeatPoseInPlace(partnerWho, remoteSeatId, remoteSeatSlot ?? 1, targetRoom, remoteActivityPose);
           } else {
             actors[partnerWho].roomId = targetRoom;
           }
@@ -6380,7 +6431,7 @@ export function createCoopController(config = {}) {
     actorDom.her.el = null;
     for (const who of ['you', 'her']) {
       if (actors[who]?.seatId) {
-        swapActorSvgSeated(who, true);
+        swapActorSvgSeated(who, true, actors[who].activityPose || null);
       }
     }
     syncSvgActors(true);
@@ -6401,9 +6452,11 @@ export function createCoopController(config = {}) {
     lastPartnerSenderId = null;
     draggingWalk = false;
     activePointerId = null;
+    dragSteerEngaged = false;
     pendingAvatarTap = null;
     localStallMs = 0;
     botStallMs = 0;
+    followPathCache = { at: 0, goalX: 0, goalY: 0, wp: null };
 
     if (holdingHands) {
       holdingHands = false;
@@ -6436,6 +6489,7 @@ export function createCoopController(config = {}) {
       actors[who].seatSlot = null;
       actors[who].seatDepthY = null;
       actors[who].seatScale = null;
+      actors[who].activityPose = null;
       actorTimers[who].bubbleUntil = 0;
       actorTimers[who].emoteUntil = 0;
       actorTimers[who].poseUntil = 0;
@@ -6641,7 +6695,7 @@ export function createCoopController(config = {}) {
     return 0;
   }
 
-  function applySeatPoseInPlace(who, seatId, slotIndex, roomIdOverride = null) {
+  function applySeatPoseInPlace(who, seatId, slotIndex, roomIdOverride = null, activityPoseOverride = null) {
     const st = safeGetState();
     const actor = actors[who];
     if (!actor) return false;
@@ -6666,6 +6720,7 @@ export function createCoopController(config = {}) {
     }
 
     const slot = seat.slots[safeSlot] || seat.slots[0];
+    const resolvedActivityPose = activityPoseOverride || seat.activityPose || null;
 
     actor.roomId = roomId;
     actor.seatId = seatId;
@@ -6677,16 +6732,17 @@ export function createCoopController(config = {}) {
     actor.facing = slot.facing;
     actor.moving = false;
     actor.pose = 'seated';
-    actor.activityPose = seat.activityPose || null;
+    actor.activityPose = resolvedActivityPose;
     actor.expression = 'happy';
 
     if (who === getPartnerWho()) {
       bot.walkTarget = null;
+      bot.walkQueue = [];
       bot.pendingCuriosity = null;
       botStallMs = 0;
     }
 
-    swapActorSvgSeated(who, true, seat.activityPose || null);
+    swapActorSvgSeated(who, true, resolvedActivityPose);
     syncStateActorsMirror();
     syncSvgActors(true);
     return true;
@@ -6727,9 +6783,26 @@ export function createCoopController(config = {}) {
     const peerLive = isLiveHumanPeerConnected();
 
     if (actors[myWho].seatId === seatId) {
-      if (opts.fromRemoteCuddle) {
+      if (opts.fromRemoteCuddle || opts.forceSit === true) {
+        const curPose = actors[myWho].activityPose || seat.activityPose || null;
+        actors[myWho].activityPose = curPose;
+        swapActorSvgSeated(myWho, true, curPose);
+        syncStateActorsMirror();
+        syncSvgActors(true);
         spawnBurstAtRoomPoint((actors.you.x + actors.her.x) / 2, actors[myWho].y - 46, 'hearts');
         playSoundCue('heart');
+        if (
+          !peerLive &&
+          actors[partnerWho]?.seatId !== seatId &&
+          ((isBotActive() && !opts.noBotJoin) || holdingHands || opts.immediateBotJoin)
+        ) {
+          const myCurrentSlot = resolveOccupiedSeatSlot(actors[myWho], seat, myWho);
+          const otherSlot = seat.roleSlot && (seat.roleSlot[partnerWho] === 0 || seat.roleSlot[partnerWho] === 1)
+            ? seat.roleSlot[partnerWho]
+            : (myCurrentSlot === 0 ? 1 : 0);
+          applySeatPoseInPlace(partnerWho, seatId, otherSlot, roomId);
+        }
+        emitNetMove(myWho, true);
         return true;
       }
       standUp(myWho);
@@ -6840,6 +6913,7 @@ export function createCoopController(config = {}) {
 
     actor.activityPose = targetPose;
     swapActorSvgSeated(who, true, targetPose);
+    syncStateActorsMirror();
 
     if (sofaKissSettleTimer) {
       clearTimeout(sofaKissSettleTimer);
@@ -6855,12 +6929,14 @@ export function createCoopController(config = {}) {
       if (!isLiveHumanPeerConnected() && actors[otherWho]?.seatId === 'seat_living_sofa') {
         actors[otherWho].activityPose = 'watch_tv_lean';
         swapActorSvgSeated(otherWho, true, 'watch_tv_lean');
+        syncStateActorsMirror();
       }
       sofaKissSettleTimer = scheduleTimeout(() => {
         sofaKissSettleTimer = null;
         if (destroyed || actors[who]?.seatId !== 'seat_living_sofa') return;
         actors[who].activityPose = 'watch_tv_lean';
         swapActorSvgSeated(who, true, 'watch_tv_lean');
+        syncStateActorsMirror();
       }, 3200);
     } else if (targetPose === 'watch_tv_arm') {
       spawnBurstAtRoomPoint((actors.you.x + actors.her.x) * 0.5, actor.y - 40, 'hearts');
@@ -6869,6 +6945,7 @@ export function createCoopController(config = {}) {
       if (!isLiveHumanPeerConnected() && actors[otherWho]?.seatId === 'seat_living_sofa') {
         actors[otherWho].activityPose = 'watch_tv_lean';
         swapActorSvgSeated(otherWho, true, 'watch_tv_lean');
+        syncStateActorsMirror();
       }
     } else if (targetPose === 'watch_tv_lean') {
       spawnBurstAtRoomPoint((actors.you.x + actors.her.x) * 0.5, actor.y - 42, 'hearts');
@@ -6876,9 +6953,11 @@ export function createCoopController(config = {}) {
       if (!fromRemote) onToast?.('Leaning cozy on their shoulder!', { icon: 'heart', tone: 'butter', duration: 1900 });
     }
 
+    syncStateActorsMirror();
     if (!fromRemote) {
       const actionKey = targetPose === 'watch_tv' ? 'sofa_normal' : `sofa_${norm}`;
       emitNetCoopAction(actionKey, who, Math.round(actor.x), Math.round(actor.y), { seatId: 'seat_living_sofa' });
+      emitNetMove(who, true);
     }
     ensureRafRunning();
     return true;
@@ -7149,6 +7228,7 @@ export function createCoopController(config = {}) {
         clearPressedKeys();
         draggingWalk = false;
         activePointerId = null;
+        dragSteerEngaged = false;
         pendingAvatarTap = null;
         if (rafId !== null) {
           cancelAnimationFrame(rafId);
@@ -7190,8 +7270,9 @@ export function createCoopController(config = {}) {
       const svg = resolveRoomSvg();
       const layer = ensureOverlayLayer();
       if (!svg || !layer) return null;
-      const tl = projectRoomPointCached(svg, layer, 20, 20);
-      const br = projectRoomPointCached(svg, layer, 380, 216);
+      const rect = getLivingTvScreenRectFromLayout();
+      const tl = projectRoomPointCached(svg, layer, rect.x, rect.y);
+      const br = projectRoomPointCached(svg, layer, rect.x + rect.w, rect.y + rect.h);
       if (!tl || !br) return null;
       return {
         left: tl.x,
@@ -7202,6 +7283,8 @@ export function createCoopController(config = {}) {
     },
     triggerSofaCuddlePose,
     findWalkPath,
+    moveWithCollision,
+    isPointWalkable,
     getDailyDuetStatus() {
       const dd = getDailyDuetsBucket();
       return { dateKey: dd.dateKey, ids: dd.ids.slice(), count: dd.ids.length };

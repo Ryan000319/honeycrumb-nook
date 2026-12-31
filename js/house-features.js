@@ -69,13 +69,61 @@ const FALLBACK_ROOMS_META = {
 };
 
 const FALLBACK_TV_PRESETS = [
-  { id: 'ch_lofi',      videoId: 'jfKfPfyJRdk', title: 'Lo-Fi Beats Radio',       tag: 'Chill',   color: '#FDE8ED' },
-  { id: 'ch_fireplace', videoId: 'L_LUpnjgPso', title: 'Crackling Hearth Fire',   tag: 'Warm',    color: '#FDE9E0' },
+  { id: 'ch_lofi',      videoId: 'lTRiuFIWV54', title: 'Lo-Fi Beats Radio',       tag: 'Chill',   color: '#FDE8ED' },
+  { id: 'ch_fireplace', videoId: 'L_LUpnjgPso', title: 'Crackling Cabin Hearth',  tag: 'Warm',    color: '#FDE9E0' },
   { id: 'ch_jazz',      videoId: 'Dx5qFachd3A', title: 'Rainy Coffeehouse Jazz',  tag: 'Jazz',    color: '#E8F0FA' },
   { id: 'ch_cooking',   videoId: '4xDzrJKXOOY', title: 'Cozy Synth & Cafe Vibes', tag: 'Cafe',    color: '#FEF5D8' },
   { id: 'ch_catcafe',   videoId: 'tpiyEe_CqB4', title: 'Sleepy Cat Cafe',         tag: 'Cute',    color: '#EAF4E2' },
   { id: 'ch_walks',     videoId: 'eZe4Q_58UTU', title: 'Rainy Tokyo Walk',        tag: 'Travel',  color: '#F2ECFA' },
 ];
+
+const CURATED_COZY_PICKS = [
+  { videoId: 'lTRiuFIWV54', title: 'Lo-Fi Study Beats Mix',        channel: 'Lofi Girl',      duration: '1:01:14', color: '#E8E0F8' },
+  { videoId: 'tpiyEe_CqB4', title: 'Sleepy Cat Cafe Kittens',      channel: 'Cute Pet Club',  duration: '15:20',   color: '#FDE8ED' },
+  { videoId: 'L_LUpnjgPso', title: 'Crackling Cabin Hearth Fire',  channel: 'Cozy Hearth',    duration: '10:00:00', color: '#FDE9E0' },
+  { videoId: 'Dx5qFachd3A', title: 'Rainy Coffeehouse Jazz',       channel: 'Cafe Music BGM', duration: 'LIVE',    color: '#E8F0FA' },
+  { videoId: '4xDzrJKXOOY', title: 'Cozy Synth & Cafe Vibes',      channel: 'Lofi Girl',      duration: 'LIVE',    color: '#FEF5D8' },
+  { videoId: 'eZe4Q_58UTU', title: 'Rainy Tokyo Golden Walk',      channel: 'Rambalac',       duration: '42:18',   color: '#EAF4E2' },
+];
+
+const TV_IDLE_QUICKSTARTS = [
+  { videoId: 'lTRiuFIWV54', label: 'Lo-Fi Beats',  title: 'Lo-Fi Study Beats Mix',       color: '#E8E0F8' },
+  { videoId: 'tpiyEe_CqB4', label: 'Cat Cafe',     title: 'Sleepy Cat Cafe Kittens',     color: '#FDE8ED' },
+  { videoId: 'L_LUpnjgPso', label: 'Cabin Hearth', title: 'Crackling Cabin Hearth Fire', color: '#FDE9E0' },
+];
+
+const FALLBACK_LIVING_TV_SVG_RECT = { x: 84, y: 32, w: 232, h: 135 };
+const WALL_BAR_HIDE_MS = 3200;
+
+function buildCozyThumbDataUri(title = 'Cozy Channel', bgHex = '#FDE8ED') {
+  const safeBg = /^#[0-9A-Fa-f]{6}$/.test(String(bgHex || '')) ? bgHex : '#FDE8ED';
+  const safeTitle = String(title || 'Cozy Channel')
+    .replace(/[<>&"']/g, '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .trim()
+    .slice(0, 22);
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">` +
+    `<rect width="320" height="180" fill="${safeBg}"/>` +
+    `<rect x="10" y="10" width="300" height="160" rx="14" fill="#FFFDF7" fill-opacity="0.58" stroke="#3B2820" stroke-width="3"/>` +
+    `<circle cx="160" cy="78" r="28" fill="#FFF9EE" stroke="#3B2820" stroke-width="3"/>` +
+    `<polygon points="152,65 152,91 174,78" fill="#E88765" stroke="#3B2820" stroke-width="2.2" stroke-linejoin="round"/>` +
+    `<text x="160" y="138" text-anchor="middle" font-family="Fredoka,Nunito,sans-serif" font-size="16" font-weight="700" fill="#3B2820">${safeTitle}</text>` +
+    `</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function resolveYtThumbUrl(videoId, rawThumb = '') {
+  const vid = String(videoId || '').trim();
+  const cleanRaw = String(rawThumb || '').trim();
+  if (!vid) return buildCozyThumbDataUri();
+  // Lofi Girl live stream mqdefault.jpg frequently returns 404; start at hqdefault.jpg
+  if (vid === 'jfKfPfyJRdk' || cleanRaw.endsWith('/jfKfPfyJRdk/mqdefault.jpg')) {
+    return `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/hqdefault.jpg`;
+  }
+  if (cleanRaw) return cleanRaw;
+  return `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/mqdefault.jpg`;
+}
 
 const FALLBACK_TV_REACTIONS = [
   { id: 'heart',   label: 'Love',    icon: 'heart',      bg: '#FDE8ED' },
@@ -1053,9 +1101,6 @@ export function ensureHouseFeaturesStyles() {
       .hf-modal-card--wide {
         width: min(680px, 100%);
       }
-      .hf-modal-card--cinema {
-        width: min(720px, 100%);
-      }
 
       /* Halftone Comic Header Bar */
       .hf-head {
@@ -1362,40 +1407,13 @@ export function ensureHouseFeaturesStyles() {
         background: #F7B7C4;
       }
 
-      /* Cinema YouTube Stage */
-      .hf-tv-stage {
-        position: relative;
-        width: 100%;
-        aspect-ratio: 16 / 9;
-        border-radius: 16px;
-        border: 2.5px solid #3B2820;
-        background: #23263A;
-        box-shadow: 3px 4px 0 #3B2820;
-        overflow: hidden;
-      }
-      .hf-tv-stage iframe {
-        width: 100%;
-        height: 100%;
-        border: 0;
-        display: block;
-      }
-      .hf-tv-empty {
-        width: 100%;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 18px;
-        color: #FFF7E8;
-        text-align: center;
-      }
+      /* Cinema Floating Reactions Layer (shared across Wall, Theater & Modal Portal) */
       .hf-tv-react-layer {
         position: absolute;
         inset: 0;
         pointer-events: none;
         overflow: hidden;
+        z-index: 4;
       }
       .hf-tv-react-float {
         position: absolute;
@@ -1403,66 +1421,14 @@ export function ensureHouseFeaturesStyles() {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 38px;
-        height: 38px;
+        width: 36px;
+        height: 36px;
         border-radius: 50%;
         border: 2px solid #3B2820;
         background: #FFFDF7;
         box-shadow: 2px 3px 0 #3B2820;
         will-change: transform, opacity;
         animation: hf-tv-react-float 1.55s ease-out forwards;
-      }
-      .hf-tv-presets {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      .hf-tv-controls {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .hf-tv-react-bar {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
-      }
-      .hf-tv-queue {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        max-height: 136px;
-        overflow-y: auto;
-      }
-      .hf-tv-queue-item {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 6px 10px;
-        border-radius: 12px;
-        border: 2px solid #3B2820;
-        background: #FFFDF7;
-        font-size: 12px;
-        font-weight: 700;
-      }
-      .hf-tv-chat-box {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        padding: 9px 10px;
-        border-radius: 14px;
-        border: 2px solid #3B2820;
-        background: #FFF9EE;
-      }
-      .hf-tv-chat-lines {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        font-size: 12px;
       }
 
       /* Tabs & Catalog Grids */
@@ -1882,8 +1848,28 @@ export function createHouseFeaturesController(ctx = {}) {
     pinErrorMsg: '',
   };
 
-  // Living TV iframe & drift tracking (persists across minor UI updates while TV modal stays open)
-  let tvMountedVideoId = '';
+  // Single Persistent Living TV Player Portal state (zero-reload across wall/theater/modal)
+  const tvPortalState = {
+    videoId: '',
+    origin: '', // 'https://www.youtube.com' | 'https://www.youtube-nocookie.com' | ''
+    lastSentPlayState: null, // null | true | false
+    idleRendered: false,
+    muted: false,
+    theater: false,
+    mode: 'hidden', // 'hidden' | 'wall' | 'theater' | 'modal'
+    pausedByUnrelatedOverlay: false,
+  };
+  let tvPortalEl = null;
+  let cinemaDimVeilEl = null;
+  let tvSlotResizeObserver = null;
+  let tvSlotScrollEl = null;
+  let tvPortalGeomRaf = 0;
+  let tvModeTransitionTimer = null;
+  let tvWallBarHideTimer = null;
+  let tvWallBarHovering = false;
+  let tvOcclusionObserver = null;
+  let tvUseStandardOrigin = true;
+  let tvTriedAltOrigin = false;
   let tvEmbedErrorCode = 0;
   let tvLastKnownPosSec = 0;
   let tvLastKnownPosAt = 0;
@@ -2019,6 +2005,8 @@ export function createHouseFeaturesController(ctx = {}) {
     featureOverlayEl.addEventListener('keydown', onFeatureOverlayKeydown);
     featureOverlayEl.addEventListener('pointerdown', onFeaturePointerDown);
     featureOverlayEl.addEventListener('pointerup', onFeaturePointerUp);
+    featureOverlayEl.addEventListener('error', onThumbImageError, true);
+    featureOverlayEl.addEventListener('load', onThumbImageLoad, true);
     return featureOverlayEl;
   }
 
@@ -2093,6 +2081,7 @@ export function createHouseFeaturesController(ctx = {}) {
 
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', onGlobalKeydown);
+    window.addEventListener('resize', schedulePortalGeometrySync, { passive: true });
   }
 
   function onFeaturePointerDown(e) {
@@ -2124,21 +2113,15 @@ export function createHouseFeaturesController(ctx = {}) {
     if (!activeModal) return;
     const prevKind = activeModal.kind;
     activeModal = null;
-    tvMountedVideoId = '';
     tvEmbedErrorCode = 0;
-    detachYoutubeMessageListener();
-    setTvAudioDuck(false);
-    if (livingTvStageEl) {
-      livingTvStageEl.remove();
-      livingTvStageEl = null;
-    }
-    if (cinemaDimVeilEl) {
-      cinemaDimVeilEl.remove();
-      cinemaDimVeilEl = null;
-    }
+    detachModalSlotObserver();
     if (featureOverlayEl) {
       featureOverlayEl.hidden = true;
       featureOverlayEl.replaceChildren();
+    }
+    if (prevKind === 'living_tv') {
+      // Smoothly transition persistent portal back from modal -> wall (ZERO reload, ZERO blank TV!)
+      tvPortalState.theater = false;
     }
     syncFocusTickLoop();
     onModalStateChange(isModalOpen(), getActiveModalKind());
@@ -2154,6 +2137,7 @@ export function createHouseFeaturesController(ctx = {}) {
       roleOverlayEl.replaceChildren();
     }
     onModalStateChange(isModalOpen(), getActiveModalKind());
+    syncLivingTvStageOverlay();
     restoreFocusIfClosed();
   }
 
@@ -2167,8 +2151,46 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   /* --------------------------------------------------------------------------
-     YouTube IFrame Bridge (Persistent Stage + postMessage + Drift Sync)
+     Thumbnail Fallback Helper (mqdefault -> hqdefault -> pastel SVG data URI)
      -------------------------------------------------------------------------- */
+
+  function advanceThumbFallback(img) {
+    if (!img || img.tagName !== 'IMG' || !img.classList.contains('js-yt-thumb')) return;
+    const stage = img.dataset.thumbStage || '0';
+    const vid = String(img.dataset.videoId || '').trim();
+    const title = img.dataset.thumbTitle || img.alt || 'Cozy Video';
+    const color = img.dataset.thumbColor || '#FDE8ED';
+    if (stage === '0' && vid && img.src.includes('/mqdefault.jpg')) {
+      img.dataset.thumbStage = '1';
+      img.src = `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/hqdefault.jpg`;
+      return;
+    }
+    if (stage !== '2') {
+      img.dataset.thumbStage = '2';
+      img.src = buildCozyThumbDataUri(title, color);
+    }
+  }
+
+  function onThumbImageError(e) {
+    advanceThumbFallback(e.target);
+  }
+
+  function onThumbImageLoad(e) {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.classList.contains('js-yt-thumb')) return;
+    // YouTube returns a 120x90 grey placeholder image (HTTP 200) for missing thumbnails
+    if (img.dataset.thumbStage !== '2' && img.naturalWidth === 120 && img.naturalHeight === 90) {
+      advanceThumbFallback(img);
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     Single Persistent Zero-Reload TV Player Portal & YouTube Bridge
+     -------------------------------------------------------------------------- */
+
+  function getCurrentYoutubeOrigin() {
+    return tvUseStandardOrigin ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com';
+  }
 
   function attachYoutubeMessageListener() {
     if (ytMessageBound || typeof window === 'undefined') return;
@@ -2183,13 +2205,13 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function getTvIframe() {
-    return featureOverlayEl ? featureOverlayEl.querySelector('#hf-tv-iframe') : null;
+    return tvPortalEl ? tvPortalEl.querySelector('#sh-tv-iframe') : null;
   }
 
   function sendYoutubeCommand(func, args = []) {
-    const iframe = getTvIframe() || livingTvStageEl?.querySelector('#sh-inline-tv-iframe');
+    const iframe = getTvIframe();
     if (!iframe || !iframe.contentWindow) return;
-    const host = tvUseStandardOrigin ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com';
+    const host = tvPortalState.origin || getCurrentYoutubeOrigin();
     try {
       iframe.contentWindow.postMessage(
         JSON.stringify({ event: 'command', func, args }),
@@ -2198,6 +2220,15 @@ export function createHouseFeaturesController(ctx = {}) {
     } catch {
       // ignore cross-origin sandbox failures
     }
+  }
+
+  function syncIframePlayState(shouldPlay) {
+    const desired = Boolean(shouldPlay);
+    if (!tvPortalState.videoId || !getTvIframe()) return;
+    if (tvPortalState.lastSentPlayState === desired) return;
+    tvPortalState.lastSentPlayState = desired;
+    sendYoutubeCommand(desired ? 'playVideo' : 'pauseVideo');
+    setTvAudioDuck(desired);
   }
 
   function buildYoutubeEmbedUrl(vid, { autoplay = 0, startSec = 0, standard = true } = {}) {
@@ -2212,7 +2243,7 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function onYoutubeWindowMessage(event) {
-    if ((!activeModal || activeModal.kind !== 'living_tv') && !livingTvStageEl) return;
+    if (!tvPortalEl || !tvPortalState.videoId) return;
     if (!event.origin || !event.origin.includes('youtube')) return;
     let data = event.data;
     if (typeof data === 'string') {
@@ -2226,27 +2257,28 @@ export function createHouseFeaturesController(ctx = {}) {
       }
       if (typeof data.info.playerState === 'number') {
         if (data.info.playerState === 1) {
+          tvPortalState.lastSentPlayState = true;
           setTvAudioDuck(true);
         } else if (data.info.playerState === 2 || data.info.playerState === 0) {
+          tvPortalState.lastSentPlayState = false;
           setTvAudioDuck(false);
         }
       }
     } else if (data.event === 'onError') {
       const code = Number(data.info || 150);
       if ([2, 5, 100, 101, 150, 152, 153].includes(code)) {
+        const failedVid = tvPortalState.videoId;
         if (!tvTriedAltOrigin) {
           // Automatic retry on alternate YouTube embed origin before showing error notice
           tvTriedAltOrigin = true;
           tvUseStandardOrigin = !tvUseStandardOrigin;
-          tvMountedVideoId = '';
-          inlineTvMountedVid = '';
-          const tv = ensureHouseState(getState()).living.tv;
-          applyTvSyncToIframe(tv);
-          syncLivingTvStageOverlay();
+          tvPortalState.origin = '';
+          tvPortalState.lastSentPlayState = null;
+          syncTvPortalMedia(ensureHouseState(getState()).living.tv, Date.now());
           return;
         }
-        const presetMatch = getTvPresets().find((p) => p.videoId === tvMountedVideoId);
-        if (presetMatch?.fallbackVideoId && presetMatch.fallbackVideoId !== tvMountedVideoId) {
+        const presetMatch = getTvPresets().find((p) => p.videoId === failedVid);
+        if (presetMatch?.fallbackVideoId && presetMatch.fallbackVideoId !== failedVid) {
           loadLivingTvVideo(presetMatch.fallbackVideoId, presetMatch.title, { playing: true });
           return;
         }
@@ -2266,10 +2298,10 @@ export function createHouseFeaturesController(ctx = {}) {
       notice.hidden = false;
       notice.innerHTML = `
         <div class="hf-banner hf-banner--rose" role="status">
-          <span>This video's owner disabled embedded playback (code ${esc(tvEmbedErrorCode)}). Pick a Cozy Channel preset or open it on YouTube!</span>
+          <span>Embed blocked by video owner (code ${esc(tvEmbedErrorCode)}). Pick a Cozy Channel or open on YouTube.</span>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="hf-btn hf-btn--sm hf-btn--butter" data-hf-action="tv-preset" data-video-id="jfKfPfyJRdk" data-title="Lo-Fi Beats Radio">Try Lo-Fi Radio</button>
-            <a class="hf-btn hf-btn--sm" href="https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Open on YouTube</a>
+            <button type="button" class="hf-btn hf-btn--sm hf-btn--butter" data-hf-action="tv-preset" data-video-id="lTRiuFIWV54" data-title="Lo-Fi Study Beats Mix">Try Lo-Fi</button>
+            <a class="hf-btn hf-btn--sm" href="https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">YouTube</a>
           </div>
         </div>
       `;
@@ -2280,18 +2312,17 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function spawnFloatingTvReaction(reactionId, xPct = 50) {
-    const layer =
-      (activeModal?.kind === 'living_tv' && featureOverlayEl?.querySelector('#hf-tv-react-layer')) ||
-      livingTvStageEl?.querySelector('#sh-inline-tv-react-layer');
-    if (!layer || activeReactionCount >= MAX_ACTIVE_REACTIONS) return;
+    const layer = tvPortalEl?.querySelector('#sh-tv-react-layer');
+    if (!layer || !tvPortalEl || tvPortalEl.hidden || tvPortalEl.classList.contains('is-occluded')) return;
+    if (activeReactionCount >= MAX_ACTIVE_REACTIONS) return;
     const list = getTvReactions();
     const rx = list.find((r) => r.id === reactionId) || list[0];
     const clampedX = Math.max(8, Math.min(92, Number(xPct) || 50));
     const el = document.createElement('span');
     el.className = 'hf-tv-react-float';
     el.style.left = `${clampedX}%`;
-    el.style.background = rx.bg || '#FFFDF7';
-    el.innerHTML = icon(rx.icon || 'heart', 20);
+    el.style.background = rx.bg || rx.color || '#FFFDF7';
+    el.innerHTML = icon(rx.icon || 'heart', 19);
     layer.appendChild(el);
     activeReactionCount += 1;
     addTimer(() => {
@@ -2300,74 +2331,91 @@ export function createHouseFeaturesController(ctx = {}) {
     }, 1620);
   }
 
-  let livingTvStageEl = null;
-  let cinemaDimVeilEl = null;
-  let inlineTvTheater = false;
-  let inlineTvMountedVid = '';
-  let inlineTvStandard = true;
-  let tvUseStandardOrigin = true;
-  let tvTriedAltOrigin = false;
-  let inlineTvMuted = false;
   let ytSearchResults = [];
-  let ytSearchCategory = 'lofi';
+  let ytSearchCategory = 'cozy';
   let ytSearchQuery = '';
   let ytSearchLoading = false;
   let ytSearchError = '';
   let ytSearchFetchedOnce = false;
 
   const YT_CATEGORIES = [
-    { id: 'lofi', label: 'Lo-Fi' },
-    { id: 'music', label: 'Music' },
-    { id: 'pets', label: 'Pets' },
+    { id: 'cozy',    label: 'Cozy Picks' },
+    { id: 'lofi',    label: 'Lo-Fi' },
+    { id: 'anime',   label: 'Anime' },
+    { id: 'pets',    label: 'Pets' },
     { id: 'cooking', label: 'Cooking' },
-    { id: 'travel', label: 'Travel' },
-    { id: 'anime', label: 'Anime' },
-    { id: 'comedy', label: 'Comedy' },
-    { id: 'cozy', label: 'Cozy' },
+    { id: 'music',   label: 'Music' },
+    { id: 'travel',  label: 'Travel' },
+    { id: 'comedy',  label: 'Comedy' },
   ];
 
-  async function runYouTubeSearch({ q = '', category = '' } = {}) {
+  function buildCozyPicksResults() {
+    return CURATED_COZY_PICKS.map((p) => ({
+      videoId: p.videoId,
+      title: p.title,
+      channel: p.channel,
+      duration: p.duration,
+      color: p.color,
+      thumbnail: resolveYtThumbUrl(p.videoId, `https://i.ytimg.com/vi/${encodeURIComponent(p.videoId)}/hqdefault.jpg`),
+    }));
+  }
+
+  function updateCategoryChipsActiveDom() {
+    if (!featureOverlayEl) return;
+    for (const chip of featureOverlayEl.querySelectorAll('[data-hf-action="tv-search-cat"]')) {
+      const active = !ytSearchQuery && chip.dataset.category === ytSearchCategory;
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  async function runYouTubeSearch({ q = '', category = '', silentIfPopulated = false } = {}) {
     const cleanQ = String(q || '').trim().slice(0, 80);
-    const cleanCat = String(category || ytSearchCategory || 'lofi').trim().toLowerCase();
+    const cleanCat = String(category || ytSearchCategory || 'cozy').trim().toLowerCase();
     ytSearchQuery = cleanQ;
     if (!cleanQ) ytSearchCategory = cleanCat;
-    ytSearchLoading = true;
     ytSearchError = '';
     ytSearchFetchedOnce = true;
-    renderYouTubeBrowserResults();
+    updateCategoryChipsActiveDom();
+
+    if (!silentIfPopulated || ytSearchResults.length === 0) {
+      ytSearchLoading = true;
+      renderYouTubeBrowserResults();
+    }
+
     try {
       const url = cleanQ
         ? `/api/youtube/search?q=${encodeURIComponent(cleanQ)}`
         : `/api/youtube/trending?category=${encodeURIComponent(cleanCat)}`;
       const net = getNet();
-      const base = (typeof net?.getApiBase === 'function' ? net.getApiBase() : '') || '';
+      const base = getApiBaseUrl(net);
       const resp = await fetch(`${base}${url}`, { headers: { Accept: 'application/json' } });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = await resp.json();
-      const list = Array.isArray(json?.videos) ? json.videos : (Array.isArray(json?.items) ? json.items : []);
-      ytSearchResults = list
-        .map((v) => {
+      const list = Array.isArray(json?.results)
+        ? json.results
+        : (Array.isArray(json?.videos) ? json.videos : (Array.isArray(json?.items) ? json.items : []));
+      const mapped = list
+        .map((v, idx) => {
           if (!v || typeof v !== 'object') return null;
           const videoId = String(v.videoId || v.id || '').trim();
-          if (!videoId) return null;
+          if (!videoId || !YOUTUBE_ID_RE.test(videoId)) return null;
+          const fallbackBg = CURATED_COZY_PICKS[idx % CURATED_COZY_PICKS.length]?.color || '#FDE8ED';
           return {
             videoId,
             title: String(v.title || 'YouTube Video').trim(),
             channel: String(v.channel || v.author || 'YouTube').trim(),
             duration: String(v.duration || v.dur || '').trim(),
-            thumbnail: String(v.thumbnail || v.thumb || `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`).trim(),
+            color: fallbackBg,
+            thumbnail: resolveYtThumbUrl(videoId, v.thumbnail || v.thumb || ''),
           };
         })
         .filter(Boolean);
+      ytSearchResults = mapped.length > 0 ? mapped : buildCozyPicksResults();
     } catch {
-      // Graceful fallback to built-in cozy channels when offline
-      ytSearchResults = getTvPresets().map((p) => ({
-        videoId: p.videoId,
-        title: p.title,
-        channel: 'Cozy Channel',
-        thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(p.videoId)}/mqdefault.jpg`,
-      }));
-      ytSearchError = 'Showing cozy favorites while search reconnects.';
+      // Graceful fallback to built-in curated Cozy Picks when offline
+      ytSearchResults = buildCozyPicksResults();
+      ytSearchError = '';
     } finally {
       ytSearchLoading = false;
       renderYouTubeBrowserResults();
@@ -2378,23 +2426,31 @@ export function createHouseFeaturesController(ctx = {}) {
     const wrap = featureOverlayEl?.querySelector('#hf-yt-results');
     if (!wrap) return;
     if (ytSearchLoading) {
-      wrap.innerHTML = `<div class="hf-yt-empty">Searching YouTube for cozy videos...</div>`;
+      wrap.innerHTML = `<div class="hf-yt-empty">Finding cozy videos...</div>`;
       return;
     }
     const errHtml = ytSearchError ? `<div class="hf-yt-note">${esc(ytSearchError)}</div>` : '';
-    if (!ytSearchResults.length) {
-      wrap.innerHTML = `${errHtml}<div class="hf-yt-empty">No videos found. Try another search or tap a category chip above!</div>`;
-      return;
-    }
-    wrap.innerHTML = `${errHtml}<div class="hf-yt-grid">${ytSearchResults.slice(0, 12).map((v) => {
+    const items = ytSearchResults.length > 0 ? ytSearchResults : buildCozyPicksResults();
+    wrap.innerHTML = `${errHtml}<div class="hf-yt-grid">${items.slice(0, 12).map((v) => {
       const vid = esc(v.videoId);
       const title = esc(String(v.title || 'YouTube Video').slice(0, 64));
       const channel = esc(String(v.channel || v.author || 'YouTube').slice(0, 32));
-      const thumb = esc(v.thumbnail || `https://i.ytimg.com/vi/${encodeURIComponent(v.videoId)}/mqdefault.jpg`);
+      const thumb = resolveYtThumbUrl(v.videoId, v.thumbnail || v.thumb || '');
+      const stage = thumb.includes('/hqdefault.jpg') ? '1' : '0';
+      const color = esc(v.color || '#FDE8ED');
       return `
         <div class="hf-yt-card">
           <div class="hf-yt-thumb-wrap" data-hf-action="tv-preset" data-video-id="${vid}" data-title="${title}" role="button" tabindex="0">
-            <img class="hf-yt-thumb" src="${thumb}" alt="${title}" loading="lazy">
+            <img
+              class="hf-yt-thumb js-yt-thumb"
+              src="${esc(thumb)}"
+              alt="${title}"
+              loading="lazy"
+              data-video-id="${vid}"
+              data-thumb-stage="${stage}"
+              data-thumb-title="${title}"
+              data-thumb-color="${color}"
+            >
             ${v.duration ? `<span class="hf-yt-dur">${esc(v.duration)}</span>` : ''}
           </div>
           <div class="hf-yt-meta">
@@ -2412,7 +2468,7 @@ export function createHouseFeaturesController(ctx = {}) {
   function ensureCinemaDimVeil() {
     if (typeof document === 'undefined') return null;
     if (cinemaDimVeilEl && cinemaDimVeilEl.isConnected) return cinemaDimVeilEl;
-    const host = document.getElementById('coop-overlay') || document.getElementById('diorama-viewport');
+    const host = getHostContainer();
     if (!host) return null;
     let el = document.getElementById('living-cinema-dim-veil');
     if (!el) {
@@ -2445,205 +2501,538 @@ export function createHouseFeaturesController(ctx = {}) {
     el.classList.add('is-on');
   }
 
-  function ensureLivingTvStageOverlay() {
-    if (typeof document === 'undefined') return null;
-    if (livingTvStageEl && livingTvStageEl.isConnected) return livingTvStageEl;
-    const host = document.getElementById('coop-overlay') || document.getElementById('diorama-viewport');
+  function getHostLocalScale(host) {
     if (!host) return null;
-    let el = document.getElementById('living-tv-stage-overlay');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'living-tv-stage-overlay';
-      el.className = 'living-tv-stage-overlay';
-      el.hidden = true;
-      el.innerHTML = `
-        <div class="sh-inline-tv-screen">
-          <div id="sh-inline-tv-media" class="sh-inline-tv-media"></div>
-          <div id="sh-inline-tv-react-layer" class="hf-tv-react-layer" aria-hidden="true"></div>
-        </div>
-        <div class="sh-inline-tv-bar" role="toolbar" aria-label="Living Room TV Controls">
-          <button type="button" class="sh-tv-pill sh-tv-pill--primary" data-tv-inline="browse">Browse</button>
-          <button type="button" class="sh-tv-pill" data-tv-inline="toggle">Play</button>
-          <button type="button" class="sh-tv-pill" data-tv-inline="dim">Dim</button>
-          <button type="button" class="sh-tv-pill" data-tv-inline="theater">Wide</button>
-          <button type="button" class="sh-tv-pill" data-tv-inline="mute">Mute</button>
-          <button type="button" class="sh-tv-pill sh-tv-pill--cuddle" data-tv-inline="sofa-arm" title="Put arm around partner">Arm</button>
-          <button type="button" class="sh-tv-pill sh-tv-pill--cuddle" data-tv-inline="sofa-lean" title="Lean head on partner">Lean</button>
-          <button type="button" class="sh-tv-pill sh-tv-pill--cuddle" data-tv-inline="sofa-kiss" title="Kiss partner on the cheek">Kiss</button>
-          <button type="button" class="sh-tv-pill" data-tv-inline="react">Heart</button>
-          <button type="button" class="sh-tv-pill" data-tv-inline="full">Big</button>
-        </div>
-      `;
-      el.addEventListener('click', (ev) => {
-        const actBtn = ev.target.closest('[data-tv-inline]');
-        if (!actBtn) return;
-        ev.stopPropagation();
-        const act = actBtn.dataset.tvInline;
-        const st = getState();
-        const tv = ensureHouseState(st).living.tv;
-        const now = Date.now();
-        if (act === 'browse' || act === 'full') {
-          openLivingTvModal();
-          if (act === 'browse' && !ytSearchFetchedOnce) runYouTubeSearch({ category: ytSearchCategory });
-        } else if (act === 'dim') {
-          toggleLivingCinemaDimAction();
-        } else if (act === 'theater') {
-          inlineTvTheater = !inlineTvTheater;
-          el.classList.toggle('is-theater', inlineTvTheater);
-          actBtn.textContent = inlineTvTheater ? 'Fit' : 'Wide';
-        } else if (act === 'sofa-arm' || act === 'sofa-lean' || act === 'sofa-kiss') {
-          const kind = act.replace('sofa-', '');
-          ctx.triggerSofaCuddle?.(kind);
-        } else if (act === 'quick-cat') {
-          ytSearchCategory = actBtn.dataset.cat || 'lofi';
-          openLivingTvModal();
-          runYouTubeSearch({ category: ytSearchCategory });
-        } else if (act === 'toggle') {
-          if (!tv.videoId) { openLivingTvModal(); return; }
-          const curPos = tvLastKnownPosAt > 0
-            ? tvLastKnownPosSec + (tv.playing ? Math.max(0, (now - tvLastKnownPosAt) / 1000) : 0)
-            : getEffectiveTvPosition(tv, now);
-          tv.playing = !tv.playing;
-          tv.positionSec = Math.max(0, Math.round(curPos * 10) / 10);
-          tv.updatedAt = now;
-          sendHouseEvent('tv_sync', { action: tv.playing ? 'play' : 'pause', videoId: tv.videoId, title: tv.title, playing: tv.playing, positionSec: tv.positionSec, updatedAt: now });
-          persist({ sync: true });
-          syncLivingTvStageOverlay();
-        } else if (act === 'sync') {
-          if (!tv.videoId) return;
-          const curPos = tvLastKnownPosAt > 0
-            ? tvLastKnownPosSec + (tv.playing ? Math.max(0, (now - tvLastKnownPosAt) / 1000) : 0)
-            : getEffectiveTvPosition(tv, now);
-          sendHouseEvent('tv_sync', { action: 'seek', videoId: tv.videoId, title: tv.title, playing: tv.playing, positionSec: Math.round(curPos * 10) / 10, updatedAt: now });
-          showToast('Synced TV timestamp with partner!', { icon: 'tvScreen', tone: 'sky', duration: 1600 });
-        } else if (act === 'mute') {
-          inlineTvMuted = !inlineTvMuted;
-          sendYoutubeCommand(inlineTvMuted ? 'mute' : 'unMute');
-          actBtn.textContent = inlineTvMuted ? 'Unmute' : 'Mute';
-        } else if (act === 'react') {
-          const xPct = Math.round(14 + Math.random() * 72);
-          spawnFloatingTvReaction('heart', xPct);
-          sendHouseEvent('tv_react', { reactionId: 'heart', xPct });
-        }
-      });
-      host.appendChild(el);
-    }
-    livingTvStageEl = el;
-    return el;
+    const rect = host.getBoundingClientRect?.();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+    const offsetW = host.offsetWidth || rect.width;
+    const offsetH = host.offsetHeight || rect.height;
+    return {
+      rect,
+      width: offsetW,
+      height: offsetH,
+      scaleX: offsetW > 0 ? rect.width / offsetW : 1,
+      scaleY: offsetH > 0 ? rect.height / offsetH : 1,
+    };
   }
 
-  function syncLivingTvStageOverlay() {
-    syncCinemaDimVeil();
-    const state = getState();
-    const shouldShow =
-      !destroyed &&
-      state?.activeRoomId === 'living' &&
-      !state?.activeDestinationId &&
-      !isModalOpen() &&
-      state?.ui?.activeDrawer !== 'decor' &&
-      !(typeof document !== 'undefined' && document.body.classList.contains('game-active'));
-
-    if (!shouldShow) {
-      if (livingTvStageEl) livingTvStageEl.hidden = true;
-      return;
+  function getWallTvRect(hostInfo) {
+    if (!hostInfo) return null;
+    // PRIMARY: Direct SVG getScreenCTM() projection ALWAYS locks to the exact painted TV bezel
+    // across desktop, tablet, and mobile portrait regardless of coop-overlay-layer transforms.
+    if (typeof document !== 'undefined') {
+      const svg = document.querySelector('#diorama-stage > svg');
+      const ctm = svg && typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
+      if (ctm && typeof DOMPoint === 'function') {
+        const r = FALLBACK_LIVING_TV_SVG_RECT;
+        const tl = new DOMPoint(r.x, r.y).matrixTransform(ctm);
+        const br = new DOMPoint(r.x + r.w, r.y + r.h).matrixTransform(ctm);
+        const width = Math.max(0, (br.x - tl.x) / hostInfo.scaleX);
+        const height = Math.max(0, (br.y - tl.y) / hostInfo.scaleY);
+        if (width >= 48 && height >= 28) {
+          return {
+            left: (tl.x - hostInfo.rect.left) / hostInfo.scaleX,
+            top: (tl.y - hostInfo.rect.top) / hostInfo.scaleY,
+            width,
+            height,
+          };
+        }
+      }
     }
 
-    const rect = typeof ctx.getTvScreenRect === 'function' ? ctx.getTvScreenRect() : null;
-    if (!rect || rect.width < 60 || rect.height < 36) {
-      if (livingTvStageEl) livingTvStageEl.hidden = true;
-      return;
+    const raw = typeof ctx.getTvScreenRect === 'function' ? ctx.getTvScreenRect() : null;
+    if (raw && raw.width >= 48 && raw.height >= 28) {
+      return raw;
     }
+    return null;
+  }
 
-    const el = ensureLivingTvStageOverlay();
-    if (!el) return;
-    el.hidden = false;
+  function getTheaterTvRect(hostInfo) {
+    if (!hostInfo) return null;
+    const hostW = hostInfo.width;
+    const hostH = hostInfo.height;
+    const isNarrow = hostW < 540;
+    const targetW = isNarrow ? hostW * 0.92 : Math.min(hostW * 0.82, 920);
+    // Keep rear-facing cuddling sofa cleanly visible below the theater frame
+    const maxH = Math.max(165, Math.min(hostH * 0.54, hostH - (isNarrow ? 250 : 210)));
+    const width = Math.max(220, Math.min(targetW, maxH * (16 / 9)));
+    const height = width * (9 / 16);
+    const left = Math.max(8, (hostW - width) * 0.5);
+    const top = Math.max(58, Math.min(74, hostH * 0.088));
+    return { left, top, width, height };
+  }
+
+  function getModalSlotRect(hostInfo) {
+    if (!hostInfo || !featureOverlayEl) return null;
+    const slot = featureOverlayEl.querySelector('#hf-tv-stage-slot');
+    if (!slot) return null;
+    const sr = slot.getBoundingClientRect?.();
+    if (!sr || sr.width < 40 || sr.height < 24) return null;
+    return {
+      left: (sr.left - hostInfo.rect.left) / hostInfo.scaleX,
+      top: (sr.top - hostInfo.rect.top) / hostInfo.scaleY,
+      width: sr.width / hostInfo.scaleX,
+      height: sr.height / hostInfo.scaleY,
+    };
+  }
+
+  function applyPortalRect(el, rect) {
+    if (!el || !rect) return;
     el.style.left = `${rect.left.toFixed(1)}px`;
     el.style.top = `${rect.top.toFixed(1)}px`;
     el.style.width = `${rect.width.toFixed(1)}px`;
     el.style.height = `${rect.height.toFixed(1)}px`;
+  }
 
-    const houseLiving = ensureHouseState(state).living;
-    const tv = houseLiving.tv;
-    const media = el.querySelector('#sh-inline-tv-media');
-    const toggleBtn = el.querySelector('[data-tv-inline="toggle"]');
-    if (toggleBtn) toggleBtn.textContent = tv.playing ? 'Pause' : 'Play';
-    const dimBtn = el.querySelector('[data-tv-inline="dim"]');
-    if (dimBtn) {
-      const isDim = Boolean(houseLiving.cinemaDim);
-      dimBtn.textContent = isDim ? 'Lights' : 'Dim';
-      dimBtn.classList.toggle('is-active', isDim);
-    }
-    if (!media) return;
-
-    if (!tv.videoId) {
-      if (inlineTvMountedVid !== '__idle__') {
-        inlineTvMountedVid = '__idle__';
-        media.innerHTML = `
-          <div class="sh-inline-tv-idle">
-            <button type="button" class="hf-btn hf-btn--sm hf-btn--rose" data-tv-inline="browse">${icon('play', 13)}<span>Browse YouTube</span></button>
-            <div class="sh-inline-tv-chips">
-              <button type="button" class="sh-tv-chip" data-tv-inline="quick-cat" data-cat="lofi">Lo-Fi</button>
-              <button type="button" class="sh-tv-chip" data-tv-inline="quick-cat" data-cat="music">Music</button>
-              <button type="button" class="sh-tv-chip" data-tv-inline="quick-cat" data-cat="cozy">Cozy</button>
-            </div>
-          </div>
-        `;
+  function setPortalMode(nextMode) {
+    if (!tvPortalEl) return;
+    const prevMode = tvPortalState.mode;
+    if (prevMode !== nextMode) {
+      const animate = prevMode !== 'hidden' && nextMode !== 'hidden';
+      tvPortalState.mode = nextMode;
+      tvPortalEl.dataset.mode = nextMode;
+      if (animate) {
+        tvPortalEl.classList.add('is-mode-transitioning');
+        if (tvModeTransitionTimer) clearTimeout(tvModeTransitionTimer);
+        tvModeTransitionTimer = addTimer(() => {
+          tvModeTransitionTimer = null;
+          tvPortalEl?.classList.remove('is-mode-transitioning');
+        }, 300);
+      } else {
+        tvPortalEl.classList.remove('is-mode-transitioning');
       }
-      return;
-    }
-
-    const targetSec = Math.max(0, Math.floor(getEffectiveTvPosition(tv)));
-    if (inlineTvMountedVid !== tv.videoId || inlineTvStandard !== tvUseStandardOrigin) {
-      inlineTvMountedVid = tv.videoId;
-      inlineTvStandard = tvUseStandardOrigin;
-      attachYoutubeMessageListener();
-      const src = buildYoutubeEmbedUrl(tv.videoId, { autoplay: tv.playing ? 1 : 0, startSec: targetSec, standard: tvUseStandardOrigin });
-      media.innerHTML = `<iframe id="sh-inline-tv-iframe" title="${esc(tv.title || 'Plasma TV')}" src="${src}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
-      const iframe = media.querySelector('#sh-inline-tv-iframe');
-      if (iframe) {
-        iframe.addEventListener('load', () => {
-          try {
-            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1 }), tvUseStandardOrigin ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com');
-          } catch { /* ignore */ }
-        });
-      }
-      setTvAudioDuck(Boolean(tv.playing));
-    } else {
-      sendYoutubeCommand(tv.playing ? 'playVideo' : 'pauseVideo');
-      setTvAudioDuck(Boolean(tv.playing));
     }
   }
 
-  function applyTvSyncToIframe(tv, now = Date.now()) {
-    const stage = featureOverlayEl?.querySelector('#hf-tv-stage-media');
-    if (!stage) return;
-    const vid = tv?.videoId || '';
-    if (!vid) {
-      tvMountedVideoId = '';
-      tvEmbedErrorCode = 0;
-      setTvAudioDuck(false);
-      stage.innerHTML = `
-        <div class="hf-tv-empty">
-          ${icon('tvScreen', 36)}
-          <div style="font-family:var(--font-display,sans-serif); font-size:15px; font-weight:700;">Pick a Cozy Channel or Paste a YouTube Link</div>
-          <div style="font-size:12px; opacity:0.85; max-width:340px;">Watch together in sync with floating couple reactions and automatic Jukebox ducking!</div>
+  function detachModalSlotObserver() {
+    if (tvSlotResizeObserver) {
+      try { tvSlotResizeObserver.disconnect(); } catch { /* ignore */ }
+      tvSlotResizeObserver = null;
+    }
+    if (tvSlotScrollEl) {
+      tvSlotScrollEl.removeEventListener('scroll', schedulePortalGeometrySync);
+      tvSlotScrollEl = null;
+    }
+  }
+
+  function attachModalSlotObserver() {
+    detachModalSlotObserver();
+    if (!featureOverlayEl) return;
+    const slot = featureOverlayEl.querySelector('#hf-tv-stage-slot');
+    const card = featureOverlayEl.querySelector('.hf-modal-card--cinema');
+    if (typeof ResizeObserver === 'function' && slot) {
+      tvSlotResizeObserver = new ResizeObserver(() => {
+        schedulePortalGeometrySync();
+      });
+      tvSlotResizeObserver.observe(slot);
+      if (card) tvSlotResizeObserver.observe(card);
+    }
+    if (card) {
+      tvSlotScrollEl = card;
+      card.addEventListener('scroll', schedulePortalGeometrySync, { passive: true });
+    }
+  }
+
+  function schedulePortalGeometrySync() {
+    if (destroyed || !tvPortalEl || tvPortalEl.hidden) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      syncPortalGeometryNow();
+      return;
+    }
+    if (tvPortalGeomRaf) return;
+    tvPortalGeomRaf = requestAnimationFrame(() => {
+      tvPortalGeomRaf = 0;
+      syncPortalGeometryNow();
+    });
+  }
+
+  function syncPortalGeometryNow() {
+    if (destroyed || !tvPortalEl || tvPortalEl.hidden) return;
+    const hostInfo = getHostLocalScale(getHostContainer());
+    if (!hostInfo) return;
+    let rect = null;
+    if (tvPortalState.mode === 'modal') {
+      rect = getModalSlotRect(hostInfo);
+    } else if (tvPortalState.mode === 'theater') {
+      rect = getTheaterTvRect(hostInfo);
+    } else if (tvPortalState.mode === 'wall') {
+      rect = getWallTvRect(hostInfo);
+    }
+    if (rect) applyPortalRect(tvPortalEl, rect);
+  }
+
+  function clearWallBarHideTimer() {
+    if (tvWallBarHideTimer) {
+      clearTimeout(tvWallBarHideTimer);
+      managedTimers.delete(tvWallBarHideTimer);
+      tvWallBarHideTimer = null;
+    }
+  }
+
+  function scheduleWallBarAutoHide() {
+    clearWallBarHideTimer();
+    if (!tvPortalEl) return;
+    const tv = ensureHouseState(getState()).living.tv;
+    if (!tv.videoId || tvWallBarHovering || tvPortalState.mode === 'modal') return;
+    tvWallBarHideTimer = addTimer(() => {
+      tvWallBarHideTimer = null;
+      if (tvPortalEl && !tvWallBarHovering && tvPortalState.mode !== 'modal') {
+        const curTv = ensureHouseState(getState()).living.tv;
+        if (curTv.videoId) {
+          tvPortalEl.classList.remove('is-controls-visible');
+        }
+      }
+    }, WALL_BAR_HIDE_MS);
+  }
+
+  function revealWallBar() {
+    if (!tvPortalEl || tvPortalState.mode === 'modal') return;
+    syncWallBarDom();
+    tvPortalEl.classList.add('is-controls-visible');
+    scheduleWallBarAutoHide();
+  }
+
+  function getSofaCuddleUiState() {
+    const coop = getCoop();
+    const actors = typeof coop?.getActors === 'function' ? coop.getActors() : coop?.actors;
+    const myActor = actors?.[getMyRole()];
+    const seated = myActor?.seatId === 'seat_living_sofa';
+    if (!seated) {
+      return { seated: false, label: 'Sit', nextKind: 'sit', active: false, title: 'Sit together on the sofa' };
+    }
+    const pose = String(myActor?.activityPose || 'watch_tv');
+    if (pose === 'watch_tv_arm') {
+      return { seated: true, label: 'Arm', nextKind: 'lean', active: true, title: 'Arm around partner - tap for Lean' };
+    }
+    if (pose === 'watch_tv_lean') {
+      return { seated: true, label: 'Lean', nextKind: 'kiss', active: true, title: 'Leaning cozy - tap for Kiss' };
+    }
+    if (pose === 'watch_tv_kiss') {
+      return { seated: true, label: 'Kiss', nextKind: 'arm', active: true, title: 'Sweet kiss - tap for Arm' };
+    }
+    return { seated: true, label: 'Cuddle', nextKind: 'arm', active: false, title: 'Tap to cuddle: Arm / Lean / Kiss' };
+  }
+
+  function syncWallBarDom() {
+    if (!tvPortalEl) return;
+    const state = getState();
+    const tv = ensureHouseState(state).living.tv;
+    const toggleBtn = tvPortalEl.querySelector('[data-tv-portal="toggle"]');
+    if (toggleBtn) {
+      toggleBtn.textContent = tv.videoId && tv.playing ? 'Pause' : 'Play';
+      toggleBtn.classList.toggle('is-active', Boolean(tv.videoId && tv.playing));
+    }
+    const muteBtn = tvPortalEl.querySelector('[data-tv-portal="mute"]');
+    if (muteBtn) {
+      muteBtn.textContent = tvPortalState.muted ? 'Unmute' : 'Mute';
+      muteBtn.classList.toggle('is-active', tvPortalState.muted);
+    }
+    const cuddleBtn = tvPortalEl.querySelector('[data-tv-portal="cuddle"]');
+    if (cuddleBtn) {
+      const cs = getSofaCuddleUiState();
+      cuddleBtn.textContent = cs.label;
+      cuddleBtn.title = cs.title;
+      cuddleBtn.classList.toggle('is-active', cs.active);
+    }
+    const theaterBtn = tvPortalEl.querySelector('[data-tv-portal="theater"]');
+    if (theaterBtn) {
+      theaterBtn.textContent = tvPortalState.theater ? 'Wall' : 'Theater';
+      theaterBtn.setAttribute('aria-pressed', String(tvPortalState.theater));
+    }
+  }
+
+  function renderSmartTvIdleHtml() {
+    return `
+      <div class="sh-tv-idle">
+        <div class="sh-tv-idle__head">
+          <span class="sh-tv-idle__dot" aria-hidden="true"></span>
+          <span class="sh-tv-idle__label">Second Home Cinema</span>
         </div>
+        <div class="sh-tv-idle__cards" role="group" aria-label="Quick start channels">
+          ${TV_IDLE_QUICKSTARTS.map((item) => {
+            const thumb = resolveYtThumbUrl(item.videoId, `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/hqdefault.jpg`);
+            return `
+              <button
+                type="button"
+                class="sh-tv-idle-card"
+                data-tv-quickstart="${esc(item.videoId)}"
+                data-title="${esc(item.title)}"
+              >
+                <img
+                  class="sh-tv-idle-card__img js-yt-thumb"
+                  src="${esc(thumb)}"
+                  alt="${esc(item.label)}"
+                  loading="lazy"
+                  data-video-id="${esc(item.videoId)}"
+                  data-thumb-stage="1"
+                  data-thumb-title="${esc(item.label)}"
+                  data-thumb-color="${esc(item.color)}"
+                >
+                <span class="sh-tv-idle-card__scrim" aria-hidden="true"></span>
+                <span class="sh-tv-idle-card__badge">${icon('play', 11)}</span>
+                <span class="sh-tv-idle-card__label">${esc(item.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function unmountTvIframeAndReset() {
+    clearWallBarHideTimer();
+    detachModalSlotObserver();
+    if (tvPortalEl) {
+      const media = tvPortalEl.querySelector('#sh-tv-media');
+      if (media) media.replaceChildren();
+      tvPortalEl.hidden = true;
+      tvPortalEl.classList.remove('is-occluded', 'is-controls-visible', 'is-mode-transitioning');
+      tvPortalEl.dataset.mode = 'hidden';
+    }
+    tvPortalState.videoId = '';
+    tvPortalState.origin = '';
+    tvPortalState.lastSentPlayState = null;
+    tvPortalState.idleRendered = false;
+    tvPortalState.theater = false;
+    tvPortalState.mode = 'hidden';
+    tvPortalState.pausedByUnrelatedOverlay = false;
+    tvEmbedErrorCode = 0;
+    detachYoutubeMessageListener();
+    setTvAudioDuck(false);
+  }
+
+  function ensureTvPortalEl() {
+    if (typeof document === 'undefined') return null;
+    if (tvPortalEl && tvPortalEl.isConnected) return tvPortalEl;
+    const host = getHostContainer();
+    if (!host) return null;
+    let el = document.getElementById('living-tv-player-portal');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'living-tv-player-portal';
+      el.className = 'living-tv-player-portal';
+      el.dataset.mode = 'hidden';
+      el.hidden = true;
+      el.innerHTML = `
+        <div id="sh-tv-media" class="sh-tv-media"></div>
+        <div id="sh-tv-react-layer" class="hf-tv-react-layer" aria-hidden="true"></div>
+        <button type="button" class="sh-tv-theater-btn" data-tv-portal="theater" aria-pressed="false" title="Toggle Theater View">Theater</button>
+        <div class="sh-tv-wall-bar" role="toolbar" aria-label="Living Room TV Controls">
+          <button type="button" class="sh-tv-pill sh-tv-pill--primary" data-tv-portal="toggle">Play</button>
+          <button type="button" class="sh-tv-pill" data-tv-portal="mute">Mute</button>
+          <button type="button" class="sh-tv-pill sh-tv-pill--cuddle" data-tv-portal="cuddle">Sit</button>
+          <button type="button" class="sh-tv-pill sh-tv-pill--heart" data-tv-portal="react">Heart</button>
+          <button type="button" class="sh-tv-pill sh-tv-pill--cinema" data-tv-portal="cinema">Cinema</button>
+        </div>
+        <button type="button" class="sh-tv-bar-peek" data-tv-portal="peek" aria-label="Show TV controls"></button>
       `;
+
+      el.addEventListener('error', onThumbImageError, true);
+      el.addEventListener('load', onThumbImageLoad, true);
+      el.addEventListener('pointerenter', () => revealWallBar());
+      el.addEventListener('pointermove', () => revealWallBar(), { passive: true });
+      el.addEventListener('pointerdown', () => revealWallBar(), { passive: true });
+      el.addEventListener('focusin', () => revealWallBar());
+      el.addEventListener('pointerleave', () => {
+        tvWallBarHovering = false;
+        scheduleWallBarAutoHide();
+      });
+
+      const barEl = el.querySelector('.sh-tv-wall-bar');
+      if (barEl) {
+        barEl.addEventListener('pointerenter', () => {
+          tvWallBarHovering = true;
+          clearWallBarHideTimer();
+        });
+        barEl.addEventListener('pointerleave', () => {
+          tvWallBarHovering = false;
+          scheduleWallBarAutoHide();
+        });
+      }
+
+      el.addEventListener('click', (ev) => {
+        const quickBtn = ev.target.closest('[data-tv-quickstart]');
+        if (quickBtn) {
+          ev.stopPropagation();
+          const vid = quickBtn.dataset.tvQuickstart;
+          const title = quickBtn.dataset.title || '';
+          if (vid && YOUTUBE_ID_RE.test(vid)) {
+            loadLivingTvVideo(vid, title, { playing: true });
+          }
+          return;
+        }
+
+        const actBtn = ev.target.closest('[data-tv-portal]');
+        if (!actBtn) return;
+        ev.stopPropagation();
+        const act = actBtn.dataset.tvPortal;
+        const st = getState();
+        const tv = ensureHouseState(st).living.tv;
+        const now = Date.now();
+
+        if (act === 'peek') {
+          revealWallBar();
+        } else if (act === 'cinema') {
+          openLivingTvModal();
+        } else if (act === 'theater') {
+          tvPortalState.theater = !tvPortalState.theater;
+          syncLivingTvStageOverlay();
+          revealWallBar();
+        } else if (act === 'toggle') {
+          if (!tv.videoId) {
+            openLivingTvModal();
+            return;
+          }
+          toggleTvPlayPause(now);
+          revealWallBar();
+        } else if (act === 'mute') {
+          tvPortalState.muted = !tvPortalState.muted;
+          sendYoutubeCommand(tvPortalState.muted ? 'mute' : 'unMute');
+          syncWallBarDom();
+          revealWallBar();
+        } else if (act === 'cuddle') {
+          const cs = getSofaCuddleUiState();
+          if (!cs.seated) {
+            ctx.sitOnSofa?.('seat_living_sofa');
+          } else {
+            ctx.triggerSofaCuddle?.(cs.nextKind);
+          }
+          syncWallBarDom();
+          addTimer(() => syncWallBarDom(), 120);
+          revealWallBar();
+        } else if (act === 'react') {
+          const xPct = Math.round(14 + Math.random() * 72);
+          playSfx('pop');
+          spawnFloatingTvReaction('heart', xPct);
+          sendHouseEvent('tv_react', { reactionId: 'heart', xPct });
+          revealWallBar();
+        }
+      });
+
+      host.appendChild(el);
+    }
+    tvPortalEl = el;
+    return el;
+  }
+
+  function isUnrelatedOverlayBlockingTv(state) {
+    if (rolePickerState) return true;
+    if (activeModal && activeModal.kind !== 'living_tv') return true;
+    if (typeof document === 'undefined') return false;
+    if (document.body.classList.contains('game-active')) return true;
+    const drawer = state?.ui?.activeDrawer;
+    const drawerOpen = Boolean(drawer && !state?.ui?.sketchbookCollapsed);
+    if (drawerOpen) {
+      const view = document.documentElement.dataset.view || 'desktop';
+      if (drawer === 'closet' || drawer === 'decor' || drawer === 'play') return true;
+      if (view === 'iphone' || view === 'ipad-portrait') return true;
+    }
+    const blockingIds = [
+      'qol-modal-overlay',
+      'welcome-overlay',
+      'guidebook-overlay',
+      'celebration-overlay',
+      'ios-homescreen-coach',
+    ];
+    for (const id of blockingIds) {
+      const node = document.getElementById(id);
+      if (node && !node.hidden) return true;
+    }
+    const iosDlg = document.getElementById('ios-download-dialog');
+    if (iosDlg && iosDlg.open) return true;
+    return false;
+  }
+
+  function syncLivingOcclusionObserver(inLivingRoom) {
+    if (typeof MutationObserver !== 'function' || typeof document === 'undefined') return;
+    if (!inLivingRoom || destroyed) {
+      if (tvOcclusionObserver) {
+        try { tvOcclusionObserver.disconnect(); } catch { /* ignore */ }
+        tvOcclusionObserver = null;
+      }
+      return;
+    }
+    if (tvOcclusionObserver) return;
+    let rafPending = false;
+    tvOcclusionObserver = new MutationObserver(() => {
+      if (destroyed || rafPending) return;
+      rafPending = true;
+      const run = () => {
+        rafPending = false;
+        if (!destroyed) syncLivingTvStageOverlay();
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+      else setTimeout(run, 16);
+    });
+    tvOcclusionObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    tvOcclusionObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-drawer-open', 'data-view'],
+    });
+    const watchIds = [
+      'drawer-sheet',
+      'play-overlay',
+      'qol-modal-overlay',
+      'welcome-overlay',
+      'guidebook-overlay',
+      'celebration-overlay',
+      'ios-homescreen-coach',
+      'ios-download-dialog',
+    ];
+    for (const id of watchIds) {
+      const node = document.getElementById(id);
+      if (node) {
+        tvOcclusionObserver.observe(node, { attributes: true, attributeFilter: ['hidden', 'open'] });
+      }
+    }
+  }
+
+  function syncTvPortalMedia(tv, now = Date.now()) {
+    if (!tvPortalEl) return;
+    const media = tvPortalEl.querySelector('#sh-tv-media');
+    if (!media) return;
+    const vid = tv?.videoId || '';
+
+    if (!vid) {
+      const hadVideo = Boolean(tvPortalState.videoId);
+      tvPortalState.videoId = '';
+      tvPortalState.origin = '';
+      tvPortalState.lastSentPlayState = null;
+      tvPortalState.pausedByUnrelatedOverlay = false;
+      tvEmbedErrorCode = 0;
+      if (hadVideo) {
+        detachYoutubeMessageListener();
+        setTvAudioDuck(false);
+      }
+      if (!tvPortalState.idleRendered || hadVideo || !media.querySelector('.sh-tv-idle')) {
+        tvPortalState.idleRendered = true;
+        media.innerHTML = renderSmartTvIdleHtml();
+      }
       updateTvFallbackNoticeDom();
       return;
     }
 
+    const desiredOrigin = getCurrentYoutubeOrigin();
     const targetSec = Math.max(0, Math.floor(getEffectiveTvPosition(tv, now)));
-    if (tvMountedVideoId !== vid) {
-      tvMountedVideoId = vid;
+
+    // ONLY rebuild #sh-tv-media when videoId or embed origin actually changed!
+    if (tvPortalState.videoId !== vid || tvPortalState.origin !== desiredOrigin || !getTvIframe()) {
+      tvPortalState.videoId = vid;
+      tvPortalState.origin = desiredOrigin;
+      tvPortalState.idleRendered = false;
+      tvPortalState.lastSentPlayState = Boolean(tv.playing);
       tvEmbedErrorCode = 0;
       tvLastKnownPosSec = targetSec;
       tvLastKnownPosAt = now;
-      const autoplay = tv.playing ? 1 : 0;
-      const src = buildYoutubeEmbedUrl(vid, { autoplay, startSec: targetSec, standard: tvUseStandardOrigin });
-      stage.innerHTML = `
+      attachYoutubeMessageListener();
+      const src = buildYoutubeEmbedUrl(vid, {
+        autoplay: tv.playing ? 1 : 0,
+        startSec: targetSec,
+        standard: tvUseStandardOrigin,
+      });
+      media.innerHTML = `
         <iframe
-          id="hf-tv-iframe"
+          id="sh-tv-iframe"
           title="${esc(tv.title || 'Living Room Watch-Together Video')}"
           src="${src}"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -2651,14 +3040,17 @@ export function createHouseFeaturesController(ctx = {}) {
           referrerpolicy="strict-origin-when-cross-origin"
         ></iframe>
       `;
-      const iframe = stage.querySelector('#hf-tv-iframe');
+      const iframe = media.querySelector('#sh-tv-iframe');
       if (iframe) {
         iframe.addEventListener('load', () => {
           try {
             iframe.contentWindow?.postMessage(
               JSON.stringify({ event: 'listening', id: 1 }),
-              tvUseStandardOrigin ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com',
+              desiredOrigin,
             );
+            if (tvPortalState.muted) {
+              sendYoutubeCommand('mute');
+            }
           } catch {
             // ignore
           }
@@ -2669,7 +3061,7 @@ export function createHouseFeaturesController(ctx = {}) {
       return;
     }
 
-    // Same videoId already mounted: sync play/pause and drift-compensated seek (>1.8s)
+    // Same videoId & origin already mounted: drift-compensated seek (>1.8s) + de-duped play/pause
     const localEst = tvLastKnownPosAt > 0
       ? tvLastKnownPosSec + (tv.playing ? Math.max(0, (now - tvLastKnownPosAt) / 1000) : 0)
       : targetSec;
@@ -2678,13 +3070,128 @@ export function createHouseFeaturesController(ctx = {}) {
       tvLastKnownPosSec = targetSec;
       tvLastKnownPosAt = now;
     }
-    if (tv.playing) {
-      sendYoutubeCommand('playVideo');
-      setTvAudioDuck(true);
-    } else {
-      sendYoutubeCommand('pauseVideo');
-      setTvAudioDuck(false);
+    syncIframePlayState(Boolean(tv.playing));
+  }
+
+  function syncLivingTvStageOverlay() {
+    syncCinemaDimVeil();
+    const state = getState();
+    const inLivingRoom = !destroyed && state?.activeRoomId === 'living' && !state?.activeDestinationId;
+    syncLivingOcclusionObserver(inLivingRoom);
+
+    // Room exit: cleanly unmount iframe and reset portal state
+    if (!inLivingRoom) {
+      unmountTvIframeAndReset();
+      return;
     }
+
+    const houseLiving = ensureHouseState(state).living;
+    const tv = houseLiving.tv;
+
+    // Unrelated non-TV modal/drawer/minigame while still in Living Room: pause & hide via visibility (ZERO unmount!)
+    if (isUnrelatedOverlayBlockingTv(state)) {
+      if (tvPortalEl) {
+        tvPortalEl.classList.add('is-occluded');
+        if (tvPortalState.videoId && tvPortalState.lastSentPlayState !== false) {
+          tvPortalState.pausedByUnrelatedOverlay = true;
+          syncIframePlayState(false);
+        }
+      }
+      return;
+    }
+
+    const el = ensureTvPortalEl();
+    if (!el) return;
+    const hostInfo = getHostLocalScale(getHostContainer());
+    if (!hostInfo) return;
+
+    const isCinemaModalOpen = activeModal?.kind === 'living_tv';
+    const targetMode = isCinemaModalOpen
+      ? 'modal'
+      : (tvPortalState.theater ? 'theater' : 'wall');
+
+    let rect = null;
+    if (targetMode === 'modal') {
+      rect = getModalSlotRect(hostInfo);
+    } else if (targetMode === 'theater') {
+      rect = getTheaterTvRect(hostInfo);
+    } else {
+      rect = getWallTvRect(hostInfo);
+    }
+
+    if (!rect || rect.width < 40 || rect.height < 24) {
+      if (targetMode !== 'modal') {
+        el.classList.add('is-occluded');
+      }
+      return;
+    }
+
+    el.hidden = false;
+    el.classList.remove('is-occluded');
+    setPortalMode(targetMode);
+    applyPortalRect(el, rect);
+
+    // Mount or sync media without reloading existing iframe
+    syncTvPortalMedia(tv);
+
+    // Resume playback cleanly if previously paused by an unrelated overlay
+    if (tvPortalState.pausedByUnrelatedOverlay) {
+      tvPortalState.pausedByUnrelatedOverlay = false;
+      if (tv.videoId && tv.playing) {
+        syncIframePlayState(true);
+      }
+    }
+
+    syncWallBarDom();
+    if (targetMode === 'modal') {
+      clearWallBarHideTimer();
+      el.classList.remove('is-controls-visible');
+    } else if (!tv.videoId) {
+      clearWallBarHideTimer();
+      el.classList.add('is-controls-visible');
+    } else if (el.classList.contains('is-controls-visible')) {
+      scheduleWallBarAutoHide();
+    }
+  }
+
+  function toggleTvPlayPause(now = Date.now()) {
+    const state = getState();
+    const tv = ensureHouseState(state).living.tv;
+    if (!tv.videoId) return;
+    const curPos = tvLastKnownPosAt > 0
+      ? tvLastKnownPosSec + (tv.playing ? Math.max(0, (now - tvLastKnownPosAt) / 1000) : 0)
+      : getEffectiveTvPosition(tv, now);
+    tv.playing = !tv.playing;
+    tv.positionSec = Math.max(0, Math.round(curPos * 10) / 10);
+    tv.updatedAt = now;
+    tv.updatedBy = getMyRole();
+    playSfx('tvClick', 'pop');
+    sendHouseEvent('tv_sync', {
+      action: tv.playing ? 'play' : 'pause',
+      videoId: tv.videoId,
+      title: tv.title,
+      playing: tv.playing,
+      positionSec: tv.positionSec,
+      updatedAt: now,
+    });
+    persist({ sync: true });
+    // Decoupled from renderRoom(): patch portal + modal DOM in place!
+    syncTvPortalMedia(tv, now);
+    syncWallBarDom();
+    patchLivingTvModalDynamicDom();
+  }
+
+  function setTvPortalMode(mode) {
+    if (mode === 'modal') {
+      openLivingTvModal();
+      return;
+    }
+    if (activeModal?.kind === 'living_tv') {
+      closeFeatureModal();
+    }
+    tvPortalState.theater = mode === 'theater';
+    syncLivingTvStageOverlay();
+    if (tvPortalState.theater) revealWallBar();
   }
 
   /* --------------------------------------------------------------------------
@@ -2788,165 +3295,187 @@ export function createHouseFeaturesController(ctx = {}) {
      Feature Modal Renderers
      -------------------------------------------------------------------------- */
 
+  function getDeduplicatedTvChatLines(state) {
+    const raw = Array.isArray(state?.chatLog) && state.chatLog.length > 0
+      ? state.chatLog.slice(-16)
+      : tvRecentChats.slice(-16);
+    const out = [];
+    let prevKey = '';
+    for (const m of raw) {
+      if (!m || typeof m !== 'object') continue;
+      const text = String(m.text || '').trim();
+      if (!text) continue;
+      const who = m.from || m.who || 'you';
+      const name = String(m.name || getPartnerDisplayName(state, who) || 'Partner').trim();
+      const key = `${name.toLowerCase()}::${text.toLowerCase()}`;
+      if (key === prevKey) continue;
+      prevKey = key;
+      out.push({ who, name, text });
+    }
+    return out.slice(-10);
+  }
+
+  function renderTvChatLinesHtml(state) {
+    const lines = getDeduplicatedTvChatLines(state);
+    if (!lines.length) {
+      return '<div class="hf-cinema-chat-empty">Whisper a cozy comment while you watch...</div>';
+    }
+    return lines
+      .map((m) => `<div class="hf-cinema-chat-line"><strong>${esc(m.name)}:</strong> <span>${esc(m.text)}</span></div>`)
+      .join('');
+  }
+
+  function renderTvTransportHtml(tv) {
+    if (!tv?.videoId) {
+      return '<span class="hf-cinema-hint">Pick a video on the right to start</span>';
+    }
+    return `
+      <button type="button" class="hf-btn hf-btn--sm ${tv.playing ? 'hf-btn--butter' : 'hf-btn--primary'}" data-hf-action="tv-toggle-play">
+        <span>${tv.playing ? 'Pause' : 'Play'}</span>
+      </button>
+      <button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-seek" data-delta="-15">-15s</button>
+      <button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-seek" data-delta="15">+15s</button>
+      <button type="button" class="hf-btn hf-btn--sm hf-btn--sky" data-hf-action="tv-resync">Sync</button>
+      <button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-off">Off</button>
+    `;
+  }
+
   function renderLivingTvModalHtml() {
     const state = getState();
     const house = ensureHouseState(state);
     const tv = house.living.tv;
-    const presets = getTvPresets();
     const reactions = getTvReactions();
     const blanket = BLANKET_SWATCHES[house.living.blanketColor] || BLANKET_SWATCHES.cream;
-    const recentChat = (Array.isArray(state.chatLog) && state.chatLog.length > 0
-      ? state.chatLog.slice(-3)
-      : tvRecentChats.slice(-3));
+    const queue = Array.isArray(tv.queue) ? tv.queue : [];
+    const tvTab = activeModal?.tvTab === 'social' ? 'social' : 'browse';
+    if (activeModal) activeModal.tvTab = tvTab;
+    const isPlaying = Boolean(tv.videoId && tv.playing);
 
     return `
       <div class="hf-modal-card hf-modal-card--cinema">
-        <div class="hf-head hf-head--rose">
-          <div class="hf-head-title-wrap">
-            ${icon('tvScreen', 22)}
-            <div>
-              <h2 id="hf-modal-heading" class="hf-title">Living Room Cinema</h2>
-              <p class="hf-sub">${tv.videoId ? esc(tv.title || 'Watching Together') : 'Synced YouTube Watch-Together'}</p>
-            </div>
+        <!-- Slim 44px Theater Header -->
+        <div class="hf-cinema-head">
+          <div class="hf-cinema-head__now">
+            <span id="hf-cinema-live-dot" class="hf-cinema-live-dot ${isPlaying ? 'is-live' : ''}" aria-hidden="true"></span>
+            <h2 id="hf-modal-heading" class="hf-cinema-title">${tv.videoId ? esc(tv.title || 'Watching Together') : '<span class="hf-cinema-title-full">Living Room Cinema</span><span class="hf-cinema-title-short">Cinema</span>'}</h2>
           </div>
-          <div class="hf-head-actions">
+          <div class="hf-cinema-head__actions">
             <button type="button" class="hf-btn hf-btn--sm ${house.living.cinemaDim ? 'hf-btn--lavender' : ''}" data-hf-action="tv-toggle-dim" aria-pressed="${Boolean(house.living.cinemaDim)}">
-              ${icon('moon', 14)}
-              <span>${house.living.cinemaDim ? 'Lights On' : 'Dim Lights'}</span>
+              ${icon('moon', 13)}
+              <span>${house.living.cinemaDim ? 'Lights' : 'Dim'}</span>
             </button>
             <button type="button" class="hf-btn hf-btn--sm ${house.living.fireplaceOn ? 'hf-btn--butter' : ''}" data-hf-action="tv-toggle-fireplace" aria-pressed="${Boolean(house.living.fireplaceOn)}">
-              ${icon('fireplace', 14)}
-              <span>${house.living.fireplaceOn ? 'Hearth On' : 'Hearth Off'}</span>
+              ${icon('fireplace', 13)}
+              <span>Hearth</span>
             </button>
-            <button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-cycle-blanket" title="Change sofa throw blanket color">
-              ${icon('blanket', 14)}
+            <button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-cycle-blanket" title="Cycle sofa blanket color">
+              <span class="hf-cinema-swatch" style="background:${esc(blanket.hex)};" aria-hidden="true"></span>
               <span>${esc(blanket.label)}</span>
             </button>
-            <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Cinema">${icon('close', 16)}</button>
+            <button type="button" class="hf-btn hf-btn--icon hf-cinema-close" data-hf-action="close-modal" aria-label="Close Cinema">${icon('close', 15)}</button>
           </div>
         </div>
 
-        <!-- Persistent YouTube Stage + Floating Couple Reactions Layer -->
-        <div class="hf-tv-stage">
-          <div id="hf-tv-stage-media" style="width:100%; height:100%;"></div>
-          <div id="hf-tv-react-layer" class="hf-tv-react-layer" aria-hidden="true"></div>
-        </div>
-        <div id="hf-tv-embed-notice" hidden></div>
-
-        <!-- Playback Sync + Couple Reactions Row -->
-        <div class="hf-tv-controls">
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <button type="button" class="hf-btn hf-btn--sm ${tv.playing ? 'hf-btn--butter' : 'hf-btn--primary'}" data-hf-action="tv-toggle-play" ${tv.videoId ? '' : 'disabled'}>
-              <span>${tv.playing ? 'Pause Both' : 'Play Both'}</span>
-            </button>
-            <button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-seek" data-delta="-15" ${tv.videoId ? '' : 'disabled'}>-15s</button>
-            <button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-seek" data-delta="15" ${tv.videoId ? '' : 'disabled'}>+15s</button>
-            <button type="button" class="hf-btn hf-btn--sm hf-btn--sky" data-hf-action="tv-resync" ${tv.videoId ? '' : 'disabled'}>Sync Partner</button>
-            ${tv.videoId ? `<button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-embed-help">Won't play?</button>` : ''}
-            ${tv.videoId ? `<button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-off">Off</button>` : ''}
-          </div>
-          <div class="hf-tv-react-bar" role="group" aria-label="Couple reactions">
-            ${reactions.map((rx) => `
-              <button type="button" class="hf-btn hf-btn--sm" style="background:${esc(rx.bg || '#FFFDF7')};" data-hf-action="tv-react" data-reaction-id="${esc(rx.id)}" aria-label="Send ${esc(rx.label)} reaction">
-                ${icon(rx.icon || 'heart', 15)}
-                <span>${esc(rx.label)}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Discord-Style YouTube Search & Browser (Zero Link Pasting Required!) -->
-        <div class="hf-yt-browser">
-          <form data-hf-form="tv-search" style="display:flex; gap:6px; align-items:center;">
-            <label class="sr-only" for="hf-yt-search-input">Search YouTube videos</label>
-            <input
-              id="hf-yt-search-input"
-              name="query"
-              class="hf-input"
-              style="flex:1; min-width:160px;"
-              type="search"
-              value="${esc(ytSearchQuery)}"
-              placeholder="Search YouTube (lo-fi, cats, cooking, anime...)"
-              autocomplete="off"
-            >
-            <button type="submit" class="hf-btn hf-btn--primary">Search</button>
-          </form>
-          <div class="hf-tv-presets" role="group" aria-label="YouTube categories">
-            ${YT_CATEGORIES.map((cat) => `
-              <button
-                type="button"
-                class="hf-btn hf-btn--sm ${!ytSearchQuery && ytSearchCategory === cat.id ? 'hf-btn--butter' : ''}"
-                data-hf-action="tv-search-cat"
-                data-category="${esc(cat.id)}"
-              >${esc(cat.label)}</button>
-            `).join('')}
-          </div>
-          <div id="hf-yt-results" class="hf-yt-results">
-            <div class="hf-yt-empty">Tap Search or a category above to browse real YouTube videos together!</div>
-          </div>
-        </div>
-
-        <!-- Tucked-away optional link paste fallback -->
-        <details class="hf-yt-link-details">
-          <summary style="cursor:pointer; font-size:12px; font-weight:700; color:#7A5C4B;">Have a YouTube link?</summary>
-          <form data-hf-form="tv-load" style="display:flex; flex-direction:column; gap:6px; margin-top:6px;">
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <input
-                id="hf-tv-url-input"
-                name="url"
-                class="hf-input"
-                style="flex:1; min-width:180px;"
-                type="text"
-                placeholder="Paste youtube.com/watch?v=... or youtu.be/..."
-                autocomplete="off"
-              >
-              <button type="submit" class="hf-btn hf-btn--sm hf-btn--primary" data-submit-mode="play">Watch</button>
-              <button type="button" class="hf-btn hf-btn--sm hf-btn--butter" data-hf-action="tv-queue-from-input">+ Queue</button>
+        <!-- Sleek 2-Column Theater Body (1.45fr Left Stage / 0.95fr Right Panel) -->
+        <div class="hf-cinema-body">
+          <!-- Left Column: Reserved 16:9 Stage Slot + Single Transport/Reaction Bar -->
+          <div class="hf-cinema-main">
+            <div id="hf-tv-stage-slot" class="hf-tv-stage" aria-label="Cinema Video Stage"></div>
+            <div id="hf-tv-embed-notice" hidden></div>
+            <div class="hf-cinema-bar">
+              <div id="hf-cinema-transport" class="hf-cinema-transport">
+                ${renderTvTransportHtml(tv)}
+              </div>
+              <div class="hf-cinema-reacts" role="group" aria-label="Couple reactions">
+                ${reactions.slice(0, 5).map((rx) => `
+                  <button
+                    type="button"
+                    class="hf-cinema-react-btn"
+                    style="background:${esc(rx.bg || rx.color || '#FFFDF7')};"
+                    data-hf-action="tv-react"
+                    data-reaction-id="${esc(rx.id)}"
+                    title="${esc(rx.label)}"
+                    aria-label="Send ${esc(rx.label)} reaction"
+                  >${icon(rx.icon || 'heart', 16)}</button>
+                `).join('')}
+              </div>
             </div>
-            <div id="hf-tv-url-error" class="hf-role-error" role="alert" style="min-height:0;"></div>
-          </form>
-        </details>
+          </div>
 
-        <!-- 6 Quick 1-Tap Cozy Channels -->
-        <div>
-          <div class="hf-label">Quick Cozy Channels</div>
-          <div class="hf-tv-presets">
-            ${presets.map((ch) => `
+          <!-- Right Column / Mobile Bottom Sheet: 2-Tab Browser + Social Panel -->
+          <div class="hf-cinema-side">
+            <div class="hf-cinema-tabs" role="tablist" aria-label="Cinema panel tabs">
               <button
                 type="button"
-                class="hf-btn hf-btn--sm"
-                style="background:${esc(tv.videoId === ch.videoId ? '#F6CE65' : (ch.color || '#FFF9EE'))};"
-                data-hf-action="tv-preset"
-                data-video-id="${esc(ch.videoId)}"
-                data-title="${esc(ch.title)}"
-              >
-                ${icon('play', 12)}
-                <span>${esc(ch.title)}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
+                role="tab"
+                aria-selected="${tvTab === 'browse'}"
+                class="hf-cinema-tab ${tvTab === 'browse' ? 'is-active' : ''}"
+                data-hf-action="tv-switch-tab"
+                data-tab="browse"
+              >Search &amp; Channels</button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="${tvTab === 'social'}"
+                class="hf-cinema-tab ${tvTab === 'social' ? 'is-active' : ''}"
+                data-hf-action="tv-switch-tab"
+                data-tab="social"
+              ><span id="hf-cinema-social-tab-label">Queue (${queue.length}) &amp; Chat</span></button>
+            </div>
 
-        <!-- Shared Up-Next Queue -->
-        <div>
-          <div class="hf-label">Shared Up-Next Queue (${(tv.queue || []).length}/${MAX_TV_QUEUE})</div>
-          <div id="hf-tv-queue-list" class="hf-tv-queue">
-            ${renderTvQueueItemsHtml(tv.queue || [])}
-          </div>
-        </div>
+            <!-- Tab 1: Unified Smart Search + Category Chips + 2-Column Visual Grid -->
+            <div class="hf-cinema-pane hf-cinema-pane--browse" data-pane="browse" ${tvTab === 'browse' ? '' : 'hidden'}>
+              <form data-hf-form="tv-search" class="hf-cinema-search-form">
+                <label class="sr-only" for="hf-yt-search-input">Search YouTube or paste link</label>
+                <input
+                  id="hf-yt-search-input"
+                  name="query"
+                  class="hf-input hf-cinema-search-input"
+                  type="search"
+                  value="${esc(ytSearchQuery)}"
+                  placeholder="Search YouTube or paste link..."
+                  autocomplete="off"
+                >
+                <button type="submit" class="hf-btn hf-btn--sm hf-btn--primary">Go</button>
+              </form>
+              <div class="hf-cinema-chips" role="group" aria-label="YouTube channels">
+                ${YT_CATEGORIES.map((cat) => {
+                  const active = !ytSearchQuery && ytSearchCategory === cat.id;
+                  return `
+                    <button
+                      type="button"
+                      class="hf-cinema-chip ${active ? 'is-active' : ''}"
+                      data-hf-action="tv-search-cat"
+                      data-category="${esc(cat.id)}"
+                      aria-pressed="${active}"
+                    >${esc(cat.label)}</button>
+                  `;
+                }).join('')}
+              </div>
+              <div id="hf-yt-results" class="hf-yt-results"></div>
+            </div>
 
-        <!-- Quick Inline Couple Chat Bar -->
-        <div class="hf-tv-chat-box">
-          <div id="hf-tv-chat-lines" class="hf-tv-chat-lines">
-            ${recentChat.length > 0
-              ? recentChat.map((m) => `<div><strong>${esc(m.name || getPartnerDisplayName(state, m.who || 'you'))}:</strong> ${esc(m.text)}</div>`).join('')
-              : '<div style="opacity:0.7; font-weight:700;">Whisper a cozy comment while you watch...</div>'}
+            <!-- Tab 2: Up-Next Queue (42%) + Live Couple Chat (58%) -->
+            <div class="hf-cinema-pane hf-cinema-pane--social" data-pane="social" ${tvTab === 'social' ? '' : 'hidden'}>
+              <div class="hf-cinema-queue">
+                <div class="hf-cinema-section-label">Up Next (<span id="hf-tv-queue-count">${queue.length}</span>/${MAX_TV_QUEUE})</div>
+                <div id="hf-tv-queue-list" class="hf-cinema-queue-list">
+                  ${renderTvQueueItemsHtml(queue)}
+                </div>
+              </div>
+              <div class="hf-cinema-chat">
+                <div class="hf-cinema-section-label">Live Couple Chat</div>
+                <div id="hf-tv-chat-lines" class="hf-cinema-chat-lines">
+                  ${renderTvChatLinesHtml(state)}
+                </div>
+                <form data-hf-form="tv-chat" class="hf-cinema-chat-form">
+                  <label class="sr-only" for="hf-tv-chat-input">Cinema couple chat</label>
+                  <input id="hf-tv-chat-input" name="chat" class="hf-input hf-cinema-chat-input" maxlength="96" placeholder="Chat with your partner..." autocomplete="off">
+                  <button type="submit" class="hf-btn hf-btn--sm hf-btn--rose">Send</button>
+                </form>
+              </div>
+            </div>
           </div>
-          <form data-hf-form="tv-chat" style="display:flex; gap:6px;">
-            <label class="sr-only" for="hf-tv-chat-input">Cinema couple chat</label>
-            <input id="hf-tv-chat-input" name="chat" class="hf-input" maxlength="96" placeholder="Chat with your partner while watching..." autocomplete="off">
-            <button type="submit" class="hf-btn hf-btn--rose">Send</button>
-          </form>
         </div>
       </div>
     `;
@@ -2954,17 +3483,54 @@ export function createHouseFeaturesController(ctx = {}) {
 
   function renderTvQueueItemsHtml(queue) {
     if (!Array.isArray(queue) || queue.length === 0) {
-      return '<div style="font-size:12px; font-weight:700; color:#7A5C4B;">Queue is empty. Paste a link and tap "+ Queue" to line up your next watch!</div>';
+      return '<div class="hf-cinema-queue-empty">Queue is empty. Tap + Queue on any video to line up next!</div>';
     }
-    return queue.map((item) => `
-      <div class="hf-tv-queue-item">
-        <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">${esc(item.title || item.videoId)}</span>
-        <div style="display:flex; gap:5px; flex-shrink:0;">
-          <button type="button" class="hf-btn hf-btn--sm hf-btn--matcha" data-hf-action="tv-queue-play" data-queue-id="${esc(item.id)}">Play</button>
-          <button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-queue-remove" data-queue-id="${esc(item.id)}" aria-label="Remove from queue">${icon('close', 12)}</button>
+    return queue.map((item, idx) => {
+      const vid = esc(item.videoId || '');
+      const title = esc(item.title || item.videoId || 'Queued Video');
+      const thumb = resolveYtThumbUrl(item.videoId, '');
+      const stage = thumb.includes('/hqdefault.jpg') ? '1' : '0';
+      const color = CURATED_COZY_PICKS[idx % CURATED_COZY_PICKS.length]?.color || '#FEF5D8';
+      return `
+        <div class="hf-cinema-queue-item">
+          <img
+            class="hf-cinema-queue-thumb js-yt-thumb"
+            src="${esc(thumb)}"
+            alt=""
+            loading="lazy"
+            data-video-id="${vid}"
+            data-thumb-stage="${stage}"
+            data-thumb-title="${title}"
+            data-thumb-color="${esc(color)}"
+          >
+          <span class="hf-cinema-queue-title">${title}</span>
+          <div class="hf-cinema-queue-actions">
+            <button type="button" class="hf-btn hf-btn--sm hf-btn--matcha" data-hf-action="tv-queue-play" data-queue-id="${esc(item.id)}">Play</button>
+            <button type="button" class="hf-btn hf-btn--sm" data-hf-action="tv-queue-remove" data-queue-id="${esc(item.id)}" aria-label="Remove from queue">X</button>
+          </div>
         </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
+  }
+
+  function switchCinemaTabInPlace(tab) {
+    if (!activeModal || activeModal.kind !== 'living_tv' || !featureOverlayEl) return;
+    const nextTab = tab === 'social' ? 'social' : 'browse';
+    activeModal.tvTab = nextTab;
+    for (const btn of featureOverlayEl.querySelectorAll('[data-hf-action="tv-switch-tab"]')) {
+      const active = btn.dataset.tab === nextTab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    }
+    const browsePane = featureOverlayEl.querySelector('.hf-cinema-pane[data-pane="browse"]');
+    const socialPane = featureOverlayEl.querySelector('.hf-cinema-pane[data-pane="social"]');
+    if (browsePane) browsePane.hidden = nextTab !== 'browse';
+    if (socialPane) socialPane.hidden = nextTab !== 'social';
+    if (nextTab === 'social') {
+      const chatEl = featureOverlayEl.querySelector('#hf-tv-chat-lines');
+      if (chatEl) chatEl.scrollTop = chatEl.scrollHeight;
+    }
+    schedulePortalGeometrySync();
   }
 
   function patchLivingTvModalDynamicDom() {
@@ -2972,47 +3538,57 @@ export function createHouseFeaturesController(ctx = {}) {
     const state = getState();
     const house = ensureHouseState(state);
     const tv = house.living.tv;
-    applyTvSyncToIframe(tv);
+    const queue = Array.isArray(tv.queue) ? tv.queue : [];
+
+    syncTvPortalMedia(tv);
+    syncWallBarDom();
+
+    const titleEl = featureOverlayEl.querySelector('#hf-modal-heading');
+    if (titleEl) {
+      titleEl.textContent = tv.videoId ? (tv.title || 'Watching Together') : 'Living Room Cinema';
+    }
+    const dotEl = featureOverlayEl.querySelector('#hf-cinema-live-dot');
+    if (dotEl) {
+      dotEl.classList.toggle('is-live', Boolean(tv.videoId && tv.playing));
+    }
+
+    const transportEl = featureOverlayEl.querySelector('#hf-cinema-transport');
+    if (transportEl) {
+      transportEl.innerHTML = renderTvTransportHtml(tv);
+    }
 
     const qEl = featureOverlayEl.querySelector('#hf-tv-queue-list');
-    if (qEl) qEl.innerHTML = renderTvQueueItemsHtml(tv.queue || []);
+    if (qEl) qEl.innerHTML = renderTvQueueItemsHtml(queue);
 
-    const subEl = featureOverlayEl.querySelector('.hf-head .hf-sub');
-    if (subEl) subEl.textContent = tv.videoId ? (tv.title || 'Watching Together') : 'Synced YouTube Watch-Together';
+    const qCountEl = featureOverlayEl.querySelector('#hf-tv-queue-count');
+    if (qCountEl) qCountEl.textContent = String(queue.length);
 
-    const playBtn = featureOverlayEl.querySelector('[data-hf-action="tv-toggle-play"]');
-    if (playBtn) {
-      playBtn.disabled = !tv.videoId;
-      playBtn.className = `hf-btn hf-btn--sm ${tv.playing ? 'hf-btn--butter' : 'hf-btn--primary'}`;
-      playBtn.innerHTML = `<span>${tv.playing ? 'Pause Both' : 'Play Both'}</span>`;
-    }
-    for (const btn of featureOverlayEl.querySelectorAll('[data-hf-action="tv-seek"], [data-hf-action="tv-resync"]')) {
-      btn.disabled = !tv.videoId;
-    }
+    const socialTabLabel = featureOverlayEl.querySelector('#hf-cinema-social-tab-label');
+    if (socialTabLabel) socialTabLabel.textContent = `Queue (${queue.length}) & Chat`;
+
     const dimBtn = featureOverlayEl.querySelector('[data-hf-action="tv-toggle-dim"]');
     if (dimBtn) {
       const isDim = Boolean(house.living.cinemaDim);
       dimBtn.setAttribute('aria-pressed', String(isDim));
       dimBtn.className = `hf-btn hf-btn--sm ${isDim ? 'hf-btn--lavender' : ''}`;
-      dimBtn.innerHTML = `${icon('moon', 14)}<span>${isDim ? 'Lights On' : 'Dim Lights'}</span>`;
+      dimBtn.innerHTML = `${icon('moon', 13)}<span>${isDim ? 'Lights' : 'Dim'}</span>`;
     }
     const fireBtn = featureOverlayEl.querySelector('[data-hf-action="tv-toggle-fireplace"]');
     if (fireBtn) {
-      fireBtn.setAttribute('aria-pressed', String(Boolean(house.living.fireplaceOn)));
-      fireBtn.className = `hf-btn hf-btn--sm ${house.living.fireplaceOn ? 'hf-btn--butter' : ''}`;
-      fireBtn.innerHTML = `${icon('fireplace', 14)}<span>${house.living.fireplaceOn ? 'Hearth On' : 'Hearth Off'}</span>`;
+      const fireOn = Boolean(house.living.fireplaceOn);
+      fireBtn.setAttribute('aria-pressed', String(fireOn));
+      fireBtn.className = `hf-btn hf-btn--sm ${fireOn ? 'hf-btn--butter' : ''}`;
+      fireBtn.innerHTML = `${icon('fireplace', 13)}<span>Hearth</span>`;
     }
     const blankBtn = featureOverlayEl.querySelector('[data-hf-action="tv-cycle-blanket"]');
     if (blankBtn) {
       const b = BLANKET_SWATCHES[house.living.blanketColor] || BLANKET_SWATCHES.cream;
-      blankBtn.innerHTML = `${icon('blanket', 14)}<span>${esc(b.label)}</span>`;
+      blankBtn.innerHTML = `<span class="hf-cinema-swatch" style="background:${esc(b.hex)};" aria-hidden="true"></span><span>${esc(b.label)}</span>`;
     }
     const chatEl = featureOverlayEl.querySelector('#hf-tv-chat-lines');
     if (chatEl) {
-      const lines = (Array.isArray(state.chatLog) && state.chatLog.length > 0 ? state.chatLog.slice(-3) : tvRecentChats.slice(-3));
-      chatEl.innerHTML = lines.length > 0
-        ? lines.map((m) => `<div><strong>${esc(m.name || getPartnerDisplayName(state, m.who || 'you'))}:</strong> ${esc(m.text)}</div>`).join('')
-        : '<div style="opacity:0.7; font-weight:700;">Whisper a cozy comment while you watch...</div>';
+      chatEl.innerHTML = renderTvChatLinesHtml(state);
+      chatEl.scrollTop = chatEl.scrollHeight;
     }
   }
 
@@ -3864,9 +4440,10 @@ export function createHouseFeaturesController(ctx = {}) {
     const overlay = ensureFeatureOverlay();
     if (!overlay) return;
 
-    // For Living TV, preserve mounted iframe when merely refreshing state!
-    if (activeModal.kind === 'living_tv' && !initialOpen && overlay.querySelector('#hf-tv-stage-media')) {
+    // For Living TV, preserve modal DOM & persistent portal when merely refreshing state!
+    if (activeModal.kind === 'living_tv' && !initialOpen && overlay.querySelector('#hf-tv-stage-slot')) {
       patchLivingTvModalDynamicDom();
+      schedulePortalGeometrySync();
       return;
     }
 
@@ -3910,9 +4487,12 @@ export function createHouseFeaturesController(ctx = {}) {
     overlay.innerHTML = html;
 
     if (activeModal.kind === 'living_tv') {
-      tvMountedVideoId = '';
-      attachYoutubeMessageListener();
-      applyTvSyncToIframe(ensureHouseState(getState()).living.tv);
+      renderYouTubeBrowserResults();
+      attachModalSlotObserver();
+      syncLivingTvStageOverlay();
+      schedulePortalGeometrySync();
+    } else {
+      detachModalSlotObserver();
     }
 
     if (initialOpen) {
@@ -3925,12 +4505,12 @@ export function createHouseFeaturesController(ctx = {}) {
     if (destroyed) return;
     captureFocusBeforeOpen();
     if (activeModal && activeModal.kind === 'living_tv' && kind !== 'living_tv') {
-      detachYoutubeMessageListener();
-      setTvAudioDuck(false);
+      detachModalSlotObserver();
     }
     activeModal = { kind, ...extra };
     renderActiveFeatureModal({ initialOpen: true });
     onModalStateChange(true, kind);
+    syncLivingTvStageOverlay();
   }
 
   /* --------------------------------------------------------------------------
@@ -4196,6 +4776,7 @@ export function createHouseFeaturesController(ctx = {}) {
     };
     renderRolePickerModal({ initialOpen: true });
     onModalStateChange(true, 'role_picker');
+    syncLivingTvStageOverlay();
 
     if (!opts.identity) {
       fetchIdentityForCode(cleanCode).then((identity) => {
@@ -4463,8 +5044,12 @@ export function createHouseFeaturesController(ctx = {}) {
       updatedAt: res.updatedAt,
     });
     persist({ sync: true });
-    renderRoom();
-    syncLivingTvStageOverlay();
+    // Decoupled from renderRoom(): toggle dim veil & patch modal/lamp in place!
+    syncCinemaDimVeil();
+    if (typeof document !== 'undefined') {
+      const lampShade = document.querySelector('.living-lamp-prop path');
+      if (lampShade) lampShade.setAttribute('fill', res.cinemaDim ? '#FFE08A' : '#FFF6DE');
+    }
     if (activeModal?.kind === 'living_tv') patchLivingTvModalDynamicDom();
     showToast(res.cinemaDim ? 'Cinema lights dimmed for movie night!' : 'Living room lights brightened!', {
       icon: res.cinemaDim ? 'moon' : 'sun',
@@ -4590,6 +5175,16 @@ export function createHouseFeaturesController(ctx = {}) {
           closeFeatureModal();
           switchRoom(rId);
         }
+        return;
+      }
+      const presetCard = e.target.closest('[data-hf-action="tv-preset"]');
+      if (presetCard && presetCard.tagName.toLowerCase() !== 'button') {
+        e.preventDefault();
+        const vid = presetCard.dataset.videoId;
+        const title = presetCard.dataset.title || '';
+        if (vid && YOUTUBE_ID_RE.test(vid)) {
+          loadLivingTvVideo(vid, title, { playing: true });
+        }
       }
     }
   }
@@ -4618,14 +5213,16 @@ export function createHouseFeaturesController(ctx = {}) {
       updatedAt: now,
     });
     persist({ sync: true });
-    if (state.activeRoomId === 'living') {
-      renderRoom();
-      if (typeof ctx.sitOnSofa === 'function') {
-        try { ctx.sitOnSofa('seat_living_sofa'); } catch { /* ignore */ }
-      }
+    // Decoupled from renderRoom(): sit avatars directly and update portal/modal in place!
+    if (state.activeRoomId === 'living' && typeof ctx.sitOnSofa === 'function') {
+      try { ctx.sitOnSofa('seat_living_sofa'); } catch { /* ignore */ }
     }
-    patchLivingTvModalDynamicDom();
     syncLivingTvStageOverlay();
+    if (activeModal?.kind === 'living_tv') {
+      patchLivingTvModalDynamicDom();
+    } else if (tvPortalState.mode === 'wall' || tvPortalState.mode === 'theater') {
+      revealWallBar();
+    }
   }
 
   function onFeatureOverlayClick(e) {
@@ -4679,6 +5276,10 @@ export function createHouseFeaturesController(ctx = {}) {
       case 'tv-cycle-blanket':
         cycleBlanketColor();
         break;
+      case 'tv-switch-tab':
+        playSfx('woodClick', 'pop');
+        switchCinemaTabInPlace(btn.dataset.tab || 'browse');
+        break;
       case 'tv-preset': {
         const vid = btn.dataset.videoId;
         const title = btn.dataset.title || '';
@@ -4688,7 +5289,13 @@ export function createHouseFeaturesController(ctx = {}) {
         break;
       }
       case 'tv-search-cat': {
-        const cat = btn.dataset.category || 'lofi';
+        const cat = btn.dataset.category || 'cozy';
+        const qInput = featureOverlayEl?.querySelector('#hf-yt-search-input');
+        if (qInput) qInput.value = '';
+        playSfx('woodClick', 'pop');
+        if (cat === 'cozy' && ytSearchResults.length === 0) {
+          ytSearchResults = buildCozyPicksResults();
+        }
         runYouTubeSearch({ category: cat, q: '' });
         break;
       }
@@ -4712,28 +5319,7 @@ export function createHouseFeaturesController(ctx = {}) {
         break;
       }
       case 'tv-toggle-play': {
-        const tv = house.living.tv;
-        if (!tv.videoId) break;
-        const curPos = tvLastKnownPosAt > 0
-          ? tvLastKnownPosSec + (tv.playing ? Math.max(0, (now - tvLastKnownPosAt) / 1000) : 0)
-          : getEffectiveTvPosition(tv, now);
-        tv.playing = !tv.playing;
-        tv.positionSec = Math.max(0, Math.round(curPos * 10) / 10);
-        tv.updatedAt = now;
-        tv.updatedBy = getMyRole();
-        playSfx('tvClick', 'pop');
-        sendHouseEvent('tv_sync', {
-          action: tv.playing ? 'play' : 'pause',
-          videoId: tv.videoId,
-          title: tv.title,
-          playing: tv.playing,
-          positionSec: tv.positionSec,
-          updatedAt: now,
-        });
-        persist({ sync: true });
-        renderRoom();
-        syncLivingTvStageOverlay();
-        patchLivingTvModalDynamicDom();
+        toggleTvPlayPause(now);
         break;
       }
       case 'tv-seek': {
@@ -4795,6 +5381,11 @@ export function createHouseFeaturesController(ctx = {}) {
         tv.positionSec = 0;
         tv.updatedAt = now;
         tv.updatedBy = getMyRole();
+        // Explicit tv-off: cleanly unmount iframe & reset portal media state (no renderRoom!)
+        tvPortalState.videoId = '';
+        tvPortalState.origin = '';
+        tvPortalState.lastSentPlayState = null;
+        tvPortalState.idleRendered = false;
         playSfx('tvClick', 'woodClick');
         sendHouseEvent('tv_sync', {
           action: 'pause',
@@ -4805,7 +5396,6 @@ export function createHouseFeaturesController(ctx = {}) {
           updatedAt: now,
         });
         persist({ sync: true });
-        renderRoom();
         syncLivingTvStageOverlay();
         patchLivingTvModalDynamicDom();
         break;
@@ -5366,7 +5956,16 @@ export function createHouseFeaturesController(ctx = {}) {
 
     if (kind === 'tv-search') {
       const qInput = form.querySelector('input[name="query"]');
-      runYouTubeSearch({ q: qInput?.value || '' });
+      const rawQuery = String(qInput?.value || '').trim();
+      const pastedVid = parseYouTubeVideoId(rawQuery);
+      if (pastedVid) {
+        const preset = getTvPresets().find((p) => p.videoId === pastedVid) || CURATED_COZY_PICKS.find((p) => p.videoId === pastedVid);
+        if (qInput) qInput.value = '';
+        loadLivingTvVideo(pastedVid, preset ? preset.title : `YouTube (${pastedVid})`, { playing: true });
+        showToast('Loaded your YouTube link for both of you!', { icon: 'tvScreen', tone: 'matcha', duration: 1700 });
+        return;
+      }
+      runYouTubeSearch({ q: rawQuery });
     } else if (kind === 'tv-load') {
       const input = form.querySelector('input[name="url"]');
       const errEl = featureOverlayEl?.querySelector('#hf-tv-url-error');
@@ -5385,9 +5984,13 @@ export function createHouseFeaturesController(ctx = {}) {
       if (!text) return;
       if (input) input.value = '';
       const myRole = getMyRole();
-      tvRecentChats.push({ who: myRole, name: getPartnerDisplayName(state, myRole), text, ts: now });
-      if (tvRecentChats.length > 10) tvRecentChats = tvRecentChats.slice(-10);
+      const prevLen = Array.isArray(state.chatLog) ? state.chatLog.length : 0;
       sendChatMessage(text);
+      const nextLen = Array.isArray(state.chatLog) ? state.chatLog.length : 0;
+      if (nextLen <= prevLen) {
+        tvRecentChats.push({ who: myRole, name: getPartnerDisplayName(state, myRole), text, ts: now });
+        if (tvRecentChats.length > 12) tvRecentChats = tvRecentChats.slice(-12);
+      }
       patchLivingTvModalDynamicDom();
     } else if (kind === 'fridge-add') {
       const input = form.querySelector('input[name="text"]');
@@ -5444,15 +6047,18 @@ export function createHouseFeaturesController(ctx = {}) {
       case 'tv_sync': {
         const act = String(data.action || '').toLowerCase();
         const ts = Number(data.updatedAt || now);
+        let needsSvgRender = false;
         if (act === 'fireplace' && typeof data.fireplaceOn === 'boolean') {
           house.living.fireplaceOn = data.fireplaceOn;
           house.living.updatedAt = Math.max(Number(house.living.updatedAt || 0), ts);
+          needsSvgRender = true;
         } else if (act === 'dim' && typeof data.cinemaDim === 'boolean') {
           house.living.cinemaDim = data.cinemaDim;
           house.living.updatedAt = Math.max(Number(house.living.updatedAt || 0), ts);
         } else if (act === 'blanket' && HOUSE_BLANKET_COLORS.includes(data.blanketColor)) {
           house.living.blanketColor = data.blanketColor;
           house.living.updatedAt = Math.max(Number(house.living.updatedAt || 0), ts);
+          needsSvgRender = true;
         } else {
           const tv = house.living.tv;
           if (typeof data.videoId === 'string') tv.videoId = YOUTUBE_ID_RE.test(data.videoId) ? data.videoId : '';
@@ -5469,8 +6075,11 @@ export function createHouseFeaturesController(ctx = {}) {
         }
         persist({ sync: false });
         if (state.activeRoomId === 'living') {
-          renderRoom();
-          syncLivingTvStageOverlay();
+          if (needsSvgRender) {
+            renderRoom();
+          } else {
+            syncLivingTvStageOverlay();
+          }
         }
         if (activeModal?.kind === 'living_tv') patchLivingTvModalDynamicDom();
         if (activeModal?.kind === 'house_map') renderActiveFeatureModal();
@@ -5480,7 +6089,8 @@ export function createHouseFeaturesController(ctx = {}) {
       case 'tv_react': {
         const rxId = String(data.reactionId || 'heart');
         const xPct = Number(data.xPct || 50);
-        if (activeModal?.kind === 'living_tv') {
+        const inLiving = state.activeRoomId === 'living' && !state.activeDestinationId;
+        if (activeModal?.kind === 'living_tv' || (inLiving && tvPortalEl && !tvPortalEl.hidden && !tvPortalEl.classList.contains('is-occluded'))) {
           spawnFloatingTvReaction(rxId, xPct);
           playSfx('pop');
         }
@@ -5616,12 +6226,16 @@ export function createHouseFeaturesController(ctx = {}) {
      Public Modal Openers & Unified Action Dispatcher
      -------------------------------------------------------------------------- */
 
-  function openLivingTvModal() {
+  function openLivingTvModal(opts = {}) {
     playSfx('tvClick', 'pop');
-    openFeatureModal('living_tv');
-    if (livingTvStageEl) livingTvStageEl.hidden = true;
+    const initialTab = opts?.tab === 'social' ? 'social' : 'browse';
+    if (!ytSearchResults.length) {
+      ytSearchCategory = 'cozy';
+      ytSearchResults = buildCozyPicksResults();
+    }
+    openFeatureModal('living_tv', { tvTab: initialTab });
     if (!ytSearchFetchedOnce) {
-      runYouTubeSearch({ category: ytSearchCategory });
+      runYouTubeSearch({ category: ytSearchCategory || 'cozy', silentIfPopulated: true });
     } else {
       renderYouTubeBrowserResults();
     }
@@ -5679,6 +6293,9 @@ export function createHouseFeaturesController(ctx = {}) {
     switch (action) {
       case 'open-living-tv':
         openLivingTvModal();
+        return true;
+      case 'toggle-tv-theater':
+        setTvPortalMode(tvPortalState.theater ? 'wall' : 'theater');
         return true;
       case 'toggle-fireplace':
         toggleFireplace();
@@ -5770,9 +6387,12 @@ export function createHouseFeaturesController(ctx = {}) {
         (activeTag === 'input' || activeTag === 'textarea');
       if (activeModal.kind === 'living_tv') {
         patchLivingTvModalDynamicDom();
+        syncLivingTvStageOverlay();
       } else if (!typingInside) {
         renderActiveFeatureModal();
       }
+    } else if (getState()?.activeRoomId === 'living') {
+      syncLivingTvStageOverlay();
     }
     syncFocusTickLoop();
   }
@@ -5786,14 +6406,22 @@ export function createHouseFeaturesController(ctx = {}) {
     if (destroyed) return;
     destroyed = true;
     clearAllTimers();
+    clearWallBarHideTimer();
+    detachModalSlotObserver();
+    syncLivingOcclusionObserver(false);
+    if (tvPortalGeomRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(tvPortalGeomRaf);
+      tvPortalGeomRaf = 0;
+    }
     detachYoutubeMessageListener();
     setTvAudioDuck(false);
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', onGlobalKeydown);
+      window.removeEventListener('resize', schedulePortalGeometrySync);
     }
-    if (livingTvStageEl) {
-      livingTvStageEl.remove();
-      livingTvStageEl = null;
+    if (tvPortalEl) {
+      tvPortalEl.remove();
+      tvPortalEl = null;
     }
     if (cinemaDimVeilEl) {
       cinemaDimVeilEl.remove();
@@ -5805,6 +6433,8 @@ export function createHouseFeaturesController(ctx = {}) {
       featureOverlayEl.removeEventListener('keydown', onFeatureOverlayKeydown);
       featureOverlayEl.removeEventListener('pointerdown', onFeaturePointerDown);
       featureOverlayEl.removeEventListener('pointerup', onFeaturePointerUp);
+      featureOverlayEl.removeEventListener('error', onThumbImageError, true);
+      featureOverlayEl.removeEventListener('load', onThumbImageLoad, true);
       featureOverlayEl.replaceChildren();
       if (featureOverlayOwned) {
         featureOverlayEl.remove();
@@ -5847,6 +6477,8 @@ export function createHouseFeaturesController(ctx = {}) {
     openLivingTvModal,
     syncLivingTvStageOverlay,
     syncCinemaDimVeil,
+    setTvPortalMode,
+    toggleTvTheater: () => setTvPortalMode(tvPortalState.theater ? 'wall' : 'theater'),
     toggleLivingCinemaDim: toggleLivingCinemaDimAction,
     toggleFireplace,
     cycleBlanketColor,

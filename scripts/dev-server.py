@@ -13,6 +13,7 @@ import secrets
 import socketserver
 import threading
 import time
+import urllib.parse
 
 ROOM_STATE_RE = re.compile(r"^/api/room/([A-Za-z0-9]{4,8})/state$")
 ROOM_IDENTITY_RE = re.compile(r"^/api/room/([A-Za-z0-9]{4,8})/identity$")
@@ -29,6 +30,125 @@ MAX_JSON_BODY_BYTES = 65536
 _STORE_LOCK = threading.Lock()
 _MOCK_ROOMS = {}
 _PIN_FAILURES = {}
+
+YT_CURATED_CATEGORIES = {
+    "cozy": [
+        {"id": "lTRiuFIWV54", "title": "1 AM Study Session - Lo-Fi Hip Hop Mix", "channel": "Lofi Girl", "dur": "1:01:14", "tags": "lofi chill beats study cozy rain"},
+        {"id": "L_LUpnjgPso", "title": "Crackling Cabin Hearth Fireplace", "channel": "Cozy Hearth", "dur": "10:00:00", "tags": "fireplace hearth cabin warm fire cozy"},
+        {"id": "tpiyEe_CqB4", "title": "Sleepy Cat Cafe Kittens Compilation", "channel": "Cute Pet Club", "dur": "15:20", "tags": "cat cafe kittens cute pets cozy"},
+        {"id": "Dx5qFachd3A", "title": "Rainy Coffeehouse Jazz Piano", "channel": "Cafe Music BGM", "dur": "LIVE", "tags": "jazz cafe coffee rain piano music cozy"},
+        {"id": "4xDzrJKXOOY", "title": "Cozy Synth and Late Night Cafe Vibes", "channel": "Lofi Girl", "dur": "LIVE", "tags": "synthwave lofi cafe chill night music"},
+        {"id": "eZe4Q_58UTU", "title": "Rainy Tokyo Golden Hour Walk", "channel": "Rambalac", "dur": "42:18", "tags": "tokyo japan travel walk rain cozy"},
+    ],
+    "lofi": [
+        {"id": "lTRiuFIWV54", "title": "1 AM Study Session - Lo-Fi Hip Hop Mix", "channel": "Lofi Girl", "dur": "1:01:14", "tags": "lofi study beats chill"},
+        {"id": "5yx6BWlEVcY", "title": "Chillhop Radio - Jazzy and Lo-Fi Beats", "channel": "Chillhop Music", "dur": "LIVE", "tags": "chillhop lofi jazz radio beats"},
+        {"id": "4xDzrJKXOOY", "title": "Synthwave Radio - Beats to Chill To", "channel": "Lofi Girl", "dur": "LIVE", "tags": "synthwave lofi chill game"},
+        {"id": "7NOSDKb0HlU", "title": "Evening Lo-Fi Beats and Warm Tea", "channel": "Chillhop Music", "dur": "1:15:00", "tags": "lofi evening tea chill beats"},
+        {"id": "jfKfPfyJRdk", "title": "Lo-Fi Hip Hop Radio - Study Beats", "channel": "Lofi Girl", "dur": "LIVE", "tags": "lofi girl radio beats relax study"},
+        {"id": "DWcJFNfaw9c", "title": "Ambient Piano and Rain Late Night", "channel": "Cozy Sounds", "dur": "LIVE", "tags": "ambient piano rain sleep lofi"},
+    ],
+    "anime": [
+        {"id": "DWcJFNfaw9c", "title": "Relaxing Ghibli-Style Piano and Rain", "channel": "Cozy Sounds", "dur": "LIVE", "tags": "anime ghibli piano rain relaxing"},
+        {"id": "lTRiuFIWV54", "title": "Midnight Anime Study Session Beats", "channel": "Lofi Girl", "dur": "1:01:14", "tags": "anime lofi midnight study"},
+        {"id": "1ZYbU82GVz4", "title": "Dreamy Acoustic Twilight Melodies", "channel": "Soothing Music", "dur": "3:00:00", "tags": "anime twilight acoustic guitar calm"},
+        {"id": "5yx6BWlEVcY", "title": "Cozy Rooftop Anime Chillhop Radio", "channel": "Chillhop Music", "dur": "LIVE", "tags": "anime chillhop rooftop radio"},
+        {"id": "7NOSDKb0HlU", "title": "Warm Lantern Evening Instrumental", "channel": "Chillhop Music", "dur": "1:15:00", "tags": "anime lantern evening instrumental"},
+        {"id": "bmVKaAV_7-A", "title": "Sunlit Bakery Piano Soundtrack", "channel": "Cafe Music BGM", "dur": "2:00:00", "tags": "anime bakery cafe piano"},
+    ],
+    "pets": [
+        {"id": "tpiyEe_CqB4", "title": "Sleepy Cat Cafe Kittens Compilation", "channel": "Cute Pet Club", "dur": "15:20", "tags": "pets cats kittens cafe cute"},
+        {"id": "cbP2N1BQdYc", "title": "Tiny Kittens Playing Together", "channel": "Cute Pet Club", "dur": "10:12", "tags": "pets kittens cats cute funny"},
+        {"id": "J---aiyznGQ", "title": "Classic Happy Keyboard Cat", "channel": "Keyboard Cat", "dur": "0:55", "tags": "pets cat keyboard funny classic"},
+        {"id": "hY7m5jjJ9mM", "title": "Cute Baby Cats Having the Best Day", "channel": "Meow Studio", "dur": "8:30", "tags": "pets cats baby meow cute"},
+        {"id": "mRf3-JkwqfU", "title": "Sleepy Shiba and Corgi Naps", "channel": "Puppy Daily", "dur": "9:45", "tags": "pets dogs puppies shiba corgi cute"},
+        {"id": "L_LUpnjgPso", "title": "Warm Fireplace Cat Nap Ambience", "channel": "Cozy Hearth", "dur": "10:00:00", "tags": "pets cat nap fireplace warm"},
+    ],
+    "cooking": [
+        {"id": "bmVKaAV_7-A", "title": "Cozy Bakery Morning Jazz and Pastries", "channel": "Cafe Music BGM", "dur": "2:00:00", "tags": "cooking baking bakery pastry cafe"},
+        {"id": "Dx5qFachd3A", "title": "Rainy Cafe Espresso and Baking Jazz", "channel": "Cafe Music BGM", "dur": "LIVE", "tags": "cooking coffee espresso baking cafe"},
+        {"id": "4xDzrJKXOOY", "title": "Late Night Kitchen Groove Beats", "channel": "Lofi Girl", "dur": "LIVE", "tags": "cooking kitchen late night groove"},
+        {"id": "lTRiuFIWV54", "title": "Warm Tea and Baking Soundtrack", "channel": "Lofi Girl", "dur": "1:01:14", "tags": "cooking tea baking soundtrack"},
+        {"id": "7NOSDKb0HlU", "title": "Sunday Pancake Morning Beats", "channel": "Chillhop Music", "dur": "1:15:00", "tags": "cooking pancake breakfast morning"},
+        {"id": "1ZYbU82GVz4", "title": "Gentle Acoustic Kitchen Ambience", "channel": "Soothing Music", "dur": "3:00:00", "tags": "cooking kitchen acoustic calm"},
+    ],
+    "music": [
+        {"id": "Dx5qFachd3A", "title": "Rainy Coffeehouse Jazz Trio", "channel": "Cafe Music BGM", "dur": "LIVE", "tags": "music jazz piano coffeehouse"},
+        {"id": "DWcJFNfaw9c", "title": "Ambient Piano and Rain Session", "channel": "Cozy Sounds", "dur": "LIVE", "tags": "music ambient piano rain"},
+        {"id": "bmVKaAV_7-A", "title": "Warm Cafe Jazz Instrumental", "channel": "Cafe Music BGM", "dur": "2:00:00", "tags": "music jazz instrumental cafe"},
+        {"id": "1ZYbU82GVz4", "title": "Relaxing Acoustic Guitar for Two", "channel": "Soothing Music", "dur": "3:00:00", "tags": "music acoustic guitar relaxing"},
+        {"id": "5yx6BWlEVcY", "title": "Jazzy Chillhop Lounge Radio", "channel": "Chillhop Music", "dur": "LIVE", "tags": "music chillhop lounge jazz"},
+        {"id": "7NOSDKb0HlU", "title": "Evening Beats and Warm Vinyl", "channel": "Chillhop Music", "dur": "1:15:00", "tags": "music vinyl beats evening"},
+    ],
+    "travel": [
+        {"id": "eZe4Q_58UTU", "title": "Rainy Tokyo Evening Walk", "channel": "Rambalac", "dur": "42:18", "tags": "travel tokyo japan walk rain"},
+        {"id": "L_LUpnjgPso", "title": "Snowy Alpine Cabin Fireplace", "channel": "Cozy Hearth", "dur": "10:00:00", "tags": "travel alpine cabin snow cozy"},
+        {"id": "Dx5qFachd3A", "title": "Paris Corner Cafe Rainy Jazz", "channel": "Cafe Music BGM", "dur": "LIVE", "tags": "travel paris cafe jazz rain"},
+        {"id": "1ZYbU82GVz4", "title": "Golden Hour Coastal Sunset Guitar", "channel": "Soothing Music", "dur": "3:00:00", "tags": "travel coast sunset beach guitar"},
+        {"id": "bmVKaAV_7-A", "title": "Kyoto Morning Tea House Ambience", "channel": "Cafe Music BGM", "dur": "2:00:00", "tags": "travel kyoto japan tea morning"},
+        {"id": "lTRiuFIWV54", "title": "Late Night Train Window Beats", "channel": "Lofi Girl", "dur": "1:01:14", "tags": "travel train night window lofi"},
+    ],
+    "comedy": [
+        {"id": "J---aiyznGQ", "title": "Classic Happy Keyboard Cat", "channel": "Keyboard Cat", "dur": "0:55", "tags": "comedy funny cat classic laugh"},
+        {"id": "hY7m5jjJ9mM", "title": "Funny Cats and Silly Moments", "channel": "Meow Studio", "dur": "8:30", "tags": "comedy funny cats silly"},
+        {"id": "mRf3-JkwqfU", "title": "Goofy Shiba and Corgi Playtime", "channel": "Puppy Daily", "dur": "9:45", "tags": "comedy funny puppies goofy dogs"},
+        {"id": "cbP2N1BQdYc", "title": "Silly Tiny Kittens Tumbling", "channel": "Cute Pet Club", "dur": "10:12", "tags": "comedy funny kittens cute"},
+        {"id": "tpiyEe_CqB4", "title": "Wholesome Sleepy Cat Cafe Antics", "channel": "Cute Pet Club", "dur": "15:20", "tags": "comedy wholesome cat cafe"},
+        {"id": "5yx6BWlEVcY", "title": "Upbeat Feel-Good Chillhop Hangout", "channel": "Chillhop Music", "dur": "LIVE", "tags": "comedy upbeat chill hangout"},
+    ],
+}
+
+
+def _format_yt_video(item):
+    vid = item["id"]
+    thumb = f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+    return {
+        "id": vid,
+        "videoId": vid,
+        "title": item["title"],
+        "channel": item["channel"],
+        "dur": item["dur"],
+        "duration": item["dur"],
+        "thumb": thumb,
+        "thumbnail": thumb,
+    }
+
+
+def _search_curated_youtube(query="", category="cozy"):
+    clean_cat = _sanitize_str(category, 24).lower() or "cozy"
+    if clean_cat not in YT_CURATED_CATEGORIES:
+        clean_cat = "cozy"
+    clean_q = _sanitize_str(query, 80)
+    if not clean_q:
+        videos = [_format_yt_video(v) for v in YT_CURATED_CATEGORIES[clean_cat]]
+        return clean_cat, clean_cat, videos
+
+    tokens = [tok for tok in re.split(r"[^a-z0-9]+", clean_q.lower()) if tok]
+    seen = set()
+    scored = []
+    for cat_key, items in YT_CURATED_CATEGORIES.items():
+        for item in items:
+            vid = item["id"]
+            if vid in seen:
+                continue
+            seen.add(vid)
+            haystack = f"{item['title']} {item['channel']} {item.get('tags', '')} {cat_key}".lower()
+            score = sum(2 if tok in item["title"].lower() else (1 if tok in haystack else 0) for tok in tokens)
+            if score > 0:
+                scored.append((score, item))
+
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    matched = [pair[1] for pair in scored]
+    matched_ids = {v["id"] for v in matched}
+    for fallback_item in YT_CURATED_CATEGORIES["cozy"]:
+        if len(matched) >= 6:
+            break
+        if fallback_item["id"] not in matched_ids:
+            matched.append(fallback_item)
+            matched_ids.add(fallback_item["id"])
+
+    videos = [_format_yt_video(v) for v in matched[:12]]
+    return clean_cat, clean_q, videos
 
 
 def _sha256_hex(value):
@@ -411,10 +531,35 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
             })
 
     def do_GET(self):
-        route = self.path.split("?", 1)[0]
+        parsed_url = urllib.parse.urlparse(self.path)
+        route = parsed_url.path
+        query_params = urllib.parse.parse_qs(parsed_url.query)
         if route in ("/ios", "/ios/"):
             self.path = "/ios-download.html"
             return super().do_GET()
+        if route == "/api/youtube/trending":
+            raw_cat = (query_params.get("category") or ["cozy"])[0]
+            category, query, videos = _search_curated_youtube(query="", category=raw_cat)
+            return self._send_json({
+                "ok": True,
+                "category": category,
+                "query": query,
+                "source": "curated",
+                "results": videos,
+                "videos": videos,
+            })
+        if route == "/api/youtube/search":
+            raw_q = (query_params.get("q") or [""])[0]
+            raw_cat = (query_params.get("category") or ["cozy"])[0]
+            category, query, videos = _search_curated_youtube(query=raw_q, category=raw_cat)
+            return self._send_json({
+                "ok": True,
+                "category": category,
+                "query": query,
+                "source": "curated",
+                "results": videos,
+                "videos": videos,
+            })
         if route == "/api/health":
             return self._send_json({
                 "ok": True,
