@@ -672,11 +672,11 @@ function renderBakeryWindowTier(tier, ctx) {
       hits = actHitRect({ x: 116, y: 48, w: 168, h: 202, rx: 10, action: 'tap-spot', label: 'Customize Bay Window', extra: 'data-spot-id="spot_window"' });
     } else if (ctx.showInteractive) {
       hits = [
-        fxHitRect({ x: 148, y: 58, w: 104, h: 114, roomId: 'bakery', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Open or Close Bakery Bay Window', isOpen: winOpen }),
-        fxHitRect({ x: 118, y: 64, w: 28, h: 108, roomId: 'bakery', fxKey: 'curtainsOpen', sound: 'paper', label: 'Draw or Open Left Cafe Curtain', isOpen: curOpen }),
-        fxHitRect({ x: 254, y: 64, w: 28, h: 108, roomId: 'bakery', fxKey: 'curtainsOpen', sound: 'paper', label: 'Draw or Open Right Cafe Curtain', isOpen: curOpen }),
-        actHitRect({ x: 148, y: 173, w: 104, h: 21, rx: 6, action: 'room-prop', label: 'Breeze Sunny Bay Window Sill', extra: 'data-prop-id="bakery_window"' }),
-        actHitRect({ x: 118, y: 196, w: 164, h: 54, rx: 10, action: 'sit-seat', label: 'Sit on Sunny Window Bench', extra: 'data-seat-id="seat_bakery_window"' }),
+        fxHitRect({ x: 148, y: 58, w: 104, h: 114, roomId: 'bakery', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Crack the bay window', isOpen: winOpen }),
+        fxHitRect({ x: 118, y: 64, w: 28, h: 108, roomId: 'bakery', fxKey: 'curtainsOpen', sound: 'paper', label: 'Draw the left curtain', isOpen: curOpen }),
+        fxHitRect({ x: 254, y: 64, w: 28, h: 108, roomId: 'bakery', fxKey: 'curtainsOpen', sound: 'paper', label: 'Draw the right curtain', isOpen: curOpen }),
+        actHitRect({ x: 148, y: 173, w: 104, h: 21, rx: 6, action: 'room-prop', label: 'Check the sunny windowsill', extra: 'data-prop-id="bakery_window"' }),
+        actHitRect({ x: 118, y: 196, w: 164, h: 54, rx: 10, action: 'sit-seat', label: 'Sit on the window bench', extra: 'data-seat-id="seat_bakery_window"' }),
       ].join('\n');
     }
   }
@@ -872,9 +872,9 @@ function renderBakeryWallTier(tier, ctx) {
       hits = actHitRect({ x: 18, y: 54, w: 96, h: 114, rx: 10, action: 'tap-spot', label: 'Customize Memory Wall', extra: 'data-spot-id="spot_wall"' });
     } else if (ctx.showInteractive) {
       hits = [
-        fxHitRect({ x: 20, y: 56, w: 92, h: 24, roomId: 'bakery', fxKey: 'lampOn', sound: 'pop', burst: 'sparkles', label: 'Toggle Memory Wall Fairy Lights', isOpen: lampOn }),
-        actHitRect({ x: 20, y: 82, w: 92, h: 46, rx: 7, action: 'room-prop', label: 'Sway Memory Wall Keepsakes', extra: 'data-prop-id="bakery_wall"' }),
-        actHitRect({ x: 22, y: 130, w: 88, h: 36, rx: 7, action: 'furniture-game', label: 'Jam Pantry Shelf: Play Pantry Shelf Sort', extra: 'data-game-id="pantry" data-game="pantry" data-prop-id="bakery_pantry"' }),
+        fxHitRect({ x: 20, y: 56, w: 92, h: 24, roomId: 'bakery', fxKey: 'lampOn', sound: 'pop', burst: 'sparkles', label: 'Flick the fairy lights', isOpen: lampOn }),
+        actHitRect({ x: 20, y: 82, w: 92, h: 46, rx: 7, action: 'room-prop', label: 'Admire our wall keepsakes', extra: 'data-prop-id="bakery_wall"' }),
+        actHitRect({ x: 22, y: 130, w: 88, h: 36, rx: 7, action: 'furniture-game', label: 'Play Pantry Shelf Sort', extra: 'data-game-id="pantry" data-game="pantry" data-prop-id="bakery_pantry"' }),
       ].join('\n');
     }
   }
@@ -1038,8 +1038,8 @@ function renderBakeryHearthTier(tier, ctx) {
       const stoveHitY = tier === 1 ? 118 : 118;
       const stoveHitH = tier === 1 ? 52 : 92;
       hits = [
-        actHitRect({ x: 296, y: stoveHitY, w: 90, h: stoveHitH, rx: 8, action: 'furniture-game', label: 'Brick Bread Oven: Play Kaya Toast Flip', extra: 'data-game-id="kayaToast" data-game="kayaToast" data-prop-id="bakery_stove"' }),
-        fxHitRect({ x: 306, y: ovenHitY, w: 62, h: 36, roomId: 'bakery', fxKey: 'ovenOpen', sound: 'woodClick', burst: 'steam', label: 'Open or Close Bakery Hearth Oven', isOpen: ovenOpen }),
+        actHitRect({ x: 296, y: stoveHitY, w: 90, h: stoveHitH, rx: 8, action: 'furniture-game', label: 'Play Kaya Toast Flip', extra: 'data-game-id="kayaToast" data-game="kayaToast" data-prop-id="bakery_stove"' }),
+        fxHitRect({ x: 306, y: ovenHitY, w: 62, h: 36, roomId: 'bakery', fxKey: 'ovenOpen', sound: 'woodClick', burst: 'steam', label: 'Peek in the bread oven', isOpen: ovenOpen }),
       ].join('\n');
     }
   }
@@ -1219,10 +1219,10 @@ function renderLivingTvTier(tier, ctx) {
       hits = actHitRect({ x: 78, y: 26, w: 244, h: 224, rx: 10, action: 'tap-spot', label: 'Customize Cinema TV', extra: 'data-spot-id="living_tv"' });
     } else if (ctx.showInteractive) {
       hits = [
-        actHitRect({ x: 84, y: 32, w: 232, h: 135, rx: 4, action: 'open-living-tv', label: 'Open Synced Watch-Together Cinema TV' }),
-        actHitRect({ x: 86, y: 196, w: 74, h: 50, rx: 6, action: 'furniture-game', label: 'Retro Console Dock: Play Teacup Merge', extra: 'data-game-id="teaMerge" data-game="teaMerge" data-prop-id="living_console"' }),
-        fxHitRect({ x: 163, y: 196, w: 74, h: 50, roomId: 'living', fxKey: 'drawerOpen', sound: 'woodClick', burst: 'sparkles', label: 'Open Cinema Credenza Secret Drawer', isOpen: drawerOpen }),
-        actHitRect({ x: 240, y: 196, w: 74, h: 50, rx: 6, action: 'room-prop', label: 'Vinyl Record Stack: Spin Cozy Tunes', extra: 'data-prop-id="living_vinyl"' }),
+        actHitRect({ x: 84, y: 32, w: 232, h: 135, rx: 4, action: 'open-living-tv', label: 'Turn on the TV together' }),
+        actHitRect({ x: 86, y: 196, w: 74, h: 50, rx: 6, action: 'furniture-game', label: 'Play Teacup Merge', extra: 'data-game-id="teaMerge" data-game="teaMerge" data-prop-id="living_console"' }),
+        fxHitRect({ x: 163, y: 196, w: 74, h: 50, roomId: 'living', fxKey: 'drawerOpen', sound: 'woodClick', burst: 'sparkles', label: 'Peek in the credenza drawer', isOpen: drawerOpen }),
+        actHitRect({ x: 240, y: 196, w: 74, h: 50, rx: 6, action: 'room-prop', label: 'Spin a vinyl record', extra: 'data-prop-id="living_vinyl"' }),
       ].join('\n');
     }
   }
@@ -1372,7 +1372,7 @@ function renderLivingFireplaceTier(tier, ctx) {
     if (ctx.decorMode) {
       hits = actHitRect({ x: 318, y: 142, w: 72, h: 110, rx: 8, action: 'tap-spot', label: 'Customize Fireplace', extra: 'data-spot-id="living_fireplace"' });
     } else if (ctx.showInteractive) {
-      hits = actHitRect({ x: 318, y: 144, w: 72, h: 106, rx: 7, action: 'toggle-fireplace', label: 'Toggle Cozy Fireplace' });
+      hits = actHitRect({ x: 318, y: 144, w: 72, h: 106, rx: 7, action: 'toggle-fireplace', label: 'Tend the fireplace' });
     }
   }
 
@@ -1552,8 +1552,8 @@ function renderKitchenFridgeTier(tier, ctx) {
       hits = actHitRect({ x: 25, y: 138, w: 76, h: 114, rx: 9, action: 'tap-spot', label: 'Customize Fridge', extra: 'data-spot-id="kitchen_fridge"' });
     } else if (ctx.showInteractive) {
       hits = [
-        actHitRect({ x: 26, y: 144, w: 74, h: 36, rx: 7, action: 'open-fridge', label: 'Open Couple Fridge Sticky-Note Board' }),
-        fxHitRect({ x: 26, y: 182, w: 74, h: 70, roomId: 'kitchen', fxKey: 'fridgeOpen', sound: 'woodClick', burst: 'sparkles', label: 'Open or Close Pastel Fridge Door', isOpen: fridgeOpen }),
+        actHitRect({ x: 26, y: 144, w: 74, h: 36, rx: 7, action: 'open-fridge', label: 'Read fridge notes' }),
+        fxHitRect({ x: 26, y: 182, w: 74, h: 70, roomId: 'kitchen', fxKey: 'fridgeOpen', sound: 'woodClick', burst: 'sparkles', label: 'Peek in the fridge', isOpen: fridgeOpen }),
       ].join('\n');
     }
   }
@@ -1738,11 +1738,11 @@ function renderKitchenRangeTier(tier, ctx) {
       hits = actHitRect({ x: 128, y: 104, w: 122, h: 148, rx: 10, action: 'tap-spot', label: 'Customize Chef Range', extra: 'data-spot-id="kitchen_range"' });
     } else if (ctx.showInteractive) {
       hits = [
-        actHitRect({ x: 130, y: 106, w: 54, h: 102, rx: 8, action: 'open-cooking', label: 'Open Stove and Couple Cookbook' }),
-        actHitRect({ x: 185, y: 182, w: 34, h: 26, rx: 6, action: 'furniture-game', label: 'Stove Griddle: Play Pancake Stack', extra: 'data-game-id="pancake" data-game="pancake" data-prop-id="kitchen_griddle"' }),
-        actHitRect({ x: 221, y: 180, w: 29, h: 28, rx: 6, action: 'furniture-game', label: 'Retro Pink Toaster: Play Kaya Toast Flip', extra: 'data-game-id="kayaToast" data-game="kayaToast" data-prop-id="kitchen_toaster"' }),
-        fxHitRect({ x: 132, y: 212, w: 60, h: 40, roomId: 'kitchen', fxKey: 'ovenOpen', sound: 'woodClick', burst: 'steam', label: 'Peek Inside Chef Range Oven', isOpen: ovenOpen }),
-        actHitRect({ x: 194, y: 212, w: 54, h: 40, rx: 7, action: 'furniture-game', label: 'Pastry Oven: Play Block Bake', extra: 'data-game-id="blockBake" data-game="blockBake" data-prop-id="kitchen_oven"' }),
+        actHitRect({ x: 130, y: 106, w: 54, h: 102, rx: 8, action: 'open-cooking', label: 'Cook something together' }),
+        actHitRect({ x: 185, y: 182, w: 34, h: 26, rx: 6, action: 'furniture-game', label: 'Play Pancake Stack', extra: 'data-game-id="pancake" data-game="pancake" data-prop-id="kitchen_griddle"' }),
+        actHitRect({ x: 221, y: 180, w: 29, h: 28, rx: 6, action: 'furniture-game', label: 'Play Kaya Toast Flip', extra: 'data-game-id="kayaToast" data-game="kayaToast" data-prop-id="kitchen_toaster"' }),
+        fxHitRect({ x: 132, y: 212, w: 60, h: 40, roomId: 'kitchen', fxKey: 'ovenOpen', sound: 'woodClick', burst: 'steam', label: 'Peek in the range oven', isOpen: ovenOpen }),
+        actHitRect({ x: 194, y: 212, w: 54, h: 40, rx: 7, action: 'furniture-game', label: 'Play Block Bake', extra: 'data-game-id="blockBake" data-game="blockBake" data-prop-id="kitchen_oven"' }),
       ].join('\n');
     }
   }
@@ -1906,9 +1906,9 @@ function renderOfficeWindowTier(tier, ctx) {
       hits = actHitRect({ x: 140, y: 45, w: 120, h: 123, rx: 10, action: 'tap-spot', label: 'Customize Studio View', extra: 'data-spot-id="office_window"' });
     } else if (ctx.showInteractive) {
       hits = [
-        fxHitRect({ x: 144, y: 46, w: 112, h: 26, roomId: 'office', fxKey: 'curtainsOpen', sound: 'paper', label: 'Roll Studio Roman Shade Up or Down', isOpen: curOpen }),
-        fxHitRect({ x: 146, y: 74, w: 82, h: 86, roomId: 'office', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Open or Close Studio Casement Window', isOpen: winOpen }),
-        actHitRect({ x: 230, y: 130, w: 28, h: 36, rx: 6, action: 'furniture-game', label: 'Studio Arched Window: Play Paper Plane Breeze', extra: 'data-game-id="paperGlide" data-game="paperGlide" data-prop-id="office_plane"' }),
+        fxHitRect({ x: 144, y: 46, w: 112, h: 26, roomId: 'office', fxKey: 'curtainsOpen', sound: 'paper', label: 'Pull the window shade', isOpen: curOpen }),
+        fxHitRect({ x: 146, y: 74, w: 82, h: 86, roomId: 'office', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Crack the window open', isOpen: winOpen }),
+        actHitRect({ x: 230, y: 130, w: 28, h: 36, rx: 6, action: 'furniture-game', label: 'Play Paper Plane Breeze', extra: 'data-game-id="paperGlide" data-game="paperGlide" data-prop-id="office_plane"' }),
       ].join('\n');
     }
   }
@@ -2078,8 +2078,8 @@ function renderGardenPergolaTier(tier, ctx) {
       hits = actHitRect({ x: 12, y: 0, w: 376, h: 74, rx: 12, action: 'tap-spot', label: 'Customize Pergola', extra: 'data-spot-id="patio_pergola"' });
     } else if (ctx.showInteractive) {
       hits = [
-        fxHitRect({ x: 24, y: 2, w: 212, h: 66, roomId: 'garden', fxKey: 'windowOpen', sound: 'bell', burst: 'petals', label: 'Sway Pergola Windchimes and Blossom Breeze', isOpen: winOpen }),
-        fxHitRect({ x: 242, y: 2, w: 136, h: 66, roomId: 'garden', fxKey: 'lanternOn', sound: 'pop', burst: 'sparkles', label: 'Toggle Garden Pergola Lanterns', isOpen: lanternOn }),
+        fxHitRect({ x: 24, y: 2, w: 212, h: 66, roomId: 'garden', fxKey: 'windowOpen', sound: 'bell', burst: 'petals', label: 'Tap the pergola windchimes', isOpen: winOpen }),
+        fxHitRect({ x: 242, y: 2, w: 136, h: 66, roomId: 'garden', fxKey: 'lanternOn', sound: 'pop', burst: 'sparkles', label: 'Light the pergola lanterns', isOpen: lanternOn }),
       ].join('\n');
     }
   }
@@ -2273,8 +2273,8 @@ function renderGardenPondTier(tier, ctx) {
       hits = actHitRect({ x: 250, y: 242, w: 140, h: 70, rx: 22, action: 'tap-spot', label: 'Customize Koi Pond', extra: 'data-spot-id="patio_pond"' });
     } else if (ctx.showInteractive) {
       hits = [
-        actHitRect({ x: 252, y: 250, w: 92, h: 62, rx: 20, action: 'furniture-game', label: 'Koi Pond: Play Lantern Pond Fishing', extra: 'data-game-id="lanternFish" data-game="lanternFish" data-prop-id="garden_pond"' }),
-        fxHitRect({ x: 346, y: 240, w: 42, h: 48, roomId: 'garden', fxKey: 'spoutOn', sound: 'pop', burst: 'sparkles', label: 'Toggle Pond Bamboo Water Spout', isOpen: spoutOn }),
+        actHitRect({ x: 252, y: 250, w: 92, h: 62, rx: 20, action: 'furniture-game', label: 'Play Lantern Pond Fishing', extra: 'data-game-id="lanternFish" data-game="lanternFish" data-prop-id="garden_pond"' }),
+        fxHitRect({ x: 346, y: 240, w: 42, h: 48, roomId: 'garden', fxKey: 'spoutOn', sound: 'pop', burst: 'sparkles', label: 'Tip the bamboo water spout', isOpen: spoutOn }),
       ].join('\n');
     }
   }
@@ -2434,10 +2434,10 @@ function renderLoftSkylightTier(tier, ctx) {
       hits = actHitRect({ x: 118, y: 44, w: 164, h: 206, rx: 10, action: 'tap-spot', label: 'Customize Skylight', extra: 'data-spot-id="loft_skylight"' });
     } else if (ctx.showInteractive) {
       hits = [
-        fxHitRect({ x: 124, y: 46, w: 152, h: 24, roomId: 'loft', fxKey: 'curtainsOpen', sound: 'paper', label: 'Roll Skylight Star Blind Up or Down', isOpen: curOpen }),
-        fxHitRect({ x: 126, y: 72, w: 112, h: 96, roomId: 'loft', fxKey: 'windowOpen', sound: 'woodClick', burst: 'sparkles', label: 'Tilt Attic Skylight Open or Closed', isOpen: winOpen }),
-        actHitRect({ x: 240, y: 72, w: 36, h: 96, rx: 7, action: 'room-prop', label: 'Wish on a Shooting Star', extra: 'data-prop-id="loft_skylight"' }),
-        actHitRect({ x: 120, y: 176, w: 160, h: 74, rx: 10, action: 'sit-seat', label: 'Sit Together on Skylight Bench', extra: 'data-seat-id="seat_loft_window"' }),
+        fxHitRect({ x: 124, y: 46, w: 152, h: 24, roomId: 'loft', fxKey: 'curtainsOpen', sound: 'paper', label: 'Pull the skylight blind', isOpen: curOpen }),
+        fxHitRect({ x: 126, y: 72, w: 112, h: 96, roomId: 'loft', fxKey: 'windowOpen', sound: 'woodClick', burst: 'sparkles', label: 'Crack the skylight open', isOpen: winOpen }),
+        actHitRect({ x: 240, y: 72, w: 36, h: 96, rx: 7, action: 'room-prop', label: 'Wish on a shooting star', extra: 'data-prop-id="loft_skylight"' }),
+        actHitRect({ x: 120, y: 176, w: 160, h: 74, rx: 10, action: 'sit-seat', label: 'Sit on the skylight bench', extra: 'data-seat-id="seat_loft_window"' }),
       ].join('\n');
     }
   }
@@ -2571,8 +2571,8 @@ function renderLoftShelfTier(tier, ctx) {
       hits = actHitRect({ x: 10, y: 100, w: 104, h: 150, rx: 8, action: 'tap-spot', label: 'Customize Plushie Shelf', extra: 'data-spot-id="loft_shelf"' });
     } else if (ctx.showInteractive) {
       hits = [
-        actHitRect({ x: 12, y: 102, w: 100, h: 102, rx: 8, action: 'furniture-game', label: 'Plushie Cubbies: Play Plushie Claw', extra: 'data-game-id="plushieClaw" data-game="plushieClaw" data-prop-id="loft_claw"' }),
-        fxHitRect({ x: 14, y: 206, w: 96, h: 44, roomId: 'loft', fxKey: 'drawerOpen', sound: 'woodClick', burst: 'sparkles', label: 'Open Loft Keepsake Under-Cabinet', isOpen: drawerOpen }),
+        actHitRect({ x: 12, y: 102, w: 100, h: 102, rx: 8, action: 'furniture-game', label: 'Play Plushie Claw', extra: 'data-game-id="plushieClaw" data-game="plushieClaw" data-prop-id="loft_claw"' }),
+        fxHitRect({ x: 14, y: 206, w: 96, h: 44, roomId: 'loft', fxKey: 'drawerOpen', sound: 'woodClick', burst: 'sparkles', label: 'Peek in the keepsake cabinet', isOpen: drawerOpen }),
       ].join('\n');
     }
   }
@@ -2760,9 +2760,9 @@ function renderBathVanityTier(tier, ctx) {
       hits = actHitRect({ x: 22, y: 114, w: 142, h: 138, rx: 10, action: 'tap-spot', label: 'Customize Twin Vanity', extra: 'data-spot-id="bath_vanity"' });
     } else if (ctx.showInteractive) {
       hits = [
-        actHitRect({ x: 30, y: 116, w: 114, h: 78, rx: 10, action: 'open-closet', label: 'Twin Vanity Mirrors: Open Wardrobe Closet' }),
-        fxHitRect({ x: 145, y: 116, w: 22, h: 52, roomId: 'bath', fxKey: 'lampOn', sound: 'pop', burst: 'sparkles', label: 'Toggle Spa Vanity Mirror Halos', isOpen: lampOn }),
-        fxHitRect({ x: 26, y: 204, w: 134, h: 46, roomId: 'bath', fxKey: 'cabinetOpen', sound: 'woodClick', burst: 'sparkles', label: 'Open Spa Vanity Under-Cabinet', isOpen: cabinetOpen }),
+        actHitRect({ x: 30, y: 116, w: 114, h: 78, rx: 10, action: 'open-closet', label: 'Change outfits at the mirror' }),
+        fxHitRect({ x: 145, y: 116, w: 22, h: 52, roomId: 'bath', fxKey: 'lampOn', sound: 'pop', burst: 'sparkles', label: 'Vanity mirror lights', isOpen: lampOn }),
+        fxHitRect({ x: 26, y: 204, w: 134, h: 46, roomId: 'bath', fxKey: 'cabinetOpen', sound: 'woodClick', burst: 'sparkles', label: 'Peek in the vanity cabinet', isOpen: cabinetOpen }),
       ].join('\n');
     }
   }
@@ -2945,10 +2945,10 @@ function renderBathWindowTier(tier, ctx) {
       hits = actHitRect({ x: 198, y: 52, w: 152, h: 198, rx: 10, action: 'tap-spot', label: 'Customize Onsen Arch', extra: 'data-spot-id="bath_window"' });
     } else if (ctx.showInteractive) {
       hits = [
-        fxHitRect({ x: 202, y: 54, w: 144, h: 138, roomId: 'bath', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Slide Open Onsen Window', isOpen: winOpen }),
-        actHitRect({ x: 204, y: 206, w: 132, h: 44, rx: 9, action: 'sit-seat', label: 'Sit on Hinoki Cedar Dressing Bench', extra: 'data-seat-id="seat_bath_bench"' }),
-        actHitRect({ x: 348, y: 108, w: 46, h: 38, rx: 7, action: 'toggle-candles', label: 'Toggle Scented Spa Candles' }),
-        actHitRect({ x: 342, y: 218, w: 48, h: 34, rx: 10, action: 'furniture-game', label: 'Bamboo Onsen Basin: Play Creek Hop', extra: 'data-game-id="creekHop" data-game="creekHop" data-prop-id="bath_ducky"' }),
+        fxHitRect({ x: 202, y: 54, w: 144, h: 138, roomId: 'bath', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Slide the bath window open', isOpen: winOpen }),
+        actHitRect({ x: 204, y: 206, w: 132, h: 44, rx: 9, action: 'sit-seat', label: 'Sit on the cedar bench', extra: 'data-seat-id="seat_bath_bench"' }),
+        actHitRect({ x: 348, y: 108, w: 46, h: 38, rx: 7, action: 'toggle-candles', label: 'Light the bath candles' }),
+        actHitRect({ x: 342, y: 218, w: 48, h: 34, rx: 10, action: 'furniture-game', label: 'Play Creek Hop', extra: 'data-game-id="creekHop" data-game="creekHop" data-prop-id="bath_ducky"' }),
       ].join('\n');
     }
   }
@@ -3106,12 +3106,12 @@ export function renderRoomFixedWallWindows(roomId, ctx = {}) {
 
     const hits = includeHitboxes
       ? [
-          fxHitRect({ x: 24, y: 58, w: 40, h: 108, roomId: 'living', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Slide Open Sunny Living Room Window', isOpen: winOpen }),
-          fxHitRect({ x: 8, y: 54, w: 15, h: 118, roomId: 'living', fxKey: 'curtainsOpen', sound: 'paper', label: 'Open or Draw Left Window Drape', isOpen: curOpen }),
-          fxHitRect({ x: 65, y: 54, w: 15, h: 118, roomId: 'living', fxKey: 'curtainsOpen', sound: 'paper', label: 'Open or Draw Right Window Drape', isOpen: curOpen }),
-          actHitRect({ x: 22, y: 182, w: 44, h: 32, rx: 6, action: 'open-scrapbook', label: 'Framed Sunset Art: Open Couple Photo Scrapbook' }),
-          fxHitRect({ x: 358, y: 66, w: 30, h: 24, roomId: 'living', fxKey: 'lampOn', sound: 'pop', burst: 'sparkles', label: 'Toggle Wall Sconce Glow', isOpen: lampOn }),
-          actHitRect({ x: 358, y: 92, w: 30, h: 24, rx: 6, action: 'toggle-cinema-dim', label: 'Wall Sconce Pull-Chain: Toggle Cinema Lights' }),
+          fxHitRect({ x: 24, y: 58, w: 40, h: 108, roomId: 'living', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Slide the side window open', isOpen: winOpen }),
+          fxHitRect({ x: 8, y: 54, w: 15, h: 118, roomId: 'living', fxKey: 'curtainsOpen', sound: 'paper', label: 'Draw the left drape', isOpen: curOpen }),
+          fxHitRect({ x: 65, y: 54, w: 15, h: 118, roomId: 'living', fxKey: 'curtainsOpen', sound: 'paper', label: 'Draw the right drape', isOpen: curOpen }),
+          actHitRect({ x: 22, y: 182, w: 44, h: 32, rx: 6, action: 'open-scrapbook', label: 'Flip through our scrapbook' }),
+          fxHitRect({ x: 358, y: 66, w: 30, h: 24, roomId: 'living', fxKey: 'lampOn', sound: 'pop', burst: 'sparkles', label: 'Wall sconce light', isOpen: lampOn }),
+          actHitRect({ x: 358, y: 92, w: 30, h: 24, rx: 6, action: 'toggle-cinema-dim', label: 'Dim lights for movie night' }),
         ].join('\n')
       : '';
 
@@ -3179,8 +3179,8 @@ export function renderRoomFixedWallWindows(roomId, ctx = {}) {
 
     const hits = includeHitboxes
       ? [
-          fxHitRect({ x: 268, y: 58, w: 104, h: 112, roomId: 'kitchen', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Open or Close Kitchen Herb Casement Window', isOpen: winOpen }),
-          actHitRect({ x: 278, y: 178, w: 84, h: 28, rx: 7, action: 'furniture-game', label: 'Herb Window and Matcha Teapot: Play Matcha Pour', extra: 'data-game-id="matchaPour" data-game="matchaPour" data-prop-id="kitchen_kettle"' }),
+          fxHitRect({ x: 268, y: 58, w: 104, h: 112, roomId: 'kitchen', fxKey: 'windowOpen', sound: 'woodClick', burst: 'petals', label: 'Open the herb window', isOpen: winOpen }),
+          actHitRect({ x: 278, y: 178, w: 84, h: 28, rx: 7, action: 'furniture-game', label: 'Play Matcha Pour', extra: 'data-game-id="matchaPour" data-game="matchaPour" data-prop-id="kitchen_kettle"' }),
         ].join('\n')
       : '';
 
@@ -3210,8 +3210,8 @@ export function renderRoomFixedWallWindows(roomId, ctx = {}) {
 
     const hits = includeHitboxes
       ? [
-          fxHitRect({ x: 46, y: 74, w: 48, h: 22, roomId: 'office', fxKey: 'lampOn', sound: 'pop', burst: 'sparkles', label: 'Toggle Brass Picture Sconce Halos', isOpen: lampOn }),
-          actHitRect({ x: 306, y: 74, w: 48, h: 22, rx: 6, action: 'toggle-room-dim', label: 'Brass Picture Light: Toggle Studio Dim' }),
+          fxHitRect({ x: 46, y: 74, w: 48, h: 22, roomId: 'office', fxKey: 'lampOn', sound: 'pop', burst: 'sparkles', label: 'Picture frame lights', isOpen: lampOn }),
+          actHitRect({ x: 306, y: 74, w: 48, h: 22, rx: 6, action: 'toggle-room-dim', label: 'Dim the studio lights' }),
         ].join('\n')
       : '';
 

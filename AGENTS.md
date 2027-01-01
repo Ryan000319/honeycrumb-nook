@@ -1,7 +1,7 @@
 # Second Home (Project Rules for Agents)
 
 ## Overview
-- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v27 / 5.14.0** (pure-vector 5-layer dynamic rooms with 25 upgradeable 4-tier decor spots, wide-bleed framing, and interactive open/close props driven by single-source-of-truth `js/room-layout.js`, Bakery Vintage Couple Photo Booth with live 2-device and async 4-shot real-camera strips, dedicated Steam Deck 16:10 app with Deck Ultra GPU particle FX and Gamepad controls, living home features including mail slot, espresso bar, pet bowls, pinned Polaroids, loft sleep/bed-making, shared easel, plated meals, twin vanity routine, and brick pizza oven, collision-proof sub-stepped movement & A* pathfinding across all 7 rooms, true rear-facing Living Room sofa with Arm Around / Lean In / Cheek Kiss poses, sleek single-portal 2-column Watch-Together Cinema TV, fixed 2-way hardware-WebRTC Room Voice chat, bulletproof Host/Partner identity with 4-digit PIN & multi-device tokens, 10 painted travel destinations, 27 co-op mini-games including Discord-style Cozy Chess with Staunton SVG pieces and 4 couple brain games, 10 Jukebox vinyl tracks, 10 watercolor pets, Couple Cozy Rank, City Set Crests).
+- **Product:** Second Home (live 2-player web home for couples), currently on **v28 / 5.15.0** (pure-vector 5-layer dynamic rooms with 25 upgradeable 4-tier decor spots, wide-bleed framing, and interactive open/close props driven by single-source-of-truth `js/room-layout.js`, Home Office Studio Photo Booth with live 2-device split-screen camera streaming, 3 strip layouts (`duo`, `alternating`, `together`), center-seam alignment guides, Avatar Booth Stage, and peel-off die-cut stickers, whole-game handcrafted tactile UI system and natural human copy, true standalone compiled Electron x86_64 Steam Deck app with full controller/virtual-cursor/back-grip support and Deck Ultra GPU particle FX, living home features including mail slot, espresso bar, pet bowls, pinned Polaroids, loft sleep/bed-making, shared easel, plated meals, twin vanity routine, and brick pizza oven, collision-proof sub-stepped movement & A* pathfinding across all 7 rooms, true rear-facing Living Room sofa with Arm Around / Lean In / Cheek Kiss poses, sleek single-portal 2-column Watch-Together Cinema TV, fixed 2-way hardware-WebRTC Room Voice chat, bulletproof Host/Partner identity with 4-digit PIN & multi-device tokens, 10 painted travel destinations, 27 co-op mini-games including Discord-style Cozy Chess with Staunton SVG pieces and 4 couple brain games, 10 Jukebox vinyl tracks, 10 watercolor pets, Couple Cozy Rank, City Set Crests).
 - **Repository:** `https://github.com/Ryan000319/honeycrumb-nook` (`main` branch).
 - **Live URL:** `https://honeycrumb-nook.honeycrumb.workers.dev` (Cloudflare Workers + Durable Objects SQLite persistence).
 - **Local Preview:** Run `python3 -u scripts/dev-server.py` (serves `http://127.0.0.1:8766` with `Cache-Control: no-store, must-revalidate`).
@@ -16,7 +16,7 @@
 - **Crystal-clear vibrant cozy pastel cel-art** across all 7 house rooms (`bakery`, `living`, `kitchen`, `office`, `garden`, `loft`, `bath`) with clean architectural gradients, layered depth, and bright sunlit lighting.
 - **NO smudgy raster overlays:** Do NOT re-add `*-backdrop.webp`, `assets/skies/*` full-bleed `<image>` layers, `.paper-grain-overlay` speckles, or muddy `sepia` / dimming viewport filters.
 - **Cute Cozy Comic UI:** Preserve `#3B2820` warm espresso comic outlines (`2px` buttons/pills, `2.5px` cards/drawers/modals), crisp solid offset ink shadows (`2px 3px 0 #3B2820`, `4px 5px 0 #3B2820`), lightweight CSS Ben-Day halftone accents, tilted sticker badges, tactile `:active` press squish, manga headers, comic speech bubbles, and comic pop-word bursts.
-- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v27` / `?v=27`). Store bare `./js/...` paths (no `?v=N`) for ES module sub-imports in `sw.js` so cache keys match browser imports.
+- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v28` / `?v=28`). Store bare `./js/...` paths (no `?v=N`) for ES module sub-imports in `sw.js` so cache keys match browser imports.
 
 ## Z-Order & Animation Invariants
 - **Y-sorted foreground depth occlusion (v20):** In `js/art-room.js` (Bakery), `js/art-room-scenes.js` (Garden, Loft), `js/art-house-rooms.js` (Living, Kitchen, Office, Bath), and `js/art-travel.js` (10 travel destinations), ALWAYS render `#room-furniture-stage` (flat rugs, shadows, mats, back-wall items) immediately **before** `#room-depth-stage`.
@@ -50,7 +50,7 @@ Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-
 - `900x700` (Split)
 
 ## Key File Map
-- `index.html`, `ios-download.html`, `styles.css`, `sw.js`, `manifest.webmanifest`: shell, `/ios` download page, comic UI system, responsive layout, v27 service worker.
+- `index.html`, `ios-download.html`, `styles.css`, `sw.js`, `manifest.webmanifest`: shell, `/ios` download page, handcrafted tactile UI system, responsive layout, v28 service worker.
 - `js/photobooth.js`, `js/deck-fx.js`, `js/steamdeck.js`, `steamdeck/`: realistic 2-player 4-shot Photo Booth, Deck Ultra Canvas2D FX engine, Steam Deck gamepad/bridge integration, and native Steam Deck launcher & artwork.
 - `js/app.js`: main app state wiring, 7-room navigation, Host/Partner identity integration, drawers, modals, 22-game receipt & scoring pipeline, celebrations, debounced persistence.
 - `js/house-features.js`: Comic Role Picker, Room Identity Card, YouTube Watch-Together Cinema, Dual-Desk Designer, Co-Op Focus Timer, Garden Nursery, Kitchen Stove/Fridge, Spa Bath, and 2-Story House Map.
@@ -60,7 +60,7 @@ Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-
 - `js/coop.js`: 60fps walking, sitting slots across 7 rooms + 10 destinations, duets, companion bot, Join Partner chip, speech bubbles, viewport clamping.
 - `js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`, `js/minigames-arcade.js`, `js/minigames-arcade-b.js`, `js/minigames-chess.js`, `js/minigames-brain.js`, `js/minigames-juice.js`: 27 canvas mini-games (including Discord-style Cozy Chess and 4 couple brain games).
 - `js/audio.js`, `js/net.js`, `js/voice.js`, `js/state.js`, `js/catalog.js`, `js/rewards.js`, `js/couple-qol.js`, `js/v3-ui.js`, `js/icons.js`.
-- `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app (`5.14.0`), `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
+- `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app (`5.15.0`), `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
 - `worker.js`, `wrangler.jsonc`, `.assetsignore`: Cloudflare Worker + `CoupleRoomDO` SQLite Durable Object (Host/Partner auth, 7-room sync, 6 house WS events) + iOS AASA/AltStore/APNs endpoints.
 
 ## Checks Before Pushing or Deploying

@@ -1018,6 +1018,7 @@ function renderHouseFloorplanSvg(state, net, actorRooms, now) {
   const hasBloom = (house.garden?.plots || []).some((p) => p?.seedId && getEffectivePlotGrowth(p, now).stage >= 3);
   const spaLive = Number(house.bath?.spaBuffUntil || 0) > now;
   const activeBomb = findBathBomb(house.bath?.activeBombId);
+  const pbPendingCount = Math.max(0, Number(state?.livingHome?.photobooth?.pendingCount || 0));
 
   const activityByRoom = {
     living:  tvLive ? { label: 'TV LIVE', bg: '#F7B7C4' } : (house.living?.fireplaceOn ? { label: 'HEARTH', bg: '#FCE082' } : null),
@@ -1045,12 +1046,17 @@ function renderHouseFloorplanSvg(state, net, actorRooms, now) {
     switch (rm.id) {
       case 'office':
         return `
-          <rect x="${rm.x + 14}" y="${rm.y + 42}" width="54" height="32" rx="5" fill="#DDA974" stroke="${INK}" stroke-width="1.8"/>
-          <rect x="${rm.x + 28}" y="${rm.y + 28}" width="26" height="16" rx="3" fill="#B8DCF2" stroke="${INK}" stroke-width="1.5"/>
-          <rect x="${rm.x + 116}" y="${rm.y + 42}" width="54" height="32" rx="5" fill="#FFF6E5" stroke="${INK}" stroke-width="1.8"/>
-          <rect x="${rm.x + 130}" y="${rm.y + 30}" width="26" height="14" rx="3" fill="#F6DCE4" stroke="${INK}" stroke-width="1.5"/>
-          <circle cx="${cx}" cy="${rm.y + 36}" r="12" fill="#FFFDF7" stroke="${INK}" stroke-width="1.8"/>
-          <path d="M${cx} ${rm.y + 36} L${cx} ${rm.y + 29} M${cx} ${rm.y + 36} L${cx + 5} ${rm.y + 39}" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+          <rect x="${rm.x + 14}" y="${rm.y + 42}" width="50" height="32" rx="5" fill="#DDA974" stroke="${INK}" stroke-width="1.8"/>
+          <rect x="${rm.x + 26}" y="${rm.y + 28}" width="24" height="16" rx="3" fill="#B8DCF2" stroke="${INK}" stroke-width="1.5"/>
+          <rect x="${rm.x + 96}" y="${rm.y + 42}" width="46" height="32" rx="5" fill="#FFF6E5" stroke="${INK}" stroke-width="1.8"/>
+          <rect x="${rm.x + 107}" y="${rm.y + 30}" width="24" height="14" rx="3" fill="#F6DCE4" stroke="${INK}" stroke-width="1.5"/>
+          <!-- Mini wooden Studio Photo Booth cabinet in Home Office -->
+          <rect x="${rm.x + 150}" y="${rm.y + 30}" width="24" height="44" rx="4" fill="#B87A4B" stroke="${INK}" stroke-width="1.7"/>
+          <rect x="${rm.x + 153}" y="${rm.y + 35}" width="18" height="13" rx="2" fill="#FFF9EE" stroke="${INK}" stroke-width="1.3"/>
+          <circle cx="${rm.x + 162}" cy="${rm.y + 41.5}" r="3.2" fill="#7FA8B8" stroke="${INK}" stroke-width="1.2"/>
+          <rect x="${rm.x + 154}" y="${rm.y + 51}" width="16" height="19" rx="2" fill="#E87A88" stroke="${INK}" stroke-width="1.2"/>
+          <circle cx="${rm.x + 80}" cy="${rm.y + 36}" r="11" fill="#FFFDF7" stroke="${INK}" stroke-width="1.8"/>
+          <path d="M${rm.x + 80} ${rm.y + 36} L${rm.x + 80} ${rm.y + 29.5} M${rm.x + 80} ${rm.y + 36} L${rm.x + 84.5} ${rm.y + 38.8}" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
         `;
       case 'loft':
         return `
@@ -1168,6 +1174,15 @@ function renderHouseFloorplanSvg(state, net, actorRooms, now) {
         ${act ? `
           <rect x="${rm.x + rm.w - 68}" y="${rm.y + rm.h - 24}" width="60" height="17" rx="8.5" fill="${act.bg}" stroke="${INK}" stroke-width="1.5"/>
           <text${rm.id === 'office' && focusLive ? ' id="hf-map-focus-countdown" data-hf-map-countdown="office"' : ''} x="${rm.x + rm.w - 38}" y="${rm.y + rm.h - 12.2}" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="8" font-weight="700" fill="${INK}">${esc(act.label)}</text>
+        ` : ''}
+        ${rm.id === 'office' ? `
+          <g class="hf-map-pb-badge" data-action="open-photo-booth" data-pb-room="office" role="button" tabindex="0" aria-label="Open Studio Photo Booth in Couple Studio" style="cursor:pointer;">
+            <rect x="${rm.x + rm.w - 86}" y="${rm.y + (act ? rm.h - 44 : rm.h - 24)}" width="78" height="17" rx="8.5" fill="#FDE8ED" stroke="${INK}" stroke-width="1.6"/>
+            <circle cx="${rm.x + rm.w - 75}" cy="${rm.y + (act ? rm.h - 35.5 : rm.h - 15.5)}" r="4.2" fill="#FFF9EE" stroke="${INK}" stroke-width="1.3"/>
+            <circle cx="${rm.x + rm.w - 75}" cy="${rm.y + (act ? rm.h - 35.5 : rm.h - 15.5)}" r="1.7" fill="#E87A88"/>
+            <text x="${rm.x + rm.w - 41}" y="${rm.y + (act ? rm.h - 32.3 : rm.h - 12.3)}" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="7.6" font-weight="700" fill="${INK}">PHOTO BOOTH</text>
+            ${pbPendingCount > 0 ? `<circle cx="${rm.x + rm.w - 10}" cy="${rm.y + (act ? rm.h - 42 : rm.h - 22)}" r="4" fill="#E85A72" stroke="${INK}" stroke-width="1.2"/>` : ''}
+          </g>
         ` : ''}
         ${badges.join('')}
       </g>
@@ -1316,7 +1331,7 @@ export function ensureHouseFeaturesStyles() {
         background: #FFFBF2;
         border: 2.5px solid #3B2820;
         border-radius: 24px;
-        box-shadow: 4px 5px 0 #3B2820;
+        box-shadow: 4px 5px 0 #3B2820, inset 0 0 0 3px #FFFDF8, inset 0 0 0 4.5px rgba(74, 53, 42, 0.14);
         padding: 16px;
         display: flex;
         flex-direction: column;
@@ -1386,21 +1401,21 @@ export function ensureHouseFeaturesStyles() {
         gap: 6px;
         min-height: 36px;
         padding: 7px 13px;
-        border-radius: 999px;
+        border-radius: 10px;
         border: 2px solid #3B2820;
         background: #FFF9EE;
         color: #3B2820;
         font-family: var(--font-display, 'Fredoka', 'Nunito', sans-serif);
         font-size: 12.5px;
         font-weight: 700;
-        box-shadow: 2px 3px 0 #3B2820;
+        box-shadow: 0 3px 0 #3B2820, inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
         cursor: pointer;
         transition: transform 0.1s ease;
         white-space: nowrap;
       }
       .hf-btn:active:not(:disabled) {
-        transform: translate3d(1.5px, 2px, 0);
-        box-shadow: 0.5px 1px 0 #3B2820;
+        transform: translate3d(0, 2px, 0);
+        box-shadow: 0 1px 0 #3B2820, inset 0 1px 0 rgba(255, 255, 255, 0.4);
       }
       .hf-btn:disabled {
         opacity: 0.52;
@@ -2245,7 +2260,7 @@ export function renderRoomIdentityCard(state, net, opts = {}) {
       <div class="hf-id-row">
         <span class="hf-pill ${isHost ? 'hf-pill--butter' : 'hf-pill--rose'}">
           ${icon(isHost ? 'crownKey' : 'heartKey', 15)}
-          <span>Signed in as ${roleLabel} (${esc(displayName)})</span>
+          <span>${isHost ? `${esc(displayName)}'s Key (Homeowner)` : `${esc(displayName)}'s Key`}</span>
         </span>
         <span style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800;">
           <span class="hf-status-dot ${net?.partnerOnline ? 'is-online' : ''}" aria-hidden="true"></span>
@@ -2255,11 +2270,11 @@ export function renderRoomIdentityCard(state, net, opts = {}) {
 
       <div class="hf-id-row">
         <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:12px; font-weight:800; color:#6E4F40;">Room Code</span>
+          <span style="font-size:12px; font-weight:800; color:#6E4F40;">Our Door Key</span>
           <span class="hf-id-code">${esc(roomCode)}</span>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="hf-btn hf-btn--sm" data-hf-id-action="copy-room-code">Copy Code</button>
+          <button type="button" class="hf-btn hf-btn--sm" data-hf-id-action="copy-room-code">Copy Key</button>
           <button type="button" class="hf-btn hf-btn--sm hf-btn--rose" data-action="copy-invite">Invite Link</button>
         </div>
       </div>
@@ -2269,7 +2284,7 @@ export function renderRoomIdentityCard(state, net, opts = {}) {
       <div class="hf-id-row" style="justify-content:flex-start;">
         <button type="button" class="hf-btn hf-btn--sm hf-btn--sky" data-action="open-role-picker">
           ${icon('switchRole', 14)}
-          <span>Switch Role</span>
+          <span>Swap Seats</span>
         </button>
       </div>
     </div>
@@ -2488,7 +2503,7 @@ export function renderLoftSleepModalHtml(state, ui = {}) {
         <div class="hf-head-title-wrap">
           ${icon('moon', 22)}
           <div>
-            <h2 id="hf-modal-heading" class="hf-title">Bedroom Loft Rituals</h2>
+            <h2 id="hf-modal-heading" class="hf-title">Up in the Loft</h2>
             <p class="hf-sub">Tuck in under the skylight, smooth the cloud quilt, or wish on a shooting star.</p>
           </div>
         </div>
@@ -2521,7 +2536,7 @@ export function renderLoftSleepModalHtml(state, ui = {}) {
             aria-pressed="${mySleeping}"
           >
             ${icon(mySleeping ? 'sun' : 'moon', 15)}
-            <span>${mySleeping ? 'Wake Up Gently' : 'Toggle Sleep Mode'}</span>
+            <span>${mySleeping ? 'Wake Up Gently' : 'Crawl Under the Covers'}</span>
           </button>
 
           <button
@@ -2540,7 +2555,7 @@ export function renderLoftSleepModalHtml(state, ui = {}) {
             ${bedMadeToday ? 'disabled' : ''}
           >
             ${icon(bedMadeToday ? 'check' : 'pillow', 15)}
-            <span>${bedMadeToday ? 'Bed Made Today' : 'Make Rumpled Bed (+5c)'}</span>
+            <span>${bedMadeToday ? 'Bed Made Today' : 'Smooth the Quilt (+5c)'}</span>
           </button>
         </div>
       </div>
@@ -2643,7 +2658,7 @@ export function renderMailSlotModalHtml(state, ui = {}) {
         <div class="hf-head-title-wrap">
           ${icon('send', 22)}
           <div>
-            <h2 id="hf-modal-heading" class="hf-title">Brass Door Mail Slot</h2>
+            <h2 id="hf-modal-heading" class="hf-title">Letters by the Door</h2>
             <p class="hf-sub">Warm wax-sealed letters tucked right through the Bakery Dutch door.</p>
           </div>
         </div>
@@ -2662,7 +2677,7 @@ export function renderMailSlotModalHtml(state, ui = {}) {
       <!-- Arrived Letters -->
       <div class="hf-ritual-section hf-ritual-section--cream">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-          <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px;">Arrived Stationery (${arrived.length})</strong>
+          <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px;">In the Basket (${arrived.length})</strong>
           ${unreadCount > 0 ? `<span class="hf-pill hf-pill--rose">${unreadCount} New</span>` : '<span class="hf-pill hf-pill--matcha">All Read</span>'}
         </div>
 
@@ -2813,7 +2828,7 @@ export function renderBakeryBarModalHtml(state, ui = {}) {
           ${icon('matcha', 22)}
           <div>
             <h2 id="hf-modal-heading" class="hf-title">Bakery Espresso &amp; Pastry Bar</h2>
-            <p class="hf-sub">Free cozy ritual! Pour two steaming mugs and carry them around the house.</p>
+            <p class="hf-sub">On the house - pour two warm mugs to carry around together.</p>
           </div>
         </div>
         <div class="hf-head-actions">
@@ -3116,7 +3131,7 @@ export function renderWallPolaroidsModalHtml(state, ui = {}) {
         <div class="hf-head-actions">
           <button type="button" class="hf-btn hf-btn--sm hf-btn--rose" data-action="open-photo-booth">
             ${icon('photoBooth', 14)}
-            <span>Photo Booth</span>
+            <span>Studio Photo Booth</span>
           </button>
           <button type="button" class="hf-btn hf-btn--sm hf-btn--butter" data-hf-action="polaroid-snap">
             ${icon('camera', 14)}
@@ -6797,6 +6812,12 @@ export function createHouseFeaturesController(ctx = {}) {
 
   function onFeatureOverlayKeydown(e) {
     if (e.key === 'Enter' || e.key === ' ') {
+      const pbBadge = e.target.closest('[data-action="open-photo-booth"]');
+      if (pbBadge && pbBadge.tagName.toLowerCase() !== 'button') {
+        e.preventDefault();
+        pbBadge.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        return;
+      }
       const mapRoom = e.target.closest('[data-hf-map-room]');
       if (mapRoom && mapRoom.tagName.toLowerCase() !== 'button') {
         e.preventDefault();
@@ -6857,6 +6878,16 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function onFeatureOverlayClick(e) {
+    // 0. Studio Photo Booth shortcut badge inside House Floorplan Map (Home Office / Studio)
+    const pbShortcut = e.target.closest('[data-action="open-photo-booth"]');
+    if (pbShortcut) {
+      closeFeatureModal();
+      if (pbShortcut.dataset?.pbRoom && (getState()?.activeRoomId || 'bakery') !== pbShortcut.dataset.pbRoom) {
+        switchRoom(pbShortcut.dataset.pbRoom);
+      }
+      return;
+    }
+
     // 1. Floorplan room jump
     const mapBtn = e.target.closest('[data-hf-map-room]');
     if (mapBtn) {

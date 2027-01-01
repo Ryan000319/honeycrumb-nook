@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=27">
+  <link rel="stylesheet" href="./styles.css?v=28">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -136,7 +136,7 @@
                   type="text"
                   maxlength="96"
                   enterkeyhint="send"
-                  placeholder="Say something cozy..."
+                  placeholder="Write a note out loud..."
                   aria-label="Send live speech bubble message"
                 >
                 <button
@@ -259,6 +259,7 @@
           <!-- Steam Deck Controller Context Prompt & Hint Strip -->
           <div id="deck-interact-prompt" class="deck-interact-prompt" hidden aria-live="polite"></div>
           <div id="deck-hint-bar" class="deck-hint-bar" hidden aria-label="Controller Shortcuts"></div>
+          <div id="deck-virtual-cursor" class="deck-virtual-cursor" hidden aria-hidden="true"></div>
         </div>
       </div>
     </div>
@@ -270,6 +271,6 @@
     </p>
   </noscript>
 
-  <script type="module" src="./js/app.js?v=27"></script>
+  <script type="module" src="./js/app.js?v=28"></script>
 </body>
 </html>

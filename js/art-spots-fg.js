@@ -1462,7 +1462,7 @@ function fgBounds_office_bookcase(t) {
 }
 
 // ---------------------------------------------------------------------------
-// office_nook  (office rect 238,328,142,56 ; depthY 384 ; seats 272/344 @356)
+// office_nook  (office rect 182,328,142,56 ; depthY 384 ; seats 216/288 @360)
 // ---------------------------------------------------------------------------
 function officeNook_board(x, y, light, dark, edge) {
   const o = [R(x, y, 16, 2.6, light, { sw: 0.9 })];
@@ -1652,10 +1652,10 @@ function officeNook_t3() {
 }
 
 function fg_office_nook(t, ctx = {}) {
-  return [officeNook_t0, officeNook_t1, officeNook_t2, officeNook_t3][t](ctx);
+  return `<g transform="translate(-56, 0)">${[officeNook_t0, officeNook_t1, officeNook_t2, officeNook_t3][t](ctx)}</g>`;
 }
 function fgBounds_office_nook(t) {
-  return [[234, 332, 150, 54], [238, 328, 146, 57], [236, 300, 156, 86], [236, 320, 150, 66]][t];
+  return [[178, 332, 150, 54], [182, 328, 146, 57], [180, 300, 156, 86], [180, 320, 150, 66]][t];
 }
 
 // ---------------------------------------------------------------------------
@@ -3361,14 +3361,13 @@ function fgPropBounds_bakery_jukebox() {
   return [18, 334, 58, 80];
 }
 
-// 7. bakery_chess_bistro relocated to right wing (426,356,62,64)
+// 7. bakery_chess_bistro (322,334,62,64)
 function fgProp_bakery_chess_bistro() {
   const marble = '#F8F1E6';
   const pieces = [];
   ['rook', 'king', 'queen', 'knight'].forEach((k, i) => pieces.push(propChessPiece_(k, 347 + i * 6.4, 353.4, false)));
   ['pawn', 'knight', 'king', 'rook'].forEach((k, i) => pieces.push(propChessPiece_(k, 347 + i * 6.4, 359.6, true)));
   return g(
-    `<g transform="translate(104, 22)">` +
     [
       shadowE(353, 396, 31, 4),
       propBentwoodChair_(327, 340, 372, 395, 1, '#C99266'),
@@ -3384,62 +3383,100 @@ function fgProp_bakery_chess_bistro() {
       P('M377.5 352.2 C379.4 352.2 379.4 355 377.5 355', 'none', { sw: 0.8 }),
       steamWisp(374.5, 349.6, 7, HI, 'fgx-steam', 1.2),
       hiLn('M334 354 C340 350.6 350 349.4 358 349.4', 1.1, 0.75),
-    ].join('') +
-    `</g>`,
+    ].join(''),
     'fg-prop-bakery-chess'
   );
 }
 function fgPropBounds_bakery_chess_bistro() {
-  return [424, 356, 66, 65];
+  return [320, 334, 66, 65];
 }
 
-// 7b. bakery_photo_booth (326,276,66,126) vintage cream and berry couple purikura booth
-function fgProp_bakery_photo_booth() {
-  const bulbs = [334, 346.5, 359, 371.5, 384];
+// 7b. office_photo_booth (332,274,66,126) Home Studio walnut & cream couple photo booth
+function fgProp_office_photo_booth(ctx = {}) {
+  const bulbs = [336, 350.5, 365, 379.5, 394];
+  const pendingCount = !ctx?.thumb ? Number(ctx?.state?.livingHome?.photobooth?.pendingCount || 0) : 0;
   const booth = [
-    shadowE(359, 400.5, 34, 5.2),
-    R(327, 290, 64, 110, '#FFF4DE', { rx: 5, sw: 1.9 }),
-    R(327, 370, 64, 30, '#F3DFBE', { rx: 3, sw: 1.4 }),
-    R(327, 292, 19, 108, '#F9E8CA', { rx: 3, sw: 1.3 }),
-    R(324, 276, 70, 22, '#FFF8EC', { rx: 6, sw: 1.95 }),
-    R(326, 278, 66, 17, '#F294A8', { rx: 4, sw: 1.2 }),
-    P('M334 278 L342 278 L338 295 L330 295 Z M350 278 L358 278 L354 295 L346 295 Z M366 278 L374 278 L370 295 L362 295 Z M382 278 L389 278 L386 295 L378 295 Z', '#FFF4DE', { sw: 0, fo: 0.65 }),
-    `<text x="359" y="290.5" text-anchor="middle" font-family="'Fredoka','Nunito',ui-rounded,sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.8" fill="#3B2820">PHOTO</text>`,
-    P('M325 296 Q331 301.5 337 296 Q343 301.5 349 296 Q355 301.5 361 296 Q367 301.5 373 296 Q379 301.5 385 296 Q390 300 393 296', '#F294A8', { sw: 1.35 }),
+    shadowE(365, 399.2, 34, 4.4),
+    // Rich walnut cabinet shell & dado panel
+    R(333, 289, 64, 110, '#855338', { rx: 4.5, sw: 1.85 }),
+    R(333, 370, 64, 29, '#6E422B', { rx: 3, sw: 1.35 }),
+    grain('M337 378 Q365 376 393 378 M337 388 Q365 390 393 388', { stroke: '#4A2B1B', so: 0.48 }),
+    // Warm cream inlaid left control panel
+    R(335, 295, 18.5, 99, '#FBF1DD', { rx: 2.5, sw: 1.25 }),
+    R(336.6, 296.8, 15.3, 95.4, 'none', { rx: 1.8, sw: 0.7, stroke: '#D5B88E' }),
+    // Warm cream baseboard & brass cabinet feet
+    R(332, 394.5, 66, 4.5, '#F5E6CB', { rx: 1.8, sw: 1.25 }),
+    R(334, 398, 6, 2, '#D8A448', { rx: 0.8, sw: 0.9 }),
+    R(390, 398, 6, 2, '#D8A448', { rx: 0.8, sw: 0.9 }),
+    // Walnut & cream marquee header
+    R(330, 274, 70, 15, '#764830', { rx: 5, sw: 1.85 }),
+    R(332.5, 276.2, 65, 10.6, '#FFF7E6', { rx: 3.5, sw: 1.15 }),
+    `<text x="365" y="284.4" text-anchor="middle" font-family="'Fredoka','Nunito',ui-rounded,sans-serif" font-size="8.6" font-weight="700" letter-spacing="0.9" fill="#3B2820">STUDIO</text>`,
+    // Sage-and-rose striped studio awning + cream scalloped valance
+    R(330, 288, 70, 8.5, '#E8899C', { rx: 2, sw: 1.35 }),
+    P('M331 288.6 L339 288.6 L338 296.4 L331 296.4 Z M345 288.6 L353 288.6 L353 296.4 L345 296.4 Z M359 288.6 L367 288.6 L367 296.4 L359 296.4 Z M373 288.6 L381 288.6 L381 296.4 L373 296.4 Z M387 288.6 L395 288.6 L396 296.4 L388 296.4 Z', '#9BC494', { ns: true }),
+    hiLn('M332 289.2 L398 289.2', 1.1, 0.7),
+    P('M330 296 Q334.5 301 339 296 Q343.5 301 348 296 Q352.5 301 357 296 Q361.5 301 366 296 Q370.5 301 375 296 Q379.5 301 384 296 Q388.5 301 393 296 Q396.5 300.5 400 296', '#FFF6E6', { sw: 1.3 }),
+    // Glowing brass marquee bulbs (animated inner group with no inline transform)
     `<g class="fgx-twinkle">` +
-      bulbs.map((bx) => C(bx, 279.6, 2.2, '#FFF5C4', { sw: 0.9, stroke: '#B8722B' })).join('') +
+      bulbs
+        .map(
+          (bx) =>
+            C(bx, 275.2, 3.3, '#FFE48C', { ns: true, op: 0.42 }) +
+            C(bx, 275.2, 1.9, '#FFF7CC', { sw: 0.85, stroke: '#B87A24' })
+        )
+        .join('') +
     `</g>`,
-    R(348, 304, 40, 86, '#46322B', { rx: 3.5, sw: 1.6 }),
-    R(351, 307, 34, 80, '#FBE9E2', { rx: 2.5, sw: 0.9 }),
-    R(355, 311, 26, 13, '#FFFDF7', { rx: 2, sw: 0.95, stroke: '#D5BFA0' }),
-    E(368, 368, 10, 3.8, '#D8758C', { sw: 1.1 }),
-    L(368, 371.5, 368, 386, { sw: 2.2 }),
-    L(362, 386, 374, 386, { sw: 2 }),
-    L(349, 306, 387, 306, { sw: 1.6, stroke: '#C89236' }),
-    C(353, 306.5, 1.3, '#F2CA6E', { sw: 0.7 }),
-    C(359, 306.5, 1.3, '#F2CA6E', { sw: 0.7 }),
-    C(365, 306.5, 1.3, '#F2CA6E', { sw: 0.7 }),
-    P('M349 307 L370 307 C368 328 363 346 355 362 L355 387 L349 387 Z', '#E4768E', { sw: 1.4 }),
-    P('M353 308 C353 330 352 356 352 386 M360 308 C359 326 357 344 353 358', 'none', { sw: 1.05, stroke: '#C2546C' }),
-    R(348.5, 349, 10.5, 3.2, '#F5C451', { rx: 1.4, sw: 0.9 }),
-    C(354.5, 353.5, 2, '#F5C451', { sw: 0.8 }),
-    R(330, 304, 13.5, 34, '#FFFDF7', { rx: 1.4, sw: 1.15 }),
-    R(331.8, 306.2, 10, 6.2, '#FAD2DC', { rx: 0.8, sw: 0.8 }),
-    R(331.8, 313.6, 10, 6.2, '#CBE6C4', { rx: 0.8, sw: 0.8 }),
-    R(331.8, 321, 10, 6.2, '#C8E6FA', { rx: 0.8, sw: 0.8 }),
-    R(331.8, 328.4, 10, 6.2, '#FFE8A4', { rx: 0.8, sw: 0.8 }),
-    R(331.5, 347, 10.5, 11, '#E8B858', { rx: 2, sw: 1.1 }),
-    L(336.7, 349.6, 336.7, 355.2, { sw: 1.7 }),
-    R(330, 376, 13.5, 15, '#594036', { rx: 2, sw: 1.25 }),
-    R(329.5, 375, 14.5, 3.2, '#E8B858', { rx: 1, sw: 0.95 }),
-    R(333, 381, 7.5, 8.5, '#FFFDF7', { rx: 0.8, sw: 0.95 }),
-    hiLn('M331 292 L386 292', 1.2, 0.5),
+    // Studio entrance alcove, warm backlit interior, camera lens & velvet stool
+    R(355, 303, 39, 89, '#4D3226', { rx: 3, sw: 1.5 }),
+    R(357.5, 305.5, 34, 84, '#FBECE2', { rx: 2, sw: 0.9 }),
+    R(362, 309, 25, 13.5, '#FFFDF7', { rx: 2.2, sw: 0.95, stroke: '#D5BFA0' }),
+    C(374.5, 315.8, 3.6, '#4A3D38', { sw: 0.95 }),
+    C(374.5, 315.8, 1.8, '#8CC4E8', { ns: true }),
+    C(373.7, 315, 0.7, '#FFFDF7', { ns: true }),
+    E(375, 369, 9.5, 3.6, '#D9728A', { sw: 1.1 }),
+    L(375, 372.5, 375, 387, { sw: 2.1, stroke: '#B88430' }),
+    L(369, 387, 381, 387, { sw: 1.9, stroke: '#3B2820' }),
+    // Brass curtain rod, rings & pleated rose velvet curtain with gold tieback
+    L(356, 305.5, 393, 305.5, { sw: 1.7, stroke: '#D8A240' }),
+    C(360, 306, 1.25, '#F5CE74', { sw: 0.7 }),
+    C(366, 306, 1.25, '#F5CE74', { sw: 0.7 }),
+    C(372, 306, 1.25, '#F5CE74', { sw: 0.7 }),
+    P('M356 306.5 L377 306.5 C375 327 370 345 362 361 L362 389 L356 389 Z', '#D96A84', { sw: 1.4 }),
+    P('M360 307.5 C360 330 359 356 359 388 M367 307.5 C366 325 363.5 343 360 357 M372.5 307.5 C371 320 368.5 334 364 347', 'none', { sw: 1.05, stroke: '#AE4762' }),
+    hiLn('M358 310 C358 326 357.5 340 357.5 352', 0.9, 0.45),
+    R(355.5, 350, 10.5, 3.2, '#E8B858', { rx: 1.4, sw: 0.9 }),
+    C(361.5, 354.5, 1.9, '#E8B858', { sw: 0.8 }),
+    // 4-shot sample strips showcase on left cream trim panel
+    R(339.5, 302, 11.5, 30, '#FFFDF7', { rx: 1.2, sw: 0.95 }),
+    R(337.2, 304, 12.6, 33.5, '#FFFDF7', { rx: 1.4, sw: 1.1 }),
+    R(338.8, 306, 9.4, 6.2, '#FAD2DC', { rx: 0.7, sw: 0.75 }),
+    R(338.8, 313.4, 9.4, 6.2, '#C7E2C0', { rx: 0.7, sw: 0.75 }),
+    R(338.8, 320.8, 9.4, 6.2, '#C6E4F8', { rx: 0.7, sw: 0.75 }),
+    R(338.8, 328.2, 9.4, 6.2, '#FFE8A4', { rx: 0.7, sw: 0.75 }),
+    // Brass coin slot & dispenser chute with printed strip peeking out
+    R(338.5, 346, 11, 11.5, '#E8B858', { rx: 2, sw: 1.1 }),
+    L(344, 348.8, 344, 354.6, { sw: 1.7 }),
+    C(344, 356, 0.9, '#6E422B', { ns: true }),
+    R(337.5, 374, 13.5, 15.5, '#4A332A', { rx: 2, sw: 1.25 }),
+    R(336.8, 373, 14.9, 3.2, '#E8B858', { rx: 1, sw: 0.95 }),
+    R(340.5, 379, 7.5, 9, '#FFFDF7', { rx: 0.8, sw: 0.95 }),
+    R(341.8, 380.6, 4.9, 2.6, '#FAD2DC', { ns: true }),
+    R(341.8, 384.2, 4.9, 2.6, '#C7E2C0', { ns: true }),
+    pendingCount > 0
+      ? `<g transform="translate(365, 261)" pointer-events="none">` +
+          `<g class="hcr-unread-badge">` +
+            `<circle cx="0" cy="0" r="10.5" fill="#FFFDF7" stroke="#3B2820" stroke-width="1.8"/>` +
+            `<path d="M0 4.6 C-3.2 2.2 -5.5 0.4 -5.5 -1.6 C-5.5 -3.4 -4 -4.5 -2.4 -4.2 C-1.2 -4 -0.4 -3.2 0 -2.2 C0.4 -3.2 1.2 -4 2.4 -4.2 C4 -4.5 5.5 -3.4 5.5 -1.6 C5.5 0.4 3.2 2.2 0 4.6 Z" fill="#E86F7A" stroke="#3B2820" stroke-width="1.2" stroke-linejoin="round"/>` +
+          `</g>` +
+        `</g>`
+      : '',
   ];
 
-  return g(booth.join(''), 'fg-prop-bakery-photo-booth');
+  return g(booth.join(''), 'fg-prop-office-photo-booth');
 }
-function fgPropBounds_bakery_photo_booth() {
-  return [322, 260, 74, 145];
+function fgPropBounds_office_photo_booth() {
+  return [328, 258, 74, 146];
 }
 
 // 8. garden_gramophone (16,314,48,76)
@@ -3594,12 +3631,12 @@ export const FOREGROUND_SPOT_IDS = [
 
 export const FIXED_ACCENT_PROP_IDS = [
   'office_desks',
+  'office_photo_booth',
   'kitchen_breakfast_table',
   'living_hifi_jukebox',
   'living_chess_table',
   'living_pet_pouf',
   'bakery_jukebox',
-  'bakery_photo_booth',
   'bakery_chess_bistro',
   'garden_gramophone',
   'garden_nursery_frame',
@@ -3619,7 +3656,7 @@ const FG_SPOT_DEFS = {
   },
   kitchen_island: { room: 'kitchen', rect: { x: 68, y: 304, w: 148, h: 74 }, draw: fg_kitchen_island, bounds: fgBounds_kitchen_island },
   office_bookcase: { room: 'office', rect: { x: 16, y: 298, w: 68, h: 96 }, draw: fg_office_bookcase, bounds: fgBounds_office_bookcase },
-  office_nook: { room: 'office', rect: { x: 238, y: 328, w: 142, h: 56 }, draw: fg_office_nook, bounds: fgBounds_office_nook },
+  office_nook: { room: 'office', rect: { x: 182, y: 328, w: 142, h: 56 }, draw: fg_office_nook, bounds: fgBounds_office_nook },
   patio_swing: { room: 'garden', rect: { x: 42, y: 182, w: 124, h: 100 }, draw: fg_patio_swing, bounds: fgBounds_patio_swing },
   patio_picnic: { room: 'garden', rect: { x: 74, y: 348, w: 160, h: 62 }, draw: fg_patio_picnic, bounds: fgBounds_patio_picnic },
   loft_vinyl: { room: 'loft', rect: { x: 290, y: 182, w: 86, h: 76 }, draw: fg_loft_vinyl, bounds: fgBounds_loft_vinyl },
@@ -3637,13 +3674,13 @@ const FG_SPOT_DEFS = {
 
 const FG_PROP_DEFS = {
   office_desks: { room: 'office', rect: { x: 46, y: 188, w: 308, h: 68 }, draw: fgProp_office_desks, bounds: fgPropBounds_office_desks },
+  office_photo_booth: { room: 'office', rect: { x: 332, y: 274, w: 66, h: 126 }, draw: fgProp_office_photo_booth, bounds: fgPropBounds_office_photo_booth },
   kitchen_breakfast_table: { room: 'kitchen', rect: { x: 258, y: 324, w: 116, h: 74 }, draw: fgProp_kitchen_breakfast_table, bounds: fgPropBounds_kitchen_breakfast_table },
   living_hifi_jukebox: { room: 'living', rect: { x: 16, y: 314, w: 62, h: 56 }, draw: fgProp_living_hifi_jukebox, bounds: fgPropBounds_living_hifi_jukebox },
   living_chess_table: { room: 'living', rect: { x: 314, y: 336, w: 72, h: 62 }, draw: fgProp_living_chess_table, bounds: fgPropBounds_living_chess_table },
   living_pet_pouf: { room: 'living', rect: { x: 28, y: 384, w: 50, h: 30 }, draw: fgProp_living_pet_pouf, bounds: fgPropBounds_living_pet_pouf },
   bakery_jukebox: { room: 'bakery', rect: { x: 20, y: 334, w: 54, h: 78 }, draw: fgProp_bakery_jukebox, bounds: fgPropBounds_bakery_jukebox },
-  bakery_photo_booth: { room: 'bakery', rect: { x: 326, y: 276, w: 66, h: 126 }, draw: fgProp_bakery_photo_booth, bounds: fgPropBounds_bakery_photo_booth },
-  bakery_chess_bistro: { room: 'bakery', rect: { x: 426, y: 356, w: 62, h: 64 }, draw: fgProp_bakery_chess_bistro, bounds: fgPropBounds_bakery_chess_bistro },
+  bakery_chess_bistro: { room: 'bakery', rect: { x: 322, y: 334, w: 62, h: 64 }, draw: fgProp_bakery_chess_bistro, bounds: fgPropBounds_bakery_chess_bistro },
   garden_gramophone: { room: 'garden', rect: { x: 16, y: 314, w: 48, h: 76 }, draw: fgProp_garden_gramophone, bounds: fgPropBounds_garden_gramophone },
   garden_nursery_frame: { room: 'garden', rect: { x: 264, y: 348, w: 116, h: 60 }, draw: fgProp_garden_nursery_frame, bounds: fgPropBounds_garden_nursery_frame },
   bath_towel_ladder: { room: 'bath', rect: { x: 22, y: 298, w: 50, h: 82 }, draw: fgProp_bath_towel_ladder, bounds: fgPropBounds_bath_towel_ladder },

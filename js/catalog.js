@@ -436,7 +436,7 @@ export const ROOMS_CATALOG = [
         roomId: 'office',
         shortLabel: 'Beanbag',
         name: 'Reading Beanbag Lounge',
-        anchor: { x: 308, y: 354 },
+        anchor: { x: 252, y: 354 },
         cameraFocus: 'lower',
         tiers: [
           { tier: 0, id: 'ofn_0', name: 'Canvas Beanbag & Woven Mat', cost: { coins: 0,   berries: 0, yarn: 0, oak: 0 }, sceneTitle: 'Five-Minute Break',       desc: 'Squishy cream beanbag chair over a braided studio rug.' },

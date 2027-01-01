@@ -209,7 +209,7 @@ export function renderProximityDuetCloudHtml(expanded = false, opts = {}) {
     return `
       <button type="button" class="duet-cloud-trigger" data-action="toggle-duet-arc">
         ${renderIcon('heart', 14)}
-        <span>Hug &amp; Duets +5</span>
+        <span>Come Here</span>
       </button>
     `;
   }
@@ -260,7 +260,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
           <img src="./assets/icons/apple-touch-icon-180.png" alt="Second Home emblem" width="66" height="66" style="border-radius:18px; border:2.5px solid #3B2820; box-shadow:3px 4px 0 #3B2820;">
         </div>
         <h2 class="welcome-title">Welcome to Second Home</h2>
-        <p class="welcome-subtitle">Our sunlit little place for two</p>
+        <p class="welcome-subtitle">Kick off your shoes - you're home.</p>
         ${invitedRoom ? `
           <div class="howto-coop-tip" style="background:var(--matcha-soft); color:var(--matcha-deep);">
             ${renderIcon('check', 14)}
@@ -363,7 +363,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
       <div class="welcome-postcard">
         ${cancelBtn}
         <div class="welcome-progress">${dotsHtml}</div>
-        <h2 class="welcome-title">Make Yourself Cozy</h2>
+        <h2 class="welcome-title">Draw Yourself In</h2>
         <div class="welcome-preview-arch">
           ${renderChibiAvatar(myLook, { who: 'you', expression: myLook.face || 'face_cozy_smile', standalone: true })}
           <div style="opacity:0.75; transform:scale(0.84);">
@@ -434,7 +434,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
     <div class="welcome-postcard">
       ${cancelBtn}
       <div class="welcome-progress">${dotsHtml}</div>
-      <h2 class="welcome-title">Pick Your Move-In Fit!</h2>
+      <h2 class="welcome-title">What Are You Wearing In?</h2>
       <div class="welcome-preview-arch">
         ${renderChibiAvatar(myLook, { who: 'you', expression: myLook.face || 'face_cozy_smile', standalone: true })}
       </div>
@@ -480,7 +480,7 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
         </button>
         <button type="button" class="cozy-btn cozy-btn--matcha" data-action="welcome-finish">
           ${renderIcon('keybowl', 17)}
-          <span>Step Into Second Home!</span>
+          <span>Unlock the Front Door</span>
         </button>
       </div>
     </div>
@@ -490,20 +490,20 @@ export function renderWelcomeOverlayHtml(state, draft = {}) {
 /* ---------- 4-Step Interactive Room Tour Hosted by Miso ---------- */
 const TOUR_STEPS = [
   {
-    title: 'Explore All 7 Cozy House Rooms',
-    body: 'Tap House Map or the top tabs to roam your Bakery, Cinema Living Room, Kitchen, Dual-Desk Office, Garden Nursery, Loft, and Hinoki Spa Bath!',
+    title: 'Seven rooms, all yours',
+    body: 'I already claimed the sunny rug, obviously. Tap House Map up top whenever you want to wander from the Bakery to the Loft or the Hinoki bath.',
   },
   {
-    title: 'Watch, Cook, Grow & Play 27 Games',
-    body: 'Tap the Cinema TV, Stove, Flower Plots, Desks, or Spa Tub to hang out together, or tap furniture to jump right into 27 cozy mini-games!',
+    title: 'Put on a show, cook dinner, or play',
+    body: 'Tap the TV, the stove, the garden beds, or your desks to hang out together - or pull a game off the shelf if you feel competitive.',
   },
   {
-    title: '10 Painted Getaways & Souvenirs',
-    body: 'Save coins for boarding passes to 10 painted destinations from Paris and Kyoto to Santorini, Venice, Seoul, Tuscany, and the Maldives!',
+    title: 'Pack a bag whenever you like',
+    body: 'When you save up some coins, tear a boarding pass in Travel for Paris, Kyoto, Santorini, and seven other little getaways. Bring me back a snack.',
   },
   {
-    title: 'Funny Faces, Room Voice & Guide',
-    body: 'Tap the pink Smile Stamp for Emotes & Funny Faces, use Room Voice to chat live, or open Settings -> Guidebook anytime for tips!',
+    title: 'Pull a face or talk out loud',
+    body: 'Tap the pink smile button for faces and hugs, flip on Talk to chat live, or peek in Settings if you ever forget where the spare key is.',
   },
 ];
 

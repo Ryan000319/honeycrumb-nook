@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TARGET_BUNDLE="${1:-${HOME}/Applications/SecondHome/bundle}"
+TARGET_BUNDLE="${1:-${HOME}/Applications/SecondHome/resources/app/bundle}"
 
 mkdir -p "${TARGET_BUNDLE}"
 rm -rf "${TARGET_BUNDLE}/js" "${TARGET_BUNDLE}/assets"

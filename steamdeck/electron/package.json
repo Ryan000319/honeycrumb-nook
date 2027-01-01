@@ -1,0 +1,7 @@
+{
+  "name": "second-home",
+  "productName": "Second Home",
+  "version": "5.15.0",
+  "description": "Second Home native Steam Deck edition",
+  "main": "main.js"
+}

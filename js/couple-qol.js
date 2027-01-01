@@ -953,6 +953,236 @@ export function ensureCoupleQolStyles() {
         justify-content: space-between;
         gap: 8px;
       }
+      :where(.sh-switchplate) {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        padding: 11px;
+        border-radius: 16px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream, #FBF0DC);
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.7), 2px 3px 0 var(--ink, #3B2820);
+      }
+      :where(.sh-rocker-row) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+      :where(.sh-rocker-btn) {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-height: 52px;
+        padding: 6px 6px;
+        border-radius: 10px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        color: var(--ink, #3B2820);
+        font-family: var(--font-display, system-ui, sans-serif);
+        font-size: 11.5px;
+        font-weight: 700;
+        line-height: 1.15;
+        text-align: center;
+        box-shadow: 0 3px 0 var(--ink, #3B2820), inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
+        cursor: pointer;
+        transition: transform 0.1s ease, background-color 0.14s ease;
+      }
+      :where(.sh-rocker-btn.is-on) {
+        background: var(--butter, #F6CE65);
+      }
+      :where(.sh-rocker-btn:active) {
+        transform: translate3d(0, 2px, 0);
+        box-shadow: 0 1px 0 var(--ink, #3B2820), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      }
+      :where(.sh-toggle-wrap) {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 10px;
+        border-radius: 12px;
+        border: 1.8px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        cursor: pointer;
+        user-select: none;
+      }
+      :where(.sh-toggle-label) {
+        font-weight: 700;
+        color: var(--ink, #3B2820);
+      }
+      :where(.sh-toggle-input) {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+        pointer-events: none;
+      }
+      :where(.sh-toggle-switch) {
+        position: relative;
+        width: 42px;
+        height: 24px;
+        flex-shrink: 0;
+        border-radius: 999px;
+        border: 2px solid var(--ink, #3B2820);
+        background: #E7D6BE;
+        box-shadow: inset 0 1.5px 0 rgba(59, 40, 32, 0.14);
+        transition: background-color 0.16s ease;
+      }
+      :where(.sh-toggle-switch::after) {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 1.8px solid var(--ink, #3B2820);
+        background: #FFFDF7;
+        box-shadow: 0 1.5px 0 var(--ink, #3B2820);
+        transform: translate3d(0, 0, 0);
+        transition: transform 0.16s cubic-bezier(0.24, 1.18, 0.48, 1), background-color 0.16s ease;
+      }
+      :where(.sh-toggle-input:checked + .sh-toggle-switch) {
+        background: var(--matcha, #A8CC92);
+      }
+      :where(.sh-toggle-input:checked + .sh-toggle-switch::after) {
+        background: var(--butter, #F6CE65);
+        transform: translate3d(18px, 0, 0);
+      }
+      :where(.sh-toggle-input:focus-visible + .sh-toggle-switch) {
+        outline: 2.5px solid var(--terracotta, #E88765);
+        outline-offset: 2px;
+      }
+      :where(.sh-keybox-drawer) {
+        border-radius: 15px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--butter-soft, #FEF5D8);
+        box-shadow: 2px 3px 0 var(--ink, #3B2820);
+        overflow: hidden;
+      }
+      :where(.sh-keybox-summary) {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 11px;
+        font-family: var(--font-display, system-ui, sans-serif);
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--ink, #3B2820);
+        cursor: pointer;
+      }
+      :where(.sh-keybox-summary::-webkit-details-marker) {
+        display: none;
+      }
+      :where(.sh-keybox-body) {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 11px 11px;
+        border-top: 2px dashed rgba(59, 40, 32, 0.24);
+        background: var(--cream-hi, #FFF9EE);
+      }
+      :where(.sh-door-keyplate) {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        border: 2px solid var(--ink, #3B2820);
+        background: linear-gradient(180deg, #FCE7AD 0%, #F4CA6E 100%);
+        color: var(--ink, #3B2820);
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.65), 2px 3px 0 var(--ink, #3B2820);
+      }
+      :where(.sh-deck-diagram-card) {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      :where(.sh-deck-svg-wrap) {
+        border-radius: 16px;
+        border: 2px solid var(--ink, #3B2820);
+        background: var(--cream, #FBF0DC);
+        padding: 8px;
+        box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.7);
+      }
+      :where(.sh-deck-svg) {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      :where(.sh-deck-svg [data-deck-svg-part]) {
+        transition: transform 0.14s ease, opacity 0.14s ease;
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      :where(.sh-deck-svg [data-deck-svg-part].is-lit) {
+        transform: scale(1.08);
+      }
+      :where(.sh-deck-svg [data-deck-svg-part].is-lit rect),
+      :where(.sh-deck-svg [data-deck-svg-part].is-lit circle),
+      :where(.sh-deck-svg [data-deck-svg-part].is-lit path) {
+        stroke: #E85A3C;
+      }
+      :where(.sh-deck-controls-grid) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      @media (max-width: 520px) {
+        :where(.sh-deck-controls-grid) {
+          grid-template-columns: 1fr;
+        }
+      }
+      :where(.sh-deck-ctrl-row) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 9px;
+        border-radius: 11px;
+        border: 1.8px solid var(--ink, #3B2820);
+        background: var(--cream-hi, #FFF9EE);
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--ink, #3B2820);
+        cursor: pointer;
+        transition: background-color 0.12s ease, transform 0.1s ease;
+      }
+      :where(.sh-deck-ctrl-row:hover),
+      :where(.sh-deck-ctrl-row:focus-visible),
+      :where(.sh-deck-ctrl-row.is-lit) {
+        background: var(--butter-soft, #FEF5D8);
+        outline: none;
+      }
+      :where(.sh-deck-kbd) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 7px;
+        border-radius: 7px;
+        border: 1.6px solid var(--ink, #3B2820);
+        background: var(--butter, #F6CE65);
+        font-family: var(--font-display, system-ui, sans-serif);
+        font-size: 10.5px;
+        font-weight: 800;
+        white-space: nowrap;
+        box-shadow: 0 1.5px 0 var(--ink, #3B2820);
+      }
+      :where(.sh-deck-note) {
+        padding: 8px 11px;
+        border-radius: 13px;
+        border: 1.8px dashed var(--ink-soft, #644638);
+        background: var(--matcha-soft, #EAF4E2);
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--ink, #3B2820);
+        line-height: 1.38;
+      }
     `;
     document.head.appendChild(style);
     qolStylesInjected = true;
@@ -1894,7 +2124,7 @@ export function renderQuestionJarSection(state, getPartnerDisplayName) {
   const slipsHtml = `
     <div class="qol-reveal-grid">
       <div class="qol-answer-slip">
-        <span class="qol-answer-label">${escapeHtml(myName)}${canReplaceBot ? ' (Bot Placeholder)' : ''}</span>
+        <span class="qol-answer-label">${escapeHtml(myName)}${canReplaceBot ? ' (Placeholder)' : ''}</span>
         <span class="qol-answer-text">${myAnswer ? escapeHtml(myAnswer) : 'Waiting for your note...'}</span>
       </div>
       <div class="qol-answer-slip ${isRevealed ? '' : 'is-locked'}">
@@ -1923,17 +2153,17 @@ export function renderQuestionJarSection(state, getPartnerDisplayName) {
     : '';
 
   return `
-    <section class="qol-paper qol-paper--butter" aria-label="Daily Question Jar">
+    <section class="qol-paper qol-paper--butter" aria-label="Question on the Counter">
       <div class="qol-head">
         <span class="qol-title-row">
           ${safeIcon('questionJar', 22)}
-          <h3 class="qol-title">Daily Question Jar</h3>
+          <h3 class="qol-title">Question on the Counter</h3>
         </span>
         <span class="qol-ticket qol-ticket--butter">${escapeHtml(q.tag || 'Today')}</span>
       </div>
       <div class="qol-prompt">${escapeHtml(q.prompt)}</div>
       ${slipsHtml}
-      ${canReplaceBot ? `<p class="qol-sub">A companion bot filled in earlier. Write your real note below to replace it!</p>` : ''}
+      ${canReplaceBot ? `<p class="qol-sub">Placeholder note tucked in earlier - write yours to swap it out.</p>` : ''}
       <form class="qol-inline-form" data-form-action="submit-question-jar">
         <input
           class="qol-input"
@@ -1947,7 +2177,7 @@ export function renderQuestionJarSection(state, getPartnerDisplayName) {
         >
         <button type="submit" class="qol-pebble-btn qol-pebble-btn--primary">
           ${safeIcon(isRevealed && !canReplaceBot ? 'check' : 'sparkle', 16)}
-          <span>${canReplaceBot ? 'Replace Note' : (isRevealed ? 'Update' : 'Drop In Jar')}</span>
+          <span>${canReplaceBot ? 'Swap Note' : (isRevealed ? 'Update' : 'Fold &amp; Drop In')}</span>
         </button>
       </form>
       ${historyHtml}
@@ -1981,11 +2211,11 @@ export function renderMoodAndNudgeSection(state, getPartnerDisplayName) {
   `).join('');
 
   return `
-    <section class="qol-paper qol-paper--rose" aria-label="Couple Moods and Love Nudge">
+    <section class="qol-paper qol-paper--rose" aria-label="How Are We Feeling">
       <div class="qol-head">
         <span class="qol-title-row">
           ${safeIcon('nudge', 22)}
-          <h3 class="qol-title">Mood Check &amp; Nudge</h3>
+          <h3 class="qol-title">How Are We Feeling?</h3>
         </span>
         <span class="qol-ticket qol-ticket--rose">
           ${safeIcon(partnerMoodMeta.icon, 14)}
@@ -2002,7 +2232,7 @@ export function renderMoodAndNudgeSection(state, getPartnerDisplayName) {
           type="text"
           name="moodNote"
           maxlength="40"
-          placeholder="Short status note..."
+          placeholder="What are you up to?"
           value="${escapeHtml(myMood.note || '')}"
           aria-label="Short mood status note"
           style="font-size:16px;"
@@ -2014,7 +2244,7 @@ export function renderMoodAndNudgeSection(state, getPartnerDisplayName) {
       </form>
       <button type="button" class="qol-nudge-btn" data-action="send-love-nudge">
         ${safeIcon('heart', 17)}
-        <span>Thinking of You</span>
+        <span>Tap ${escapeHtml(partnerName)}'s Shoulder</span>
       </button>
     </section>
   `;
@@ -2055,7 +2285,7 @@ export function renderCalendarSection(state) {
           <span class="qol-medallion__lbl">Days</span>
         </div>
         <div style="flex:1; min-width:150px;">
-          <p class="qol-sub" style="margin-bottom:5px;">Start date together</p>
+          <p class="qol-sub" style="margin-bottom:5px;">Since when?</p>
           <input
             class="qol-input"
             type="date"
@@ -2075,7 +2305,7 @@ export function renderCalendarSection(state) {
           type="text"
           name="title"
           maxlength="44"
-          placeholder="Add a date or milestone..."
+          placeholder="Pin an anniversary or next date..."
           aria-label="Milestone title"
           style="font-size:16px;"
         >
@@ -2316,13 +2546,13 @@ export function renderArcadeMetaStrip(state) {
           ${canClaimParcel ? `
             <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" data-action="claim-daily-quest-parcel">
               ${safeIcon('gift', 14)}
-              <span>Open Cozy Parcel!</span>
+              <span>Untie Today's Parcel</span>
             </button>
           ` : ''}
           ${weekly.canClaim ? `
             <button type="button" class="qol-pebble-btn qol-pebble-btn--rose" data-action="claim-weekly-stamp-chest">
               ${safeIcon('trophy', 14)}
-              <span>Open Weekly Chest!</span>
+              <span>Open Weekend Tin</span>
             </button>
           ` : ''}
           ${readyMilestones.map((m) => `
@@ -2383,10 +2613,32 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
   const reduced = Boolean(state.settings.reducedMotion);
   const isMuted = Boolean(opts?.isMuted);
   const lighting = state.lighting || 'day';
-  const lightingIcon = lighting === 'day' ? 'sun' : lighting === 'golden' ? 'sunset' : 'moon';
-  const lightingText = lighting === 'day' ? 'Day' : lighting === 'golden' ? 'Golden' : 'Dusk';
+  const lightingIcon = lighting === 'day' ? 'sun' : lighting === 'golden' ? 'sunset' : lighting === 'night' ? 'moon' : 'sparkle';
+  const lightingText = lighting === 'day' ? 'Daylight' : lighting === 'golden' ? 'Golden' : lighting === 'night' ? 'Midnight' : 'Dusk';
   const youDisplayName = stateGetPartnerDisplayName(state, 'you');
   const herDisplayName = stateGetPartnerDisplayName(state, 'her');
+  const roomCode = cleanText(opts?.roomCode || state.roomCode || 'COZY', 12).toUpperCase();
+  const isDeckNative = Boolean(
+    opts?.isDeckNative ??
+    (typeof window !== 'undefined' && window.SecondHomeDeckNative?.isNative)
+  );
+  const hasGamepad = Boolean(
+    opts?.hasGamepad ??
+    (typeof navigator !== 'undefined' &&
+      typeof navigator.getGamepads === 'function' &&
+      Array.from(navigator.getGamepads() || []).some(Boolean))
+  );
+  const showDeckSection = Boolean(opts?.isSteamDeck || isDeckNative || hasGamepad);
+  const jukeboxPlaying = Boolean(state.jukebox?.activeTrackId && state.jukebox.activeTrackId !== 'track_none');
+
+  const identityBlock = opts?.identityCardHtml
+    ? opts.identityCardHtml
+    : `
+      <div class="sh-door-keyplate">
+        <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px;">Our Door Key: ${escapeHtml(roomCode)}</strong>
+        <span style="font-size:11.5px; font-weight:700;">Everything in your home stays synced for both of you</span>
+      </div>
+    `;
 
   return `
     <div class="qol-paper qol-settings-stack" aria-label="Cottage Settings">
@@ -2399,90 +2651,90 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
           ${safeIcon('close', 14)}
         </button>
       </div>
-      <div class="qol-quick-controls" aria-label="Quick Cottage Controls">
-        <div class="qol-quick-row">
-          <button type="button" class="qol-pebble-btn qol-pebble-btn--butter" style="flex:1; min-height:36px; padding:6px 10px;" data-action="cycle-lighting">
-            ${safeIcon(lightingIcon, 15)}
+
+      <!-- 1. Cottage Wall Switchplate -->
+      <div class="sh-switchplate" aria-label="Cottage Wall Switchplate">
+        <div class="sh-rocker-row" role="group" aria-label="Wall Light and Sound Switches">
+          <button type="button" class="sh-rocker-btn is-on" data-action="cycle-lighting">
+            ${safeIcon(lightingIcon, 16)}
             <span>${escapeHtml(lightingText)}</span>
           </button>
-          <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" style="flex:1; min-height:36px; padding:6px 10px; ${state.roomDim ? 'background:#E1D5F8;' : ''}" data-action="toggle-room-dim" aria-pressed="${Boolean(state.roomDim)}">
-            ${safeIcon('moon', 15)}
-            <span>${state.roomDim ? 'Lights Dim' : 'Dim Lights'}</span>
+          <button type="button" class="sh-rocker-btn ${state.roomDim ? 'is-on' : ''}" data-action="toggle-room-dim" aria-pressed="${Boolean(state.roomDim)}">
+            ${safeIcon('moon', 16)}
+            <span>${state.roomDim ? 'Lamps Low' : 'Lamp Dimmer'}</span>
           </button>
-          <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" style="flex:1; min-height:36px; padding:6px 10px;" data-action="toggle-mute" aria-pressed="${isMuted}">
-            ${safeIcon(isMuted ? 'soundOff' : 'soundOn', 15)}
-            <span>${isMuted ? 'Muted' : 'Sound On'}</span>
+          <button type="button" class="sh-rocker-btn ${isMuted ? 'is-on' : ''}" data-action="toggle-mute" aria-pressed="${isMuted}">
+            ${safeIcon(isMuted ? 'soundOff' : 'soundOn', 16)}
+            <span>${isMuted ? 'Muted' : 'Mute All'}</span>
           </button>
         </div>
-        <div class="qol-quick-row" style="gap:6px;" aria-label="Cottage Shortcuts">
-          <button type="button" class="qol-pebble-btn qol-pebble-btn--sky" style="flex:1; min-height:36px; padding:6px 10px;" data-action="open-sky-weather">
-            ${safeIcon('sun', 15)}
+
+        <label class="qol-slider-row">
+          <span class="qol-row-between qol-sub">
+            <span class="qol-title-row" style="gap:5px;">${safeIcon('volume', 14)} Clicks &amp; Kettle</span>
+            <strong class="tabular" data-role="sfx-vol-pct">${sfxPct}%</strong>
+          </span>
+          <input type="range" min="0" max="100" value="${sfxPct}" data-action="set-sfx-volume">
+        </label>
+        <label class="qol-slider-row">
+          <span class="qol-row-between qol-sub">
+            <span class="qol-title-row" style="gap:5px;">${safeIcon('musicNote', 14)} Jukebox Vinyl</span>
+            <strong class="tabular" data-role="music-vol-pct">${musicPct}%</strong>
+          </span>
+          <input type="range" min="0" max="100" value="${musicPct}" data-action="set-music-volume">
+        </label>
+        <label class="qol-slider-row">
+          <span class="qol-row-between qol-sub">
+            <span class="qol-title-row" style="gap:5px;">${safeIcon('sparkle', 14)} Rain &amp; Fireplace</span>
+            <strong class="tabular" data-role="ambience-vol-pct">${ambiencePct}%</strong>
+          </span>
+          <input type="range" min="0" max="100" value="${ambiencePct}" data-action="ambience-volume" data-input="ambience-volume">
+        </label>
+
+        <div class="qol-quick-row" style="display:flex; gap:6px; flex-wrap:wrap;" aria-label="Quick Audio Check">
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" style="flex:1; min-height:34px; padding:5px 10px; font-size:12px;" data-action="test-sound">
+            ${safeIcon('soundOn', 14)}
+            <span>Test Sound</span>
+          </button>
+          <button type="button" class="qol-pebble-btn ${jukeboxPlaying ? 'qol-pebble-btn--butter' : 'qol-pebble-btn--ghost'}" style="flex:1; min-height:34px; padding:5px 10px; font-size:12px;" data-action="toggle-jukebox-quick">
+            ${safeIcon('musicNote', 14)}
+            <span>Vinyl: ${jukeboxPlaying ? 'On' : 'Off'}</span>
+          </button>
+        </div>
+
+        <div class="qol-quick-row" style="display:flex; gap:6px; flex-wrap:wrap;" aria-label="Cottage Shortcuts">
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--sky" style="flex:1; min-height:34px; padding:5px 10px; font-size:12px;" data-action="open-sky-weather">
+            ${safeIcon('sun', 14)}
             <span>Sky &amp; Weather</span>
           </button>
-          <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" style="flex:1; min-height:36px; padding:6px 10px;" data-action="open-guidebook">
-            ${safeIcon('guidebook', 15)}
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" style="flex:1; min-height:34px; padding:5px 10px; font-size:12px;" data-action="open-guidebook">
+            ${safeIcon('guidebook', 14)}
             <span>Guidebook</span>
           </button>
         </div>
       </div>
-      <label class="qol-slider-row">
-        <span class="qol-row-between qol-sub">
-          <span class="qol-title-row" style="gap:5px;">${safeIcon('volume', 14)} SFX Volume</span>
-          <strong class="tabular" data-role="sfx-vol-pct">${sfxPct}%</strong>
-        </span>
-        <input type="range" min="0" max="100" value="${sfxPct}" data-action="set-sfx-volume">
+
+      <!-- 2. Custom Stitched Brass Slide Toggles -->
+      <label class="qol-row-between sh-toggle-wrap">
+        <span class="qol-sub sh-toggle-label">Reduced Motion</span>
+        <input type="checkbox" class="sh-toggle-input" ${reduced ? 'checked' : ''} data-action="toggle-reduced-motion">
+        <span class="sh-toggle-switch" aria-hidden="true"></span>
       </label>
-      <label class="qol-slider-row">
-        <span class="qol-row-between qol-sub">
-          <span class="qol-title-row" style="gap:5px;">${safeIcon('musicNote', 14)} Music Volume</span>
-          <strong class="tabular" data-role="music-vol-pct">${musicPct}%</strong>
-        </span>
-        <input type="range" min="0" max="100" value="${musicPct}" data-action="set-music-volume">
-      </label>
-      <label class="qol-slider-row">
-        <span class="qol-row-between qol-sub">
-          <span class="qol-title-row" style="gap:5px;">${safeIcon('sparkle', 14)} Room Ambience</span>
-          <strong class="tabular" data-role="ambience-vol-pct">${ambiencePct}%</strong>
-        </span>
-        <input type="range" min="0" max="100" value="${ambiencePct}" data-action="ambience-volume" data-input="ambience-volume">
-      </label>
-      <div class="qol-quick-row" style="gap:6px;" aria-label="Quick Audio Check">
-        <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" style="flex:1; min-height:34px; padding:5px 10px; font-size:12px;" data-action="test-sound">
-          ${safeIcon('soundOn', 14)}
-          <span>Test Sound</span>
-        </button>
-        <button type="button" class="qol-pebble-btn ${state.jukebox?.activeTrackId && state.jukebox.activeTrackId !== 'track_none' ? 'qol-pebble-btn--butter' : 'qol-pebble-btn--ghost'}" style="flex:1; min-height:34px; padding:5px 10px; font-size:12px;" data-action="toggle-jukebox-quick">
-          ${safeIcon('musicNote', 14)}
-          <span>Music: ${state.jukebox?.activeTrackId && state.jukebox.activeTrackId !== 'track_none' ? 'On' : 'Off'}</span>
-        </button>
-      </div>
-      <label class="qol-row-between" style="cursor:pointer;">
-        <span class="qol-sub" style="font-weight:700;">Reduced Motion</span>
-        <input type="checkbox" ${reduced ? 'checked' : ''} data-action="toggle-reduced-motion">
-      </label>
-      <label class="qol-row-between" style="cursor:pointer;">
-        <span class="qol-sub" style="font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+      <label class="qol-row-between sh-toggle-wrap">
+        <span class="qol-sub sh-toggle-label" style="display:inline-flex; align-items:center; gap:5px;">
           ${safeIcon('noiseCancel', 14)}
-          <span>Voice Noise Cancellation</span>
+          <span>Quiet Background Mic Noise</span>
         </span>
-        <input type="checkbox" ${state.settings.voiceNoiseCancel !== false ? 'checked' : ''} data-action="toggle-voice-noise-cancel">
+        <input type="checkbox" class="sh-toggle-input" ${state.settings.voiceNoiseCancel !== false ? 'checked' : ''} data-action="toggle-voice-noise-cancel">
+        <span class="sh-toggle-switch" aria-hidden="true"></span>
       </label>
-      <form id="settings-rename-form" class="qol-rename-form" style="display:flex; flex-direction:column; gap:6px; padding:9px; border-radius:14px; border:2px dashed var(--ink-soft, #644638); background:var(--butter-soft, #FEF5D8);" aria-label="Quick Rename Avatars">
-        <span class="qol-sub" style="font-weight:800; color:var(--ink, #3B2820);">Avatar Names</span>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <input type="text" name="youName" class="qol-input" maxlength="18" value="${escapeHtml(youDisplayName)}" placeholder="Your name" aria-label="Your avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
-          <input type="text" name="herName" class="qol-input" maxlength="18" value="${escapeHtml(herDisplayName)}" placeholder="Partner name" aria-label="Partner avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
-        </div>
-        <button type="submit" class="qol-pebble-btn qol-pebble-btn--matcha" style="min-height:36px; padding:5px 10px; font-size:12px;">
-          ${safeIcon('check', 13)}
-          <span>Save Names</span>
-        </button>
-      </form>
-      <div class="power-mode-box" aria-label="Power and Cooling Controls">
+
+      <!-- 3. Battery & Smoothness + Lighting & Dust Motes + Steam Deck Controls -->
+      <div class="power-mode-box" aria-label="Battery and Smoothness Controls">
         <div class="qol-row-between">
           <span class="qol-sub" style="font-weight:800; display:inline-flex; align-items:center; gap:5px;">
             ${safeIcon('batteryLeaf', 14)}
-            <span>Power &amp; Cooling</span>
+            <span>Battery &amp; Smoothness</span>
           </span>
           <span class="power-mode-badge">${escapeHtml(opts?.powerLabel || 'Auto 60fps')}</span>
         </div>
@@ -2502,23 +2754,24 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
           `).join('')}
         </div>
       </div>
+
       ${!opts?.isNativeIos && !opts?.isMobileTier ? `
-        <div class="power-mode-box deck-settings-box" aria-label="Steam Deck and Graphics">
+        <div class="power-mode-box deck-settings-box" aria-label="Lighting and Dust Motes">
           <div class="qol-row-between">
             <span class="qol-sub" style="font-weight:800; display:inline-flex; align-items:center; gap:5px;">
               ${safeIcon('deckSparkle', 14)}
-              <span>Deck Ultra Graphics</span>
+              <span>Lighting &amp; Dust Motes</span>
             </span>
             ${opts?.deckTelemetry && Number.isFinite(opts.deckTelemetry.apuTempC) ? `
               <span class="power-mode-badge">${Math.round(opts.deckTelemetry.apuTempC)}C${Number.isFinite(opts.deckTelemetry.batteryPct) ? ` | ${Math.round(opts.deckTelemetry.batteryPct)}%` : ''}</span>
             ` : `
-              <span class="power-mode-badge">${opts?.isSteamDeck ? 'Steam Deck' : 'Desktop'}</span>
+              <span class="power-mode-badge">${showDeckSection ? 'Steam Deck' : 'Desktop'}</span>
             `}
           </div>
-          <div class="power-mode-row" role="group" aria-label="Deck Ultra FX Mode">
+          <div class="power-mode-row" role="group" aria-label="Atmosphere FX Mode">
             ${[
               { id: 'auto', label: 'Auto' },
-              { id: 'on', label: 'Ultra' },
+              { id: 'on', label: 'Lush' },
               { id: 'off', label: 'Off' },
             ].map((m) => `
               <button
@@ -2530,29 +2783,58 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
               >${m.label}</button>
             `).join('')}
           </div>
-          ${opts?.isSteamDeck ? `
-            <label class="qol-row-between" style="cursor:pointer; margin-top:4px;">
-              <span class="qol-sub" style="font-weight:700;">Controller Hints</span>
-              <input type="checkbox" ${state.settings.deckHints !== false ? 'checked' : ''} data-action="toggle-deck-hints">
-            </label>
+        </div>
+      ` : ''}
+
+      ${showDeckSection ? `
+        <div class="power-mode-box deck-settings-box" aria-label="Steam Deck Controls and Native Tools" style="display:flex; flex-direction:column; gap:6px;">
+          <div class="qol-row-between">
+            <span class="qol-sub" style="font-weight:800; display:inline-flex; align-items:center; gap:5px;">
+              ${safeIcon('play', 14)}
+              <span>Steam Deck</span>
+            </span>
+            <span class="power-mode-badge">${isDeckNative ? 'Native App' : 'Gamepad'}</span>
+          </div>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--butter" data-action="open-deck-controls">
+            ${safeIcon('play', 15)}
+            <span>Steam Deck Controls</span>
+          </button>
+          ${isDeckNative ? `
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" style="flex:1;" data-action="deck-open-pictures">
+                ${safeIcon('camera', 14)}
+                <span>Open Pictures Folder</span>
+              </button>
+              <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" style="flex:1;" data-action="deck-toggle-fullscreen">
+                ${safeIcon('sparkle', 14)}
+                <span>Toggle Fullscreen</span>
+              </button>
+            </div>
           ` : ''}
-          ${opts?.deckBridgeConnected ? `
-            <button type="button" class="qol-pebble-btn qol-pebble-btn--danger" data-action="deck-quit-app" style="margin-top:4px;">
+          <label class="qol-row-between sh-toggle-wrap">
+            <span class="qol-sub sh-toggle-label">Controller Hints</span>
+            <input type="checkbox" class="sh-toggle-input" ${state.settings.deckHints !== false ? 'checked' : ''} data-action="toggle-deck-hints">
+            <span class="sh-toggle-switch" aria-hidden="true"></span>
+          </label>
+          ${isDeckNative || opts?.deckBridgeConnected ? `
+            <button type="button" class="qol-pebble-btn qol-pebble-btn--danger" data-action="deck-quit-app">
               ${safeIcon('exitDoor', 15)}
               <span>Exit to Steam</span>
             </button>
           ` : ''}
         </div>
       ` : ''}
+
       ${opts?.isNativeIos ? `
-        <div class="ios-native-settings" aria-label="iPhone Ecosystem Settings">
-          <label class="qol-row-between" style="cursor:pointer;">
-            <span class="qol-sub" style="font-weight:700;">Core Haptics</span>
-            <input type="checkbox" ${state.settings.hapticsEnabled !== false ? 'checked' : ''} data-action="toggle-haptics">
+        <div class="ios-native-settings" aria-label="iPhone Ecosystem Settings" style="display:flex; flex-direction:column; gap:6px;">
+          <label class="qol-row-between sh-toggle-wrap">
+            <span class="qol-sub sh-toggle-label">Gentle Tap Vibration</span>
+            <input type="checkbox" class="sh-toggle-input" ${state.settings.hapticsEnabled !== false ? 'checked' : ''} data-action="toggle-haptics">
+            <span class="sh-toggle-switch" aria-hidden="true"></span>
           </label>
           <button type="button" class="qol-pebble-btn qol-pebble-btn--sky" data-action="toggle-live-activity">
             ${safeIcon('dynamicIsland', 15)}
-            <span>${opts?.liveActivityActive ? 'End Dynamic Island' : 'Start Dynamic Island'}</span>
+            <span>${opts?.liveActivityActive ? 'Unpin Dynamic Island' : 'Pin to Dynamic Island'}</span>
           </button>
           <button type="button" class="qol-pebble-btn qol-pebble-btn--butter" data-action="enable-ios-notifications">
             ${safeIcon('bellNotify', 15)}
@@ -2560,35 +2842,60 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
           </button>
         </div>
       ` : `
-        ${!opts?.isStandalonePwa ? `
+        ${!opts?.isStandalonePwa && !isDeckNative ? `
           <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" data-action="open-homescreen-coach">
             ${safeIcon('shareIos', 15)}
             <span>Add to Home Screen</span>
           </button>
         ` : ''}
       `}
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" data-action="export-save-json">
-          ${safeIcon('exportSave', 15)}
-          <span>Export Save (JSON)</span>
-        </button>
-        <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" data-action="import-save-json">
-          ${safeIcon('importSave', 15)}
-          <span>Import Save (JSON)</span>
-        </button>
-        <button type="button" class="qol-pebble-btn qol-pebble-btn--butter" data-action="open-move-in-profile">
-          ${safeIcon('users', 15)}
-          <span>Edit Move-In Profile</span>
-        </button>
-        <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" data-action="replay-room-tour">
-          ${safeIcon('guidebook', 15)}
-          <span>Replay 4-Step Tour</span>
-        </button>
-        <button type="button" class="qol-pebble-btn qol-pebble-btn--danger" data-action="reset-local-save">
-          ${safeIcon('undo', 15)}
-          <span>Reset Local Save</span>
-        </button>
-      </div>
+
+      <!-- 4. Collapsible Brass-Latched House Key Drawer -->
+      <details class="sh-keybox-drawer">
+        <summary class="sh-keybox-summary">
+          <span class="qol-title-row" style="gap:6px;">
+            ${safeIcon('keybowl', 15)}
+            <span>House Key &amp; Names</span>
+          </span>
+          <span class="qol-ticket qol-ticket--butter" style="font-size:10.5px; padding:2px 8px;">Key: ${escapeHtml(roomCode)}</span>
+        </summary>
+        <div class="sh-keybox-body">
+          ${identityBlock}
+
+          <form id="settings-rename-form" class="qol-rename-form" style="display:flex; flex-direction:column; gap:6px; padding:9px; border-radius:14px; border:2px dashed var(--ink-soft, #644638); background:var(--butter-soft, #FEF5D8);" aria-label="Our Names">
+            <span class="qol-sub" style="font-weight:800; color:var(--ink, #3B2820);">Our Names</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input type="text" name="youName" class="qol-input" maxlength="18" value="${escapeHtml(youDisplayName)}" placeholder="Your name" aria-label="Your avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
+              <input type="text" name="herName" class="qol-input" maxlength="18" value="${escapeHtml(herDisplayName)}" placeholder="Partner name" aria-label="Partner avatar name" style="flex:1 1 120px; min-width:0; min-height:36px; padding:5px 9px; font-size:16px;">
+            </div>
+            <button type="submit" class="qol-pebble-btn qol-pebble-btn--matcha" style="min-height:36px; padding:5px 10px; font-size:12px;">
+              ${safeIcon('check', 13)}
+              <span>Save Names</span>
+            </button>
+          </form>
+
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--butter" data-action="open-move-in-profile">
+            ${safeIcon('users', 15)}
+            <span>Redraw Our Avatars</span>
+          </button>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" data-action="replay-room-tour">
+            ${safeIcon('guidebook', 15)}
+            <span>Replay 4-Step Tour</span>
+          </button>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" data-action="export-save-json">
+            ${safeIcon('exportSave', 15)}
+            <span>Save Backup Keepsake File</span>
+          </button>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" data-action="import-save-json">
+            ${safeIcon('importSave', 15)}
+            <span>Restore From Backup File</span>
+          </button>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--danger" data-action="reset-local-save">
+            ${safeIcon('undo', 15)}
+            <span>Pack Up &amp; Start Fresh</span>
+          </button>
+        </div>
+      </details>
     </div>
   `;
 }
@@ -2612,8 +2919,8 @@ export function renderGuidebookOverlayHtml(state, activeTab = 'walk') {
     ],
     coop: [
       { icon: 'users', title: 'Host Key & Live Home', text: 'Share your 6-letter room code with your partner, and use your 4-digit Host PIN to sign in as Host on any device.' },
-      { icon: 'nudge', title: 'Mood & Love Nudge', text: 'Post a tiny mood status or send a glowing Thinking of You chime anytime.' },
-      { icon: 'questionJar', title: 'Asymmetric Question Jar', text: 'Both partners answer today\'s prompt before either note unlocks.' },
+      { icon: 'nudge', title: 'How Are We Feeling?', text: 'Post a quick status line or tap your partner\'s shoulder with a warm chime anytime.' },
+      { icon: 'questionJar', title: 'Sealed Until You Both Write', text: 'Both partners answer today\'s prompt before either note unlocks.' },
     ],
     closet: [
       { icon: 'gift', title: 'Counter Gift Wrap', text: 'Wrap hats, outfits, pet gear, or treats with a ribbon and personal note.' },
@@ -2677,4 +2984,311 @@ export function renderGuidebookOverlayHtml(state, activeTab = 'walk') {
       </div>
     </div>
   `;
+}
+
+/* ==========================================================================
+   Interactive Steam Deck Controller Diagram Modal
+   ========================================================================== */
+
+const DECK_CONTROLS_LEGEND = [
+  { key: 'L-Stick', desc: 'Move (mini-game arrows)', part: 'lstick' },
+  { key: 'L3',      desc: 'Hold hands / Brisk walk', part: 'lstick' },
+  { key: 'R-Stick', desc: 'Look / Scroll / Hand cursor', part: 'rstick' },
+  { key: 'R3',      desc: 'Polaroid / Slow cursor', part: 'rstick' },
+  { key: 'D-Pad',   desc: 'Menu nav / Grid games', part: 'dpad' },
+  { key: 'A',       desc: 'Use / Shutter / Click cursor', part: 'abxy' },
+  { key: 'B',       desc: 'Back / Stand up', part: 'abxy' },
+  { key: 'X',       desc: 'Hug / Emotes / Shuffle poses', part: 'abxy' },
+  { key: 'Y',       desc: 'House Map / Paper theme', part: 'abxy' },
+  { key: 'LB/RB',   desc: 'Rooms / Tabs', part: 'shoulders' },
+  { key: 'LT/RT',   desc: 'Lights & Filter / Talk & Drag', part: 'triggers' },
+  { key: 'View',    desc: 'Studio Photo Booth', part: 'view' },
+  { key: 'Menu',    desc: 'Settings', part: 'menu' },
+  { key: 'L4',      desc: 'Hold hands', part: 'grips' },
+  { key: 'L5',      desc: 'Play Shelf', part: 'grips' },
+  { key: 'R4',      desc: 'Jukebox', part: 'grips' },
+  { key: 'R5',      desc: 'Shoulder Tap', part: 'grips' },
+];
+
+function renderSteamDeckSilhouetteSvg() {
+  return `
+    <svg class="sh-deck-svg" viewBox="0 0 640 282" role="img" aria-label="Steam Deck Controller Layout Diagram">
+      <!-- Backdrop card grid -->
+      <rect x="4" y="4" width="632" height="274" rx="14" fill="#FFF9EE" stroke="#3B2820" stroke-width="2"/>
+
+      <!-- Left & Right Callout Leader Lines -->
+      <g stroke="#8A6856" stroke-width="1.5" stroke-dasharray="3 3" fill="none">
+        <path d="M150 32 L198 32 L202 44"/>
+        <path d="M150 62 L226 62 L232 76"/>
+        <path d="M150 106 L194 106"/>
+        <path d="M150 144 L224 134"/>
+        <path d="M150 236 L204 236"/>
+        <path d="M490 32 L442 32 L438 44"/>
+        <path d="M490 62 L414 62 L408 76"/>
+        <path d="M490 106 L450 106"/>
+        <path d="M490 144 L416 134"/>
+        <path d="M490 236 L436 236"/>
+      </g>
+
+      <!-- Left Callout Pills -->
+      <g font-family="Fredoka, Nunito, sans-serif" font-weight="700" fill="#3B2820">
+        <rect x="14" y="19" width="136" height="24" rx="7" fill="#FEF5D8" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="22" y="34.5" font-size="9.5">LT/LB: Lights / Rooms</text>
+
+        <rect x="14" y="49" width="136" height="24" rx="7" fill="#E8F0FA" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="22" y="64.5" font-size="9.5">View: Photo Booth</text>
+
+        <rect x="14" y="93" width="136" height="24" rx="7" fill="#FFFDF7" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="22" y="108.5" font-size="9.5">D-Pad: Menus &amp; Grids</text>
+
+        <rect x="14" y="131" width="136" height="34" rx="7" fill="#FEF5D8" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="22" y="145" font-size="9.5">L-Stick: Move</text>
+        <text x="22" y="158" font-size="8.5" fill="#644638">L3: Hold hands / Jog</text>
+
+        <rect x="14" y="175" width="136" height="34" rx="7" fill="#EAF4E2" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="22" y="189" font-size="9.2">Trackpads &amp; Touch</text>
+        <text x="22" y="202" font-size="8.2" fill="#644638">Auto-switch cursor</text>
+
+        <rect x="14" y="221" width="136" height="34" rx="7" fill="#FDE8ED" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="22" y="235" font-size="9.2">L4: Hold hands</text>
+        <text x="22" y="248" font-size="9.2">L5: Play Shelf</text>
+      </g>
+
+      <!-- Right Callout Pills -->
+      <g font-family="Fredoka, Nunito, sans-serif" font-weight="700" fill="#3B2820">
+        <rect x="490" y="19" width="136" height="24" rx="7" fill="#FEF5D8" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="498" y="34.5" font-size="9.5">RB/RT: Tabs / Talk</text>
+
+        <rect x="490" y="49" width="136" height="24" rx="7" fill="#EAF4E2" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="498" y="64.5" font-size="9.5">Menu: Settings</text>
+
+        <rect x="490" y="84" width="136" height="42" rx="7" fill="#FFFDF7" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="498" y="98.5" font-size="9">A: Use  |  B: Back</text>
+        <text x="498" y="111.5" font-size="9">X: Hug  |  Y: Map</text>
+
+        <rect x="490" y="133" width="136" height="34" rx="7" fill="#FDE8ED" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="498" y="147" font-size="9.5">R-Stick: Hand Cursor</text>
+        <text x="498" y="160" font-size="8.5" fill="#644638">R3: Polaroid / Slow</text>
+
+        <rect x="490" y="175" width="136" height="34" rx="7" fill="#F2ECFA" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="498" y="189" font-size="9.2">Shutter &amp; Drag</text>
+        <text x="498" y="202" font-size="8.2" fill="#644638">A / RT in Photo Booth</text>
+
+        <rect x="490" y="221" width="136" height="34" rx="7" fill="#F2ECFA" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="498" y="235" font-size="9.2">R4: Jukebox</text>
+        <text x="498" y="248" font-size="9.2">R5: Shoulder Tap</text>
+      </g>
+
+      <!-- Top Triggers (LT / RT) -->
+      <g data-deck-svg-part="triggers">
+        <rect x="184" y="42" width="38" height="15" rx="6" fill="#F6CE65" stroke="#3B2820" stroke-width="2"/>
+        <text x="203" y="52.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="8.5" font-weight="800" fill="#3B2820">LT</text>
+        <rect x="418" y="42" width="38" height="15" rx="6" fill="#F6CE65" stroke="#3B2820" stroke-width="2"/>
+        <text x="437" y="52.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="8.5" font-weight="800" fill="#3B2820">RT</text>
+      </g>
+
+      <!-- Top Bumpers (LB / RB) -->
+      <g data-deck-svg-part="shoulders">
+        <rect x="225" y="46" width="36" height="13" rx="5" fill="#FFFDF7" stroke="#3B2820" stroke-width="2"/>
+        <text x="243" y="55.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="8" font-weight="800" fill="#3B2820">LB</text>
+        <rect x="379" y="46" width="36" height="13" rx="5" fill="#FFFDF7" stroke="#3B2820" stroke-width="2"/>
+        <text x="397" y="55.5" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="8" font-weight="800" fill="#3B2820">RB</text>
+      </g>
+
+      <!-- Steam Deck Handheld Silhouette -->
+      <g>
+        <!-- Ink offset shadow -->
+        <rect x="174" y="61" width="296" height="156" rx="42" fill="#3B2820"/>
+        <!-- Body shell -->
+        <rect x="172" y="58" width="296" height="156" rx="42" fill="#52413B" stroke="#3B2820" stroke-width="2.6"/>
+        <!-- Grip contours -->
+        <path d="M214 60 C206 105 206 168 214 212" fill="none" stroke="#3B2820" stroke-width="1.6" opacity="0.45"/>
+        <path d="M426 60 C434 105 434 168 426 212" fill="none" stroke="#3B2820" stroke-width="1.6" opacity="0.45"/>
+
+        <!-- 16:10 Center Cottage Display -->
+        <rect x="246" y="74" width="148" height="114" rx="8" fill="#3B2820"/>
+        <rect x="250" y="78" width="140" height="106" rx="6" fill="#FCECC8" stroke="#3B2820" stroke-width="1.6"/>
+        <rect x="250" y="156" width="140" height="28" rx="4" fill="#CBE5B8"/>
+        <!-- Tiny cottage emblem inside screen -->
+        <path d="M294 134 L320 112 L346 134 Z" fill="#E88765" stroke="#3B2820" stroke-width="1.8" stroke-linejoin="round"/>
+        <rect x="301" y="134" width="38" height="24" rx="3" fill="#FFF9EE" stroke="#3B2820" stroke-width="1.8"/>
+        <rect x="316" y="143" width="8" height="15" rx="2" fill="#D9A16C" stroke="#3B2820" stroke-width="1.4"/>
+        <text x="320" y="96" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="9" font-weight="800" fill="#3B2820">SECOND HOME</text>
+        <text x="320" y="174" text-anchor="middle" font-family="Nunito, sans-serif" font-size="8" font-weight="800" fill="#3B2820">1280 x 800  |  60 FPS</text>
+      </g>
+
+      <!-- View & Menu Pills -->
+      <g data-deck-svg-part="view">
+        <rect x="225" y="73" width="15" height="9" rx="4.5" fill="#B8DCF5" stroke="#3B2820" stroke-width="1.6"/>
+      </g>
+      <g data-deck-svg-part="menu">
+        <rect x="400" y="73" width="15" height="9" rx="4.5" fill="#A8CC92" stroke="#3B2820" stroke-width="1.6"/>
+      </g>
+
+      <!-- D-Pad -->
+      <g data-deck-svg-part="dpad">
+        <path d="M194 94 H204 V102 H212 V112 H204 V120 H194 V112 H186 V102 H194 Z" fill="#FFF9EE" stroke="#3B2820" stroke-width="1.8" stroke-linejoin="round"/>
+      </g>
+
+      <!-- Left Thumbstick + L3 -->
+      <g data-deck-svg-part="lstick">
+        <circle cx="225" cy="126" r="13.5" fill="#F6CE65" stroke="#3B2820" stroke-width="2"/>
+        <circle cx="225" cy="126" r="8" fill="#3B2820"/>
+        <text x="225" y="128.8" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="7" font-weight="800" fill="#FFF9EE">L3</text>
+      </g>
+
+      <!-- Right Thumbstick + R3 -->
+      <g data-deck-svg-part="rstick">
+        <circle cx="415" cy="126" r="13.5" fill="#F7B7C4" stroke="#3B2820" stroke-width="2"/>
+        <circle cx="415" cy="126" r="8" fill="#3B2820"/>
+        <text x="415" y="128.8" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="7" font-weight="800" fill="#FFF9EE">R3</text>
+      </g>
+
+      <!-- ABXY Diamond -->
+      <g data-deck-svg-part="abxy" font-family="Fredoka, sans-serif" font-size="7.5" font-weight="800" fill="#3B2820">
+        <circle cx="442" cy="93" r="6.2" fill="#F6CE65" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="442" y="95.6" text-anchor="middle">Y</text>
+        <circle cx="430" cy="105" r="6.2" fill="#B8DCF5" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="430" y="107.6" text-anchor="middle">X</text>
+        <circle cx="454" cy="105" r="6.2" fill="#F49CB0" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="454" y="107.6" text-anchor="middle">B</text>
+        <circle cx="442" cy="117" r="6.2" fill="#A8CC92" stroke="#3B2820" stroke-width="1.6"/>
+        <text x="442" y="119.6" text-anchor="middle">A</text>
+      </g>
+
+      <!-- Dual Trackpads -->
+      <rect x="198" y="152" width="32" height="32" rx="6" fill="#6D5850" stroke="#3B2820" stroke-width="1.8"/>
+      <rect x="410" y="152" width="32" height="32" rx="6" fill="#6D5850" stroke="#3B2820" stroke-width="1.8"/>
+
+      <!-- Rear Grip Paddles (L4 / L5 / R4 / R5) -->
+      <g data-deck-svg-part="grips" font-family="Fredoka, sans-serif" font-size="8.5" font-weight="800" fill="#3B2820">
+        <rect x="180" y="226" width="38" height="20" rx="6" fill="#FDE8ED" stroke="#3B2820" stroke-width="1.9"/>
+        <text x="199" y="239" text-anchor="middle">L4</text>
+        <rect x="223" y="226" width="38" height="20" rx="6" fill="#FEF5D8" stroke="#3B2820" stroke-width="1.9"/>
+        <text x="242" y="239" text-anchor="middle">L5</text>
+        <text x="320" y="239" text-anchor="middle" font-size="8.5" fill="#644638">REAR GRIP PADDLES</text>
+        <rect x="379" y="226" width="38" height="20" rx="6" fill="#F2ECFA" stroke="#3B2820" stroke-width="1.9"/>
+        <text x="398" y="239" text-anchor="middle">R4</text>
+        <rect x="422" y="226" width="38" height="20" rx="6" fill="#FDE8ED" stroke="#3B2820" stroke-width="1.9"/>
+        <text x="441" y="239" text-anchor="middle">R5</text>
+      </g>
+    </svg>
+  `;
+}
+
+export function renderDeckControlsModalHtml() {
+  ensureCoupleQolStyles();
+  const rowsHtml = DECK_CONTROLS_LEGEND.map((item) => `
+    <div class="sh-deck-ctrl-row" tabindex="0" data-deck-part="${escapeHtml(item.part)}">
+      <kbd class="sh-deck-kbd">${escapeHtml(item.key)}</kbd>
+      <span style="text-align:right;">${escapeHtml(item.desc)}</span>
+    </div>
+  `).join('');
+
+  return `
+    <section class="qol-paper sh-deck-diagram-card" aria-label="Steam Deck Controls Guide">
+      <div class="qol-head">
+        <span class="qol-title-row">
+          ${safeIcon('play', 20)}
+          <h3 class="qol-title">Steam Deck Controls</h3>
+        </span>
+        <button type="button" class="qol-pebble-btn qol-pebble-btn--ghost" style="min-height:30px; padding:4px 10px;" data-action="close-deck-controls" aria-label="Close Steam Deck Controls">
+          ${safeIcon('close', 14)}
+          <span>Close</span>
+        </button>
+      </div>
+      <div class="sh-deck-svg-wrap">
+        ${renderSteamDeckSilhouetteSvg()}
+      </div>
+      <div class="sh-deck-controls-grid" role="list" aria-label="Button mapping list">
+        ${rowsHtml}
+      </div>
+      <div class="sh-deck-note">
+        <strong>Trackpad &amp; Touch auto-switching:</strong> Brush either trackpad or tap the screen anytime to switch smoothly to touch/pointer input; nudge a stick or press A to bring controller focus right back. For L4/L5/R4/R5 back grips, load <code>steam-input-secondhome.vdf</code> in Steam Input.
+      </div>
+    </section>
+  `;
+}
+
+export function wireDeckControlsDiagramInteractivity(rootEl) {
+  if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
+  if (rootEl.dataset?.deckDiagramWired === '1') return;
+  if (rootEl.dataset) rootEl.dataset.deckDiagramWired = '1';
+
+  const highlightPart = (part) => {
+    rootEl.querySelectorAll('[data-deck-svg-part]').forEach((g) => {
+      g.classList.toggle('is-lit', Boolean(part && g.getAttribute('data-deck-svg-part') === part));
+    });
+    rootEl.querySelectorAll('[data-deck-part]').forEach((row) => {
+      row.classList.toggle('is-lit', Boolean(part && row.getAttribute('data-deck-part') === part));
+    });
+  };
+
+  rootEl.addEventListener('pointerover', (e) => {
+    const row = e.target.closest?.('[data-deck-part]');
+    if (row) highlightPart(row.getAttribute('data-deck-part'));
+  });
+  rootEl.addEventListener('pointerleave', () => highlightPart(''));
+  rootEl.addEventListener('focusin', (e) => {
+    const row = e.target.closest?.('[data-deck-part]');
+    if (row) highlightPart(row.getAttribute('data-deck-part'));
+  });
+  rootEl.addEventListener('focusout', () => highlightPart(''));
+}
+
+let standaloneDeckModalEl = null;
+let activeCoupleQolCtx = null;
+
+export function isDeckControlsModalOpen() {
+  if (typeof activeCoupleQolCtx?.isDeckControlsOpen === 'function') {
+    return Boolean(activeCoupleQolCtx.isDeckControlsOpen());
+  }
+  return Boolean(standaloneDeckModalEl && !standaloneDeckModalEl.hidden);
+}
+
+export function closeDeckControlsModal() {
+  if (typeof activeCoupleQolCtx?.onCloseDeckControls === 'function') {
+    activeCoupleQolCtx.onCloseDeckControls();
+    return;
+  }
+  if (standaloneDeckModalEl) {
+    standaloneDeckModalEl.hidden = true;
+    standaloneDeckModalEl.innerHTML = '';
+  }
+}
+
+export function openDeckControlsModal() {
+  ensureCoupleQolStyles();
+  if (typeof activeCoupleQolCtx?.onOpenDeckControls === 'function') {
+    activeCoupleQolCtx.onOpenDeckControls();
+    return;
+  }
+  if (typeof document === 'undefined' || !document.body) return;
+  let overlay = document.getElementById('qol-modal-overlay') || standaloneDeckModalEl;
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'deck-controls-modal-overlay';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:96;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(59,40,32,0.45);';
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest?.('[data-action="close-deck-controls"]')) {
+        closeDeckControlsModal();
+      }
+    });
+    document.body.appendChild(overlay);
+  }
+  standaloneDeckModalEl = overlay;
+  overlay.hidden = false;
+  overlay.innerHTML = `<div class="qol-modal-card" style="width:min(640px,100%);max-height:92vh;overflow-y:auto;">${renderDeckControlsModalHtml()}</div>`;
+  delete overlay.dataset?.deckDiagramWired;
+  wireDeckControlsDiagramInteractivity(overlay);
+}
+
+export function createCoupleQolController(ctx = {}) {
+  activeCoupleQolCtx = ctx;
+  return {
+    openDeckControlsModal: () => openDeckControlsModal(),
+    closeDeckControlsModal: () => closeDeckControlsModal(),
+    isDeckControlsModalOpen: () => isDeckControlsModalOpen(),
+    renderDeckControlsModalHtml,
+  };
 }

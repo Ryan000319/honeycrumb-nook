@@ -62,7 +62,7 @@ const HOUSE_SPOT_ANCHORS = {
   kitchen_island: { x: 143, y: 334, shortLabel: 'Prep Island', roomId: 'kitchen' },
   office_window: { x: 200, y: 92, shortLabel: 'Studio View', roomId: 'office' },
   office_bookcase: { x: 51, y: 348, shortLabel: 'Bookcase', roomId: 'office' },
-  office_nook: { x: 309, y: 356, shortLabel: 'Reading Nook', roomId: 'office' },
+  office_nook: { x: 253, y: 356, shortLabel: 'Reading Nook', roomId: 'office' },
   bath_vanity: { x: 64, y: 162, shortLabel: 'Twin Vanity', roomId: 'bath' },
   bath_window: { x: 274, y: 108, shortLabel: 'Onsen Arch', roomId: 'bath' },
   bath_tub: { x: 250, y: 332, shortLabel: 'Soaking Tub', roomId: 'bath' },
@@ -249,7 +249,7 @@ function renderHouseForegroundProp(prop, ctx = {}) {
     hitMarkup = renderLayoutHitBoxRect(hb, {
       type: 'tap-spot',
       spotId: prop.spotId,
-      label: `Customize ${prop.spotId}`,
+      label: `Customize ${HOUSE_SPOT_ANCHORS[prop.spotId]?.shortLabel || prop.spotId}`,
     });
   } else if (showInteractive && !skipDefaultHitBoxes) {
     if (Array.isArray(prop.hitBoxes) && prop.hitBoxes.length > 0) {
@@ -311,7 +311,7 @@ function embedHouseGiftParcel(gift, x, y, scale = 0.38) {
     <g class="counter-gift-parcel" transform="translate(${f1(x)}, ${f1(y)}) scale(${scale})">
       <g pointer-events="none">${sized}</g>
       <rect class="room-hitbox-rect" x="6" y="8" width="108" height="98" rx="14" fill="transparent"
-            data-action="tap-counter-gift" role="button" tabindex="0" aria-label="Open Wrapped Gift Parcel" style="cursor:pointer"/>
+            data-action="tap-counter-gift" role="button" tabindex="0" aria-label="Unwrap surprise gift" style="cursor:pointer"/>
     </g>
   `;
 }
@@ -761,7 +761,7 @@ export function renderLivingBouquetSvg(flowerId, x = 0, y = 0, opts = {}) {
         interactive
           ? `<rect class="room-hitbox-rect" x="-16" y="-32" width="32" height="38" rx="6" fill="transparent"
                    data-action="tap-room-bouquet" data-flower-id="${escSvgText(flowerId)}"${roomAttr}
-                   role="button" tabindex="0" aria-label="Fresh ${escSvgText(theme.name)} Bouquet" style="cursor:pointer"/>`
+                   role="button" tabindex="0" aria-label="Fresh ${escSvgText(theme.name)} bouquet" style="cursor:pointer"/>`
           : ''
       }
     </g>
@@ -874,7 +874,7 @@ function renderLivingRoomBody({
         : '';
       const blanketHit = showInteractive
         ? `<rect class="room-hitbox-rect" x="222" y="350" width="42" height="50" rx="6" fill="transparent"
-                 data-action="cycle-blanket-color" role="button" tabindex="0" aria-label="Change Throw Blanket Color" style="cursor:pointer"/>`
+                 data-action="cycle-blanket-color" role="button" tabindex="0" aria-label="Swap throw blanket" style="cursor:pointer"/>`
         : '';
       const sofaBaseProp = preProps.find((p) => p.id === 'living_sofa_base');
       const hoistedSofaGameHits = showInteractive && Array.isArray(sofaBaseProp?.hitBoxes)
@@ -998,7 +998,7 @@ function renderKitchenPlatedDishSvg(counterDish, showInteractive) {
   if (!counterDish || !(Number(counterDish.servingsLeft) > 0)) {
     return showInteractive
       ? `<rect class="room-hitbox-rect" x="120" y="298" width="44" height="24" rx="6" fill="transparent"
-               data-action="open-cooking" role="button" tabindex="0" aria-label="Cutting Board: Open Couple Cookbook" style="cursor:pointer"/>`
+               data-action="open-cooking" role="button" tabindex="0" aria-label="Open our recipe book" style="cursor:pointer"/>`
       : '';
   }
 
@@ -1095,7 +1095,7 @@ function renderKitchenPlatedDishSvg(counterDish, showInteractive) {
       ${
         showInteractive
           ? `<rect class="room-hitbox-rect" x="-22" y="-22" width="46" height="34" rx="6" fill="transparent"
-                   data-action="eat-dish" role="button" tabindex="0" aria-label="Share Home-Cooked Dish (${servings} servings left)" style="cursor:pointer"/>`
+                   data-action="eat-dish" role="button" tabindex="0" aria-label="Share a plate together (${servings} left)" style="cursor:pointer"/>`
           : ''
       }
     </g>
@@ -1160,7 +1160,7 @@ function renderKitchenRoomBody({
               type: 'furniture-game',
               gameId: 'bentoPack',
               propId: 'kitchen_bento',
-              label: 'Island Prep Corner: Play Bento Pack',
+              label: 'Play Bento Pack',
             }
           )
         : '';
@@ -1178,7 +1178,7 @@ function renderKitchenRoomBody({
           type: 'furniture-game',
           gameId: 'bobaPop',
           propId: 'kitchen_boba',
-          label: 'Boba Tea & Scones: Play Boba Pearl Pop',
+          label: 'Play Boba Pearl Pop',
         }
       );
     }
@@ -1519,9 +1519,9 @@ function renderOfficeDeskTopOverlay(ownerRole, deskCfg, ownerName, showInteracti
       ${
         showInteractive
           ? `<rect class="room-hitbox-rect" x="${isHer ? 226 : 48}" y="100" width="126" height="122" rx="10" fill="transparent"
-                   data-action="open-desk-designer" data-desk-owner="${ownerRole}" role="button" tabindex="0" aria-label="Customize ${safeName} Desk Setup" style="cursor:pointer"/>
+                   data-action="open-desk-designer" data-desk-owner="${ownerRole}" role="button" tabindex="0" aria-label="Arrange ${safeName}'s desk" style="cursor:pointer"/>
              <rect class="room-hitbox-rect" x="${cx - 34}" y="222" width="68" height="66" rx="10" fill="transparent"
-                   data-action="sit-seat" data-seat-id="seat_office_desks" role="button" tabindex="0" aria-label="Sit at ${safeName} Studio Desk" style="cursor:pointer"/>`
+                   data-action="sit-seat" data-seat-id="seat_office_desks" role="button" tabindex="0" aria-label="Sit at ${safeName}'s desk" style="cursor:pointer"/>`
           : ''
       }
     </g>
@@ -1552,7 +1552,7 @@ function renderOfficeFocusClockProp(focusTimer, showInteractive, cx = 200, cy = 
       ${
         showInteractive
           ? `<rect class="room-hitbox-rect" x="-20" y="-18" width="40" height="40" rx="10" fill="transparent"
-                   data-action="open-focus-timer" role="button" tabindex="0" aria-label="Open Shared Co-Op Pomodoro Focus Timer" style="cursor:pointer"/>`
+                   data-action="open-focus-timer" role="button" tabindex="0" aria-label="Set a focus timer together" style="cursor:pointer"/>`
           : ''
       }
     </g>
@@ -1632,7 +1632,7 @@ function renderOfficeRoomBody({
       const speakerHit = showInteractive
         ? renderLayoutHitBoxRect(
             { x: prop.x + 4, y: prop.y + 66, w: 34, h: 28, rx: 6 },
-            { type: 'tap-jukebox', label: 'Toggle Studio Bookshelf Lo-Fi Speaker' }
+            { type: 'tap-jukebox', label: 'Put on lo-fi tunes' }
           )
         : '';
       const notes = isPlayingMusic ? renderFloatingMusicNotes(prop.x + 22, prop.y + 56) : '';
@@ -1649,7 +1649,7 @@ function renderOfficeRoomBody({
           type: 'furniture-game',
           gameId: 'cozyChess',
           propId: 'office_chess',
-          label: 'Reading Nook Chess Stool: Play Cozy Chess',
+          label: 'Play chess together',
         }
       );
     }
@@ -1698,7 +1698,7 @@ function renderOfficeRoomBody({
     <g id="room-furniture-stage" class="room-furniture-stage">
       ${renderRoomRichFloorRugs('office', richCtx)}
       ${prePropsMarkup}
-      ${embedHouseGiftParcel(state?.counterGift, 184, 348, 0.38)}
+      ${embedHouseGiftParcel(state?.counterGift, 124, 352, 0.38)}
     </g>
     ${buildSortedDepthStage([...actors, ...depthItems, ...getRoomRichDepthProps('office', richCtx)])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
@@ -1830,7 +1830,7 @@ function renderBathRoomBody({
       beforeHitMarkup = renderBathTubToppingsAndSteam(bomb);
       if (showInteractive) {
         overlayMarkup = `<rect class="room-hitbox-rect" x="196" y="344" width="108" height="30" rx="8" fill="transparent"
-                               data-action="open-spa-tub" role="button" tabindex="0" aria-label="Customize Aromatic Bath Bomb" style="cursor:pointer"/>`;
+                               data-action="open-spa-tub" role="button" tabindex="0" aria-label="Draw a warm bath" style="cursor:pointer"/>`;
       }
     }
     return {

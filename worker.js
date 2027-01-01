@@ -401,15 +401,19 @@ const MAX_STATE_BYTES = 204800;
 const MAX_PHOTOBOOTH_BODY_BYTES = 245760;
 const MAX_PHOTOBOOTH_FRAME_CHARS = 52000;
 const MAX_PHOTOBOOTH_WS_FRAME_CHARS = 56000;
+const MAX_PHOTOBOOTH_LIVE_PREVIEW_CHARS = 16000;
 const MAX_PHOTOBOOTH_STRIPS = 12;
 const PHOTOBOOTH_FRAME_DATA_RE = /^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
-const PHOTOBOOTH_MODES = new Set(["duo", "together"]);
+const PHOTOBOOTH_MODES = new Set(["duo", "alternating", "together"]);
 const PHOTOBOOTH_STATUSES = new Set(["waiting_partner", "complete"]);
 const PHOTOBOOTH_SYNC_KINDS = new Set([
   "join",
+  "presence_ack",
   "leave",
   "ready",
+  "mode_change",
   "countdown_start",
+  "live_preview",
   "frame_snap",
   "frame_retake",
   "strip_saved",
@@ -2765,7 +2769,7 @@ export default {
         {
           ok: true,
           mode: "pwa",
-          version: "5.14.0",
+          version: "5.15.0",
           minIosVersion: "16.0",
           bundleId,
           appStoreUrl: "",
@@ -2815,7 +2819,7 @@ export default {
         {
           ok: true,
           service: "second-home",
-          version: "5.14.0",
+          version: "5.15.0",
           mode: "do-ws",
           ts: Date.now(),
         },
@@ -5215,8 +5219,11 @@ export class CoupleRoomDO extends DurableObject {
         if (Number.isFinite(Number(data.totalStrips))) {
           safePayload.totalStrips = Math.max(0, Math.min(MAX_PHOTOBOOTH_STRIPS, Math.floor(Number(data.totalStrips))));
         }
-        if (kind === "frame_snap" && typeof data.dataUrl === "string") {
-          if (data.dataUrl.length <= MAX_PHOTOBOOTH_WS_FRAME_CHARS && PHOTOBOOTH_FRAME_DATA_RE.test(data.dataUrl)) {
+        if ((kind === "frame_snap" || kind === "live_preview") && typeof data.dataUrl === "string") {
+          const maxDataUrlChars = kind === "live_preview"
+            ? MAX_PHOTOBOOTH_LIVE_PREVIEW_CHARS
+            : MAX_PHOTOBOOTH_WS_FRAME_CHARS;
+          if (data.dataUrl.length <= maxDataUrlChars && PHOTOBOOTH_FRAME_DATA_RE.test(data.dataUrl)) {
             safePayload.dataUrl = data.dataUrl;
           } else {
             return;
@@ -6555,7 +6562,7 @@ export class CoupleRoomDO extends DurableObject {
       stickers: Array.isArray(parsed.stickers) ? parsed.stickers : [],
       frames: Array.isArray(parsed.frames) ? parsed.frames : [],
       names: isPlainObject(parsed.names) ? parsed.names : { you: "Host", her: "Partner" },
-      roomLabel: typeof parsed.roomLabel === "string" ? parsed.roomLabel : "Bakery Nook",
+      roomLabel: typeof parsed.roomLabel === "string" ? parsed.roomLabel : "Couple Studio",
       dateLabel: typeof parsed.dateLabel === "string" ? parsed.dateLabel : "",
     };
   }
@@ -6649,13 +6656,13 @@ export class CoupleRoomDO extends DurableObject {
     const now = Date.now();
     const rawId = typeof body.id === "string" ? body.id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) : "";
     const stripId = rawId.length >= 4 ? rawId : `pb_${now.toString(36)}_${crypto.randomUUID().slice(0, 8)}`;
-    const mode = PHOTOBOOTH_MODES.has(body.mode) ? body.mode : "duo";
+    let mode = PHOTOBOOTH_MODES.has(body.mode) ? body.mode : "duo";
     let status = PHOTOBOOTH_STATUSES.has(body.status) ? body.status : "complete";
     const role = body.role === "her" ? "her" : "you";
     const frameStyle = sanitizeString(body.frameStyle, 32) || "cream_vintage";
     const filterId = sanitizeString(body.filterId, 24) || "natural";
     const caption = sanitizeString(body.caption, 60);
-    const roomLabel = sanitizeString(body.roomLabel, 32) || "Bakery Nook";
+    const roomLabel = sanitizeString(body.roomLabel, 32) || "Couple Studio";
     const dateLabel = sanitizeString(body.dateLabel, 24);
     const names = {
       you: sanitizeString(body.names?.you, 20) || "Host",
@@ -6686,6 +6693,9 @@ export class CoupleRoomDO extends DurableObject {
     if (existingRow) {
       createdBy = existingRow.created_by || role;
       createdAt = Number(existingRow.created_at) || now;
+      if (!PHOTOBOOTH_MODES.has(body.mode) && PHOTOBOOTH_MODES.has(existingRow.mode)) {
+        mode = existingRow.mode;
+      }
       if (existingRow.status === "waiting_partner") {
         let prevPayload = {};
         try {
@@ -6708,7 +6718,17 @@ export class CoupleRoomDO extends DurableObject {
           return merged;
         });
         const allBothSides = frames.every((c) => (c.you && c.her) || c.full);
-        if (allBothSides || status === "complete") {
+        const alternatingComplete =
+          mode === "alternating" &&
+          Boolean(
+            frames[0]?.you &&
+            frames[1]?.her &&
+            frames[2]?.you &&
+            frames[2]?.her &&
+            frames[3]?.you &&
+            frames[3]?.her
+          );
+        if (allBothSides || alternatingComplete || status === "complete") {
           status = "complete";
         }
       }

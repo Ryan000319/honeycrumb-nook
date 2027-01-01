@@ -94,6 +94,9 @@ import {
   renderArcadeMetaStrip,
   renderSettingsPopoverHtml,
   renderGuidebookOverlayHtml,
+  renderDeckControlsModalHtml,
+  wireDeckControlsDiagramInteractivity,
+  createCoupleQolController,
 } from './couple-qol.js';
 import {
   renderGlassDreamJarSvg,
@@ -200,16 +203,16 @@ import {
 
 const AVATAR_QUIPS = {
   you: [
-    'So cozy with you!',
-    'Best bakery home ever!',
-    'Warm tea tastes sweeter!',
-    'Love our sunlit nook!',
+    'Did you steal my hoodie again?',
+    'Put the kettle on, stay awhile.',
+    'Your side of the couch is warm.',
+    'Best part of my whole day.',
   ],
   her: [
-    'You make mornings bright!',
-    'Let us bake pancakes!',
-    'Our nook feels magical!',
-    'Saved you the sunny corner!',
+    'Save me the crispy corner piece!',
+    'Look at Miso supervising us.',
+    'Your side of the couch is warm.',
+    'Put the kettle on, stay awhile.',
   ],
 };
 
@@ -906,6 +909,7 @@ let petCtrl = null;
 let voiceCtrl = null;
 let houseFeatures = null;
 let photoBoothCtrl = null;
+let coupleQoL = null;
 let deckFxCtrl = null;
 let steamDeckCtrl = null;
 let travelTickTimer = null;
@@ -1277,9 +1281,6 @@ function switchRoom(roomId, { skipEarlyReturnGuard = false, silent = false } = {
   syncRoomAmbience();
   voiceCtrl?.setSpatialContext?.(latestRoomPresence);
   renderAll();
-  if (!silent) {
-    showToast(`Entered ${getRoomConfig(roomId).name}`, { icon: getRoomConfig(roomId).icon, tone: 'matcha', duration: 1900 });
-  }
   return true;
 }
 
@@ -1896,10 +1897,10 @@ function renderStudioHeader() {
       type="button"
       class="studio-pill-btn studio-pill-btn--matcha studio-split-btn"
       data-action="open-split-tab"
-      title="Open partner tab in 1 click to test live 2-player co-op"
+      title="Open a second window in 1 click to test live 2-player co-op"
     >
       <span class="icon-wrap">${renderIcon('users', 13)}</span>
-      <span>Split</span>
+      <span>2nd Window</span>
     </button>
     <button
       type="button"
@@ -1969,7 +1970,7 @@ function renderStudioHeader() {
         </div>
         <button type="button" class="studio-pill-btn studio-pill-btn--sky" data-action="open-role-picker">
           ${renderIcon('switchRole', 12)}
-          <span>Switch Role</span>
+          <span>Swap Seats</span>
         </button>
         <button type="button" class="studio-pill-btn studio-pill-btn--butter tabular" data-action="add-demo-coins">
           ${renderIcon('coin', 13)}
@@ -2194,10 +2195,10 @@ function renderVoiceDockButton() {
         data-action="toggle-voice-join"
         aria-pressed="false"
         aria-label="Join Room Voice"
-        title="Room Voice"
+        title="Talk Together"
       >
         ${renderIcon('micOff', 15)}
-        <span class="voice-dock-label">Voice</span>
+        <span class="voice-dock-label">Talk</span>
       </button>
     `;
     return;
@@ -2211,7 +2212,7 @@ function renderVoiceDockButton() {
         data-action="toggle-voice-join"
         aria-pressed="false"
         aria-label="Partner is in Room Voice. Tap to join."
-        title="Tap to join Room ${escapeHtml(state.roomCode)} Voice"
+        title="Tap to talk in Room ${escapeHtml(state.roomCode)}"
       >
         ${renderIcon('micOn', 16)}
         <span class="voice-dock-label">Join</span>
@@ -2220,7 +2221,7 @@ function renderVoiceDockButton() {
     return;
   }
 
-  const label = vs.muted ? 'Muted' : vs.status === 'connected' ? 'Live' : 'Wait';
+  const label = vs.muted ? 'Muted' : vs.status === 'connected' ? 'On Air' : 'Ringing...';
   dom.voiceDockControls.innerHTML = `
     <button
       type="button"
@@ -2328,7 +2329,7 @@ function renderTravelDrawer() {
                     <span><small>FLIGHT</small><strong>${escapeHtml(d.flightNo || 'SH-204')}</strong></span>
                     <span><small>GATE</small><strong>${escapeHtml(d.gate || 'A1')}</strong></span>
                     <span><small>SEATS</small><strong>1A &amp; 1B</strong></span>
-                    <span><small>LOOT</small><strong>${ownedCount}/${exclusives.length}</strong></span>
+                    <span><small>FINDS</small><strong>${ownedCount}/${exclusives.length}</strong></span>
                   </div>
                 </div>
                 <div class="boarding-pass__perf" aria-hidden="true"></div>
@@ -2494,10 +2495,10 @@ function renderTravelDrawer() {
         ${renderIcon('close', 15)}
       </button>
     </div>
-    <div class="drawer-subbar" role="tablist" aria-label="Travel sections">
-      <button type="button" role="tab" aria-selected="${tab === 'trips'}" class="filter-pill ${tab === 'trips' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="trips">Getaways</button>
-      <button type="button" role="tab" aria-selected="${tab === 'boutique'}" class="filter-pill ${tab === 'boutique' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="boutique">Limited Shop</button>
-      <button type="button" role="tab" aria-selected="${tab === 'passport'}" class="filter-pill ${tab === 'passport' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="passport">Passport</button>
+    <div class="drawer-subbar folder-tab-bar" role="tablist" aria-label="Travel sections">
+      <button type="button" role="tab" aria-selected="${tab === 'trips'}" class="filter-pill folder-tab ${tab === 'trips' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="trips">Getaways</button>
+      <button type="button" role="tab" aria-selected="${tab === 'boutique'}" class="filter-pill folder-tab ${tab === 'boutique' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="boutique">Limited Shop</button>
+      <button type="button" role="tab" aria-selected="${tab === 'passport'}" class="filter-pill folder-tab ${tab === 'passport' ? 'is-active' : ''}" data-action="set-travel-tab" data-tab="passport">Passport</button>
     </div>
     <div class="drawer-scroll">${bodyHtml}</div>
   `;
@@ -2570,22 +2571,28 @@ function renderSettingsPopover() {
   const ambRaw = typeof sound.getAmbienceVolume === 'function'
     ? sound.getAmbienceVolume()
     : (state.settings?.ambienceVolume ?? 0.36);
+  const isDeckNative = Boolean(typeof window !== 'undefined' && window.SecondHomeDeckNative?.isNative);
+  const hasGamepad = Boolean(
+    typeof navigator !== 'undefined' &&
+    typeof navigator.getGamepads === 'function' &&
+    Array.from(navigator.getGamepads() || []).some(Boolean)
+  );
   dom.settingsPopover.innerHTML = renderSettingsPopoverHtml(state, {
     isMuted: sound.isMuted(),
     ambienceVolume: Math.round(Math.max(0, Math.min(1, Number(ambRaw))) * 100),
     isNativeIos: isNativeIosApp(),
     isSteamDeck: isSteamDeckMode() || state.formatPref === 'steamdeck',
+    isDeckNative,
+    hasGamepad,
     isMobileTier: document.documentElement?.dataset?.thermalTier === 'mobile',
     deckBridgeConnected: Boolean(steamDeckCtrl?.bridgeConnected),
     deckTelemetry: steamDeckCtrl?.telemetry || null,
     isStandalonePwa: isStandalonePwa(),
     powerLabel: powerGovernor.getStatusLabel(),
     liveActivityActive,
+    roomCode: state.roomCode,
+    identityCardHtml: renderIdentityCardHtml(),
   });
-  const headEl = dom.settingsPopover.querySelector('.qol-head');
-  if (headEl) {
-    headEl.insertAdjacentHTML('afterend', renderIdentityCardHtml());
-  }
 }
 
 function getCurrentRoomShareUrl() {
@@ -2834,6 +2841,11 @@ function renderExpressionDock() {
   if (sendBtn) {
     sendBtn.innerHTML = renderIcon('send', 15);
   }
+  const floatChatInp = dom.floatingChatForm?.querySelector('#chat-input');
+  if (floatChatInp) {
+    const pName = getPartnerDisplayName(state, state.activePov === 'her' ? 'you' : 'her');
+    floatChatInp.placeholder = `Leave a line for ${pName}...`;
+  }
 }
 
 function renderWelcomeOverlay() {
@@ -2908,6 +2920,16 @@ function renderQolModal() {
     return;
   }
   dom.qolModalOverlay.hidden = false;
+  if (activeQolModal === 'deckControls') {
+    dom.qolModalOverlay.innerHTML = `
+      <div class="qol-modal-card" style="width:min(640px, 100%);">
+        ${renderDeckControlsModalHtml()}
+      </div>
+    `;
+    delete dom.qolModalOverlay.dataset.deckDiagramWired;
+    wireDeckControlsDiagramInteractivity(dom.qolModalOverlay);
+    return;
+  }
   let inner = '';
   if (activeQolModal === 'questionJar') {
     inner = renderQuestionJarSection(state, getPartnerDisplayName);
@@ -3454,11 +3476,11 @@ function renderDecorDrawer() {
     ];
 
     filterBarHtml = `
-      <div class="drawer-subbar" role="tablist" aria-label="Filter room spots">
+      <div class="drawer-subbar folder-tab-bar" role="tablist" aria-label="Filter room spots">
         ${filters.map((f) => `
           <button
             type="button"
-            class="filter-pill ${activeFilter === f.id ? 'is-active' : ''}"
+            class="filter-pill folder-tab ${activeFilter === f.id ? 'is-active' : ''}"
             data-action="set-decor-filter"
             data-filter="${f.id}"
             role="tab"
@@ -3679,11 +3701,11 @@ function renderDecorDrawer() {
         ${renderIcon('close', 15)}
       </button>
     </div>
-    <div class="drawer-subbar" role="tablist" aria-label="Decor sections">
+    <div class="drawer-subbar folder-tab-bar" role="tablist" aria-label="Decor sections">
       ${subTabs.map((t) => `
         <button
           type="button"
-          class="filter-pill ${subTab === t.id ? 'is-active' : ''}"
+          class="filter-pill folder-tab ${subTab === t.id ? 'is-active' : ''}"
           data-action="set-decor-subtab"
           data-subtab="${t.id}"
           role="tab"
@@ -3819,9 +3841,9 @@ function renderClosetDrawer() {
       </button>
     </div>
 
-    <div class="drawer-subbar" role="tablist" aria-label="Closet categories">
+    <div class="drawer-subbar folder-tab-bar" role="tablist" aria-label="Closet categories">
       ${CLOSET_CATEGORIES.map((cat) => `
-        <button type="button" class="filter-pill filter-pill--closet ${category === cat.id ? 'is-active' : ''}" data-action="set-closet-category" data-category="${cat.id}" role="tab" aria-selected="${category === cat.id}">${escapeHtml(cat.label)}</button>
+        <button type="button" class="filter-pill filter-pill--closet folder-tab ${category === cat.id ? 'is-active' : ''}" data-action="set-closet-category" data-category="${cat.id}" role="tab" aria-selected="${category === cat.id}">${escapeHtml(cat.label)}</button>
       `).join('')}
     </div>
 
@@ -3942,7 +3964,7 @@ function renderPetsDrawer() {
     <div class="drawer-header">
       <h2 class="drawer-title">
         <span class="icon-wrap">${renderIcon('paw', 18)}</span>
-        <span>Cozy Nook Pets</span>
+        <span>Our Pets</span>
       </h2>
       <span class="pantry-strip tabular">${activeIds.length}/${MAX_ACTIVE_PETS} Out | ${ownedPets.length}/${PETS_CATALOG.length} Adopted</span>
       <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Pets">
@@ -4000,7 +4022,7 @@ function renderPetsDrawer() {
       </div>
 
       <div class="section-label">
-        <span>Adopt &amp; Bring Multiple Pets Out</span>
+        <span>Who's Wandering the House</span>
         ${ownedPets.length > 1 && activeIds.length < Math.min(ownedPets.length, MAX_ACTIVE_PETS)
           ? `<button type="button" class="cozy-btn cozy-btn--xs cozy-btn--matcha" data-action="bring-all-pets">Bring Up To ${MAX_ACTIVE_PETS}</button>`
           : `<span>Up to ${MAX_ACTIVE_PETS} out at once</span>`}
@@ -4008,7 +4030,7 @@ function renderPetsDrawer() {
       <div class="pet-grid">${petCardsHtml}</div>
 
       <div class="section-label">
-        <span>Pet Accessories (Tap 1 Try, Tap 2 Buy)</span>
+        <span>Little Hats &amp; Collars</span>
       </div>
       <div class="closet-grid">${accCardsHtml}</div>
     </div>
@@ -4084,16 +4106,15 @@ function renderUsDrawer() {
           </button>
         </div>
 
-        ${renderIdentityCardHtml()}
-
-        <div class="coop-pairing-stub perforated-ticket">
+        <div class="sh-door-keyplate coop-pairing-stub">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
             <div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span style="font-family:var(--font-display); font-weight:700; font-size:14px;">Cloud Room ${escapeHtml(state.roomCode)}</span>
+                ${renderIcon('keybowl', 15)}
+                <span style="font-family:var(--font-display); font-weight:700; font-size:14px;">Our Door Key: ${escapeHtml(state.roomCode)}</span>
                 ${net?.rttMs > 0 ? `<span class="rtt-chip tabular" title="Live connection latency">${Math.round(net.rttMs)} ms</span>` : ''}
               </div>
-              <div style="font-size:11px; color:var(--ink-soft);">Auto-saved on Cloudflare SQLite for both partners</div>
+              <div style="font-size:11px; color:var(--ink-soft);">Everything in your home stays synced for both of you</div>
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
               <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--rose" data-action="invite-partner">
@@ -4102,7 +4123,11 @@ function renderUsDrawer() {
               </button>
               <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--matcha" data-action="open-split-tab">
                 ${renderIcon('users', 12)}
-                <span>Split</span>
+                <span>2nd Window</span>
+              </button>
+              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--oat" data-action="open-room-identity">
+                ${renderIcon('shieldKey', 12)}
+                <span>Key &amp; PIN</span>
               </button>
               <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="create-new-room">
                 ${renderIcon('sparkle', 12)}
@@ -4111,19 +4136,19 @@ function renderUsDrawer() {
             </div>
           </div>
           <form id="coop-join-room-form" style="display:flex; gap:6px; margin-top:6px;">
-            <input id="coop-join-room-input" class="pet-rename-input" type="text" maxlength="8" placeholder="Join room code..." autocomplete="off" style="flex:1; text-transform:uppercase;">
-            <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--butter">Join</button>
+            <input id="coop-join-room-input" class="pet-rename-input" type="text" maxlength="8" placeholder="Enter door key..." autocomplete="off" style="flex:1; text-transform:uppercase;">
+            <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--butter">Unlock</button>
           </form>
           <div style="font-size:10px; color:var(--ink-muted); word-break:break-all; margin-top:4px;">${escapeHtml(inviteUrl)}</div>
         </div>
 
         <div class="qol-section">
           <div class="qol-section__head">
-            <h3 class="qol-section__title">${renderIcon('chat', 15)} Keepsake Chat Log</h3>
+            <h3 class="qol-section__title">${renderIcon('chat', 15)} Fridge &amp; Room Chat</h3>
           </div>
           <div id="coop-chat-log" class="chat-log">${chatItemsHtml}</div>
           <form id="drawer-chat-form" class="drawer-chat-form">
-            <input id="drawer-chat-input" class="pet-rename-input" type="text" maxlength="96" placeholder="Send a cozy note..." autocomplete="off" value="${escapeHtml(state.ui.draftChat || '')}">
+            <input id="drawer-chat-input" class="pet-rename-input" type="text" maxlength="96" placeholder="Leave a line for ${escapeHtml(partnerName)}..." autocomplete="off" value="${escapeHtml(state.ui.draftChat || '')}">
             <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--matcha">Send</button>
           </form>
         </div>
@@ -4181,7 +4206,7 @@ function renderUsDrawer() {
       </div>
 
       <div class="compose-box" style="margin-bottom:10px;">
-        <h3 class="compose-box__title">Tape a Counter Treat &amp; Sticky Note for ${escapeHtml(toName)}</h3>
+        <h3 class="compose-box__title">Leave Something Warm on the Counter for ${escapeHtml(toName)}</h3>
         <div class="treat-picker" role="radiogroup" aria-label="Choose a treat">
           ${COUNTER_TREATS.map((t) => `
             <button
@@ -4252,7 +4277,7 @@ function renderUsDrawer() {
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--butter" data-action="open-photo-booth">
             ${renderIcon('photoBooth', 13)}
-            <span>Photo Booth</span>
+            <span>Studio Photo Booth</span>
           </button>
           <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--rose" data-action="open-wall-polaroids">
             ${renderIcon('pin', 13)}
@@ -4337,18 +4362,18 @@ function renderUsDrawer() {
       </h2>
       <span class="pantry-strip">
         <span class="presence-dot ${partnerOnline ? 'is-online' : state.botEnabled ? 'is-bot' : ''}"></span>
-        <span>${partnerOnline ? `${escapeHtml(partnerName)} Live` : state.botEnabled ? 'Cozy Bot' : 'Solo'}</span>
+        <span>${partnerOnline ? `With ${escapeHtml(partnerName)}` : state.botEnabled ? 'Daydream Mode' : 'Just You Right Now'}</span>
       </span>
       <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Us">
         ${renderIcon('close', 15)}
       </button>
     </div>
 
-    <div class="us-subtabs" role="tablist" aria-label="Us sections">
+    <div class="us-subtabs folder-tab-bar" role="tablist" aria-label="Us sections">
       ${subtabs.map((t) => `
         <button
           type="button"
-          class="us-subtab-pill ${subtab === t.id ? 'is-active' : ''}"
+          class="us-subtab-pill folder-tab ${subtab === t.id ? 'is-active' : ''}"
           data-action="us-subtab"
           data-subtab="${t.id}"
           role="tab"
@@ -4517,7 +4542,7 @@ function renderPlayOverlay() {
     const filterHtml = filterDefs.map((f) => `
       <button
         type="button"
-        class="play-filter-pill${activePlayFilter === f.id ? ' is-active' : ''}"
+        class="play-filter-pill folder-tab${activePlayFilter === f.id ? ' is-active' : ''}"
         data-action="set-play-filter"
         data-filter="${f.id}"
         aria-pressed="${activePlayFilter === f.id}"
@@ -4579,7 +4604,7 @@ function renderPlayOverlay() {
     dom.playOverlay.innerHTML = `
       <div class="clipboard-board" style="height:100%;">
         <div class="clipboard-head">
-          <h2 class="clipboard-title">${MINIGAME_ORDER.length} Cozy Mini-Games</h2>
+          <h2 class="clipboard-title">House Game Shelf (${MINIGAME_ORDER.length})</h2>
           <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--lavender" data-action="surprise-me-game" title="Pick a surprise mini-game">
             ${renderIcon('dice', 14)}
             <span>Surprise</span>
@@ -4592,7 +4617,7 @@ function renderPlayOverlay() {
           ${rankBannerHtml}
           ${quickStripHtml}
           ${renderArcadeMetaStrip(state)}
-          <div class="play-filter-strip play-filter-bar" role="group" aria-label="Filter mini-games">${filterHtml}</div>
+          <div class="play-filter-strip play-filter-bar folder-tab-bar" role="group" aria-label="Filter mini-games">${filterHtml}</div>
           <div class="specials-grid">${cardsHtml}</div>
         </div>
       </div>
@@ -4617,7 +4642,7 @@ function renderPlayOverlay() {
                     <span>${escapeHtml(cat.name)}</span>
                     ${coopLive ? `<span class="coop-live-badge">${renderIcon('heart', 11)}<span>Co-Op 2x</span></span>` : ''}
                   </span>
-                  <span class="minigame-hud__status">Preparing cozy game board...</span>
+                  <span class="minigame-hud__status">Clearing off the table...</span>
                 </div>
                 <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--oat" data-action="back-to-menu">
                   <span>Menu</span>
@@ -4627,7 +4652,7 @@ function renderPlayOverlay() {
                 <div class="mg-loading-card" role="status" aria-live="polite">
                   <span class="mg-loading-spinner" aria-hidden="true"></span>
                   <h3 class="mg-loading-card__title">Setting up ${escapeHtml(cat.name)}...</h3>
-                  <p class="mg-loading-card__sub">Warming up the cozy table for you!</p>
+                  <p class="mg-loading-card__sub">Setting out the pieces!</p>
                 </div>
               </div>
             </div>
@@ -4818,7 +4843,7 @@ function renderPlayOverlay() {
             <div class="gift-basket-card__actions">
               <button id="collect-basket-btn" type="button" class="cozy-btn cozy-btn--terracotta" data-action="collect-gift-basket">
                 ${renderIcon('sparkle', 16)}
-                <span>Collect Gift Basket!</span>
+                <span>Pocket Winnings</span>
               </button>
               <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat" data-action="launch-game" data-game-id="${r.gameId}">
                 <span>Play Again</span>
@@ -5382,7 +5407,7 @@ function bankPendingRewardIfAny({ silent = false } = {}) {
   renderHudCoins();
   bumpElement('#coin-pill');
   if (!silent && coinsAdd > 0) {
-    showToast(`Banked +${coinsAdd} Honey Coins!`, { icon: 'coin', tone: 'butter', duration: 2200 });
+    showToast(`Tucked +${coinsAdd} coins into the jar dish!`, { icon: 'coin', tone: 'butter', duration: 2200 });
   }
   return true;
 }
@@ -5749,7 +5774,7 @@ function collectGiftBasket(sourceBtn) {
       } else {
         renderHudCoins();
       }
-      showToast(`Collected +${addCoins} Honey Coins!`, { icon: 'gift', tone: 'butter' });
+      showToast(`Tucked +${addCoins} coins into the jar dish!`, { icon: 'gift', tone: 'butter' });
     },
   });
 
@@ -6053,6 +6078,10 @@ function mapRewardsTabToUsSubtab(tab) {
   if (t === 'jukebox' || t === 'scrapbook' || t === 'memories' || t === 'polaroids') return 'memories';
   if (t === 'today') return 'today';
   return 'gifts';
+}
+
+function setDrawerTab(tabId) {
+  openDrawer(tabId);
 }
 
 function openDrawer(drawerId) {
@@ -6390,10 +6419,11 @@ async function handleAction(action, target) {
       sound.testChime?.();
       renderMutePlaque();
       if (state.ui.settingsOpen) renderSettingsPopover();
-      showToast('Sound check! Cozy audio is active.', { icon: 'soundOn', tone: 'matcha', duration: 2000 });
+      showToast("Kettle's whistling - sound works!", { icon: 'soundOn', tone: 'matcha', duration: 2000 });
       break;
     }
 
+    case 'toggle-jukebox':
     case 'toggle-jukebox-quick': {
       sound.unlock?.();
       const curr = state.jukebox?.activeTrackId || 'track_none';
@@ -6837,6 +6867,41 @@ async function handleAction(action, target) {
       persist();
       renderSettingsPopover();
       showToast(`Deck Ultra FX: ${state.settings.deckUltra === 'off' ? 'Off' : powerGovernor.getStatusLabel()}`, { icon: 'deckSparkle', tone: 'butter', duration: 2000 });
+      break;
+    }
+
+    case 'open-deck-controls': {
+      sound.paper();
+      if (coupleQoL?.openDeckControlsModal) {
+        coupleQoL.openDeckControlsModal();
+      } else {
+        closeTransientOverlays({ except: 'qol', render: false });
+        activeQolModal = 'deckControls';
+        renderQolModal();
+        renderTourOverlay();
+        renderIosInstallPill();
+        syncScenePauseState();
+      }
+      break;
+    }
+
+    case 'deck-open-pictures': {
+      sound.woodClick();
+      if (steamDeckCtrl?.openPicturesFolder) {
+        await steamDeckCtrl.openPicturesFolder();
+      } else if (typeof window !== 'undefined' && window.SecondHomeDeckNative?.openPicturesFolder) {
+        await window.SecondHomeDeckNative.openPicturesFolder();
+      }
+      break;
+    }
+
+    case 'deck-toggle-fullscreen': {
+      sound.woodClick();
+      if (steamDeckCtrl?.toggleFullscreen) {
+        await steamDeckCtrl.toggleFullscreen();
+      } else if (typeof window !== 'undefined' && window.SecondHomeDeckNative?.toggleFullscreen) {
+        await window.SecondHomeDeckNative.toggleFullscreen();
+      }
       break;
     }
 
@@ -7902,7 +7967,7 @@ async function handleAction(action, target) {
           }
         }, 25000);
       } else {
-        showToast('Starting Co-Op mode! Tap Split Tab at top to join live.', { icon: 'users', tone: 'butter', duration: 2800 });
+        showToast('Starting Co-Op mode! Tap 2nd Window at top to join live.', { icon: 'users', tone: 'butter', duration: 2800 });
         launchMinigame(gameId, { enabled: true, role: 'host', seed, sessionId: inviteId });
       }
       break;
@@ -8255,7 +8320,7 @@ async function handleAction(action, target) {
       playFlightBoardingTransition(res.destination);
       spawnPetalConfetti(18);
       if (xpRes?.leveledUp) maybeCelebrateRankUp(xpRes);
-      showToast(`Welcome to ${res.destination.name}! Visit the Limited Shop!`, { icon: res.destination.icon, tone: 'matcha', duration: 3200 });
+      showToast(`Touchdown in ${res.destination.shortLabel}!`, { icon: res.destination.icon, tone: 'matcha', duration: 3000 });
       break;
     }
 
@@ -8357,6 +8422,17 @@ async function handleAction(action, target) {
       persist({ sync: true });
       renderAll();
       showToast(`Bucket List complete! +${res.coins} Honey Coins.`, { icon: 'trophy', tone: 'matcha', duration: 2800 });
+      break;
+    }
+
+    case 'snap-polaroid': {
+      const dest = getActiveDestination(state);
+      if (dest) {
+        triggerSelfiePolaroid(dest.id, `${dest.name} Postcard`, { openModal: false });
+      } else {
+        const rm = getActiveRoom(state);
+        triggerSelfiePolaroid(rm.id, `${rm.name} Snapshot`, { openModal: false });
+      }
       break;
     }
 
@@ -9017,6 +9093,7 @@ async function handleAction(action, target) {
       break;
     }
 
+    case 'close-deck-controls':
     case 'close-qol-modal': {
       sound.woodClick();
       clearWheelTimers();
@@ -9078,6 +9155,7 @@ async function handleAction(action, target) {
       break;
     }
 
+    case 'send-nudge':
     case 'send-love-nudge': {
       const now = Date.now();
       if (now - lastNudgeAt < 10000) {
@@ -9087,15 +9165,16 @@ async function handleAction(action, target) {
       lastNudgeAt = now;
       sound.nudgeChime?.() || sound.bell();
       const myName = getPartnerDisplayName(state, state.activePov);
+      const otherName = getPartnerDisplayName(state, state.activePov === 'her' ? 'you' : 'her');
       net?.sendNudge?.({ fromName: myName });
       coopCtrl?.triggerNudgeWave?.(myName);
       syncNativeSnapshot(state, {
         jar: getDreamJarStatus(state),
-        nudgeText: `Sent a cozy nudge to ${state.partnerName || 'Maya'}!`,
+        nudgeText: `Tapped ${otherName}'s shoulder!`,
         force: true,
       });
       spawnPetalConfetti(10);
-      showToast('Thinking of You nudge sent!', { icon: 'nudge', tone: 'rose', duration: 2400 });
+      showToast(`Tapped ${otherName}'s shoulder!`, { icon: 'nudge', tone: 'rose', duration: 2400 });
       break;
     }
 
@@ -9424,7 +9503,8 @@ function handleAmbienceVolumeChange(rawVal) {
     const muteBtn = document.querySelector('#settings-popover [data-action="toggle-mute"]');
     if (muteBtn) {
       muteBtn.setAttribute('aria-pressed', 'false');
-      muteBtn.innerHTML = `${renderIcon('soundOn', 15)}<span>Sound On</span>`;
+      muteBtn.classList.remove('is-on');
+      muteBtn.innerHTML = `${renderIcon('soundOn', 16)}<span>Mute All</span>`;
     }
   }
   if (v > 0) {
@@ -10635,7 +10715,7 @@ function bootControllers() {
     getDeckBridge: () => steamDeckCtrl,
     onStripUpdated() {
       persist();
-      if (state.activeRoomId === 'bakery') {
+      if (state.activeRoomId === 'office' || state.activeRoomId === 'bakery') {
         renderRoom({ force: true });
       }
     },
@@ -10644,9 +10724,9 @@ function bootControllers() {
       if (!Array.isArray(state.scrapbook)) state.scrapbook = [];
       const polaroid = {
         id: `pb_pol_${entry.id}`,
-        title: entry.caption || 'Photo Booth Strip',
-        caption: `${entry.roomLabel || 'Bakery Nook'} 4-Shot Strip`,
-        roomId: state.activeRoomId || 'bakery',
+        title: entry.caption || 'Studio Photo Booth Strip',
+        caption: `${entry.roomLabel || 'Home Office'} 4-Shot Strip`,
+        roomId: state.activeRoomId || 'office',
         dateLabel: entry.dateLabel || '',
         createdAt: Date.now(),
         dataUrl: entry.thumb || '',
@@ -10672,8 +10752,36 @@ function bootControllers() {
     powerGovernor,
   });
 
+  coupleQoL = createCoupleQolController({
+    isDeckControlsOpen: () => activeQolModal === 'deckControls',
+    onOpenDeckControls: () => {
+      closeTransientOverlays({ except: 'qol', render: false });
+      activeQolModal = 'deckControls';
+      renderTopAwning();
+      renderMutePlaque();
+      renderSettingsPopover();
+      renderQolModal();
+      renderTourOverlay();
+      renderIosInstallPill();
+      syncScenePauseState();
+    },
+    onCloseDeckControls: () => {
+      if (activeQolModal === 'deckControls') {
+        activeQolModal = null;
+        renderQolModal();
+        renderTourOverlay();
+        renderIosInstallPill();
+        syncScenePauseState();
+      }
+    },
+  });
+
   steamDeckCtrl = createSteamDeckController({
-    getState: () => state,
+    getState: () => (
+      state?.ui?.activeDrawer === 'coop'
+        ? { ...state, ui: { ...state.ui, activeDrawer: 'us' } }
+        : state
+    ),
     getCoop: () => coopCtrl,
     getPhotoBooth: () => photoBoothCtrl,
     getDeckFx: () => deckFxCtrl,
@@ -10687,6 +10795,8 @@ function bootControllers() {
       else handleAction('toggle-voice-join', document.body);
     },
     onOpenMap: () => handleAction('open-house-map', document.body),
+    onOpenTab: (tabId) => { setDrawerTab(tabId); },
+    onOpenControllerGuide: () => { coupleQoL?.openDeckControlsModal?.(); },
     onOpenSettings: () => {
       state.ui.settingsOpen = !state.ui.settingsOpen;
       renderMutePlaque();

@@ -131,8 +131,9 @@ function checkForbiddenChars(jsFiles) {
     'sw.js',
     'worker.js',
     'AGENTS.md',
-    'steamdeck/deck_bridge.py',
-    'steamdeck/SecondHome',
+    'steamdeck/electron/main.js',
+    'steamdeck/electron/preload.js',
+    'steamdeck/steam-input-secondhome.vdf',
     'steamdeck/sync-bundle.sh',
     'steamdeck/install-steamdeck.sh',
     'steamdeck/art/icon.svg',
@@ -554,10 +555,20 @@ function checkRenderMatrix(stateMod, artRoomMod) {
           issues.push(`${label}: bad stage order furniture=${furnIdx} depth=${depthIdx}`);
         }
 
-        if (roomId === 'bakery') {
+        if (roomId === 'office') {
           const pbHits = (svg.match(/data-action="open-photo-booth"/g) || []).length;
           if (pbHits < 1) {
-            issues.push(`${label}: expected bakery_photo_booth open-photo-booth hitbox, got ${pbHits}`);
+            issues.push(`${label}: expected office_photo_booth open-photo-booth hitbox, got ${pbHits}`);
+          }
+        }
+
+        if (roomId === 'bakery') {
+          const oldPbHits = (svg.match(/bakery_photo_booth/g) || []).length;
+          if (oldPbHits !== 0) {
+            issues.push(`${label}: expected 0 occurrences of bakery_photo_booth, got ${oldPbHits}`);
+          }
+          if (/fg-prop-bakery-chess[^>]*>\s*<g[^>]*translate\(104,\s*22\)/.test(svg)) {
+            issues.push(`${label}: fg-prop-bakery-chess still has translate(104, 22)`);
           }
         }
 

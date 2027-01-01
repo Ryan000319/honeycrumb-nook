@@ -1161,7 +1161,7 @@ function renderBakeryWallHits(rc) {
       burst: 'sparkles',
       toastOn: 'Patisserie chandelier glowing warm golden!',
       toastOff: 'Patisserie chandelier dimmed softly.',
-      label: 'Toggle Patisserie Brass Chandelier',
+      label: 'Pull chandelier chain',
       isOpen: fx.ceilingOn,
     }),
     richFxHit({
@@ -1173,9 +1173,9 @@ function renderBakeryWallHits(rc) {
       fxKey: 'ceilingOn',
       sound: 'pop',
       burst: 'sparkles',
-      toastOn: 'Patisserie chandelier glowing warm golden!',
-      toastOff: 'Patisserie chandelier dimmed softly.',
-      label: 'Toggle Copper Counter Pendant',
+      toastOn: 'Warm light over the pastry counter.',
+      toastOff: 'Counter pendant dimmed softly.',
+      label: 'Counter pendant light',
       isOpen: fx.ceilingOn,
     }),
     richActionHit({
@@ -1186,8 +1186,8 @@ function renderBakeryWallHits(rc) {
       rx: 7,
       action: 'open-mail-slot',
       label: hasNewMail
-        ? 'Open Brass Mail Slot (New Wax-Sealed Letter Waiting)'
-        : 'Check Dutch Door Brass Mail Slot',
+        ? 'New letter waiting in the mail slot'
+        : 'Check the door mail slot',
     }),
     richActionHit({
       x: 24,
@@ -1196,7 +1196,7 @@ function renderBakeryWallHits(rc) {
       h: 24,
       rx: 6,
       action: 'open-wall-polaroids',
-      label: 'View Pinned Memory Wall Polaroids',
+      label: 'Look at our pinned Polaroids',
     }),
     richActionHit({
       x: 22,
@@ -1205,7 +1205,7 @@ function renderBakeryWallHits(rc) {
       h: 24,
       rx: 6,
       action: 'open-bakery-bar',
-      label: 'Espresso and Pastry Bar: Pour Two Warm Mugs',
+      label: 'Pour two warm mugs together',
     }),
     richFxHit({
       x: 26,
@@ -1218,7 +1218,7 @@ function renderBakeryWallHits(rc) {
       burst: 'tea',
       toastOn: 'Fresh honey-cinnamon pour-over brewing!',
       toastOff: 'Pour-over kettle resting warm.',
-      label: 'Brew Copper Pour-Over Kettle',
+      label: 'Put the pour-over kettle on',
       isOpen: fx.kettleSteam,
     }),
     richPropHit({
@@ -1227,7 +1227,7 @@ function renderBakeryWallHits(rc) {
       w: 34,
       h: 34,
       propId: 'bakery_music_box',
-      label: 'Wind Up Ceramic Croissant Music Box',
+      label: 'Wind the little music box',
     }),
   ].join('\n');
 }
@@ -1386,7 +1386,7 @@ function renderLivingWallHits(rc) {
       h: 37,
       rx: 6,
       action: 'open-wall-polaroids',
-      label: 'View Framed Living Room Polaroids',
+      label: 'Look at our framed Polaroids',
     }),
     richFxHit({
       x: 324,
@@ -1397,9 +1397,9 @@ function renderLivingWallHits(rc) {
       fxKey: 'floorLampOn',
       sound: 'woodClick',
       burst: 'sparkles',
-      toastOn: 'Warm reading lamp pool toggled!',
+      toastOn: 'Warm reading light switched on.',
       toastOff: 'Reading lamp dimmed for movie night.',
-      label: 'Toggle Pleated Linen Reading Pendant',
+      label: 'Click reading lamp',
       isOpen: fx.floorLampOn,
     }),
     richFxHit({
@@ -1413,7 +1413,7 @@ function renderLivingWallHits(rc) {
       burst: 'sparkles',
       toastOn: 'Cinema library pendants glowing!',
       toastOff: 'Library pendants dimmed.',
-      label: 'Toggle Left Library Pendant',
+      label: 'Library ceiling light',
       isOpen: fx.ceilingOn,
     }),
     richFxHit({
@@ -1427,7 +1427,7 @@ function renderLivingWallHits(rc) {
       burst: 'sparkles',
       toastOn: 'Cinema library pendants glowing!',
       toastOff: 'Library pendants dimmed.',
-      label: 'Toggle Conservatory Pendant',
+      label: 'Sunroom pendant light',
       isOpen: fx.ceilingOn,
     }),
   ].join('\n');
@@ -1666,9 +1666,9 @@ function renderKitchenWallHits(rc) {
       fxKey: 'underCabOn',
       sound: 'pop',
       burst: 'sparkles',
-      toastOn: 'Island pendants & under-cabinet task glow lit!',
+      toastOn: 'Island pendants and counter lights glowing.',
       toastOff: 'Kitchen task lights softened.',
-      label: 'Toggle Twin Island Pendants and Task Lights',
+      label: 'Island pendant lights',
       isOpen: fx.underCabOn,
     }),
     richFxHit({
@@ -1682,7 +1682,7 @@ function renderKitchenWallHits(rc) {
       burst: 'sparkles',
       toastOn: 'Breakfast nook pendant glowing!',
       toastOff: 'Breakfast pendant dimmed.',
-      label: 'Toggle Milk-Glass Breakfast Pendant',
+      label: 'Breakfast lamp',
       isOpen: fx.ceilingOn,
     }),
     richFxHit({
@@ -1696,7 +1696,7 @@ function renderKitchenWallHits(rc) {
       burst: 'waves',
       toastOn: 'Rinsing fresh garden berries in the farmhouse sink!',
       toastOff: 'Turned off the brass farmhouse faucet.',
-      label: 'Toggle Brass Farmhouse Sink Faucet',
+      label: 'Run the kitchen tap',
       isOpen: fx.sinkTapOn,
     }),
     richPropHit({
@@ -1705,7 +1705,7 @@ function renderKitchenWallHits(rc) {
       w: 30,
       h: 42,
       propId: 'kitchen_spice_grind',
-      label: 'Grind Fresh Herbs in Stone Mortar',
+      label: 'Crush fresh herbs in the mortar',
     }),
   ].join('\n');
 }
@@ -1839,9 +1839,9 @@ function renderOfficeWallHits(rc) {
       fxKey: 'ceilingOn',
       sound: 'pop',
       burst: 'sparkles',
-      toastOn: 'Studio overhead & reading-nook lamps glowing!',
+      toastOn: 'Studio overhead and reading lamps glowing.',
       toastOff: 'Studio overhead lamps dimmed.',
-      label: 'Toggle Woven Rattan Drum Pendant',
+      label: 'Studio overhead light',
       isOpen: fx.ceilingOn,
     }),
     richActionHit({
@@ -1851,7 +1851,7 @@ function renderOfficeWallHits(rc) {
       h: 29,
       rx: 6,
       action: 'open-wall-polaroids',
-      label: 'View Studio Desk Polaroid Frame',
+      label: 'Look at our desk Polaroid',
     }),
   ].join('\n');
 }
@@ -2043,7 +2043,7 @@ function renderGardenWallHits(rc) {
       burst: 'lantern',
       toastOn: 'Crackling cedar firepit lit under the garden sky!',
       toastOff: 'Firepit banked down to warm glowing coals.',
-      label: 'Toggle Carved Stone Terrace Firepit',
+      label: 'Light the garden firepit',
       isOpen: fx.firepitOn,
     }),
   ].join('\n');
@@ -2201,9 +2201,9 @@ function renderLoftWallHits(rc) {
       fxKey: 'ceilingOn',
       sound: 'pop',
       burst: 'sparkles',
-      toastOn: 'Cozy bedtime lantern glow toggled!',
+      toastOn: 'Soft paper-moon lantern glowing overhead.',
       toastOff: 'Moon chandelier dimmed to starlight.',
-      label: 'Toggle Washi Moon Chandelier',
+      label: 'Paper moon lantern',
       isOpen: fx.ceilingOn,
     }),
     richFxHit({
@@ -2217,7 +2217,7 @@ function renderLoftWallHits(rc) {
       burst: 'aurora',
       toastOn: 'Prism suncatcher scattered tiny starlight rainbows!',
       toastOff: 'Crystal suncatcher settled still.',
-      label: 'Sway Crystal Moon Suncatcher Mobile',
+      label: 'Nudge the crystal suncatcher',
       isOpen: fx.dreamCatcherSway,
     }),
   ];
@@ -2231,7 +2231,7 @@ function renderLoftWallHits(rc) {
         rx: 7,
         action: 'open-loft-sleep',
         extraAttrs: 'data-loft-mode="wish"',
-        label: 'Make a Bedtime Wish on the Starry Skylight',
+        label: 'Make a bedtime wish together',
       })
     );
   }
@@ -2378,7 +2378,7 @@ function renderBathWallHits(rc) {
       burst: 'sparkles',
       toastOn: 'Soft hinoki spa lanterns glowing!',
       toastOff: 'Spa lanterns dimmed to candlelit calm.',
-      label: 'Toggle Hinoki Shoji Ceiling Lantern',
+      label: 'Cedar ceiling lantern',
       isOpen: fx.ceilingOn,
     }),
     richFxHit({
@@ -2392,7 +2392,7 @@ function renderBathWallHits(rc) {
       burst: 'sparkles',
       toastOn: 'Soft hinoki spa lanterns glowing!',
       toastOff: 'Spa lanterns dimmed to candlelit calm.',
-      label: 'Toggle Frosted Ryokan Wall Sconce',
+      label: 'Warm wall lantern',
       isOpen: fx.ceilingOn,
     }),
     richActionHit({
@@ -2402,7 +2402,7 @@ function renderBathWallHits(rc) {
       h: 78,
       rx: 7,
       action: 'start-bath-vanity',
-      label: 'Start Twin Vanity Couple Spa Routine',
+      label: 'Get ready at the vanity together',
     }),
     richPropHit({
       x: 166,
@@ -2410,7 +2410,7 @@ function renderBathWallHits(rc) {
       w: 32,
       h: 32,
       propId: 'bath_singing_bowl',
-      label: 'Strike Hammered Brass Zen Singing Bowl',
+      label: 'Ring the singing bowl',
     }),
   ].join('\n');
 }
@@ -2700,8 +2700,8 @@ function getBakeryDepthProps(rc) {
                action: 'refill-pet-bowl',
                label:
                  bowlFood < 40 || bowlWater < 40
-                   ? 'Refill Ceramic Pet Food and Water Bowls (Low)'
-                   : 'Refill Ceramic Pet Food and Water Bowls',
+                   ? 'Bowls look low - top them up'
+                   : 'Top up the pet bowls',
              })
            : ''
        }`
@@ -2775,9 +2775,9 @@ function getLivingDepthProps(rc) {
           fxKey: 'vinylCrateFlip',
           sound: 'paper',
           burst: 'music',
-          toastOn: 'Pulled out a cozy rainy-day soundtrack LP!',
+          toastOn: 'Pulled out a rainy-day soundtrack record.',
           toastOff: 'Tucked the soundtrack LP back into the crate.',
-          label: 'Flip Through Collectible Vinyl Record Crate',
+          label: 'Flip through the record crate',
           isOpen: fx.vinylCrateFlip,
         })
       : '';
@@ -2851,9 +2851,9 @@ function getLivingDepthProps(rc) {
                fxKey: 'floorLampOn',
                sound: 'woodClick',
                burst: 'sparkles',
-               toastOn: 'Warm reading lamp pool toggled!',
+               toastOn: 'Warm corner lamp switched on.',
                toastOff: 'Reading lamp dimmed for movie night.',
-               label: 'Toggle Arched Brass Floor Reading Lamp',
+               label: 'Corner floor lamp',
                isOpen: fx.floorLampOn,
              })
            : ''
@@ -2904,7 +2904,7 @@ function getLivingDepthProps(rc) {
                w: 48,
                h: 28,
                propId: 'living_cocoa_clink',
-               label: 'Clink Twin Marshmallow Hot-Cocoa Mugs',
+               label: 'Clink our hot cocoa mugs',
              })
            : ''
        }`
@@ -2943,7 +2943,7 @@ function getLivingDepthProps(rc) {
                rx: 8,
                action: 'sit-seat',
                extraAttrs: 'data-seat-id="seat_living_armchair"',
-               label: 'Relax in Caramel Velvet Wingback Armchair',
+               label: 'Curl up in the reading chair',
              })
            : ''
        }`
@@ -3064,7 +3064,7 @@ function getKitchenDepthProps(rc) {
                  h: 22,
                  rx: 7,
                  action: 'eat-plated-meal',
-                 label: `Enjoy ${dishLabel} Together (${servingsLeft} Left)`,
+                 label: `Share ${dishLabel} (${servingsLeft} left)`,
                })
              : ''
          }`
@@ -3084,39 +3084,41 @@ function getOfficeDepthProps(rc) {
   return [
     // 0. Desk Corner Hinged Triptych Polaroid Frame on Shared Studio Bridge (depthY:258 above base office_desks & behind seated avatars 272)
     wrapDepthProp('office_desk_polaroids', 258, renderPinnedWallPolaroids(rc, 'office')),
-    // 1. Vintage Brass Travel Globe & Rubber-Leaf Ficus (x:360, y:218, w:34, h:56; outside maxX:364)
+    // 1. Vintage Brass Travel Globe relocated to right wing beside pour-over coffee credenza (stand cx=551)
     wrapDepthProp(
       'office_brass_globe',
       274,
-      `${shadowGrounded(377, 272, 16, 4.8)}
-       <g pointer-events="none">
-         <!-- Walnut Pedestal Stand -->
-         <ellipse cx="377" cy="270" rx="10" ry="3.2" fill="url(#${p}-walnut)" stroke="${INK}" stroke-width="1.1"/>
-         <rect x="374.5" y="250" width="5" height="20" fill="url(#${p}-walnut)" stroke="${INK}" stroke-width="1.05"/>
-         <!-- Interactive Spinning Brass Meridian & Ocean Globe -->
-         <g transform="translate(377, 237)">
-           <g class="rich-prop-bounce prop-office_globe_spin office-globe-spin-prop" data-prop-id="office_globe_spin">
-             <path d="M0 -14 A14 14 0 0 1 0 14" fill="none" stroke="url(#${p}-brass)" stroke-width="2.4"/>
-             <path d="M0 -14 A14 14 0 0 1 0 14" fill="none" stroke="${INK}" stroke-width="0.9"/>
-             <circle cx="0" cy="0" r="11" fill="#8CCAE8" stroke="${INK}" stroke-width="1.2"/>
-             <path d="M-6 -4 C-3 -7 2 -5 4 -2 C5 2 1 6 -3 5 C-6 4 -8 -1 -6 -4 Z" fill="#88C87E" stroke="#4D7E4A" stroke-width="0.7"/>
-             <path d="M4 -7 C7 -6 9 -2 7 1 C5 2 3 -2 4 -7 Z" fill="#A6D892"/>
-             <line x1="-11" y1="2" x2="11" y2="-2" stroke="url(#${p}-brass)" stroke-width="1.2"/>
+      `<g transform="translate(174, 0)">
+         ${shadowGrounded(377, 272, 16, 4.8)}
+         <g pointer-events="none">
+           <!-- Walnut Pedestal Stand -->
+           <ellipse cx="377" cy="270" rx="10" ry="3.2" fill="url(#${p}-walnut)" stroke="${INK}" stroke-width="1.1"/>
+           <rect x="374.5" y="250" width="5" height="20" fill="url(#${p}-walnut)" stroke="${INK}" stroke-width="1.05"/>
+           <!-- Interactive Spinning Brass Meridian & Ocean Globe -->
+           <g transform="translate(377, 237)">
+             <g class="rich-prop-bounce prop-office_globe_spin office-globe-spin-prop" data-prop-id="office_globe_spin">
+               <path d="M0 -14 A14 14 0 0 1 0 14" fill="none" stroke="url(#${p}-brass)" stroke-width="2.4"/>
+               <path d="M0 -14 A14 14 0 0 1 0 14" fill="none" stroke="${INK}" stroke-width="0.9"/>
+               <circle cx="0" cy="0" r="11" fill="#8CCAE8" stroke="${INK}" stroke-width="1.2"/>
+               <path d="M-6 -4 C-3 -7 2 -5 4 -2 C5 2 1 6 -3 5 C-6 4 -8 -1 -6 -4 Z" fill="#88C87E" stroke="#4D7E4A" stroke-width="0.7"/>
+               <path d="M4 -7 C7 -6 9 -2 7 1 C5 2 3 -2 4 -7 Z" fill="#A6D892"/>
+               <line x1="-11" y1="2" x2="11" y2="-2" stroke="url(#${p}-brass)" stroke-width="1.2"/>
+             </g>
            </g>
          </g>
-       </g>
-       ${
-         showInteractive
-           ? richPropHit({
-               x: 360,
-               y: 218,
-               w: 34,
-               h: 40,
-               propId: 'office_globe_spin',
-               label: 'Spin Vintage Brass Travel Globe',
-             })
-           : ''
-       }`
+         ${
+           showInteractive
+             ? richPropHit({
+                 x: 360,
+                 y: 218,
+                 w: 34,
+                 h: 40,
+                 propId: 'office_globe_spin',
+                 label: 'Give the travel globe a spin',
+               })
+             : ''
+         }
+       </g>`
     ),
     // 2. Rolling Birch Art-Supply & Watercolour Sketch Trolley (x:6, y:236, w:30, h:54; outside minX:38)
     wrapDepthProp(
@@ -3152,44 +3154,46 @@ function getOfficeDepthProps(rc) {
                burst: 'hearts',
                toastOn: 'Added a fresh brushstroke to our studio painting!',
                toastOff: 'Flipped back to our sunny meadow painting!',
-               label: 'Flip Studio Watercolour Sketchpad',
+               label: 'Flip through the sketchpad',
                isOpen: fx.easelCanvasCycle,
              })
            : ''
        }`
     ),
-    // 3. Reading Nook Arched Brass Floor Lamp (x:368..396, y:248..342; outside maxX:364)
+    // 3. Reading Nook Arched Brass Floor Lamp relocated to right wing beside boucle nap chaise (base cx=424)
     wrapDepthProp(
       'office_nook_floor_lamp',
       342,
-      `${shadowGrounded(388, 340, 10, 3.4)}
-       <g pointer-events="none">
-         <ellipse cx="388" cy="339" rx="7.5" ry="2.5" fill="url(#${p}-brass)" stroke="${INK}" stroke-width="1.05"/>
-         <path d="M388 339 L388 266 C388 251 372 249 371 258" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
-         <path d="M388 339 L388 266 C388 251 372 249 371 258" fill="none" stroke="url(#${p}-brass)" stroke-width="1.6" stroke-linecap="round"/>
-         <g class="fx-part rich-fx-emissive rich-emissive-ceiling${ceilCls}" data-fx-target="ceilingOn">
-           <circle cx="371" cy="264" r="20" fill="url(#${p}-halo)"/>
+      `<g transform="translate(36, 0)">
+         ${shadowGrounded(388, 340, 10, 3.4)}
+         <g pointer-events="none">
+           <ellipse cx="388" cy="339" rx="7.5" ry="2.5" fill="url(#${p}-brass)" stroke="${INK}" stroke-width="1.05"/>
+           <path d="M388 339 L388 266 C388 251 372 249 371 258" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+           <path d="M388 339 L388 266 C388 251 372 249 371 258" fill="none" stroke="url(#${p}-brass)" stroke-width="1.6" stroke-linecap="round"/>
+           <g class="fx-part rich-fx-emissive rich-emissive-ceiling${ceilCls}" data-fx-target="ceilingOn">
+             <circle cx="371" cy="264" r="20" fill="url(#${p}-halo)"/>
+           </g>
+           <polygon points="363,265 379,265 376,256 366,256" fill="url(#${p}-opal)" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"/>
          </g>
-         <polygon points="363,265 379,265 376,256 366,256" fill="url(#${p}-opal)" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"/>
-       </g>
-       ${
-         showInteractive
-           ? richFxHit({
-               x: 366,
-               y: 260,
-               w: 30,
-               h: 48,
-               roomId: 'office',
-               fxKey: 'ceilingOn',
-               sound: 'pop',
-               burst: 'sparkles',
-               toastOn: 'Studio overhead & reading-nook lamps glowing!',
-               toastOff: 'Studio overhead lamps dimmed.',
-               label: 'Toggle Reading Nook Brass Floor Lamp',
-               isOpen: fx.ceilingOn,
-             })
-           : ''
-       }`
+         ${
+           showInteractive
+             ? richFxHit({
+                 x: 366,
+                 y: 260,
+                 w: 30,
+                 h: 48,
+                 roomId: 'office',
+                 fxKey: 'ceilingOn',
+                 sound: 'pop',
+                 burst: 'sparkles',
+                 toastOn: 'Studio overhead and reading lamps glowing.',
+                 toastOff: 'Studio overhead lamps dimmed.',
+                 label: 'Reading nook lamp',
+                 isOpen: fx.ceilingOn,
+               })
+             : ''
+         }
+       </g>`
     ),
     // 4. Left Wing: Beechwood Artist Easel with Ghibli Landscape Canvas & Palette Trolley (x:-148, y:272, w:106, h:114)
     wrapDepthProp(
@@ -3245,7 +3249,7 @@ function getOfficeDepthProps(rc) {
                h: 96,
                rx: 7,
                action: 'open-shared-easel',
-               label: 'Paint Together on Shared 16x16 Gouache Studio Easel',
+               label: 'Paint on our shared easel',
              })
            : ''
        }`
@@ -3305,7 +3309,7 @@ function getGardenDepthProps(rc) {
                w: 34,
                h: 46,
                propId: 'garden_birdbath',
-               label: 'Splash Stone Birdbath with Perched Sparrow',
+               label: 'Say hi to the little sparrow',
              })
            : ''
        }`
@@ -3337,7 +3341,7 @@ function getGardenDepthProps(rc) {
                w: 28,
                h: 26,
                propId: 'garden_koi_feed',
-               label: 'Toss Koi Treats from Pond Rim Tin',
+               label: 'Toss a treat to the koi',
              })
            : ''
        }`
@@ -3431,7 +3435,7 @@ function getGardenDepthProps(rc) {
                h: 104,
                rx: 8,
                action: 'garden-pizza-bake',
-               label: 'Bake Wood-Fired Pizza in Brick Artisan Garden Oven',
+               label: 'Bake pizza in the garden oven',
              })
            : ''
        }`
@@ -3569,9 +3573,9 @@ function getLoftDepthProps(rc) {
                  fxKey: 'nightstandOn',
                  sound: 'pop',
                  burst: 'sparkles',
-                 toastOn: 'Cozy bedtime lantern glow toggled!',
+                 toastOn: 'Soft bedside lamp switched on.',
                  toastOff: 'Bedside mushroom lamp switched off.',
-                 label: 'Toggle Pleated Mushroom Nightstand Lamp',
+                 label: 'Bedside mushroom lamp',
                  isOpen: fx.nightstandOn,
                }),
                richActionHit({
@@ -3582,8 +3586,8 @@ function getLoftDepthProps(rc) {
                  rx: 6,
                  action: 'open-loft-sleep',
                  label: hasWakeupNote
-                   ? 'Read Morning Wake-Up Note and Bedtime Rituals'
-                   : 'Open Loft Bedtime, Wake-Up Note and Quilt Rituals',
+                   ? 'Read your morning bedside note'
+                   : 'Leave a note on the nightstand',
                }),
              ].join('\n')
            : ''
@@ -3604,10 +3608,10 @@ function getLoftDepthProps(rc) {
                rx: 7,
                action: 'open-loft-sleep',
                label: anySleeping
-                 ? 'Wake Up Gently or Leave a Bedside Note'
+                 ? 'Wake up gently or leave a note'
                  : isBedMade
-                   ? 'Tuck In for Sleep on Cloud Bed'
-                   : 'Make Cloud Bed or Tuck In for Sleep',
+                   ? 'Tuck in for the night'
+                   : 'Make the bed or tuck in',
              })
            : ''
        }`
@@ -3650,7 +3654,7 @@ function getLoftDepthProps(rc) {
                w: 28,
                h: 54,
                propId: 'loft_guitar_strum',
-               label: 'Strum Acoustic Parlor Guitar on Stand',
+               label: 'Strum a chord on the guitar',
              })
            : ''
        }`
@@ -3788,9 +3792,9 @@ function getBathDepthProps(rc) {
                fxKey: 'diffuserOn',
                sound: 'bubbleFizz',
                burst: 'petals',
-               toastOn: 'Ultrasonic diffuser misting yuzu & hinoki cedar!',
-               toastOff: 'Ultrasonic diffuser mist paused.',
-               label: 'Toggle Ceramic Ultrasonic Aroma Diffuser',
+               toastOn: 'Aroma diffuser misting yuzu and cedar.',
+               toastOff: 'Aroma diffuser mist paused.',
+               label: 'Start the aroma diffuser',
                isOpen: fx.diffuserOn,
              })
            : ''

@@ -3,21 +3,74 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DECK="${REPO_ROOT}/steamdeck"
+SRC_ELECTRON="${SRC_DECK}/electron"
+
+ELECTRON_VERSION="v35.1.5"
+ELECTRON_ZIP="electron-${ELECTRON_VERSION}-linux-x64.zip"
+ELECTRON_URL="https://github.com/electron/electron/releases/download/${ELECTRON_VERSION}/${ELECTRON_ZIP}"
+CACHE_DIR="${HOME}/.cache/secondhome-electron"
+CACHED_ZIP="${CACHE_DIR}/${ELECTRON_ZIP}"
+
 APP_DIR="${HOME}/Applications/SecondHome"
+APP_RESOURCES="${APP_DIR}/resources/app"
 ASSETS_DIR="${APP_DIR}/assets"
 DESKTOP_FILE="${HOME}/.local/share/applications/second-home.desktop"
 STEAM_USER_DIR="${HOME}/.local/share/Steam/userdata/205807879"
 GRID_DIR="${STEAM_USER_DIR}/config/grid"
 SHORTCUTS_VDF="${STEAM_USER_DIR}/config/shortcuts.vdf"
 
-echo "Installing Second Home for Steam Deck..."
-mkdir -p "${APP_DIR}" "${ASSETS_DIR}" "${GRID_DIR}" "${HOME}/Pictures/SecondHome" "${HOME}/.local/share/applications"
+for cmd in curl unzip rsvg-convert python3; do
+  if ! command -v "${cmd}" >/dev/null 2>&1; then
+    echo "Error: required tool '${cmd}' is not installed." >&2
+    exit 1
+  fi
+done
 
-cp "${SRC_DECK}/SecondHome" "${APP_DIR}/SecondHome"
-cp "${SRC_DECK}/deck_bridge.py" "${APP_DIR}/deck_bridge.py"
-chmod +x "${APP_DIR}/SecondHome" "${APP_DIR}/deck_bridge.py"
+echo "Installing Second Home v5.15.0 (native Electron ${ELECTRON_VERSION}) for Steam Deck..."
+mkdir -p "${APP_DIR}" "${ASSETS_DIR}" "${CACHE_DIR}" "${GRID_DIR}" "${HOME}/Pictures/SecondHome" "${HOME}/.local/share/applications"
 
-bash "${SRC_DECK}/sync-bundle.sh" "${APP_DIR}/bundle"
+if [ ! -f "${CACHED_ZIP}" ] || ! unzip -tq "${CACHED_ZIP}" >/dev/null 2>&1; then
+  echo "Downloading Electron ${ELECTRON_VERSION} (${ELECTRON_ZIP})..."
+  rm -f "${CACHED_ZIP}.part"
+  curl -fL --retry 3 --retry-delay 2 -o "${CACHED_ZIP}.part" "${ELECTRON_URL}"
+  mv "${CACHED_ZIP}.part" "${CACHED_ZIP}"
+else
+  echo "Using cached Electron archive: ${CACHED_ZIP}"
+fi
+
+STAGE_DIR="$(mktemp -d -t secondhome-electron.XXXXXX)"
+cleanup() {
+  rm -rf "${STAGE_DIR}"
+}
+trap cleanup EXIT
+
+echo "Extracting Electron ${ELECTRON_VERSION} runtime..."
+unzip -q -o "${CACHED_ZIP}" -d "${STAGE_DIR}"
+
+if [ ! -f "${STAGE_DIR}/electron" ]; then
+  echo "Error: expected Electron binary not found in archive." >&2
+  exit 1
+fi
+
+mv "${STAGE_DIR}/electron" "${STAGE_DIR}/SecondHome"
+chmod +x "${STAGE_DIR}/SecondHome"
+rm -f "${STAGE_DIR}/resources/default_app.asar"
+
+# Remove stale v27 Python bridge and legacy flat bundle files while preserving assets/
+rm -f "${APP_DIR}/deck_bridge.py" "${APP_DIR}/SecondHome" "${APP_DIR}/resources/default_app.asar"
+rm -rf "${APP_DIR}/bundle"
+
+cp -a "${STAGE_DIR}/." "${APP_DIR}/"
+chmod +x "${APP_DIR}/SecondHome"
+
+echo "Installing Electron app scripts and Steam Input layout..."
+mkdir -p "${APP_RESOURCES}"
+cp "${SRC_ELECTRON}/package.json" "${APP_RESOURCES}/package.json"
+cp "${SRC_ELECTRON}/main.js" "${APP_RESOURCES}/main.js"
+cp "${SRC_ELECTRON}/preload.js" "${APP_RESOURCES}/preload.js"
+cp "${SRC_DECK}/steam-input-secondhome.vdf" "${APP_DIR}/steam-input-secondhome.vdf"
+
+bash "${SRC_DECK}/sync-bundle.sh" "${APP_RESOURCES}/bundle"
 
 echo "Rendering Steam Library artwork PNGs..."
 rsvg-convert -w 256 -h 256 "${SRC_DECK}/art/icon.svg" -o "${ASSETS_DIR}/icon-256.png"
@@ -29,7 +82,7 @@ rsvg-convert -w 640 -h 240 "${SRC_DECK}/art/logo.svg" -o "${ASSETS_DIR}/logo.png
 cat > "${DESKTOP_FILE}" <<EOF
 [Desktop Entry]
 Name=Second Home
-Comment=Cozy live 2-player home for couples with Photo Booth and 27 mini-games
+Comment=Live 2-player home for couples with studio Photo Booth and 27 mini-games
 Exec=${APP_DIR}/SecondHome
 Icon=${ASSETS_DIR}/icon-256.png
 Terminal=false
@@ -83,4 +136,4 @@ cp "${ASSETS_DIR}/hero.png" "${GRID_DIR}/${APP_ID}_hero.png"
 cp "${ASSETS_DIR}/logo.png" "${GRID_DIR}/${APP_ID}_logo.png"
 cp "${ASSETS_DIR}/icon-256.png" "${GRID_DIR}/${APP_ID}_icon.png"
 
-echo "Second Home installed at ${APP_DIR}/SecondHome (Steam AppID: ${APP_ID}, alreadyRegistered=${ALREADY_ADDED})"
+echo "Second Home v5.15.0 installed at ${APP_DIR}/SecondHome (Electron ${ELECTRON_VERSION}, Steam AppID: ${APP_ID}, alreadyRegistered=${ALREADY_ADDED})"

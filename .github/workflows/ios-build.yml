@@ -80,7 +80,7 @@ jobs:
           NOTES="Latest Second Home native iOS .ipa built via Xcode on GitHub Actions (commit ${SHORT_SHA}, size ${IPA_SIZE} bytes). Install on iPhone with SideStore, AltStore, or Sideloadly using a free Apple ID (no Mac required)."
           if gh release view ios-latest >/dev/null 2>&1; then
             gh release upload ios-latest "$IPA_PATH" --clobber
-            gh release edit ios-latest --title "Second Home for iOS (v5.14.0)" --notes "$NOTES"
+            gh release edit ios-latest --title "Second Home for iOS (v5.15.0)" --notes "$NOTES"
           else
-            gh release create ios-latest "$IPA_PATH" --title "Second Home for iOS (v5.14.0)" --notes "$NOTES"
+            gh release create ios-latest "$IPA_PATH" --title "Second Home for iOS (v5.15.0)" --notes "$NOTES"
           fi
