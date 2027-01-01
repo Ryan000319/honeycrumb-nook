@@ -1688,6 +1688,75 @@ export const ICONS = {
     <rect x="10.6" y="9.9" width="4.1" height="4.1" rx="1" fill="#78BE6E" stroke="${INK}" stroke-width="1.5"/>
     <polygon points="17.6,9.5 19.8,12 17.6,14.5 15.4,12" fill="#68B4EE" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
   `,
+
+  photoBooth: `
+    <ellipse cx="12" cy="21" rx="7.8" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="4.5" y="4.2" width="15" height="16.2" rx="2.6" fill="#FFF4DE" stroke="${INK}" stroke-width="2"/>
+    <rect x="4.5" y="4.2" width="15" height="4" rx="1.8" fill="#F294A8" stroke="${INK}" stroke-width="1.8"/>
+    <circle cx="7.8" cy="6.2" r="0.85" fill="#FFFDF6"/>
+    <circle cx="12" cy="6.2" r="0.85" fill="#FFE684"/>
+    <circle cx="16.2" cy="6.2" r="0.85" fill="#FFFDF6"/>
+    <rect x="6.5" y="9.5" width="7.2" height="9.4" rx="1.2" fill="#E87A88" stroke="${INK}" stroke-width="1.5"/>
+    <path d="M10.1 9.5 L10.1 18.9 M12.2 9.5 L12.2 18.9" stroke="#C9586B" stroke-width="1.1"/>
+    <rect x="15.1" y="10" width="3" height="6.8" rx="0.8" fill="#FFFDF7" stroke="${INK}" stroke-width="1.2"/>
+    <line x1="15.8" y1="12.2" x2="17.4" y2="12.2" stroke="#E87A88" stroke-width="1"/>
+    <line x1="15.8" y1="14.6" x2="17.4" y2="14.6" stroke="#7BC67E" stroke-width="1"/>
+  `,
+
+  filmStrip: `
+    <ellipse cx="12" cy="21" rx="5.6" ry="1.2" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="7" y="2.8" width="10" height="18.4" rx="2" fill="#FFF8EC" stroke="${INK}" stroke-width="2"/>
+    <rect x="8.8" y="4.6" width="6.4" height="3.2" rx="0.7" fill="#FAD2DC" stroke="${INK}" stroke-width="1.2"/>
+    <rect x="8.8" y="9.1" width="6.4" height="3.2" rx="0.7" fill="#CBE8C4" stroke="${INK}" stroke-width="1.2"/>
+    <rect x="8.8" y="13.6" width="6.4" height="3.2" rx="0.7" fill="#C4E2FA" stroke="${INK}" stroke-width="1.2"/>
+    <line x1="9.2" y1="18.8" x2="14.8" y2="18.8" stroke="${GRAIN}" stroke-width="1.2" stroke-linecap="round"/>
+  `,
+
+  flipCamera: `
+    <path d="M5.5 9.2 A7 7 0 0 1 17.8 7.8" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+    <polyline points="14.8,7.6 18.2,8.1 17.6,4.7" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18.5 14.8 A7 7 0 0 1 6.2 16.2" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+    <polyline points="9.2,16.4 5.8,15.9 6.4,19.3" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="12" r="2.7" fill="#F294A8" stroke="${INK}" stroke-width="1.7"/>
+  `,
+
+  shutter: `
+    <circle cx="12" cy="12" r="8.6" fill="#FFFDF7" stroke="${INK}" stroke-width="2"/>
+    <circle cx="12" cy="12" r="5.6" fill="#F294A8" stroke="${INK}" stroke-width="1.7"/>
+    <path d="M12 6.4 L14.4 12 M17.2 9.4 L12 12 M14.8 16.8 L12 12 M9.2 16.8 L12 12 M6.8 9.4 L12 12" stroke="#FFFDF7" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="12" cy="12" r="1.8" fill="#FFFDF7" stroke="${INK}" stroke-width="1.3"/>
+  `,
+
+  uploadPhoto: `
+    <ellipse cx="12" cy="21" rx="7.2" ry="1.3" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="4" y="5.2" width="16" height="13.6" rx="2.8" fill="#FFF4DE" stroke="${INK}" stroke-width="2"/>
+    <path d="M12 15.6 L12 9.2 M9 11.8 L12 8.8 L15 11.8" fill="none" stroke="#E87A88" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="7.4" cy="8.5" r="1.2" fill="#F5C451" stroke="${INK}" stroke-width="1.1"/>
+  `,
+
+  gamepad: `
+    <ellipse cx="12" cy="20.6" rx="8.2" ry="1.4" fill="${INK}" fill-opacity="0.14"/>
+    <rect x="2.6" y="7" width="18.8" height="10.4" rx="4.2" fill="#4A4240" stroke="${INK}" stroke-width="2"/>
+    <rect x="6.9" y="8.4" width="10.2" height="7.6" rx="1.4" fill="#A6DCF4" stroke="${INK}" stroke-width="1.5"/>
+    <circle cx="4.8" cy="11.2" r="1.3" fill="#FFF4DE"/>
+    <circle cx="19.2" cy="11.2" r="1.3" fill="#FFF4DE"/>
+    <circle cx="18.5" cy="13.8" r="0.85" fill="#F294A8"/>
+    <circle cx="19.9" cy="13.8" r="0.85" fill="#FFE27A"/>
+    <line x1="4.8" y1="13.6" x2="4.8" y2="15.2" stroke="#FFF4DE" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="4" y1="14.4" x2="5.6" y2="14.4" stroke="#FFF4DE" stroke-width="1.2" stroke-linecap="round"/>
+  `,
+
+  deckSparkle: `
+    <path d="M12 3.2 L14.1 9.1 L20.4 11.2 L14.1 13.3 L12 19.2 L9.9 13.3 L3.6 11.2 L9.9 9.1 Z" fill="#FFE27A" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="18.2" cy="5.6" r="1.7" fill="#9CE0F8" stroke="${INK}" stroke-width="1.3"/>
+    <circle cx="5.8" cy="17.2" r="1.4" fill="#F294A8" stroke="${INK}" stroke-width="1.2"/>
+  `,
+
+  exitDoor: `
+    <rect x="4" y="4" width="10.5" height="16" rx="2" fill="#E8C296" stroke="${INK}" stroke-width="2"/>
+    <path d="M11.6 12 L20 12 M16.8 8.8 L20 12 L16.8 15.2" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="12" r="0.9" fill="${INK}"/>
+  `,
 };
 
 export function renderIcon(name, size = 20, extraClass = '') {

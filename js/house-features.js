@@ -3114,6 +3114,10 @@ export function renderWallPolaroidsModalHtml(state, ui = {}) {
           </div>
         </div>
         <div class="hf-head-actions">
+          <button type="button" class="hf-btn hf-btn--sm hf-btn--rose" data-action="open-photo-booth">
+            ${icon('photoBooth', 14)}
+            <span>Photo Booth</span>
+          </button>
           <button type="button" class="hf-btn hf-btn--sm hf-btn--butter" data-hf-action="polaroid-snap">
             ${icon('camera', 14)}
             <span>Snap This Room</span>

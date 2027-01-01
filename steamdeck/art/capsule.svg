@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A8DCFA"/>
+      <stop offset="55%" stop-color="#FFF2D6"/>
+      <stop offset="100%" stop-color="#F7C9B6"/>
+    </linearGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF6E2"/>
+      <stop offset="100%" stop-color="#F5D9AE"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="900" fill="url(#sky)"/>
+  <rect y="580" width="600" height="320" fill="#D59A64" stroke="#3B2820" stroke-width="8"/>
+  <rect x="46" y="68" width="508" height="196" rx="34" fill="#3B2820" transform="translate(8,10)"/>
+  <rect x="46" y="68" width="508" height="196" rx="34" fill="#FFFDF7" stroke="#3B2820" stroke-width="10"/>
+  <rect x="172" y="96" width="256" height="40" rx="20" fill="#FFE27A" stroke="#3B2820" stroke-width="6"/>
+  <text x="300" y="122" text-anchor="middle" font-family="Nunito, sans-serif" font-size="20" font-weight="800" fill="#3B2820">STEAM DECK EDITION</text>
+  <text x="300" y="196" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="68" font-weight="700" fill="#3B2820">Second Home</text>
+  <text x="300" y="238" text-anchor="middle" font-family="Nunito, sans-serif" font-size="22" font-weight="700" fill="#7D5848">Our Cozy Place for Two</text>
+  <!-- Arch Window -->
+  <path d="M138 580 L138 398 A162 128 0 0 1 462 398 L462 580 Z" fill="url(#wall)" stroke="#3B2820" stroke-width="10"/>
+  <path d="M168 560 L168 410 A132 106 0 0 1 432 410 L432 560 Z" fill="#C4EAFA" stroke="#3B2820" stroke-width="7"/>
+  <circle cx="378" cy="400" r="34" fill="#FFE680"/>
+  <path d="M168 518 Q250 472 340 506 Q390 482 432 508 L432 560 L168 560 Z" fill="#90D082"/>
+  <!-- Cute House Front -->
+  <ellipse cx="300" cy="726" rx="210" ry="64" fill="#FAD2DC" stroke="#3B2820" stroke-width="9"/>
+  <ellipse cx="300" cy="726" rx="146" ry="42" fill="#FFF4DE" stroke="#E88496" stroke-width="6" stroke-dasharray="14 10"/>
+  <!-- Two Happy Heads With Eyes, Blush & Smiles -->
+  <circle cx="250" cy="672" r="46" fill="#FFE0C8" stroke="#3B2820" stroke-width="9"/>
+  <circle cx="352" cy="676" r="46" fill="#FFE0C8" stroke="#3B2820" stroke-width="9"/>
+  <path d="M204 662 Q250 604 296 662 Z" fill="#684836" stroke="#3B2820" stroke-width="8"/>
+  <path d="M306 664 Q352 604 398 666 Z" fill="#8C5A3C" stroke="#3B2820" stroke-width="8"/>
+  <circle cx="234" cy="680" r="4.8" fill="#3B2820"/>
+  <circle cx="266" cy="680" r="4.8" fill="#3B2820"/>
+  <ellipse cx="225" cy="691" rx="7.5" ry="4.2" fill="#F69BAE" opacity="0.72"/>
+  <ellipse cx="275" cy="691" rx="7.5" ry="4.2" fill="#F69BAE" opacity="0.72"/>
+  <path d="M242 691 Q250 699 258 691" fill="none" stroke="#3B2820" stroke-width="4.2" stroke-linecap="round"/>
+  <circle cx="336" cy="684" r="4.8" fill="#3B2820"/>
+  <circle cx="368" cy="684" r="4.8" fill="#3B2820"/>
+  <ellipse cx="327" cy="695" rx="7.5" ry="4.2" fill="#F69BAE" opacity="0.72"/>
+  <ellipse cx="377" cy="695" rx="7.5" ry="4.2" fill="#F69BAE" opacity="0.72"/>
+  <path d="M344 695 Q352 703 360 695" fill="none" stroke="#3B2820" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M300 612 C280 594 274 574 288 564 C294 560 300 568 300 574 C300 568 306 560 312 564 C326 574 320 594 300 612 Z" fill="#E86F7A" stroke="#3B2820" stroke-width="7"/>
+  <!-- Bottom Pill (generous padding) -->
+  <rect x="46" y="808" width="508" height="56" rx="28" fill="#FFFDF7" stroke="#3B2820" stroke-width="7"/>
+  <text x="300" y="843" text-anchor="middle" font-family="Nunito, sans-serif" font-size="20" font-weight="800" fill="#3B2820">7 Rooms  |  Photo Booth  |  27 Mini-Games</text>
+</svg>

@@ -3361,13 +3361,14 @@ function fgPropBounds_bakery_jukebox() {
   return [18, 334, 58, 80];
 }
 
-// 7. bakery_chess_bistro (322,334,62,64)
+// 7. bakery_chess_bistro relocated to right wing (426,356,62,64)
 function fgProp_bakery_chess_bistro() {
   const marble = '#F8F1E6';
   const pieces = [];
   ['rook', 'king', 'queen', 'knight'].forEach((k, i) => pieces.push(propChessPiece_(k, 347 + i * 6.4, 353.4, false)));
   ['pawn', 'knight', 'king', 'rook'].forEach((k, i) => pieces.push(propChessPiece_(k, 347 + i * 6.4, 359.6, true)));
   return g(
+    `<g transform="translate(104, 22)">` +
     [
       shadowE(353, 396, 31, 4),
       propBentwoodChair_(327, 340, 372, 395, 1, '#C99266'),
@@ -3383,12 +3384,62 @@ function fgProp_bakery_chess_bistro() {
       P('M377.5 352.2 C379.4 352.2 379.4 355 377.5 355', 'none', { sw: 0.8 }),
       steamWisp(374.5, 349.6, 7, HI, 'fgx-steam', 1.2),
       hiLn('M334 354 C340 350.6 350 349.4 358 349.4', 1.1, 0.75),
-    ].join(''),
+    ].join('') +
+    `</g>`,
     'fg-prop-bakery-chess'
   );
 }
 function fgPropBounds_bakery_chess_bistro() {
-  return [320, 334, 66, 65];
+  return [424, 356, 66, 65];
+}
+
+// 7b. bakery_photo_booth (326,276,66,126) vintage cream and berry couple purikura booth
+function fgProp_bakery_photo_booth() {
+  const bulbs = [334, 346.5, 359, 371.5, 384];
+  const booth = [
+    shadowE(359, 400.5, 34, 5.2),
+    R(327, 290, 64, 110, '#FFF4DE', { rx: 5, sw: 1.9 }),
+    R(327, 370, 64, 30, '#F3DFBE', { rx: 3, sw: 1.4 }),
+    R(327, 292, 19, 108, '#F9E8CA', { rx: 3, sw: 1.3 }),
+    R(324, 276, 70, 22, '#FFF8EC', { rx: 6, sw: 1.95 }),
+    R(326, 278, 66, 17, '#F294A8', { rx: 4, sw: 1.2 }),
+    P('M334 278 L342 278 L338 295 L330 295 Z M350 278 L358 278 L354 295 L346 295 Z M366 278 L374 278 L370 295 L362 295 Z M382 278 L389 278 L386 295 L378 295 Z', '#FFF4DE', { sw: 0, fo: 0.65 }),
+    `<text x="359" y="290.5" text-anchor="middle" font-family="'Fredoka','Nunito',ui-rounded,sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.8" fill="#3B2820">PHOTO</text>`,
+    P('M325 296 Q331 301.5 337 296 Q343 301.5 349 296 Q355 301.5 361 296 Q367 301.5 373 296 Q379 301.5 385 296 Q390 300 393 296', '#F294A8', { sw: 1.35 }),
+    `<g class="fgx-twinkle">` +
+      bulbs.map((bx) => C(bx, 279.6, 2.2, '#FFF5C4', { sw: 0.9, stroke: '#B8722B' })).join('') +
+    `</g>`,
+    R(348, 304, 40, 86, '#46322B', { rx: 3.5, sw: 1.6 }),
+    R(351, 307, 34, 80, '#FBE9E2', { rx: 2.5, sw: 0.9 }),
+    R(355, 311, 26, 13, '#FFFDF7', { rx: 2, sw: 0.95, stroke: '#D5BFA0' }),
+    E(368, 368, 10, 3.8, '#D8758C', { sw: 1.1 }),
+    L(368, 371.5, 368, 386, { sw: 2.2 }),
+    L(362, 386, 374, 386, { sw: 2 }),
+    L(349, 306, 387, 306, { sw: 1.6, stroke: '#C89236' }),
+    C(353, 306.5, 1.3, '#F2CA6E', { sw: 0.7 }),
+    C(359, 306.5, 1.3, '#F2CA6E', { sw: 0.7 }),
+    C(365, 306.5, 1.3, '#F2CA6E', { sw: 0.7 }),
+    P('M349 307 L370 307 C368 328 363 346 355 362 L355 387 L349 387 Z', '#E4768E', { sw: 1.4 }),
+    P('M353 308 C353 330 352 356 352 386 M360 308 C359 326 357 344 353 358', 'none', { sw: 1.05, stroke: '#C2546C' }),
+    R(348.5, 349, 10.5, 3.2, '#F5C451', { rx: 1.4, sw: 0.9 }),
+    C(354.5, 353.5, 2, '#F5C451', { sw: 0.8 }),
+    R(330, 304, 13.5, 34, '#FFFDF7', { rx: 1.4, sw: 1.15 }),
+    R(331.8, 306.2, 10, 6.2, '#FAD2DC', { rx: 0.8, sw: 0.8 }),
+    R(331.8, 313.6, 10, 6.2, '#CBE6C4', { rx: 0.8, sw: 0.8 }),
+    R(331.8, 321, 10, 6.2, '#C8E6FA', { rx: 0.8, sw: 0.8 }),
+    R(331.8, 328.4, 10, 6.2, '#FFE8A4', { rx: 0.8, sw: 0.8 }),
+    R(331.5, 347, 10.5, 11, '#E8B858', { rx: 2, sw: 1.1 }),
+    L(336.7, 349.6, 336.7, 355.2, { sw: 1.7 }),
+    R(330, 376, 13.5, 15, '#594036', { rx: 2, sw: 1.25 }),
+    R(329.5, 375, 14.5, 3.2, '#E8B858', { rx: 1, sw: 0.95 }),
+    R(333, 381, 7.5, 8.5, '#FFFDF7', { rx: 0.8, sw: 0.95 }),
+    hiLn('M331 292 L386 292', 1.2, 0.5),
+  ];
+
+  return g(booth.join(''), 'fg-prop-bakery-photo-booth');
+}
+function fgPropBounds_bakery_photo_booth() {
+  return [322, 260, 74, 145];
 }
 
 // 8. garden_gramophone (16,314,48,76)
@@ -3548,6 +3599,7 @@ export const FIXED_ACCENT_PROP_IDS = [
   'living_chess_table',
   'living_pet_pouf',
   'bakery_jukebox',
+  'bakery_photo_booth',
   'bakery_chess_bistro',
   'garden_gramophone',
   'garden_nursery_frame',
@@ -3590,7 +3642,8 @@ const FG_PROP_DEFS = {
   living_chess_table: { room: 'living', rect: { x: 314, y: 336, w: 72, h: 62 }, draw: fgProp_living_chess_table, bounds: fgPropBounds_living_chess_table },
   living_pet_pouf: { room: 'living', rect: { x: 28, y: 384, w: 50, h: 30 }, draw: fgProp_living_pet_pouf, bounds: fgPropBounds_living_pet_pouf },
   bakery_jukebox: { room: 'bakery', rect: { x: 20, y: 334, w: 54, h: 78 }, draw: fgProp_bakery_jukebox, bounds: fgPropBounds_bakery_jukebox },
-  bakery_chess_bistro: { room: 'bakery', rect: { x: 322, y: 334, w: 62, h: 64 }, draw: fgProp_bakery_chess_bistro, bounds: fgPropBounds_bakery_chess_bistro },
+  bakery_photo_booth: { room: 'bakery', rect: { x: 326, y: 276, w: 66, h: 126 }, draw: fgProp_bakery_photo_booth, bounds: fgPropBounds_bakery_photo_booth },
+  bakery_chess_bistro: { room: 'bakery', rect: { x: 426, y: 356, w: 62, h: 64 }, draw: fgProp_bakery_chess_bistro, bounds: fgPropBounds_bakery_chess_bistro },
   garden_gramophone: { room: 'garden', rect: { x: 16, y: 314, w: 48, h: 76 }, draw: fgProp_garden_gramophone, bounds: fgPropBounds_garden_gramophone },
   garden_nursery_frame: { room: 'garden', rect: { x: 264, y: 348, w: 116, h: 60 }, draw: fgProp_garden_nursery_frame, bounds: fgPropBounds_garden_nursery_frame },
   bath_towel_ladder: { room: 'bath', rect: { x: 22, y: 298, w: 50, h: 82 }, draw: fgProp_bath_towel_ladder, bounds: fgPropBounds_bath_towel_ladder },

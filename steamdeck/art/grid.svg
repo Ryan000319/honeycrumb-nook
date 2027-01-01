@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="430" viewBox="0 0 920 430">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF5E0"/>
+      <stop offset="100%" stop-color="#F8E2BC"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E6B27A"/>
+      <stop offset="100%" stop-color="#C98D54"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A8DCFA"/>
+      <stop offset="100%" stop-color="#FFEEC8"/>
+    </linearGradient>
+  </defs>
+  <rect width="920" height="430" fill="url(#wall)"/>
+  <rect y="278" width="920" height="152" fill="url(#floor)" stroke="#3B2820" stroke-width="5"/>
+  <!-- Bay Window -->
+  <path d="M556 278 L556 122 A112 96 0 0 1 780 122 L780 278 Z" fill="url(#sky)" stroke="#3B2820" stroke-width="9"/>
+  <path d="M556 232 Q620 198 690 220 Q740 202 780 224 L780 278 L556 278 Z" fill="#94D484"/>
+  <circle cx="722" cy="116" r="28" fill="#FFE680"/>
+  <line x1="668" y1="26" x2="668" y2="278" stroke="#3B2820" stroke-width="8"/>
+  <line x1="556" y1="184" x2="780" y2="184" stroke="#3B2820" stroke-width="8"/>
+  <!-- Left Retro Photo Booth Accent -->
+  <rect x="786" y="138" width="98" height="202" rx="12" fill="#FFF4DE" stroke="#3B2820" stroke-width="7"/>
+  <rect x="782" y="122" width="106" height="32" rx="9" fill="#F294A8" stroke="#3B2820" stroke-width="7"/>
+  <rect x="814" y="164" width="58" height="162" rx="6" fill="#E4768E" stroke="#3B2820" stroke-width="6"/>
+  <text x="835" y="144" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="16" font-weight="700" fill="#3B2820">PHOTO</text>
+  <!-- Title Card (generous width for system font fallback) -->
+  <rect x="44" y="88" width="496" height="204" rx="28" fill="#3B2820" transform="translate(8,10)"/>
+  <rect x="44" y="88" width="496" height="204" rx="28" fill="#FFFDF7" stroke="#3B2820" stroke-width="9"/>
+  <rect x="74" y="114" width="234" height="36" rx="18" fill="#FFE27A" stroke="#3B2820" stroke-width="5"/>
+  <text x="191" y="138" text-anchor="middle" font-family="Nunito, sans-serif" font-size="16" font-weight="800" fill="#3B2820">STEAM DECK EDITION</text>
+  <text x="74" y="212" font-family="Fredoka, Nunito, sans-serif" font-size="56" font-weight="700" fill="#3B2820">Second Home</text>
+  <text x="76" y="254" font-family="Nunito, sans-serif" font-size="18" font-weight="700" fill="#7D5848">Cozy Place for Two  |  Photo Booth  |  27 Games</text>
+  <!-- Warm Rug -->
+  <ellipse cx="668" cy="348" rx="134" ry="44" fill="#FAD2DC" stroke="#3B2820" stroke-width="7"/>
+  <ellipse cx="668" cy="348" rx="94" ry="29" fill="#FFF4DE" stroke="#E88496" stroke-width="5" stroke-dasharray="10 8"/>
+  <!-- Cute Pair With Eyes, Blush & Smiles -->
+  <circle cx="634" cy="316" r="28" fill="#FFE0C8" stroke="#3B2820" stroke-width="6"/>
+  <circle cx="702" cy="318" r="28" fill="#FFE0C8" stroke="#3B2820" stroke-width="6"/>
+  <path d="M606 310 Q634 274 662 310 Z" fill="#684836" stroke="#3B2820" stroke-width="6"/>
+  <path d="M674 312 Q702 274 730 314 Z" fill="#8C5A3C" stroke="#3B2820" stroke-width="6"/>
+  <circle cx="624" cy="321" r="3" fill="#3B2820"/>
+  <circle cx="644" cy="321" r="3" fill="#3B2820"/>
+  <ellipse cx="619" cy="327" rx="4.5" ry="2.6" fill="#F69BAE" opacity="0.7"/>
+  <ellipse cx="649" cy="327" rx="4.5" ry="2.6" fill="#F69BAE" opacity="0.7"/>
+  <path d="M629 327 Q634 333 639 327" fill="none" stroke="#3B2820" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="692" cy="323" r="3" fill="#3B2820"/>
+  <circle cx="712" cy="323" r="3" fill="#3B2820"/>
+  <ellipse cx="687" cy="329" rx="4.5" ry="2.6" fill="#F69BAE" opacity="0.7"/>
+  <ellipse cx="717" cy="329" rx="4.5" ry="2.6" fill="#F69BAE" opacity="0.7"/>
+  <path d="M697 329 Q702 335 707 329" fill="none" stroke="#3B2820" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M668 282 C658 273 655 262 662 257 C665 255 668 259 668 262 C668 259 671 255 674 257 C681 262 678 273 668 282 Z" fill="#E86F7A" stroke="#3B2820" stroke-width="4"/>
+</svg>

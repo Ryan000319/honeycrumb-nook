@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=26">
+  <link rel="stylesheet" href="./styles.css?v=27">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -245,6 +245,20 @@
 
           <!-- Brief Polaroid Camera Flash Layer -->
           <div id="camera-flash" class="camera-flash" aria-hidden="true"></div>
+
+          <!-- Realistic 2-Player Couple Photo Booth (4-Photo Strip) -->
+          <section
+            id="photobooth-overlay"
+            class="photobooth-overlay"
+            hidden
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cozy Couple Photo Booth"
+          ></section>
+
+          <!-- Steam Deck Controller Context Prompt & Hint Strip -->
+          <div id="deck-interact-prompt" class="deck-interact-prompt" hidden aria-live="polite"></div>
+          <div id="deck-hint-bar" class="deck-hint-bar" hidden aria-label="Controller Shortcuts"></div>
         </div>
       </div>
     </div>
@@ -256,6 +270,6 @@
     </p>
   </noscript>
 
-  <script type="module" src="./js/app.js?v=26"></script>
+  <script type="module" src="./js/app.js?v=27"></script>
 </body>
 </html>

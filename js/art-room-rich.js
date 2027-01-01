@@ -2654,11 +2654,12 @@ function getBakeryDepthProps(rc) {
   return [
     // 0. Pinned Memory Wall Mini Polaroids over spot_wall twine area (depthY:248 so it layers above wallSpots & behind all actors)
     wrapDepthProp('bakery_wall_polaroids', 248, renderPinnedWallPolaroids(rc, 'bakery')),
-    // 1. Terracotta Hearthstone Mat & Woven Baguette/Birch Basket (x:356, y:252, w:38, h:36; outside maxX:364)
+    // 1. Terracotta Hearthstone Mat & Woven Baguette/Birch Basket (x:286..322, y:248..284; clear of photo booth)
     wrapDepthProp(
       'bakery_baguette_basket',
-      288,
-      `${shadowGrounded(375, 286, 19, 5.5)}
+      284,
+      `<g transform="translate(-71, -2)">
+       ${shadowGrounded(375, 286, 19, 5.5)}
        <g pointer-events="none">
          <ellipse cx="375" cy="283" rx="18" ry="5" fill="url(#${p}-terra)" stroke="${INK}" stroke-width="1.1"/>
          <ellipse cx="371" cy="260" rx="4.2" ry="12" transform="rotate(-10 371 260)" fill="#E8A252" stroke="${INK}" stroke-width="1.15"/>
@@ -2666,13 +2667,15 @@ function getBakeryDepthProps(rc) {
          <line x1="369" y1="256" x2="372" y2="259" stroke="#FFF3D6" stroke-width="1" stroke-linecap="round"/>
          <line x1="378" y1="255" x2="381" y2="258" stroke="#FFF3D6" stroke-width="1" stroke-linecap="round"/>
          ${wovenBasket(361, 263, 28, 21)}
+       </g>
        </g>`
     ),
-    // 1b. Ceramic Pet Food & Water Bowls on Oak Corner Mat (x:356, y:314)
+    // 1b. Ceramic Pet Food & Water Bowls on front-left oak corner mat (x:78..123, y:400..422)
     wrapDepthProp(
       'bakery_pet_bowls',
-      325,
-      `${shadowGrounded(357.5, 321, 22, 5.5)}
+      422,
+      `<g transform="translate(-257, 94)">
+       ${shadowGrounded(357.5, 321, 22, 5.5)}
        <g class="rich-pet-bowl-station" data-food-level="${f1(bowlFood)}" data-water-level="${f1(bowlWater)}" pointer-events="none">
          <!-- Rounded Honey-Oak Placemat -->
          <ellipse cx="357.5" cy="317.5" rx="21.5" ry="6.4" fill="url(#${p}-oak)" stroke="${INK}" stroke-width="1.15"/>
@@ -2685,13 +2688,14 @@ function getBakeryDepthProps(rc) {
          <ellipse cx="367" cy="313.5" rx="8" ry="3.1" fill="#E8E2D8" stroke="${INK}" stroke-width="1"/>
          ${waterMarkup}
        </g>
+       </g>
        ${
          showInteractive
            ? richActionHit({
-               x: 335,
-               y: 303,
-               w: 45,
-               h: 22,
+               x: 76,
+               y: 396,
+               w: 48,
+               h: 26,
                rx: 7,
                action: 'refill-pet-bowl',
                label:
@@ -2702,8 +2706,8 @@ function getBakeryDepthProps(rc) {
            : ''
        }`
     ),
-    // 2. Glazed Cream Planter with Olive Topiary (x:368, y:392, w:28, h:42; outside maxX:364)
-    wrapDepthProp('bakery_olive_topiary', 432, lushPottedTree(382, 431, 0.72, p, 'fig')),
+    // 2. Glazed Cream Planter with Olive Topiary (left pilaster foyer x:-18..10, y:386..428)
+    wrapDepthProp('bakery_olive_topiary', 428, lushPottedTree(-4, 428, 0.72, p, 'fig')),
     // 3. Left Wing: 2-Seat Marble Bistro Booth (x:-182, y:286, w:142, h:104)
     wrapDepthProp(
       'bakery_wing_bistro_booth',
@@ -2732,11 +2736,12 @@ function getBakeryDepthProps(rc) {
          <line x1="-44" y1="351" x2="-42" y2="380" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
        </g>`
     ),
-    // 4. Right Wing: Marble Pastry Rolling Table & Wooden Cooling Rack (x:412, y:288, w:140, h:88)
+    // 4. Right Wing: Marble Pastry Rolling Table & Wooden Cooling Rack (nudged up 30px to clear bakery_chess_bistro)
     wrapDepthProp(
       'bakery_wing_pastry_table',
-      376,
-      `${shadowGrounded(482, 373, 68, 12)}
+      346,
+      `<g transform="translate(0, -30)">
+       ${shadowGrounded(482, 373, 68, 12)}
        <g pointer-events="none">
          ${woodBox(416, 312, 132, 58, `url(#${p}-oak)`, '#8A5629', 3.5)}
          <rect x="422" y="346" width="120" height="5" fill="url(#${p}-oak)" stroke="${INK}" stroke-width="1"/>
@@ -2749,6 +2754,7 @@ function getBakeryDepthProps(rc) {
          <rect x="434" y="297" width="24" height="4.5" rx="2" transform="rotate(-12 446 299)" fill="url(#${p}-oak)" stroke="${INK}" stroke-width="1"/>
          <rect x="486" y="296" width="46" height="11" rx="2" fill="#D5B892" stroke="${INK}" stroke-width="1.05"/>
          ${[495, 508, 521].map((cx) => `<ellipse cx="${cx}" cy="301" rx="4.8" ry="2.8" fill="#E8A252" stroke="${INK}" stroke-width="0.9"/>`).join('')}
+       </g>
        </g>`
     ),
     // 5. Right Wing: Tall Fiddle-Leaf Fig in Seagrass Basket (x:560, y:224, w:44, h:172)

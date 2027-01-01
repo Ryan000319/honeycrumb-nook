@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=26">
+  <link rel="stylesheet" href="./styles.css?v=27">
   <style>
     html, body {
       height: auto !important;
@@ -237,7 +237,7 @@
       <div class="ios-page-hero-top">
         <img class="ios-page-icon" src="./assets/icons/apple-touch-icon-180.png" alt="Second Home icon">
         <div style="flex:1; min-width:220px;">
-          <span id="ios-version-badge" class="ios-page-meta">Safari Web App | v5.13.0</span>
+          <span id="ios-version-badge" class="ios-page-meta">Safari Web App | v5.14.0</span>
           <h1 id="ios-page-heading" class="ios-page-h1">Add Second Home to Your Home Screen</h1>
           <p class="ios-page-sub">
             Open Second Home right from your iPhone or iPad Home Screen with 7 cozy house rooms, 10 painted getaways, 27 mini-games, 10 Jukebox tracks, offline caching, and smooth cool-running battery care. No computer or extra downloads needed.
@@ -305,7 +305,7 @@
   <div id="ios-homescreen-coach" class="ios-a2hs-coach" hidden role="dialog" aria-modal="true" aria-labelledby="ios-a2hs-title"></div>
 
   <script type="module">
-    import { renderIcon } from './js/icons.js?v=26';
+    import { renderIcon } from './js/icons.js?v=27';
     import {
       CLOUD_API_ORIGIN,
       fetchIosReleaseInfo,
@@ -315,7 +315,7 @@
       getInstallBrowserKind,
       shareAppLink,
       renderHomeScreenCoachHtml,
-    } from './js/ios-bridge.js?v=26';
+    } from './js/ios-bridge.js?v=27';
 
     initInstallPromptCapture();
     const coachEl = document.getElementById('ios-homescreen-coach');
@@ -417,7 +417,7 @@
     fetchIosReleaseInfo().then((info) => {
       const badge = document.getElementById('ios-version-badge');
       if (badge) {
-        badge.textContent = `iOS ${info.minIosVersion || '17.0'}+ | v${info.version || '5.13.0'}`;
+        badge.textContent = `iOS ${info.minIosVersion || '17.0'}+ | v${info.version || '5.14.0'}`;
       }
 
       const actions = document.getElementById('ios-release-actions');

@@ -11,3 +11,5 @@ ios/*.xcworkspace/
 ios/build/
 ios/DerivedData/
 ios/Config/Signing.xcconfig
+__pycache__/
+*.pyc

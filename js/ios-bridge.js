@@ -177,6 +177,22 @@ export function getWsOrigin() {
   return api.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
 }
 
+export function isSteamDeckMode() {
+  if (typeof window === 'undefined') return false;
+  if (window.__secondHomeDeck && window.__secondHomeDeck.active) return true;
+  if (typeof document !== 'undefined' && document.documentElement?.dataset?.platform === 'steamdeck') {
+    return true;
+  }
+  try {
+    const params = new URLSearchParams(window.location?.search || '');
+    if (params.get('platform') === 'steamdeck') return true;
+    if (['web', 'desktop', 'mobile'].includes(params.get('platform') || '')) return false;
+  } catch {
+    // Ignore URL errors
+  }
+  return safeLocalGet('sh_platform') === 'steamdeck';
+}
+
 /* ---------- Unified Thermal, Battery & Frame-Rate Governor ---------- */
 
 function createPowerGovernor() {
@@ -189,6 +205,13 @@ function createPowerGovernor() {
     sceneOccluded: false,
     reducedMotion: false,
     hapticsEnabled: true,
+    deckUltraPref: 'auto', // 'auto' | 'on' | 'off'
+    deckTelemetry: {
+      apuTempC: null,
+      batteryPct: null,
+      charging: false,
+      refreshHz: 60,
+    },
   };
 
   const listeners = new Set();
@@ -285,6 +308,27 @@ function createPowerGovernor() {
         maxDpr: 1.5,
         ambientPaused: state.reducedMotion,
         hapticsAllowed: true,
+        deckUltra: false,
+      };
+    }
+    const deckActive = isSteamDeckMode();
+    const apuTemp = state.deckTelemetry?.apuTempC;
+    const deckOverheated = Number.isFinite(apuTemp) && apuTemp >= 82;
+    const wantUltra =
+      !isMobileTier &&
+      state.userMode !== 'saver' &&
+      !deckOverheated &&
+      (state.deckUltraPref === 'on' || (state.deckUltraPref === 'auto' && deckActive));
+    if (wantUltra) {
+      const hz = Math.min(90, Math.max(60, Number(state.deckTelemetry?.refreshHz) || 60));
+      return {
+        mode: 'deck-ultra',
+        targetFps: hz,
+        minFrameMs: hz >= 85 ? 9.5 : 13.5,
+        maxDpr: 2,
+        ambientPaused: state.reducedMotion,
+        hapticsAllowed: true,
+        deckUltra: true,
       };
     }
     // Cap 120Hz ProMotion displays at 60fps cleanly without dropping 60Hz frames due to timer jitter.
@@ -292,9 +336,10 @@ function createPowerGovernor() {
       mode: 'nominal',
       targetFps: 60,
       minFrameMs: 13.5,
-      maxDpr: 2,
+      maxDpr: deckOverheated ? 1.5 : 2,
       ambientPaused: state.reducedMotion,
       hapticsAllowed: true,
+      deckUltra: false,
     };
   }
 
@@ -388,7 +433,7 @@ function createPowerGovernor() {
         syncIdleCoolDom();
       }
       clearIdleTimer();
-      const shouldAutoFreeze = isMobileThermalTier() || cinemaPlaying;
+      const shouldAutoFreeze = (!isSteamDeckMode() && isMobileThermalTier()) || cinemaPlaying;
       if (!shouldAutoFreeze) {
         syncIdleCoolDom();
         return;
@@ -467,8 +512,31 @@ function createPowerGovernor() {
         return 'Battery Saver 30fps';
       }
       if (profile.mode === 'mobile-cool') return 'Mobile Cool 30fps';
+      if (profile.mode === 'deck-ultra') return `Deck Ultra ${profile.targetFps}fps`;
       if (state.userMode === 'balanced') return 'Balanced 60fps';
       return 'Auto 60fps';
+    },
+
+    setDeckUltraPref(pref) {
+      const next = ['auto', 'on', 'off'].includes(pref) ? pref : 'auto';
+      state.deckUltraPref = next;
+      notify();
+    },
+
+    setDeckTelemetry(telemetry) {
+      if (!telemetry || typeof telemetry !== 'object') return;
+      const next = { ...state.deckTelemetry };
+      if (Number.isFinite(Number(telemetry.apuTempC))) next.apuTempC = Number(telemetry.apuTempC);
+      if (Number.isFinite(Number(telemetry.batteryPct))) {
+        next.batteryPct = Math.max(0, Math.min(100, Number(telemetry.batteryPct)));
+        state.batteryLevel = telemetry.charging ? -1 : next.batteryPct / 100;
+      }
+      if (typeof telemetry.charging === 'boolean') next.charging = telemetry.charging;
+      if (Number.isFinite(Number(telemetry.refreshHz))) {
+        next.refreshHz = Math.max(60, Math.min(120, Number(telemetry.refreshHz)));
+      }
+      state.deckTelemetry = next;
+      notify();
     },
 
     setUserMode(mode) {

@@ -147,6 +147,9 @@ const PLAYABLE_SFX_METHODS = new Set([
   'crunch',
   'playBrushStroke',
   'brushStroke',
+  'playCameraCountdownTick',
+  'playCameraShutter',
+  'playBoothPrint',
 ]);
 
 // Precomputed equal-temperament note lookup (C1..C8, sharps & flats) for zero-alloc sequencer charts
@@ -299,6 +302,13 @@ function fireHaptic(kind) {
     }
   } catch {
     // Ignore haptic bridge errors
+  }
+  try {
+    if (typeof window !== 'undefined' && typeof window.__secondHomeDeck?.rumble === 'function') {
+      window.__secondHomeDeck.rumble(kind);
+    }
+  } catch {
+    // Ignore gamepad rumble errors
   }
 }
 
@@ -6021,7 +6031,124 @@ export const sound = {
   brushStroke() {
     return sound.playBrushStroke();
   },
+
+  playCameraCountdownTick(step = 3) {
+    try {
+      const s = Number(step) || 3;
+      const freq = s <= 1 ? 784 : s === 2 ? 659 : 523;
+      playSoftVoice({
+        freq,
+        endFreq: freq * 1.04,
+        glideTime: 0.04,
+        type: 'triangle',
+        harmonicType: 'sine',
+        harmonicRatio: 2,
+        harmonicGain: 0.14,
+        startDelay: 0,
+        attack: SMOOTH_ATTACK,
+        decay: 0.11,
+        peakGain: 0.13,
+        localCutoff: 2200,
+      });
+      fireHaptic('light');
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  playCameraShutter() {
+    try {
+      playFilteredNoise({
+        startDelay: 0,
+        duration: 0.028,
+        attack: SMOOTH_ATTACK,
+        peakGain: 0.18,
+        bandFreq: 1850,
+        bandQ: 1.2,
+      });
+      playSoftVoice({
+        freq: 640,
+        endFreq: 180,
+        glideTime: 0.024,
+        type: 'triangle',
+        harmonicGain: 0,
+        startDelay: 0,
+        attack: SMOOTH_ATTACK,
+        decay: 0.032,
+        peakGain: 0.14,
+        localCutoff: 2100,
+      });
+      playFilteredNoise({
+        startDelay: 0.045,
+        duration: 0.022,
+        attack: SMOOTH_ATTACK,
+        peakGain: 0.12,
+        bandFreq: 1320,
+        bandQ: 1.8,
+      });
+      fireHaptic('shutter');
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  playBoothPrint() {
+    try {
+      playFilteredNoise({
+        startDelay: 0.02,
+        duration: 0.85,
+        attack: 0.08,
+        peakGain: 0.055,
+        bandFreq: 760,
+        bandQ: 0.9,
+      });
+      playSoftVoice({
+        freq: 148,
+        endFreq: 186,
+        glideTime: 0.72,
+        type: 'triangle',
+        harmonicType: 'sine',
+        harmonicRatio: 2,
+        harmonicGain: 0.1,
+        startDelay: 0.04,
+        attack: 0.09,
+        decay: 0.82,
+        peakGain: 0.042,
+        localCutoff: 620,
+      });
+      playSoftVoice({
+        freq: 523,
+        endFreq: 659,
+        glideTime: 0.16,
+        type: 'sine',
+        harmonicGain: 0.12,
+        startDelay: 0.82,
+        attack: 0.02,
+        decay: 0.24,
+        peakGain: 0.085,
+        localCutoff: 2200,
+      });
+      fireHaptic('success');
+      return true;
+    } catch {
+      return false;
+    }
+  },
 };
+
+export function playCameraCountdownTick(step) {
+  return sound.playCameraCountdownTick(step);
+}
+
+export function playCameraShutter() {
+  return sound.playCameraShutter();
+}
+
+export function playBoothPrint() {
+  return sound.playBoothPrint();
+}
 
 export function setAmbienceVolume(v) {
   return sound.setAmbienceVolume(v);

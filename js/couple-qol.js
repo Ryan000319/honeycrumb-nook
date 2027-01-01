@@ -2502,6 +2502,48 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
           `).join('')}
         </div>
       </div>
+      ${!opts?.isNativeIos && !opts?.isMobileTier ? `
+        <div class="power-mode-box deck-settings-box" aria-label="Steam Deck and Graphics">
+          <div class="qol-row-between">
+            <span class="qol-sub" style="font-weight:800; display:inline-flex; align-items:center; gap:5px;">
+              ${safeIcon('deckSparkle', 14)}
+              <span>Deck Ultra Graphics</span>
+            </span>
+            ${opts?.deckTelemetry && Number.isFinite(opts.deckTelemetry.apuTempC) ? `
+              <span class="power-mode-badge">${Math.round(opts.deckTelemetry.apuTempC)}C${Number.isFinite(opts.deckTelemetry.batteryPct) ? ` | ${Math.round(opts.deckTelemetry.batteryPct)}%` : ''}</span>
+            ` : `
+              <span class="power-mode-badge">${opts?.isSteamDeck ? 'Steam Deck' : 'Desktop'}</span>
+            `}
+          </div>
+          <div class="power-mode-row" role="group" aria-label="Deck Ultra FX Mode">
+            ${[
+              { id: 'auto', label: 'Auto' },
+              { id: 'on', label: 'Ultra' },
+              { id: 'off', label: 'Off' },
+            ].map((m) => `
+              <button
+                type="button"
+                class="power-mode-pill ${(state.settings.deckUltra || 'auto') === m.id ? 'is-active' : ''}"
+                data-action="set-deck-ultra"
+                data-deck-ultra="${m.id}"
+                aria-pressed="${(state.settings.deckUltra || 'auto') === m.id}"
+              >${m.label}</button>
+            `).join('')}
+          </div>
+          ${opts?.isSteamDeck ? `
+            <label class="qol-row-between" style="cursor:pointer; margin-top:4px;">
+              <span class="qol-sub" style="font-weight:700;">Controller Hints</span>
+              <input type="checkbox" ${state.settings.deckHints !== false ? 'checked' : ''} data-action="toggle-deck-hints">
+            </label>
+          ` : ''}
+          ${opts?.deckBridgeConnected ? `
+            <button type="button" class="qol-pebble-btn qol-pebble-btn--danger" data-action="deck-quit-app" style="margin-top:4px;">
+              ${safeIcon('exitDoor', 15)}
+              <span>Exit to Steam</span>
+            </button>
+          ` : ''}
+        </div>
+      ` : ''}
       ${opts?.isNativeIos ? `
         <div class="ios-native-settings" aria-label="iPhone Ecosystem Settings">
           <label class="qol-row-between" style="cursor:pointer;">

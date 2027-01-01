@@ -970,6 +970,7 @@ const NON_WALK_FLOOR_ACTIONS = new Set([
   'kitchen-taste-test',
   'open-sky-weather',
   'open-guidebook',
+  'open-photo-booth',
 ]);
 
 const MOVE_KEY_MAP = {
@@ -2720,6 +2721,7 @@ export function createCoopController(config = {}) {
 
   // Local input state
   const pressedKeys = new Set();
+  const analogVel = { x: 0, y: 0 };
   let walkTarget = null; // { x, y }
   let walkQueue = [];    // array of { x, y }
   let draggingWalk = false;
@@ -6176,6 +6178,8 @@ export function createCoopController(config = {}) {
     );
     return Boolean(
       pressedKeys.size > 0 ||
+      Math.abs(analogVel.x) > 0.01 ||
+      Math.abs(analogVel.y) > 0.01 ||
       walkTarget ||
       walkQueue.length > 0 ||
       (duetAlign && ts < duetAlign.until) ||
@@ -6298,13 +6302,17 @@ export function createCoopController(config = {}) {
     } else {
       duetAlign = null;
 
-      // 2. Local Player Movement (Keyboard WASD/Arrows takes priority over Tap-to-Walk)
+      // 2. Local Player Movement (Keyboard WASD/Arrows & Analog Stick take priority over Tap-to-Walk)
       let kx = 0;
       let ky = 0;
       if (pressedKeys.has('left')) kx -= 1;
       if (pressedKeys.has('right')) kx += 1;
       if (pressedKeys.has('up')) ky -= 1;
       if (pressedKeys.has('down')) ky += 1;
+      if (kx === 0 && ky === 0 && (Math.abs(analogVel.x) > 0.01 || Math.abs(analogVel.y) > 0.01)) {
+        kx = analogVel.x;
+        ky = analogVel.y;
+      }
 
       const isAutoTrailingHand = Boolean(
         holdingHands &&
@@ -6326,9 +6334,10 @@ export function createCoopController(config = {}) {
         walkQueue = [];
         localStallMs = 0;
         pendingDuet = null;
-        if (kx !== 0 && ky !== 0) {
-          kx *= Math.SQRT1_2;
-          ky *= Math.SQRT1_2;
+        const mag = Math.hypot(kx, ky);
+        if (mag > 1) {
+          kx /= mag;
+          ky /= mag;
         }
         const next = moveWithCollision(
           activeRoom,
@@ -8497,5 +8506,71 @@ export function createCoopController(config = {}) {
     getDistance,
     clampToWalkMesh,
     sortDepthStage,
+    setAnalogVelocity(vx, vy) {
+      const nx = Number.isFinite(Number(vx)) ? Math.max(-1, Math.min(1, Number(vx))) : 0;
+      const ny = Number.isFinite(Number(vy)) ? Math.max(-1, Math.min(1, Number(vy))) : 0;
+      analogVel.x = Math.abs(nx) < 0.02 ? 0 : nx;
+      analogVel.y = Math.abs(ny) < 0.02 ? 0 : ny;
+      if (analogVel.x !== 0 || analogVel.y !== 0) {
+        ensureRafRunning();
+      }
+    },
+    getLocalAvatarPos() {
+      const myWho = getMyWho();
+      const actor = actors[myWho] || actors.you;
+      return {
+        x: Number(actor?.x || 200),
+        y: Number(actor?.y || 360),
+        roomId: getActiveRoomId(),
+        sitting: Boolean(actor?.seatId),
+      };
+    },
+    getNearestInteractable(maxDist = 115) {
+      const svg = resolveRoomSvg();
+      const layer = ensureOverlayLayer();
+      if (!svg || !layer) return null;
+      const myWho = getMyWho();
+      const actor = actors[myWho] || actors.you;
+      if (!actor) return null;
+      const els = svg.querySelectorAll('[data-action]');
+      let best = null;
+      let bestDist = Number(maxDist) || 115;
+      for (const el of els) {
+        const action = el.getAttribute('data-action') || '';
+        if (!action || action === 'tap-spot' || action === 'select-spot') continue;
+        if (el.getAttribute('aria-hidden') === 'true') continue;
+        let cx = NaN;
+        let cy = NaN;
+        try {
+          if (typeof el.getBBox === 'function') {
+            const box = el.getBBox();
+            if (box.width > 0 || box.height > 0) {
+              cx = box.x + box.width * 0.5;
+              cy = box.y + box.height * 0.5;
+            }
+          }
+        } catch {
+          continue;
+        }
+        if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+        const d = Math.hypot(cx - actor.x, cy - actor.y);
+        if (d < bestDist) {
+          bestDist = d;
+          const pt = projectRoomPointCached(svg, layer, cx, cy);
+          const rawLabel = el.getAttribute('aria-label') || el.querySelector('title')?.textContent || action.replace(/-/g, ' ');
+          best = {
+            el,
+            action,
+            label: String(rawLabel || 'Interact').slice(0, 42),
+            x: cx,
+            y: cy,
+            screenX: pt ? pt.x : 0,
+            screenY: pt ? pt.y : 0,
+            dist: d,
+          };
+        }
+      }
+      return best;
+    },
   };
 }

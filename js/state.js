@@ -30,7 +30,7 @@ export const LEGACY_STORAGE_KEYS = ['honeycrumb_nook_v2', 'honeycrumb_nook_v1'];
 export const LEGACY_STORAGE_KEY = 'honeycrumb_nook_v2';
 
 export const LIGHTING_CYCLE = ['day', 'golden', 'dusk', 'night'];
-export const FORMAT_MODES = ['auto', 'desktop', 'ipad', 'iphone'];
+export const FORMAT_MODES = ['auto', 'desktop', 'steamdeck', 'ipad', 'iphone'];
 
 export function resolveAutoLighting(date = new Date()) {
   let d = date instanceof Date ? date : new Date(date);
@@ -1214,6 +1214,12 @@ export function createDefaultLivingHome() {
       lastLaundryFoldDate: '',
       ritualsDoneTotal: 0,
     },
+    photobooth: {
+      lastStripId: '',
+      pendingFrom: '',
+      pendingCount: 0,
+      totalStrips: 0,
+    },
   };
 }
 
@@ -1326,6 +1332,14 @@ function sanitizeLivingHome(raw) {
     lastPlantMistDate: cleanLivingStr(rrit.lastPlantMistDate, 16),
     lastLaundryFoldDate: cleanLivingStr(rrit.lastLaundryFoldDate, 16),
     ritualsDoneTotal: cleanLivingInt(rrit.ritualsDoneTotal, 0, Number.MAX_SAFE_INTEGER, 0),
+  };
+
+  const rpb = raw.photobooth && typeof raw.photobooth === 'object' ? raw.photobooth : {};
+  base.photobooth = {
+    lastStripId: cleanLivingStr(rpb.lastStripId, 64),
+    pendingFrom: rpb.pendingFrom === 'you' || rpb.pendingFrom === 'her' ? rpb.pendingFrom : '',
+    pendingCount: cleanLivingInt(rpb.pendingCount, 0, 12, 0),
+    totalStrips: cleanLivingInt(rpb.totalStrips, 0, 12, 0),
   };
 
   return base;
@@ -1514,6 +1528,9 @@ function mergeLivingHome(localRaw, incomingRaw) {
     ritualsDoneTotal: Math.max(loc.rituals.ritualsDoneTotal, hasR ? inc.rituals.ritualsDoneTotal : 0),
   };
 
+  const hasPb = incomingRaw.photobooth && typeof incomingRaw.photobooth === 'object';
+  const photobooth = hasPb ? { ...inc.photobooth } : { ...loc.photobooth };
+
   return {
     weather,
     mail,
@@ -1524,6 +1541,7 @@ function mergeLivingHome(localRaw, incomingRaw) {
     office,
     polaroids,
     rituals,
+    photobooth,
   };
 }
 
@@ -1544,6 +1562,7 @@ export function ensureLivingHomeState(state) {
     state.livingHome.office = clean.office;
     state.livingHome.polaroids = clean.polaroids;
     state.livingHome.rituals = clean.rituals;
+    state.livingHome.photobooth = clean.photobooth;
   }
   return state.livingHome;
 }
@@ -1656,6 +1675,8 @@ export function createDefaultState() {
       powerMode: 'auto',
       hapticsEnabled: true,
       voiceNoiseCancel: true,
+      deckUltra: 'auto',
+      deckHints: true,
     },
     cozyDays: 1,
     restedBonusGames: 0,
@@ -1919,6 +1940,8 @@ function sanitizeLoadedState(raw) {
       powerMode: ['auto', 'balanced', 'saver'].includes(raw.settings?.powerMode) ? raw.settings.powerMode : base.settings.powerMode,
       hapticsEnabled: typeof raw.settings?.hapticsEnabled === 'boolean' ? raw.settings.hapticsEnabled : base.settings.hapticsEnabled,
       voiceNoiseCancel: typeof raw.settings?.voiceNoiseCancel === 'boolean' ? raw.settings.voiceNoiseCancel : true,
+      deckUltra: ['auto', 'on', 'off'].includes(raw.settings?.deckUltra) ? raw.settings.deckUltra : 'auto',
+      deckHints: typeof raw.settings?.deckHints === 'boolean' ? raw.settings.deckHints : true,
     },
     cozyDays: Number.isFinite(raw.cozyDays) && raw.cozyDays >= 1 ? Math.floor(raw.cozyDays) : base.cozyDays,
     restedBonusGames: Number.isFinite(raw.restedBonusGames) && raw.restedBonusGames >= 0 ? Math.floor(raw.restedBonusGames) : base.restedBonusGames,

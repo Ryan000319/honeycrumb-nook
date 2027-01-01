@@ -1,16 +1,19 @@
-// Second Home v26 Service Worker: lightweight shell & runtime asset cache.
+// Second Home v27 Service Worker: lightweight shell & runtime asset cache.
 // Always bypasses /api/*, /.well-known/*, /ios/altstore.json, and WebSocket upgrades.
 
-const CACHE_NAME = 'second-home-v26';
-const ASSETS_CACHE = 'second-home-assets-v26';
+const CACHE_NAME = 'second-home-v27';
+const ASSETS_CACHE = 'second-home-assets-v27';
 const SHELL_FETCH_TIMEOUT_MS = 3500;
 
 const SHELL_URLS = [
   './',
   './index.html',
   './ios-download.html',
-  './styles.css?v=26',
-  './js/app.js?v=26',
+  './styles.css?v=27',
+  './js/app.js?v=27',
+  './js/photobooth.js',
+  './js/deck-fx.js',
+  './js/steamdeck.js',
   './js/room-layout.js',
   './js/art-room-rich.js',
   './js/art-room-dynamic.js',

@@ -12,6 +12,7 @@ AGENTS.md
 .agents
 scripts
 ios
+steamdeck
 .assetsignore
 .gitignore
 assets/skies

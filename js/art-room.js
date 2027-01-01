@@ -712,6 +712,15 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         <circle cx="${prop.x + 28}" cy="${prop.y + 36}" r="34" fill="url(#${uid}-lamp-halo)" opacity="0.62" pointer-events="none"/>
         ${renderFloatingMusicNotes(prop.x + 18, prop.y - 6)}
       `;
+    } else if (prop.id === 'bakery_photo_booth' && Number(livingHome?.photobooth?.pendingCount || 0) > 0) {
+      overlayMarkup = `
+        <g transform="translate(359, 263)" pointer-events="none">
+          <g class="hcr-unread-badge">
+            <circle cx="0" cy="0" r="10.5" fill="#FFFDF7" stroke="#3B2820" stroke-width="1.8"/>
+            <path d="M0 4.6 C-3.2 2.2 -5.5 0.4 -5.5 -1.6 C-5.5 -3.4 -4 -4.5 -2.4 -4.2 C-1.2 -4 -0.4 -3.2 0 -2.2 C0.4 -3.2 1.2 -4 2.4 -4.2 C4 -4.5 5.5 -3.4 5.5 -1.6 C5.5 0.4 3.2 2.2 0 4.6 Z" fill="#E86F7A" stroke="#3B2820" stroke-width="1.2" stroke-linejoin="round"/>
+          </g>
+        </g>
+      `;
     }
 
     return {

@@ -131,6 +131,15 @@ function checkForbiddenChars(jsFiles) {
     'sw.js',
     'worker.js',
     'AGENTS.md',
+    'steamdeck/deck_bridge.py',
+    'steamdeck/SecondHome',
+    'steamdeck/sync-bundle.sh',
+    'steamdeck/install-steamdeck.sh',
+    'steamdeck/art/icon.svg',
+    'steamdeck/art/grid.svg',
+    'steamdeck/art/capsule.svg',
+    'steamdeck/art/hero.svg',
+    'steamdeck/art/logo.svg',
   ];
   const hits = [];
   for (const rel of targets) {
@@ -543,6 +552,13 @@ function checkRenderMatrix(stateMod, artRoomMod) {
         const depthIdx = svg.indexOf('id="room-depth-stage"');
         if (furnIdx === -1 || depthIdx === -1 || furnIdx >= depthIdx) {
           issues.push(`${label}: bad stage order furniture=${furnIdx} depth=${depthIdx}`);
+        }
+
+        if (roomId === 'bakery') {
+          const pbHits = (svg.match(/data-action="open-photo-booth"/g) || []).length;
+          if (pbHits < 1) {
+            issues.push(`${label}: expected bakery_photo_booth open-photo-booth hitbox, got ${pbHits}`);
+          }
         }
 
         if (roomId === 'living') {

@@ -9,7 +9,8 @@ const ROOM_PIN_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/pin$/;
 const ROOM_GAME_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/game$/;
 const ROOM_IOS_REG_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/ios\/(register|unregister)$/;
 const ROOM_NUDGE_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/nudge$/;
-const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/(?:ws|state|identity|claim|pin|game|nudge|ios\/(?:register|unregister))$/;
+const ROOM_PHOTOBOOTH_ROUTE_RE = /^\/api\/room\/([A-Za-z0-9]{4,8})\/photobooth(?:\/([A-Za-z0-9_-]{4,64}))?$/;
+const ROOM_WS_PREFIX_RE = /^\/api\/room\/[^/]+\/(?:ws|state|identity|claim|pin|game|nudge|photobooth(?:\/[^/]+)?|ios\/(?:register|unregister))$/;
 
 const YT_CATEGORY_QUERIES = {
   lofi: "cozy lofi hip hop chill beats",
@@ -397,6 +398,23 @@ const MAX_ATTACHMENT_CACHE_ENTRIES = 64;
 const LIVE_ACTIVITY_MIN_INTERVAL_MS = 20000;
 const MAX_MESSAGE_BYTES = 262144;
 const MAX_STATE_BYTES = 204800;
+const MAX_PHOTOBOOTH_BODY_BYTES = 245760;
+const MAX_PHOTOBOOTH_FRAME_CHARS = 52000;
+const MAX_PHOTOBOOTH_WS_FRAME_CHARS = 56000;
+const MAX_PHOTOBOOTH_STRIPS = 12;
+const PHOTOBOOTH_FRAME_DATA_RE = /^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
+const PHOTOBOOTH_MODES = new Set(["duo", "together"]);
+const PHOTOBOOTH_STATUSES = new Set(["waiting_partner", "complete"]);
+const PHOTOBOOTH_SYNC_KINDS = new Set([
+  "join",
+  "leave",
+  "ready",
+  "countdown_start",
+  "frame_snap",
+  "frame_retake",
+  "strip_saved",
+  "strip_deleted",
+]);
 const MAX_IOS_DEVICES_PER_ROOM = 6;
 const DOUBLE_PET_WINDOW_MS = 3500;
 const DOUBLE_PET_COOLDOWN_MS = 2000;
@@ -660,7 +678,7 @@ async function buildApnsJwt(env) {
 
 const CORS_NO_STORE_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Upgrade",
   "Cache-Control": "no-store",
 };
@@ -1945,6 +1963,7 @@ function sanitizeLivingHomeState(raw) {
   const ro = isPlainObject(src.office) ? src.office : {};
   const rpol = isPlainObject(src.polaroids) ? src.polaroids : {};
   const rrit = isPlainObject(src.rituals) ? src.rituals : {};
+  const rpb = isPlainObject(src.photobooth) ? src.photobooth : {};
 
   const mailById = new Map();
   if (Array.isArray(src.mail)) {
@@ -2045,6 +2064,12 @@ function sanitizeLivingHomeState(raw) {
       lastPlantMistDate: sanitizeString(rrit.lastPlantMistDate, 16),
       lastLaundryFoldDate: sanitizeString(rrit.lastLaundryFoldDate, 16),
       ritualsDoneTotal: safeNonNegInt(rrit.ritualsDoneTotal, 0),
+    },
+    photobooth: {
+      lastStripId: sanitizeString(rpb.lastStripId, 64),
+      pendingFrom: rpb.pendingFrom === "you" || rpb.pendingFrom === "her" ? rpb.pendingFrom : "",
+      pendingCount: Math.min(MAX_PHOTOBOOTH_STRIPS, safeNonNegInt(rpb.pendingCount, 0)),
+      totalStrips: Math.min(MAX_PHOTOBOOTH_STRIPS, safeNonNegInt(rpb.totalStrips, 0)),
     },
   };
 }
@@ -2233,6 +2258,11 @@ function mergeLivingHomeState(prevRaw, nextRaw, options = {}) {
     ritualsDoneTotal: Math.max(prev.rituals.ritualsDoneTotal, hasR ? next.rituals.ritualsDoneTotal : 0),
   };
 
+  const hasPb = isPlainObject(nextRaw.photobooth);
+  const photobooth = hasPb && !isStaleRev
+    ? { ...next.photobooth }
+    : { ...prev.photobooth };
+
   return {
     weather,
     mail,
@@ -2243,6 +2273,7 @@ function mergeLivingHomeState(prevRaw, nextRaw, options = {}) {
     office,
     polaroids,
     rituals,
+    photobooth,
   };
 }
 
@@ -2734,7 +2765,7 @@ export default {
         {
           ok: true,
           mode: "pwa",
-          version: "5.13.0",
+          version: "5.14.0",
           minIosVersion: "16.0",
           bundleId,
           appStoreUrl: "",
@@ -2784,6 +2815,7 @@ export default {
         {
           ok: true,
           service: "second-home",
+          version: "5.14.0",
           mode: "do-ws",
           ts: Date.now(),
         },
@@ -2943,6 +2975,24 @@ export default {
       return stub.fetch(request);
     }
 
+    const pbMatch = url.pathname.match(ROOM_PHOTOBOOTH_ROUTE_RE);
+    if (pbMatch) {
+      const hasStripId = Boolean(pbMatch[2]);
+      const allowed = hasStripId
+        ? (request.method === "DELETE" || request.method === "GET")
+        : (request.method === "GET" || request.method === "POST");
+      if (!allowed) {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      const roomCode = pbMatch[1].toUpperCase();
+      const id = env.COUPLE_ROOMS.idFromName(roomCode);
+      const stub = env.COUPLE_ROOMS.get(id);
+      return stub.fetch(request);
+    }
+
     const stateMatch = url.pathname.match(ROOM_STATE_ROUTE_RE);
     if (stateMatch) {
       if (request.method !== "GET" && request.method !== "HEAD") {
@@ -3054,6 +3104,17 @@ export class CoupleRoomDO extends DurableObject {
           bundle_id TEXT,
           sandbox INTEGER DEFAULT 0,
           updated_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS photobooth_strips (
+          id TEXT PRIMARY KEY,
+          mode TEXT NOT NULL,
+          status TEXT NOT NULL,
+          frame_style TEXT NOT NULL DEFAULT 'cream_vintage',
+          caption TEXT NOT NULL DEFAULT '',
+          created_by TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          payload_json TEXT NOT NULL
         );
       `);
 
@@ -4530,6 +4591,29 @@ export class CoupleRoomDO extends DurableObject {
       return this.handleHttpNudge(request, roomCode);
     }
 
+    const pbMatch = url.pathname.match(ROOM_PHOTOBOOTH_ROUTE_RE);
+    if (pbMatch) {
+      const roomCode = pbMatch[1].toUpperCase();
+      if (!this.roomCode) {
+        this.roomCode = roomCode;
+        this.setKV("room_code", roomCode);
+      }
+      const stripId = pbMatch[2] || "";
+      if (request.method === "GET") {
+        return this.handlePhotoboothGet(stripId);
+      }
+      if (request.method === "POST") {
+        return this.handlePhotoboothSave(request, roomCode);
+      }
+      if (request.method === "DELETE" && stripId) {
+        return this.handlePhotoboothDelete(stripId);
+      }
+      return Response.json(
+        { ok: false, error: "Method Not Allowed" },
+        { status: 405, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
     const stateMatch = url.pathname.match(ROOM_STATE_ROUTE_RE);
     if (stateMatch) {
       const roomCode = stateMatch[1].toUpperCase();
@@ -5079,6 +5163,68 @@ export class CoupleRoomDO extends DurableObject {
         this.broadcastToPeers(
           ws,
           this.makeEnvelope("voice_signal", session.clientId, session.role, safePayload, {
+            ts: inboundTs,
+            msgId: inboundMsgId,
+          })
+        );
+        return;
+      }
+
+      case "photobooth_sync": {
+        const kind = sanitizeString(data.kind, 24).toLowerCase();
+        if (!PHOTOBOOTH_SYNC_KINDS.has(kind)) {
+          return;
+        }
+        const safePayload = {
+          kind,
+          roomCode: this.roomCode,
+          role: session.role,
+          clientId: session.clientId,
+          updatedAt: inboundTs,
+        };
+        if (typeof data.mode === "string" && PHOTOBOOTH_MODES.has(data.mode)) {
+          safePayload.mode = data.mode;
+        }
+        if (typeof data.stripId === "string" && data.stripId.trim()) {
+          safePayload.stripId = sanitizeString(data.stripId, 64);
+        }
+        if (typeof data.status === "string" && PHOTOBOOTH_STATUSES.has(data.status)) {
+          safePayload.status = data.status;
+        }
+        if (typeof data.filterId === "string") {
+          safePayload.filterId = sanitizeString(data.filterId, 24);
+        }
+        if (typeof data.frameStyle === "string") {
+          safePayload.frameStyle = sanitizeString(data.frameStyle, 32);
+        }
+        if (Number.isFinite(Number(data.index))) {
+          safePayload.index = Math.max(0, Math.min(3, Math.floor(Number(data.index))));
+        }
+        if (Number.isFinite(Number(data.startAt))) {
+          safePayload.startAt = Math.floor(Number(data.startAt));
+        }
+        if (Array.isArray(data.prompts)) {
+          safePayload.prompts = data.prompts.slice(0, 4).map((p) => sanitizeString(p, 40));
+        }
+        if (typeof data.ready === "boolean") {
+          safePayload.ready = data.ready;
+        }
+        if (Number.isFinite(Number(data.pendingCount))) {
+          safePayload.pendingCount = Math.max(0, Math.min(MAX_PHOTOBOOTH_STRIPS, Math.floor(Number(data.pendingCount))));
+        }
+        if (Number.isFinite(Number(data.totalStrips))) {
+          safePayload.totalStrips = Math.max(0, Math.min(MAX_PHOTOBOOTH_STRIPS, Math.floor(Number(data.totalStrips))));
+        }
+        if (kind === "frame_snap" && typeof data.dataUrl === "string") {
+          if (data.dataUrl.length <= MAX_PHOTOBOOTH_WS_FRAME_CHARS && PHOTOBOOTH_FRAME_DATA_RE.test(data.dataUrl)) {
+            safePayload.dataUrl = data.dataUrl;
+          } else {
+            return;
+          }
+        }
+        this.broadcastToPeers(
+          ws,
+          this.makeEnvelope("photobooth_sync", session.clientId, session.role, safePayload, {
             ts: inboundTs,
             msgId: inboundMsgId,
           })
@@ -6361,6 +6507,333 @@ export class CoupleRoomDO extends DurableObject {
         role: trackedSession.role,
         onlineCount: this.countActiveSessions(),
       })
+    );
+  }
+
+  getPhotoboothCounts() {
+    const rows = this.ctx.storage.sql
+      .exec(
+        "SELECT status, created_by FROM photobooth_strips ORDER BY updated_at DESC LIMIT ?",
+        MAX_PHOTOBOOTH_STRIPS
+      )
+      .toArray();
+    let pendingCount = 0;
+    let pendingFrom = "";
+    for (const r of rows) {
+      if (r.status === "waiting_partner") {
+        pendingCount += 1;
+        if (!pendingFrom && (r.created_by === "you" || r.created_by === "her")) {
+          pendingFrom = r.created_by;
+        }
+      }
+    }
+    return {
+      totalStrips: rows.length,
+      pendingCount,
+      pendingFrom,
+    };
+  }
+
+  formatPhotoboothRow(row) {
+    if (!row) return null;
+    let parsed = {};
+    try {
+      parsed = JSON.parse(row.payload_json || "{}");
+    } catch {
+      parsed = {};
+    }
+    return {
+      id: row.id,
+      mode: row.mode,
+      status: row.status,
+      frameStyle: row.frame_style,
+      caption: row.caption,
+      createdBy: row.created_by,
+      createdAt: Number(row.created_at) || 0,
+      updatedAt: Number(row.updated_at) || 0,
+      filterId: typeof parsed.filterId === "string" ? parsed.filterId : "natural",
+      stickers: Array.isArray(parsed.stickers) ? parsed.stickers : [],
+      frames: Array.isArray(parsed.frames) ? parsed.frames : [],
+      names: isPlainObject(parsed.names) ? parsed.names : { you: "Host", her: "Partner" },
+      roomLabel: typeof parsed.roomLabel === "string" ? parsed.roomLabel : "Bakery Nook",
+      dateLabel: typeof parsed.dateLabel === "string" ? parsed.dateLabel : "",
+    };
+  }
+
+  sanitizePhotoboothImageUrl(val) {
+    if (typeof val !== "string" || !val) return "";
+    if (val.length > MAX_PHOTOBOOTH_FRAME_CHARS) return "";
+    return PHOTOBOOTH_FRAME_DATA_RE.test(val) ? val : "";
+  }
+
+  sanitizePhotoboothFrames(rawFrames) {
+    const out = [];
+    const src = Array.isArray(rawFrames) ? rawFrames : [];
+    for (let i = 0; i < 4; i += 1) {
+      const f = isPlainObject(src[i]) ? src[i] : {};
+      const cell = {
+        prompt: sanitizeString(f.prompt, 44),
+      };
+      const youUrl = this.sanitizePhotoboothImageUrl(f.you);
+      const herUrl = this.sanitizePhotoboothImageUrl(f.her);
+      const fullUrl = this.sanitizePhotoboothImageUrl(f.full);
+      if (youUrl) cell.you = youUrl;
+      if (herUrl) cell.her = herUrl;
+      if (fullUrl) cell.full = fullUrl;
+      out.push(cell);
+    }
+    return out;
+  }
+
+  handlePhotoboothGet(stripId = "") {
+    if (stripId) {
+      const row = this.ctx.storage.sql
+        .exec("SELECT * FROM photobooth_strips WHERE id = ?", stripId)
+        .toArray()[0];
+      if (!row) {
+        return Response.json(
+          { ok: false, error: "Strip not found" },
+          { status: 404, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      return Response.json(
+        { ok: true, strip: this.formatPhotoboothRow(row), ...this.getPhotoboothCounts() },
+        { status: 200, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+    const rows = this.ctx.storage.sql
+      .exec(
+        "SELECT * FROM photobooth_strips ORDER BY updated_at DESC LIMIT ?",
+        MAX_PHOTOBOOTH_STRIPS
+      )
+      .toArray();
+    const strips = rows.map((r) => this.formatPhotoboothRow(r)).filter(Boolean);
+    return Response.json(
+      { ok: true, strips, ...this.getPhotoboothCounts() },
+      { status: 200, headers: CORS_NO_STORE_HEADERS }
+    );
+  }
+
+  async handlePhotoboothSave(request, roomCode) {
+    let rawBody = "";
+    try {
+      rawBody = await request.text();
+    } catch {
+      return Response.json(
+        { ok: false, error: "Could not read body" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+    if (exceedsUtf8ByteLimit(rawBody, MAX_PHOTOBOOTH_BODY_BYTES)) {
+      return Response.json(
+        { ok: false, error: "Photo strip payload too large" },
+        { status: 413, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+    let body;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return Response.json(
+        { ok: false, error: "Invalid JSON" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+    if (!isPlainObject(body)) {
+      return Response.json(
+        { ok: false, error: "Invalid strip payload" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    const now = Date.now();
+    const rawId = typeof body.id === "string" ? body.id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) : "";
+    const stripId = rawId.length >= 4 ? rawId : `pb_${now.toString(36)}_${crypto.randomUUID().slice(0, 8)}`;
+    const mode = PHOTOBOOTH_MODES.has(body.mode) ? body.mode : "duo";
+    let status = PHOTOBOOTH_STATUSES.has(body.status) ? body.status : "complete";
+    const role = body.role === "her" ? "her" : "you";
+    const frameStyle = sanitizeString(body.frameStyle, 32) || "cream_vintage";
+    const filterId = sanitizeString(body.filterId, 24) || "natural";
+    const caption = sanitizeString(body.caption, 60);
+    const roomLabel = sanitizeString(body.roomLabel, 32) || "Bakery Nook";
+    const dateLabel = sanitizeString(body.dateLabel, 24);
+    const names = {
+      you: sanitizeString(body.names?.you, 20) || "Host",
+      her: sanitizeString(body.names?.her, 20) || "Partner",
+    };
+    const stickers = Array.isArray(body.stickers)
+      ? body.stickers.slice(0, 16).map((s) => {
+          if (typeof s === "string") return sanitizeString(s, 24);
+          if (isPlainObject(s)) {
+            return {
+              id: sanitizeString(s.id, 24),
+              x: Number.isFinite(Number(s.x)) ? Math.max(0, Math.min(1, Number(s.x))) : 0.5,
+              y: Number.isFinite(Number(s.y)) ? Math.max(0, Math.min(1, Number(s.y))) : 0.5,
+              size: Number.isFinite(Number(s.size)) ? Math.max(0.4, Math.min(2, Number(s.size))) : 1,
+            };
+          }
+          return null;
+        }).filter(Boolean)
+      : [];
+    let frames = this.sanitizePhotoboothFrames(body.frames);
+
+    const existingRow = this.ctx.storage.sql
+      .exec("SELECT * FROM photobooth_strips WHERE id = ?", stripId)
+      .toArray()[0];
+
+    let createdBy = role;
+    let createdAt = now;
+    if (existingRow) {
+      createdBy = existingRow.created_by || role;
+      createdAt = Number(existingRow.created_at) || now;
+      if (existingRow.status === "waiting_partner") {
+        let prevPayload = {};
+        try {
+          prevPayload = JSON.parse(existingRow.payload_json || "{}");
+        } catch {
+          prevPayload = {};
+        }
+        const prevFrames = Array.isArray(prevPayload.frames) ? prevPayload.frames : [];
+        frames = frames.map((cell, idx) => {
+          const prevCell = isPlainObject(prevFrames[idx]) ? prevFrames[idx] : {};
+          const merged = {
+            prompt: cell.prompt || sanitizeString(prevCell.prompt, 44),
+          };
+          const youUrl = cell.you || this.sanitizePhotoboothImageUrl(prevCell.you);
+          const herUrl = cell.her || this.sanitizePhotoboothImageUrl(prevCell.her);
+          const fullUrl = cell.full || this.sanitizePhotoboothImageUrl(prevCell.full);
+          if (youUrl) merged.you = youUrl;
+          if (herUrl) merged.her = herUrl;
+          if (fullUrl) merged.full = fullUrl;
+          return merged;
+        });
+        const allBothSides = frames.every((c) => (c.you && c.her) || c.full);
+        if (allBothSides || status === "complete") {
+          status = "complete";
+        }
+      }
+    }
+
+    const payloadJson = JSON.stringify({
+      filterId,
+      stickers,
+      frames,
+      names,
+      roomLabel,
+      dateLabel,
+    });
+    if (exceedsUtf8ByteLimit(payloadJson, MAX_PHOTOBOOTH_BODY_BYTES)) {
+      return Response.json(
+        { ok: false, error: "Encoded strip too large" },
+        { status: 413, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+
+    this.ctx.storage.sql.exec(
+      `INSERT INTO photobooth_strips
+        (id, mode, status, frame_style, caption, created_by, created_at, updated_at, payload_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+        mode = excluded.mode,
+        status = excluded.status,
+        frame_style = excluded.frame_style,
+        caption = excluded.caption,
+        updated_at = excluded.updated_at,
+        payload_json = excluded.payload_json`,
+      stripId,
+      mode,
+      status,
+      frameStyle,
+      caption,
+      createdBy,
+      createdAt,
+      now,
+      payloadJson
+    );
+
+    const oldIds = this.ctx.storage.sql
+      .exec(
+        "SELECT id FROM photobooth_strips ORDER BY updated_at DESC LIMIT -1 OFFSET ?",
+        MAX_PHOTOBOOTH_STRIPS
+      )
+      .toArray();
+    for (const old of oldIds) {
+      this.ctx.storage.sql.exec("DELETE FROM photobooth_strips WHERE id = ?", old.id);
+    }
+
+    const counts = this.getPhotoboothCounts();
+    const strip = {
+      id: stripId,
+      mode,
+      status,
+      frameStyle,
+      caption,
+      createdBy,
+      createdAt,
+      updatedAt: now,
+      filterId,
+      stickers,
+      frames,
+      names,
+      roomLabel,
+      dateLabel,
+    };
+
+    this.broadcastToAll(
+      this.makeEnvelope(
+        "photobooth_sync",
+        "server",
+        role,
+        {
+          kind: "strip_saved",
+          stripId,
+          status,
+          mode,
+          updatedBy: role,
+          roomCode,
+          pendingCount: counts.pendingCount,
+          pendingFrom: counts.pendingFrom,
+          totalStrips: counts.totalStrips,
+        },
+        { ts: now }
+      )
+    );
+
+    return Response.json(
+      { ok: true, strip, ...counts },
+      { status: 200, headers: CORS_NO_STORE_HEADERS }
+    );
+  }
+
+  handlePhotoboothDelete(stripId) {
+    const cleanId = String(stripId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+    if (!cleanId) {
+      return Response.json(
+        { ok: false, error: "Invalid strip ID" },
+        { status: 400, headers: CORS_NO_STORE_HEADERS }
+      );
+    }
+    this.ctx.storage.sql.exec("DELETE FROM photobooth_strips WHERE id = ?", cleanId);
+    const counts = this.getPhotoboothCounts();
+    const now = Date.now();
+    this.broadcastToAll(
+      this.makeEnvelope(
+        "photobooth_sync",
+        "server",
+        null,
+        {
+          kind: "strip_deleted",
+          stripId: cleanId,
+          pendingCount: counts.pendingCount,
+          pendingFrom: counts.pendingFrom,
+          totalStrips: counts.totalStrips,
+        },
+        { ts: now }
+      )
+    );
+    return Response.json(
+      { ok: true, deletedId: cleanId, ...counts },
+      { status: 200, headers: CORS_NO_STORE_HEADERS }
     );
   }
 

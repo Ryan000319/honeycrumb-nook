@@ -241,6 +241,8 @@ function buildCrossTransportKey(type, role, raw, payload) {
       return `${type}|${role}|${String(payload.roomId ?? '')}|${String(payload.action ?? '')}|${msgId || String(raw.ts ?? '')}`;
     case 'living_home_sync':
       return `${type}|${role}|${String(payload.kind ?? payload.action ?? '')}|${String(payload.roomId ?? '')}|${msgId || String(payload.updatedAt ?? raw.ts ?? '')}`;
+    case 'photobooth_sync':
+      return `${type}|${role}|${String(payload.kind ?? '')}|${String(payload.stripId ?? '')}|${String(payload.index ?? '')}|${msgId || String(payload.updatedAt ?? raw.ts ?? '')}`;
     case 'presence':
       return `${type}|${role}|${Boolean((payload.online ?? raw.online) !== false)}|${String(payload.status ?? raw.status ?? '')}`;
     case 'state_sync': {
@@ -589,6 +591,84 @@ export async function updateHostPin(roomCode, options = {}) {
     return { ...data, status: res.status };
   } catch {
     return { ok: false, offline: true, error: 'network_error', code };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function fetchPhotoboothStrips(roomCode, options = {}) {
+  const code = normalizeRoomCode(roomCode);
+  if (!code || typeof fetch !== 'function') return { ok: false, strips: [], offline: true };
+  const baseUrl = resolveApiBaseUrl(options, false);
+  if (baseUrl === null) return { ok: false, strips: [], offline: true };
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+  try {
+    const res = await fetch(`${baseUrl}/api/room/${encodeURIComponent(code)}/photobooth`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return { ok: false, status: res.status, strips: [], error: data?.error || 'fetch_failed' };
+    }
+    return data;
+  } catch {
+    return { ok: false, strips: [], offline: true };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function savePhotoboothStrip(roomCode, stripPayload, options = {}) {
+  const code = normalizeRoomCode(roomCode);
+  if (!code || typeof fetch !== 'function') return { ok: false, offline: true };
+  const baseUrl = resolveApiBaseUrl(options, true);
+  if (baseUrl === null) return { ok: false, offline: true };
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+  try {
+    const res = await fetch(`${baseUrl}/api/room/${encodeURIComponent(code)}/photobooth`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify(stripPayload || {}),
+      signal: controller ? controller.signal : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return { ok: false, status: res.status, error: data?.error || 'save_failed' };
+    }
+    return data;
+  } catch {
+    return { ok: false, offline: true };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function deletePhotoboothStrip(roomCode, stripId, options = {}) {
+  const code = normalizeRoomCode(roomCode);
+  const cleanId = String(stripId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+  if (!code || !cleanId || typeof fetch !== 'function') return { ok: false, offline: true };
+  const baseUrl = resolveApiBaseUrl(options, true);
+  if (baseUrl === null) return { ok: false, offline: true };
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+  try {
+    const res = await fetch(`${baseUrl}/api/room/${encodeURIComponent(code)}/photobooth/${encodeURIComponent(cleanId)}`, {
+      method: 'DELETE',
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return { ok: false, status: res.status, error: data?.error || 'delete_failed' };
+    }
+    return data;
+  } catch {
+    return { ok: false, offline: true };
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -2257,6 +2337,21 @@ export class RoomNet {
     return msg;
   }
 
+  sendPhotoboothSync(payload = {}) {
+    const data = isPlainObject(payload) ? { ...payload } : { kind: String(payload ?? '') };
+    const now = Date.now();
+    const msg = this._makeEnvelope(
+      'photobooth_sync',
+      {
+        ...data,
+        updatedAt: Number.isFinite(Number(data.updatedAt)) ? Math.floor(Number(data.updatedAt)) : now,
+      },
+      now,
+    );
+    this._sendDual(msg);
+    return msg;
+  }
+
   /* ========================================================================
      Local pet_double Fallback (3500ms window when wsConnected === false)
      ======================================================================== */
@@ -3428,6 +3523,7 @@ export class RoomNet {
       case 'garden_sync':
       case 'house_fx':
       case 'living_home_sync':
+      case 'photobooth_sync':
         this._emit(type, {
           ...payload,
           ...raw,

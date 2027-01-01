@@ -40,6 +40,9 @@ import {
 } from './catalog.js';
 import { renderDestinationPostcardVisual } from './art-travel.js';
 import { createRoomVoiceController } from './voice.js';
+import { createPhotoBoothController } from './photobooth.js';
+import { createDeckUltraFxEngine } from './deck-fx.js';
+import { createSteamDeckController } from './steamdeck.js';
 import { renderIcon } from './icons.js';
 import { RoomNet, generateRoomCode, buildPartnerInviteUrl, fetchRoomState } from './net.js';
 import { createCoopController } from './coop.js';
@@ -105,6 +108,7 @@ import {
   IOS_PILL_DISMISS_KEY,
   powerGovernor,
   isNativeIosApp,
+  isSteamDeckMode,
   isIosDevice,
   isStandalonePwa,
   isIosPillDismissed,
@@ -901,6 +905,9 @@ let coopCtrl = null;
 let petCtrl = null;
 let voiceCtrl = null;
 let houseFeatures = null;
+let photoBoothCtrl = null;
+let deckFxCtrl = null;
+let steamDeckCtrl = null;
 let travelTickTimer = null;
 let flightTransitionTimer = null;
 let earlyReturnArmUntil = 0;
@@ -1526,7 +1533,7 @@ function isPlayingMinigameNow() {
    ========================================================================== */
 
 function computeResolvedView(formatPref) {
-  if (formatPref === 'desktop') return 'desktop';
+  if (formatPref === 'desktop' || formatPref === 'steamdeck') return 'desktop';
   if (formatPref === 'ipad') return 'ipad-landscape';
   if (formatPref === 'iphone') return 'iphone';
   const w = (typeof window !== 'undefined' && window.innerWidth) || 1280;
@@ -1582,6 +1589,9 @@ function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
 
   root.dataset.format = pref;
   root.dataset.view = view;
+  root.dataset.platform = (isSteamDeckMode() || pref === 'steamdeck')
+    ? 'steamdeck'
+    : (isNativeIosApp() ? 'ios' : 'web');
   root.dataset.drawerOpen = String(Boolean(state.ui.activeDrawer && !state.ui.sketchbookCollapsed));
 
   // Start with the sketchbook collapsed on Desktop and iPad Landscape so the sunlit room is unobstructed.
@@ -2564,6 +2574,10 @@ function renderSettingsPopover() {
     isMuted: sound.isMuted(),
     ambienceVolume: Math.round(Math.max(0, Math.min(1, Number(ambRaw))) * 100),
     isNativeIos: isNativeIosApp(),
+    isSteamDeck: isSteamDeckMode() || state.formatPref === 'steamdeck',
+    isMobileTier: document.documentElement?.dataset?.thermalTier === 'mobile',
+    deckBridgeConnected: Boolean(steamDeckCtrl?.bridgeConnected),
+    deckTelemetry: steamDeckCtrl?.telemetry || null,
     isStandalonePwa: isStandalonePwa(),
     powerLabel: powerGovernor.getStatusLabel(),
     liveActivityActive,
@@ -4235,10 +4249,16 @@ function renderUsDrawer() {
             ${pinnedCount}/3 pinned on Bakery, Living, and Office walls.
           </div>
         </div>
-        <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--rose" data-action="open-wall-polaroids">
-          ${renderIcon('pin', 13)}
-          <span>Wall Gallery</span>
-        </button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--butter" data-action="open-photo-booth">
+            ${renderIcon('photoBooth', 13)}
+            <span>Photo Booth</span>
+          </button>
+          <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--rose" data-action="open-wall-polaroids">
+            ${renderIcon('pin', 13)}
+            <span>Wall Gallery</span>
+          </button>
+        </div>
       </div>
     `;
 
@@ -6796,6 +6816,35 @@ async function handleAction(action, target) {
       break;
     }
 
+    case 'open-photo-booth': {
+      if (state.ui.activeDrawer === 'decor') break;
+      houseFeatures?.closeAnyOpenModal?.();
+      if (state.ui.settingsOpen) {
+        state.ui.settingsOpen = false;
+        renderSettingsPopover();
+      }
+      sound.playFabricRustle?.();
+      photoBoothCtrl?.open?.();
+      break;
+    }
+
+    case 'set-deck-ultra': {
+      const next = target.dataset.deckUltra || 'auto';
+      sound.woodClick();
+      state.settings.deckUltra = ['auto', 'on', 'off'].includes(next) ? next : 'auto';
+      powerGovernor.setDeckUltraPref(state.settings.deckUltra);
+      deckFxCtrl?.syncState?.();
+      persist();
+      renderSettingsPopover();
+      showToast(`Deck Ultra FX: ${state.settings.deckUltra === 'off' ? 'Off' : powerGovernor.getStatusLabel()}`, { icon: 'deckSparkle', tone: 'butter', duration: 2000 });
+      break;
+    }
+
+    case 'deck-quit-app': {
+      steamDeckCtrl?.quitToSteam?.();
+      break;
+    }
+
     case 'refill-pet-bowl': {
       if (state.ui.activeDrawer === 'decor') break;
       const lh = ensureLivingHomeState(state);
@@ -9275,6 +9324,7 @@ document.addEventListener('click', (e) => {
       action === 'ambience-volume' ||
       action === 'toggle-reduced-motion' ||
       action === 'toggle-haptics' ||
+      action === 'toggle-deck-hints' ||
       action === 'toggle-voice-noise-cancel' ||
       action === 'set-calendar-start-date'
     ) {
@@ -9480,6 +9530,10 @@ document.addEventListener('change', (e) => {
   } else if (act === 'toggle-haptics') {
     state.settings.hapticsEnabled = Boolean(e.target.checked);
     powerGovernor.setHapticsEnabled(state.settings.hapticsEnabled);
+    persist();
+  } else if (act === 'toggle-deck-hints') {
+    state.settings.deckHints = Boolean(e.target.checked);
+    steamDeckCtrl?.syncHintBar?.();
     persist();
   } else if (act === 'toggle-voice-noise-cancel') {
     const enabled = Boolean(e.target.checked);
@@ -9784,6 +9838,11 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key !== 'Escape') return;
+  if (photoBoothCtrl?.isOpen?.()) {
+    photoBoothCtrl.close();
+    e.stopImmediatePropagation();
+    return;
+  }
   if (houseFeatures?.isModalOpen?.()) {
     houseFeatures.closeAnyOpenModal();
     e.stopImmediatePropagation();
@@ -10187,6 +10246,10 @@ function bootControllers() {
     houseFeatures?.refreshIfOpen?.();
   });
 
+  net.on('photobooth_sync', (msg) => {
+    photoBoothCtrl?.handleWsEvent?.(msg);
+  });
+
   // Wire all 6 House Real-Time WS Events directly to houseFeatures.handleRemoteEvent()
   for (const houseEvt of ['tv_sync', 'tv_react', 'focus_sync', 'desk_sync', 'garden_sync', 'house_fx']) {
     net.on(houseEvt, (msg) => {
@@ -10564,6 +10627,93 @@ function bootControllers() {
 
   syncDemandDrivenTickTimer();
 
+  photoBoothCtrl = createPhotoBoothController({
+    getState: () => state,
+    getNet: () => net,
+    getCoop: () => coopCtrl,
+    showToast,
+    getDeckBridge: () => steamDeckCtrl,
+    onStripUpdated() {
+      persist();
+      if (state.activeRoomId === 'bakery') {
+        renderRoom({ force: true });
+      }
+    },
+    onPinToScrapbook(entry) {
+      if (!entry || !entry.id) return;
+      if (!Array.isArray(state.scrapbook)) state.scrapbook = [];
+      const polaroid = {
+        id: `pb_pol_${entry.id}`,
+        title: entry.caption || 'Photo Booth Strip',
+        caption: `${entry.roomLabel || 'Bakery Nook'} 4-Shot Strip`,
+        roomId: state.activeRoomId || 'bakery',
+        dateLabel: entry.dateLabel || '',
+        createdAt: Date.now(),
+        dataUrl: entry.thumb || '',
+        kind: 'photobooth',
+      };
+      state.scrapbook = [polaroid, ...state.scrapbook.filter((s) => s.id !== polaroid.id)].slice(0, 36);
+      const lh = ensureLivingHomeState(state);
+      const prevPins = Array.isArray(lh.polaroids?.pinnedIds) ? lh.polaroids.pinnedIds : [];
+      lh.polaroids = {
+        pinnedIds: [polaroid.id, ...prevPins.filter((x) => x !== polaroid.id)].slice(0, 3),
+      };
+      persist({ sync: true });
+      renderRoom({ force: true });
+    },
+  });
+  photoBoothCtrl.refreshStrips();
+
+  deckFxCtrl = createDeckUltraFxEngine({
+    viewportEl: dom.dioramaViewport,
+    cameraEl: dom.dioramaCamera,
+    getState: () => state,
+    getCoop: () => coopCtrl,
+    powerGovernor,
+  });
+
+  steamDeckCtrl = createSteamDeckController({
+    getState: () => state,
+    getCoop: () => coopCtrl,
+    getPhotoBooth: () => photoBoothCtrl,
+    getDeckFx: () => deckFxCtrl,
+    powerGovernor,
+    showToast,
+    onAction: (action) => handleAction(action, document.body),
+    onSwitchRoom: (roomId) => switchRoom(roomId),
+    onCycleLighting: () => handleAction('cycle-lighting', document.body),
+    onToggleVoice: () => {
+      if (latestVoiceState?.joined) handleAction('toggle-voice-mute', document.body);
+      else handleAction('toggle-voice-join', document.body);
+    },
+    onOpenMap: () => handleAction('open-house-map', document.body),
+    onOpenSettings: () => {
+      state.ui.settingsOpen = !state.ui.settingsOpen;
+      renderMutePlaque();
+      renderSettingsPopover();
+    },
+    onCloseTopmost: () => {
+      if (photoBoothCtrl?.isOpen?.()) photoBoothCtrl.close();
+      else if (houseFeatures?.isModalOpen?.()) houseFeatures.closeAnyOpenModal();
+      else if (activeQolModal) {
+        clearWheelTimers();
+        activeQolModal = null;
+        renderQolModal();
+      } else if (state.ui.settingsOpen) {
+        state.ui.settingsOpen = false;
+        renderMutePlaque();
+        renderSettingsPopover();
+      } else if (state.ui.activeDrawer) {
+        state.ui.activeDrawer = null;
+        state.ui.sketchbookCollapsed = true;
+        applyResponsiveFormat();
+        renderDrawerSheet();
+        renderPlayOverlay();
+      }
+      syncScenePauseState();
+    },
+  });
+
   initIosBridge({
     onDeepLink(payload) {
       if (!payload || typeof payload !== 'object') return;
@@ -10654,6 +10804,7 @@ ensureRewardsState(state);
 ensureCoupleQolState(state);
 sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
 powerGovernor.setUserMode(state.settings?.powerMode || 'auto');
+powerGovernor.setDeckUltraPref(state.settings?.deckUltra || 'auto');
 powerGovernor.setReducedMotion(Boolean(state.settings?.reducedMotion));
 powerGovernor.setHapticsEnabled(state.settings?.hapticsEnabled !== false);
 
