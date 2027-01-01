@@ -68,8 +68,8 @@ const LOWPASS_CUTOFF = 3800;
 const SMOOTH_ATTACK = 0.008; // 8ms gentle attack, zero clicks or buzzers
 const JUKEBOX_CROSSFADE = 0.35; // 350ms gentle ambient crossfade
 const VOICE_DUCK_FACTOR = 0.22;
-const SEQ_LOOKAHEAD_INTERVAL_MS = 25;
-const SEQ_SCHEDULE_HORIZON_SEC = 0.11;
+const SEQ_LOOKAHEAD_INTERVAL_MS = 70;
+const SEQ_SCHEDULE_HORIZON_SEC = 0.20;
 const MAX_TRACK_LIVE_VOICES = 32;
 
 const MUTE_STORAGE_KEY = 'honeycrumb_nook_muted';
@@ -218,7 +218,7 @@ function cancelIdleAudioSuspend() {
 
 function scheduleIdleAudioSuspend() {
   cancelIdleAudioSuspend();
-  if (activeJukeboxTrack !== 'track_none' && !muted) return;
+  if (activeJukeboxTrack !== 'track_none' && !muted && !mediaDuckActive) return;
   idleSuspendTimer = setTimeout(() => {
     idleSuspendTimer = null;
     try {
@@ -226,7 +226,7 @@ function scheduleIdleAudioSuspend() {
         ctx &&
         ctx.state === 'running' &&
         activeSfxVoices === 0 &&
-        (activeJukeboxTrack === 'track_none' || muted) &&
+        (activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) &&
         typeof ctx.suspend === 'function'
       ) {
         ctx.suspend().catch(() => {});
@@ -402,6 +402,9 @@ function ensureContext() {
           if (ctx && ctx.state === 'running') {
             lastPrimedState = 'running';
             syncJukeboxAfterUnlock();
+            if ((activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) && activeSfxVoices === 0) {
+              scheduleIdleAudioSuspend();
+            }
           } else if (ctx) {
             lastPrimedState = ctx.state;
           }
@@ -421,6 +424,9 @@ function ensureContext() {
               if (ctx && ctx.state === 'running') {
                 lastPrimedState = 'running';
                 syncJukeboxAfterUnlock();
+                if ((activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) && activeSfxVoices === 0) {
+                  scheduleIdleAudioSuspend();
+                }
               }
             })
             .catch(() => {
@@ -467,7 +473,7 @@ function runWhenAudioReady(fn) {
 function syncJukeboxAfterUnlock() {
   try {
     if (!ctx || ctx.state !== 'running') return;
-    if (muted || isDocumentHidden()) return;
+    if (muted || mediaDuckActive || isDocumentHidden()) return;
     if (activeJukeboxTrack === 'track_none') return;
     if (
       currentTrackInstance &&
@@ -490,12 +496,16 @@ function hookLifecycleAndUnlock() {
 
     const unlock = () => {
       try {
+        if (muted && activeJukeboxTrack === 'track_none') return;
         enablePlaybackAudioSession();
         const audioCtx = ensureContext();
         if (audioCtx) {
           primeIosAudioHardware(audioCtx);
           if (audioCtx.state === 'running') {
             syncJukeboxAfterUnlock();
+            if ((activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) && activeSfxVoices === 0) {
+              scheduleIdleAudioSuspend();
+            }
           }
         }
       } catch {
@@ -2792,7 +2802,7 @@ function stopCurrentTrackInstance(fadeSeconds = JUKEBOX_CROSSFADE) {
     // Ignore timer scheduling errors
   }
 
-  if ((activeJukeboxTrack === 'track_none' || muted) && activeSfxVoices === 0) {
+  if ((activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) && activeSfxVoices === 0) {
     scheduleIdleAudioSuspend();
   }
 }
@@ -2808,13 +2818,13 @@ function startLookaheadSequencer(inst, chart) {
 
   const tick = () => {
     try {
-      if (inst.stopped || muted || isDocumentHidden()) return;
+      if (inst.stopped || muted || mediaDuckActive || isDocumentHidden()) return;
       const audioCtx = inst.ctx;
       if (!audioCtx || audioCtx.state !== 'running') return;
 
       const now = audioCtx.currentTime;
       // Guard against long main-thread stalls so queued notes never burst at once
-      if (inst.nextStepTime < now - 0.12) {
+      if (inst.nextStepTime < now - 0.22) {
         inst.nextStepTime = now + 0.02;
       }
 
@@ -2831,7 +2841,7 @@ function startLookaheadSequencer(inst, chart) {
     }
   };
 
-  // Prime initial 110ms horizon immediately, then run 25ms lookahead clock
+  // Prime initial 200ms horizon immediately, then run 70ms lookahead clock
   tick();
   inst.schedulerId = setInterval(tick, SEQ_LOOKAHEAD_INTERVAL_MS);
 }
@@ -2839,7 +2849,7 @@ function startLookaheadSequencer(inst, chart) {
 function startTrackInstance(trackId) {
   try {
     const normalized = normalizeTrackId(trackId);
-    if (normalized === 'track_none' || muted || isDocumentHidden()) {
+    if (normalized === 'track_none' || muted || mediaDuckActive || isDocumentHidden()) {
       stopCurrentTrackInstance(JUKEBOX_CROSSFADE);
       return;
     }
@@ -2911,7 +2921,7 @@ function syncMasterMute() {
     if (muted) {
       clearTestChimeTimer();
       stopCurrentTrackInstance(0.18);
-    } else if (activeJukeboxTrack !== 'track_none' && !isDocumentHidden()) {
+    } else if (activeJukeboxTrack !== 'track_none' && !mediaDuckActive && !isDocumentHidden()) {
       const audioCtx = ensureContext();
       if (audioCtx && audioCtx.state === 'running') {
         startTrackInstance(activeJukeboxTrack);
@@ -3023,7 +3033,8 @@ export const sound = {
 
   setMediaDucking(active) {
     try {
-      mediaDuckActive = Boolean(active);
+      const next = Boolean(active);
+      mediaDuckActive = next;
       if (jukeboxMasterGain && ctx) {
         const now = ctx.currentTime;
         jukeboxMasterGain.gain.cancelScheduledValues(now);
@@ -3032,6 +3043,23 @@ export const sound = {
           now,
           mediaDuckActive ? 0.12 : 0.18
         );
+      }
+      if (mediaDuckActive) {
+        if (currentTrackInstance && !currentTrackInstance.stopped) {
+          if (currentTrackInstance.schedulerId !== null) {
+            clearInterval(currentTrackInstance.schedulerId);
+            currentTrackInstance.schedulerId = null;
+          }
+          stopCurrentTrackInstance(0.18);
+        } else if (activeSfxVoices === 0) {
+          scheduleIdleAudioSuspend();
+        }
+      } else if (activeJukeboxTrack !== 'track_none' && !muted && !isDocumentHidden()) {
+        cancelIdleAudioSuspend();
+        const audioCtx = ensureContext();
+        if (audioCtx && audioCtx.state === 'running') {
+          startTrackInstance(activeJukeboxTrack);
+        }
       }
     } catch {
       // Safe no-op
@@ -3084,7 +3112,7 @@ export const sound = {
         return activeJukeboxTrack;
       }
 
-      if (muted || isDocumentHidden()) {
+      if (muted || mediaDuckActive || isDocumentHidden()) {
         stopCurrentTrackInstance(0.18);
         return activeJukeboxTrack;
       }
@@ -3116,12 +3144,18 @@ export const sound = {
 
   unlock() {
     try {
+      if (muted && activeJukeboxTrack === 'track_none') {
+        return ctx ? ctx.state : 'suspended';
+      }
       enablePlaybackAudioSession();
       const audioCtx = ensureContext();
       if (audioCtx) {
         primeIosAudioHardware(audioCtx);
         if (audioCtx.state === 'running') {
           syncJukeboxAfterUnlock();
+          if ((activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) && activeSfxVoices === 0) {
+            scheduleIdleAudioSuspend();
+          }
         }
       }
       return audioCtx ? audioCtx.state : 'uninitialized';

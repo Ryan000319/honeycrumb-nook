@@ -17,10 +17,17 @@ import {
 } from './room-layout.js';
 import {
   ensureRoomDynamicStyles,
-  renderRoomSkyLayer,
-  renderRoomShellLayer,
+  renderCachedSkyAndShell,
   renderVolumetricLightLayer,
+  renderRoomAtmosphereGrade,
 } from './art-room-dynamic.js';
+import {
+  ensureRoomRichStyles,
+  renderRoomRichWallAndWings,
+  renderRoomRichFloorRugs,
+  getRoomRichDepthProps,
+  renderRoomRichInteractiveHits,
+} from './art-room-rich.js';
 import { ensureWallSpotStyles, LOFT_SHELF_CUBBY_SLOTS } from './art-spots-wall.js';
 import {
   renderWallSpotTier,
@@ -184,9 +191,13 @@ function clampTier(val) {
 }
 
 const DEFAULT_SCENE_ROOM_FX = {
-  bakery: { windowOpen: false, curtainsOpen: true, ovenOpen: false, lampOn: true },
-  garden: { windowOpen: false, lanternOn: true, spoutOn: true, basketOpen: false },
-  loft: { windowOpen: false, curtainsOpen: true, drawerOpen: false, lampOn: true },
+  bakery: { windowOpen: false, curtainsOpen: true, ovenOpen: false, lampOn: true, ceilingOn: true, kettleSteam: true },
+  living: { windowOpen: false, curtainsOpen: true, drawerOpen: false, lampOn: true, ceilingOn: true, floorLampOn: true, vinylCrateFlip: false },
+  kitchen: { windowOpen: false, fridgeOpen: false, ovenOpen: false, drawerOpen: false, ceilingOn: true, underCabOn: true, sinkTapOn: false },
+  office: { windowOpen: false, curtainsOpen: true, drawerOpen: false, lampOn: true, ceilingOn: true, easelCanvasCycle: false },
+  garden: { windowOpen: false, lanternOn: true, spoutOn: true, basketOpen: false, firepitOn: true },
+  loft: { windowOpen: false, curtainsOpen: true, drawerOpen: false, lampOn: true, ceilingOn: true, nightstandOn: true, dreamCatcherSway: true },
+  bath: { windowOpen: false, cabinetOpen: false, steamBoost: false, lampOn: true, ceilingOn: true, diffuserOn: true },
 };
 
 export function toKebabFx(key) {
@@ -283,39 +294,7 @@ export function resolveEffectiveRoomStyle(state, roomId, fallbackStyle = null) {
   return { wallId, floorId, skyId };
 }
 
-function makeSpotTierCacheKey(layout, spotTiers) {
-  const ids = [];
-  for (const ws of layout?.wallSpots || []) {
-    if (ws?.spotId) ids.push(ws.spotId);
-  }
-  for (const pr of layout?.props || []) {
-    if (pr?.spotId) ids.push(pr.spotId);
-  }
-  const uniq = [...new Set(ids)].sort();
-  return uniq.map((id) => `${id}:${clampTier(spotTiers?.[id] ?? 0)}`).join(',');
-}
-
-export function renderCachedSkyAndShell(roomId, roomStyle, lighting, uid, layout, spotTiers) {
-  const mode = normLighting(lighting);
-  const wallId = roomStyle?.wallId || layout?.shell?.defaultWallId || 'wall_honey_plaster';
-  const floorId = roomStyle?.floorId || layout?.shell?.defaultFloorId || 'floor_warm_oak';
-  const skyId = roomStyle?.skyId || layout?.shell?.defaultSkyId || 'sky_meadow';
-  const spotTierKey = makeSpotTierCacheKey(layout, spotTiers);
-  const cacheKey = `${roomId}|${wallId}|${floorId}|${skyId}|${mode}|${spotTierKey}`;
-  return getCachedRoomShell(cacheKey, () => {
-    // Call getActiveWindowCutouts so cache generation reflects tier-gated apertures.
-    getActiveWindowCutouts(roomId, { spotTiers });
-    const skyLayer = renderRoomSkyLayer(roomId, skyId, mode, uid, layout, { spotTiers });
-    const shellLayer = renderRoomShellLayer(
-      roomId,
-      { wallId, floorId, skyId, spotTiers },
-      mode,
-      uid,
-      layout
-    );
-    return `${skyLayer}\n${shellLayer}`;
-  });
-}
+export { renderCachedSkyAndShell };
 
 function hoistToggleFxHitRects(markup) {
   const hoisted = [];
@@ -330,7 +309,7 @@ function hoistToggleFxHitRects(markup) {
 }
 
 function normLighting(lighting) {
-  if (lighting === 'golden' || lighting === 'dusk') return lighting;
+  if (lighting === 'golden' || lighting === 'dusk' || lighting === 'night') return lighting;
   return 'day';
 }
 
@@ -422,7 +401,7 @@ export function renderGhibliBackdropLayer(roomId, uid = 'hcr') {
     </defs>
     <g class="room-ghibli-backdrop" pointer-events="none">
       <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="url(#${gradId})" pointer-events="none"/>
-      <rect x="-340" y="420" width="1080" height="420" fill="url(#${patId})" pointer-events="none"/>
+      <rect x="${WORLD_BLEED.x}" y="420" width="${WORLD_BLEED.w}" height="420" fill="url(#${patId})" pointer-events="none"/>
       <image href="${b.href}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" preserveAspectRatio="xMidYMid slice" pointer-events="none"/>
     </g>
   `;
@@ -1280,6 +1259,7 @@ export function renderGardenDioramaBody({
   chalkAnchorsMarkup = '',
 } = {}) {
   ensureRoomDynamicStyles();
+  ensureRoomRichStyles();
   ensureWallSpotStyles();
   const mode = normLighting(lighting || state?.lighting || 'day');
   const decorMode = state?.ui?.activeDrawer === 'decor';
@@ -1387,11 +1367,20 @@ export function renderGardenDioramaBody({
   });
 
   const skyAndShellMarkup = renderCachedSkyAndShell('garden', effStyle, mode, uid, layout, spotTiers);
+  const richCtx = { lighting: mode, uid, roomStyle: effStyle, roomFx, showInteractive, decorMode };
+  const richWallMarkup = renderRoomRichWallAndWings('garden', { ...richCtx, skipWallHits: true });
+  const richRugsMarkup = renderRoomRichFloorRugs('garden', { lighting: mode, uid });
+  const richDepthProps = getRoomRichDepthProps('garden', richCtx);
   const lightLayerMarkup = renderVolumetricLightLayer('garden', mode, uid, layout, { spotTiers, roomFx });
+  const atmoGradeMarkup = renderRoomAtmosphereGrade('garden', mode, uid);
+  const richHitsMarkup = showInteractive ? renderRoomRichInteractiveHits('garden', richCtx) : '';
 
   return `
-    <!-- Layer 0: Live Sky + Layer 1: Outdoor Terrace Shell & Live Flooring -->
+    <!-- Layer 0+1: Zero-Mask Shell & Live Sky -->
     ${skyAndShellMarkup}
+
+    <!-- Layer 1b: Rich Side-Wing Extensions & Core Built-Ins -->
+    ${richWallMarkup}
 
     <!-- Layer 2: Upgradeable Wall/Overhead Spots (Pergola & Pond) + Couple Props -->
     <g id="room-layer-wall-spots" class="room-layer room-layer-wall-spots">
@@ -1400,22 +1389,26 @@ export function renderGardenDioramaBody({
       ${renderWallCalendarProp(state, 260, 224, { scale: 0.68 })}
     </g>
 
-    <!-- Layer 3: Volumetric Sun Shafts, Pergola Sunbars, Ambient Petals & Fireflies -->
-    ${lightLayerMarkup}
-
     ${petStageShell}
 
-    <!-- Layer 4a: Base Furniture Stage strictly BEFORE #room-depth-stage -->
+    <!-- Layer 3: Base Furniture Stage & Heirloom Rugs strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
+      ${richRugsMarkup}
       ${prePropsMarkup}
       ${embedCounterGiftParcel(state?.counterGift, 214, 304, 0.38)}
     </g>
 
-    ${chalkAnchorsMarkup}
-
-    <!-- Layer 4b: 2.5D Y-Sorted Depth Stage -->
-    ${buildSortedDepthStage([...actors, ...depthItems])}
+    <!-- Layer 4: 2.5D Y-Sorted Depth Stage -->
+    ${buildSortedDepthStage([...actors, ...depthItems, ...richDepthProps])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
+
+    <!-- Layer 5: 4-Stop Volumetric Light Cones, Bounce Pools & Split Atmospheric Grade -->
+    ${lightLayerMarkup}
+    ${atmoGradeMarkup}
+
+    <!-- Layer 6: Chalk Anchors & Top-Layer Rich Interactive Hitboxes -->
+    ${chalkAnchorsMarkup}
+    ${richHitsMarkup}
   `;
 }
 
@@ -1472,6 +1465,7 @@ export function renderLoftDioramaBody({
   chalkAnchorsMarkup = '',
 } = {}) {
   ensureRoomDynamicStyles();
+  ensureRoomRichStyles();
   ensureWallSpotStyles();
   const mode = normLighting(lighting || state?.lighting || 'day');
   const decorMode = state?.ui?.activeDrawer === 'decor';
@@ -1567,11 +1561,20 @@ export function renderLoftDioramaBody({
   });
 
   const skyAndShellMarkup = renderCachedSkyAndShell('loft', effStyle, mode, uid, layout, spotTiers);
+  const richCtx = { lighting: mode, uid, roomStyle: effStyle, roomFx, showInteractive, decorMode };
+  const richWallMarkup = renderRoomRichWallAndWings('loft', { ...richCtx, skipWallHits: true });
+  const richRugsMarkup = renderRoomRichFloorRugs('loft', { lighting: mode, uid });
+  const richDepthProps = getRoomRichDepthProps('loft', richCtx);
   const lightLayerMarkup = renderVolumetricLightLayer('loft', mode, uid, layout, { spotTiers, roomFx });
+  const atmoGradeMarkup = renderRoomAtmosphereGrade('loft', mode, uid);
+  const richHitsMarkup = showInteractive ? renderRoomRichInteractiveHits('loft', richCtx) : '';
 
   return `
-    <!-- Layer 0: Live Sky + Layer 1: Attic Loft Shell, Live Wallpaper & Flooring -->
+    <!-- Layer 0+1: Zero-Mask Attic Loft Shell & Window-Clipped Sky -->
     ${skyAndShellMarkup}
+
+    <!-- Layer 1b: Rich Side-Wing Extensions, Eaves Wardrobe & Canopy -->
+    ${richWallMarkup}
 
     <!-- Layer 2: Upgradeable Wall Spots (Skylight & Plushie Shelf) + Live Plushies & Couple Props -->
     <g id="room-layer-wall-spots" class="room-layer room-layer-wall-spots">
@@ -1581,22 +1584,26 @@ export function renderLoftDioramaBody({
       ${renderQuestionJarProp(state, 336, 124, { shelf: true, scale: 0.8 })}
     </g>
 
-    <!-- Layer 3: Volumetric Skylight Rays, Eave Fairy Bulbs & Star Projector -->
-    ${lightLayerMarkup}
-
     ${petStageShell}
 
-    <!-- Layer 4a: Base Furniture Stage strictly BEFORE #room-depth-stage -->
+    <!-- Layer 3: Base Furniture Stage & Heirloom Rugs strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
+      ${richRugsMarkup}
       ${prePropsMarkup}
       ${embedCounterGiftParcel(state?.counterGift, 18, 258, 0.36)}
     </g>
 
-    ${chalkAnchorsMarkup}
-
-    <!-- Layer 4b: 2.5D Y-Sorted Depth Stage -->
-    ${buildSortedDepthStage([...actors, ...depthItems])}
+    <!-- Layer 4: 2.5D Y-Sorted Depth Stage -->
+    ${buildSortedDepthStage([...actors, ...depthItems, ...richDepthProps])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
+
+    <!-- Layer 5: 4-Stop Volumetric Light Cones, Bounce Pools & Split Atmospheric Grade -->
+    ${lightLayerMarkup}
+    ${atmoGradeMarkup}
+
+    <!-- Layer 6: Chalk Anchors & Top-Layer Rich Interactive Hitboxes -->
+    ${chalkAnchorsMarkup}
+    ${richHitsMarkup}
   `;
 }
 

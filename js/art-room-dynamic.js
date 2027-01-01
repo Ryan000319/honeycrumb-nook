@@ -1,10 +1,12 @@
-// Honeycrumb Nook v24: Dynamic 5-Layer Room Engine
-// Layer 0: Live Sky (#room-layer-sky), Layer 1: Masked Empty Shell + Live Wallpaper & Flooring
-// (#room-layer-shell), Layer 3: Volumetric God Rays, Light Scattering & Dust Motes (#room-layer-light).
+// Honeycrumb Nook v25: Dynamic Zero-Mask Room Shell, Window-Clipped Sky & Semi-Realistic Lighting Engine
+// Indoor order: Empty Shell + Live Wallpaper/Flooring/AO (#room-layer-shell) -> Window-Clipped Live Sky
+// (.room-layer-window-sky), Outdoor order: Unclipped Live Sky (#room-layer-sky) -> Parapet/Floor Shell,
+// plus Layer 3: 4-Stop Volumetric Light Cones, Bounce Pools & Dust Motes (#room-layer-light) and
+// Split Vertical Atmospheric Grade (renderRoomAtmosphereGrade).
 // Strict Rules: Pure printable ASCII only (zero em-dashes, en-dashes, or raw Unicode emojis).
 // GPU Rule: CSS animations ONLY target inner <g class="..."> nodes (or plain <rect> nodes) that NEVER
 // carry an inline transform attribute. Every static placement lives on an outer wrapper <g>.
-// Zero backdrop-filter, zero filter blur, zero drop-shadow, zero mix-blend-mode.
+// Zero SVG masks, zero blur passes, zero drop-shadow passes, pure hardware-clipped multi-stop vector art.
 
 import { WALLPAPERS, FLOORINGS, SKY_VIEWS, ROOMS_CATALOG } from './catalog.js';
 import { getRoomLayout } from './room-layout.js';
@@ -189,19 +191,45 @@ svg[data-fx-window-open="true"] .room-layer-light .breeze-petal{animation-play-s
 @keyframes breeze-drift-r{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg)}10%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translate3d(230px,180px,0) rotate(320deg)}}
 @keyframes breeze-drift-l{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg)}10%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translate3d(-230px,180px,0) rotate(-320deg)}}
 .room-layer-light .hcd-glow{opacity:0;transition:opacity .45s ease}
+.room-layer-light .hcd-glow-always,
+.room-layer-light .hcd-glow-ceiling-on,
+.room-layer-light .hcd-glow-floor-lamp-on,
+.room-layer-light .hcd-glow-under-cab-on,
+.room-layer-light .hcd-glow-firepit-on,
+.room-layer-light .hcd-glow-nightstand-on{opacity:1;transition:opacity .45s ease}
 svg[data-fx-lamp-on="true"] .room-layer-light .hcd-glow-lamp-on,
 svg[data-fx-fireplace-on="true"] .room-layer-light .hcd-glow-fireplace-on,
 svg[data-fx-oven-open="true"] .room-layer-light .hcd-glow-oven-open,
 svg[data-fx-fridge-open="true"] .room-layer-light .hcd-glow-fridge-open,
 svg[data-fx-candles-on="true"] .room-layer-light .hcd-glow-candles-on,
-svg[data-fx-lantern-on="true"] .room-layer-light .hcd-glow-lantern-on{opacity:1}
+svg[data-fx-lantern-on="true"] .room-layer-light .hcd-glow-lantern-on,
+svg[data-fx-ceiling-on="true"] .room-layer-light .hcd-glow-ceiling-on,
+svg[data-fx-floor-lamp-on="true"] .room-layer-light .hcd-glow-floor-lamp-on,
+svg[data-fx-under-cab-on="true"] .room-layer-light .hcd-glow-under-cab-on,
+svg[data-fx-firepit-on="true"] .room-layer-light .hcd-glow-firepit-on,
+svg[data-fx-nightstand-on="true"] .room-layer-light .hcd-glow-nightstand-on,
+svg[data-fx-diffuser-on="true"] .room-layer-light .hcd-glow-diffuser-on{opacity:1}
+svg[data-fx-lamp-on="false"] .room-layer-light .hcd-glow-lamp-on,
+svg[data-fx-fireplace-on="false"] .room-layer-light .hcd-glow-fireplace-on,
+svg[data-fx-oven-open="false"] .room-layer-light .hcd-glow-oven-open,
+svg[data-fx-fridge-open="false"] .room-layer-light .hcd-glow-fridge-open,
+svg[data-fx-candles-on="false"] .room-layer-light .hcd-glow-candles-on,
+svg[data-fx-lantern-on="false"] .room-layer-light .hcd-glow-lantern-on,
+svg[data-fx-ceiling-on="false"] .room-layer-light .hcd-glow-ceiling-on,
+svg[data-fx-floor-lamp-on="false"] .room-layer-light .hcd-glow-floor-lamp-on,
+svg[data-fx-under-cab-on="false"] .room-layer-light .hcd-glow-under-cab-on,
+svg[data-fx-firepit-on="false"] .room-layer-light .hcd-glow-firepit-on,
+svg[data-fx-nightstand-on="false"] .room-layer-light .hcd-glow-nightstand-on,
+svg[data-fx-diffuser-on="false"] .room-layer-light .hcd-glow-diffuser-on{opacity:0}
 .room-layer-light .hcd-flicker{animation:hcd-flicker 2.4s ease-in-out infinite alternate}
 @keyframes hcd-flicker{0%{opacity:.72}35%{opacity:1}70%{opacity:.84}100%{opacity:.96}}
 .room-layer-light .hcd-firefly{animation:hcd-firefly 7s ease-in-out infinite}
 @keyframes hcd-firefly{0%,100%{transform:translate3d(0,0,0);opacity:.25}30%{opacity:1}50%{transform:translate3d(12px,-10px,0);opacity:.9}75%{transform:translate3d(-6px,-18px,0);opacity:.35}}
 .room-layer-light .hcd-projector{animation:hcd-projector 22s ease-in-out infinite alternate}
 @keyframes hcd-projector{0%{transform:translate3d(-14px,3px,0)}100%{transform:translate3d(14px,-3px,0)}}
+html[data-thermal-tier="mobile"] .room-paper-tex{display:none !important}
 #game-screen[data-scene-paused="true"] .room-layer *,
+html[data-idle-cool="true"] .room-layer *,
 html[data-power-mode="cool"] .room-layer *,
 html[data-power-mode="saver"] .room-layer *{animation-play-state:paused !important}
 @media (prefers-reduced-motion: reduce){.room-layer *{animation:none !important;transition:none !important}}
@@ -293,7 +321,13 @@ function parsePolygonPoints(raw) {
 
 function normCutout(c, idx) {
   if (!c || typeof c !== 'object') return null;
-  const type = c.type === 'arch' || c.type === 'circle' || c.type === 'polygon' ? c.type : 'rect';
+  const rawType = String(c.type || '').toLowerCase();
+  const type =
+    rawType === 'arch' || rawType === 'circle' || rawType === 'ellipse' || rawType === 'polygon' || rawType === 'path'
+      ? rawType
+      : typeof c.d === 'string' && c.d.trim()
+        ? 'path'
+        : 'rect';
   const id = c.id || `cutout_${idx}`;
   if (type === 'circle') {
     const r = num(c.r, num(c.w, 0) / 2);
@@ -301,6 +335,14 @@ function normCutout(c, idx) {
     const cx = num(c.cx, num(c.x, 0) + r);
     const cy = num(c.cy, num(c.y, 0) + r);
     return { ...c, id, type, cx, cy, r, x: cx - r, y: cy - r, w: r * 2, h: r * 2 };
+  }
+  if (type === 'ellipse') {
+    const rx = num(c.rx, num(c.w, 0) / 2);
+    const ry = num(c.ry, num(c.h, rx * 2) / 2);
+    if (!(rx > 0) || !(ry > 0)) return null;
+    const cx = num(c.cx, num(c.x, 0) + rx);
+    const cy = num(c.cy, num(c.y, 0) + ry);
+    return { ...c, id, type, cx, cy, rx, ry, x: cx - rx, y: cy - ry, w: rx * 2, h: ry * 2 };
   }
   if (type === 'polygon') {
     const points = parsePolygonPoints(c.points);
@@ -311,12 +353,21 @@ function normCutout(c, idx) {
     const y = Math.min(...ys);
     return { ...c, id, type, points, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   }
+  if (type === 'path') {
+    const d = typeof c.d === 'string' ? c.d.trim() : '';
+    if (!d) return null;
+    const x = num(c.x, 120);
+    const y = num(c.y, 48);
+    const w = Math.max(8, num(c.w, num(c.width, 120)));
+    const h = Math.max(8, num(c.h, num(c.height, 110)));
+    return { ...c, id, type, d, x, y, w, h };
+  }
   const x = num(c.x, NaN);
   const y = num(c.y, NaN);
   const w = num(c.w, num(c.width, NaN));
   const h = num(c.h, num(c.height, NaN));
   if (!Number.isFinite(x) || !Number.isFinite(y) || !(w > 0) || !(h > 0)) return null;
-  return { ...c, id, type, x, y, w, h, rx: num(c.rx, 0) };
+  return { ...c, id, type, x, y, w, h, rx: num(c.rx, 0), ry: num(c.ry, 0) };
 }
 
 export function resolveRoomShellSpec(roomId, layout = null) {
@@ -384,8 +435,10 @@ function isCutoutActive(c, spotTiers) {
 }
 
 export function getActiveWindowCutouts(roomId, layout = null, spotTiers = null) {
-  const shell = resolveRoomShellSpec(roomId, layout);
-  return shell.windowCutouts.filter((c) => isCutoutActive(c, spotTiers)).map((c) => ({ ...c }));
+  const layoutArg = layout && !layout.shell && !Array.isArray(layout.windowCutouts) && layout.spotTiers ? null : layout;
+  const tiersArg = spotTiers || layout?.spotTiers || layout?.tiers || null;
+  const shell = resolveRoomShellSpec(roomId, layoutArg);
+  return shell.windowCutouts.filter((c) => isCutoutActive(c, tiersArg)).map((c) => ({ ...c }));
 }
 
 function archPath(x, y, w, h) {
@@ -395,23 +448,31 @@ function archPath(x, y, w, h) {
 }
 
 function cutoutShape(c, pad = 0, attrs = '') {
+  const extra = attrs ? ` ${String(attrs).trim()}` : '';
   if (c.type === 'circle') {
-    return `<circle cx="${f1(c.cx)}" cy="${f1(c.cy)}" r="${f1(c.r + pad)}" ${attrs}/>`;
+    return `<circle cx="${f1(c.cx)}" cy="${f1(c.cy)}" r="${f1(Math.max(1, c.r + pad))}"${extra}/>`;
+  }
+  if (c.type === 'ellipse') {
+    return `<ellipse cx="${f1(c.cx)}" cy="${f1(c.cy)}" rx="${f1(Math.max(1, c.rx + pad))}" ry="${f1(Math.max(1, c.ry + pad))}"${extra}/>`;
   }
   if (c.type === 'polygon') {
     const cx = c.x + c.w / 2;
     const cy = c.y + c.h / 2;
     const k = 1 + (pad * 2) / Math.max(4, Math.min(c.w, c.h));
     const pts = c.points.map((p) => [cx + (p[0] - cx) * k, cy + (p[1] - cy) * k]);
-    return `<polygon points="${ptsAttr(pts)}" ${attrs}/>`;
+    return `<polygon points="${ptsAttr(pts)}"${extra}/>`;
+  }
+  if (c.type === 'path' && c.d) {
+    return `<path d="${escAttr(c.d)}"${extra}/>`;
   }
   const x = c.x - pad;
   const y = c.y - pad;
-  const w = c.w + pad * 2;
-  const h = c.h + pad * 2;
-  if (c.type === 'arch') return `<path d="${archPath(x, y, w, h)}" ${attrs}/>`;
-  const rx = c.rx ? ` rx="${f1(c.rx + pad)}"` : '';
-  return `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"${rx} ${attrs}/>`;
+  const w = Math.max(1, c.w + pad * 2);
+  const h = Math.max(1, c.h + pad * 2);
+  if (c.type === 'arch') return `<path d="${archPath(x, y, w, h)}"${extra}/>`;
+  const rx = c.rx > 0 ? ` rx="${f1(Math.max(0, c.rx + pad))}"` : '';
+  const ry = c.ry > 0 ? ` ry="${f1(Math.max(0, c.ry + pad))}"` : '';
+  return `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}"${rx}${ry}${extra}/>`;
 }
 
 function unionBox(cutouts, pad = 0) {
@@ -956,11 +1017,15 @@ export function renderRoomSkyLayer(roomId, skyId, lighting = 'day', uid = 'hcd',
   const shell = resolveRoomShellSpec(roomId, layout);
   const rid = shell.roomId;
   const mode = normalizeRoomLighting(lighting);
-  const sky = resolveSkyId(skyId || shell.defaultSkyId);
+  const styleObj = skyId && typeof skyId === 'object' ? skyId : null;
+  const rawSkyId = styleObj ? styleObj.previewSkyId || styleObj.skyId : skyId;
+  const sky = resolveSkyId(rawSkyId || shell.defaultSkyId);
   const theme = SKY_THEMES[sky] || SKY_THEMES.sky_meadow;
   const pid = `${uid}-${rid}-sky`;
   const rng = makeRng(hashStr(`${rid}|${sky}|${mode}`));
-  const wrapOpen = `<g id="room-layer-sky" class="room-layer room-layer-sky sky-${sky} sky-theme-${theme.key}" data-sky-id="${escAttr(sky)}" data-lighting="${mode}" pointer-events="none">`;
+  const isOverlay = Boolean(opts?.windowOverlay || String(uid || '').endsWith('ws'));
+  const groupIdAttr = isOverlay ? `id="${escAttr(pid)}-layer"` : 'id="room-layer-sky"';
+  const wrapOpen = `<g ${groupIdAttr} class="room-layer room-layer-sky sky-${sky} sky-theme-${theme.key}" data-sky-id="${escAttr(sky)}" data-lighting="${mode}" pointer-events="none">`;
 
   if (shell.isOutdoor) {
     const region = { x: BX, y: BY, w: BW, h: shell.horizonY + 4 - BY };
@@ -970,9 +1035,8 @@ export function renderRoomSkyLayer(roomId, skyId, lighting = 'day', uid = 'hcd',
     return `${wrapOpen}<defs>${scene.defs}</defs>${scene.body}</g>`;
   }
 
-  // Indoor: render the outdoor world only behind window cutouts (all candidate cutouts, so tier
-  // upgrades that open new apertures never reveal an empty hole). The shell wall mask hides the rest.
-  const spotTiers = opts?.spotTiers || null;
+  // Indoor: render the outdoor sky world strictly across active window apertures.
+  const spotTiers = opts?.spotTiers || styleObj?.spotTiers || styleObj?.tiers || null;
   const cutouts = spotTiers ? shell.windowCutouts.filter((c) => isCutoutActive(c, spotTiers)) : shell.windowCutouts;
   if (!cutouts.length) return `${wrapOpen}</g>`;
   const region = unionBox(cutouts, 14);
@@ -980,12 +1044,12 @@ export function renderRoomSkyLayer(roomId, skyId, lighting = 'day', uid = 'hcd',
   const landRatio = rid === 'loft' ? 0.9 : 0.7;
   const landY = region.y + 14 + (region.h - 28) * landRatio;
   const scene = buildOutdoorScene({ pid, region, landY, mode, sky, theme, sc: 0.8, rng, primary, roomId: rid, outdoor: false, cutouts });
-  const clip = `<clipPath id="${pid}-clip">${cutouts.map((c) => cutoutShape(c, 10)).join('')}</clipPath>`;
+  const clip = `<clipPath id="${pid}-clip" clipPathUnits="userSpaceOnUse">${cutouts.map((c) => cutoutShape(c, 10)).join('')}</clipPath>`;
   return `${wrapOpen}<defs>${clip}${scene.defs}</defs><g clip-path="url(#${pid}-clip)">${scene.body}</g></g>`;
 }
 
 // ============================================================================
-// 4. LAYER 1: MASKED EMPTY SHELL + LIVE WALLPAPER & FLOORING (#room-layer-shell)
+// 4. LAYER 1: ZERO-MASK ROOM SHELL, LIVE WALLPAPER/FLOORING & WINDOW-CLIPPED SKY
 // ============================================================================
 
 const WALL_ALIASES = {
@@ -1415,6 +1479,33 @@ function gardenParapetMarkup(shell, patId) {
   return out;
 }
 
+function buildShellSheenDefs(pid, mode, fromRight) {
+  const x1 = fromRight ? '0.88' : '0.12';
+  const x2 = fromRight ? '0.14' : '0.86';
+  if (mode === 'golden') {
+    return (
+      `<linearGradient id="${pid}-wall-sheen" x1="${x1}" y1="0.06" x2="${x2}" y2="0.96"><stop offset="0" stop-color="#FFD896" stop-opacity="0.14"/><stop offset="0.48" stop-color="#FFC878" stop-opacity="0.06"/><stop offset="1" stop-color="#FFB864" stop-opacity="0"/></linearGradient>` +
+      `<linearGradient id="${pid}-floor-sheen" x1="${x1}" y1="0" x2="${x2}" y2="0.92"><stop offset="0" stop-color="#FFD28A" stop-opacity="0.15"/><stop offset="0.46" stop-color="#FFC270" stop-opacity="0.06"/><stop offset="1" stop-color="#FFB25E" stop-opacity="0"/></linearGradient>`
+    );
+  }
+  if (mode === 'dusk') {
+    return (
+      `<linearGradient id="${pid}-wall-sheen" x1="${x1}" y1="0.04" x2="${x2}" y2="0.98"><stop offset="0" stop-color="#9EB2EC" stop-opacity="0.05"/><stop offset="0.42" stop-color="#28224A" stop-opacity="0.06"/><stop offset="1" stop-color="#1E193C" stop-opacity="0.13"/></linearGradient>` +
+      `<linearGradient id="${pid}-floor-sheen" x1="${x1}" y1="0" x2="${x2}" y2="0.95"><stop offset="0" stop-color="#92A6E4" stop-opacity="0.04"/><stop offset="0.45" stop-color="#251F46" stop-opacity="0.06"/><stop offset="1" stop-color="#1B1636" stop-opacity="0.12"/></linearGradient>`
+    );
+  }
+  if (mode === 'night') {
+    return (
+      `<linearGradient id="${pid}-wall-sheen" x1="${x1}" y1="0.04" x2="${x2}" y2="0.98"><stop offset="0" stop-color="#8FA8EA" stop-opacity="0.05"/><stop offset="0.38" stop-color="#1A1D3E" stop-opacity="0.09"/><stop offset="1" stop-color="#10132C" stop-opacity="0.18"/></linearGradient>` +
+      `<linearGradient id="${pid}-floor-sheen" x1="${x1}" y1="0" x2="${x2}" y2="0.95"><stop offset="0" stop-color="#88A0E2" stop-opacity="0.04"/><stop offset="0.42" stop-color="#161938" stop-opacity="0.08"/><stop offset="1" stop-color="#0E1128" stop-opacity="0.16"/></linearGradient>`
+    );
+  }
+  return (
+    `<linearGradient id="${pid}-wall-sheen" x1="${x1}" y1="0.05" x2="${x2}" y2="0.95"><stop offset="0" stop-color="#FFFDF7" stop-opacity="0.11"/><stop offset="0.46" stop-color="#FFF9EA" stop-opacity="0.04"/><stop offset="1" stop-color="#FFF9EA" stop-opacity="0"/></linearGradient>` +
+    `<linearGradient id="${pid}-floor-sheen" x1="${x1}" y1="0" x2="${x2}" y2="0.9"><stop offset="0" stop-color="#FFFDF7" stop-opacity="0.12"/><stop offset="0.44" stop-color="#FFF8E6" stop-opacity="0.05"/><stop offset="1" stop-color="#FFF8E6" stop-opacity="0"/></linearGradient>`
+  );
+}
+
 export function renderRoomShellLayer(roomId, roomStyle = {}, lighting = 'day', uid = 'hcd', layout = null) {
   ensureRoomDynamicStyles();
   const shell = resolveRoomShellSpec(roomId, layout);
@@ -1422,16 +1513,15 @@ export function renderRoomShellLayer(roomId, roomStyle = {}, lighting = 'day', u
   const mode = normalizeRoomLighting(lighting);
   const pid = `${uid}-${rid}`;
   const H = shell.horizonY;
-  const style = roomStyle || {};
+  const style = roomStyle && typeof roomStyle === 'object' ? roomStyle : {};
 
   const wall = resolveWall(style.previewWallId || style.wallId || shell.defaultWallId);
   const floor = resolveFloor(style.previewFloorId || style.floorId || shell.defaultFloorId);
-  const isDefaultWall = wall.id === resolveWall(shell.defaultWallId).id;
-  const isDefaultFloor = floor.id === resolveFloor(shell.defaultFloorId).id;
   const spotTiers = style.spotTiers || style.tiers || null;
   const active = shell.windowCutouts.filter((c) => isCutoutActive(c, spotTiers));
+  const primaryWin = largestCutout(active);
+  const sunFromRight = Boolean(primaryWin && primaryWin.x + primaryWin.w / 2 > 220);
 
-  const maskId = `${uid}-${rid}-wall-mask`;
   const wallPatId = `${pid}-wp`;
   const dadoPatId = `${pid}-wp-dado`;
   const floorPatId = `${pid}-fp`;
@@ -1445,24 +1535,27 @@ export function renderRoomShellLayer(roomId, roomStyle = {}, lighting = 'day', u
   if (wp.dado) defs += wp.dado.defs;
   defs += fpDefs;
   defs += pat(`${pid}-paper`, 46, 46, `<circle cx="6" cy="9" r="0.55" fill="${wp.dark ? CREAM_HI : GRAIN}" fill-opacity="${wp.dark ? 0.06 : 0.09}"/><circle cx="31" cy="4" r="0.5" fill="${wp.dark ? CREAM_HI : GRAIN}" fill-opacity="${wp.dark ? 0.06 : 0.08}"/><circle cx="40" cy="30" r="0.6" fill="${wp.dark ? CREAM_HI : GRAIN}" fill-opacity="${wp.dark ? 0.06 : 0.09}"/><circle cx="17" cy="38" r="0.5" fill="${wp.dark ? CREAM_HI : GRAIN}" fill-opacity="${wp.dark ? 0.05 : 0.08}"/>`);
-  defs += `<mask id="${maskId}" maskUnits="userSpaceOnUse" x="${BX}" y="${BY}" width="${BW}" height="${f1(H + 300)}"><rect x="${BX}" y="${BY}" width="${BW}" height="${f1(H + 300)}" fill="#FFFFFF"/>${active.map((c) => cutoutShape(c, 0, 'fill="#000000"')).join('')}</mask>`;
-  defs += `<linearGradient id="${pid}-ao" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${INK}" stop-opacity="0"/><stop offset="0.5" stop-color="${INK}" stop-opacity="0.13"/><stop offset="1" stop-color="${INK}" stop-opacity="0"/></linearGradient>`;
-  defs += `<linearGradient id="${pid}-contact" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity="0.16"/><stop offset="1" stop-color="${INK}" stop-opacity="0"/></linearGradient>`;
-  defs += `<linearGradient id="${pid}-ceilshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity="0.1"/><stop offset="1" stop-color="${INK}" stop-opacity="0"/></linearGradient>`;
-  defs += `<linearGradient id="${pid}-floordepth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity="0"/><stop offset="1" stop-color="${INK}" stop-opacity="0.09"/></linearGradient>`;
+  defs += `<linearGradient id="${pid}-ao" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2A1812" stop-opacity="0"/><stop offset="0.25" stop-color="#2A1812" stop-opacity="0.06"/><stop offset="0.5" stop-color="#2A1812" stop-opacity="0.16"/><stop offset="0.75" stop-color="#2A1812" stop-opacity="0.06"/><stop offset="1" stop-color="#2A1812" stop-opacity="0"/></linearGradient>`;
+  defs += `<linearGradient id="${pid}-wing-ao" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2A1812" stop-opacity="0"/><stop offset="0.5" stop-color="#2A1812" stop-opacity="0.14"/><stop offset="1" stop-color="#2A1812" stop-opacity="0"/></linearGradient>`;
+  defs += `<linearGradient id="${pid}-ceilshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A1812" stop-opacity="0.18"/><stop offset="0.45" stop-color="#2A1812" stop-opacity="0.06"/><stop offset="1" stop-color="#2A1812" stop-opacity="0"/></linearGradient>`;
+  defs += `<linearGradient id="${pid}-contact-umbra" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A1812" stop-opacity="0.20"/><stop offset="0.55" stop-color="#2A1812" stop-opacity="0.09"/><stop offset="1" stop-color="#2A1812" stop-opacity="0"/></linearGradient>`;
+  defs += `<linearGradient id="${pid}-contact" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B2820" stop-opacity="0.11"/><stop offset="0.45" stop-color="#3B2820" stop-opacity="0.05"/><stop offset="1" stop-color="#3B2820" stop-opacity="0"/></linearGradient>`;
+  defs += `<linearGradient id="${pid}-floordepth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity="0"/><stop offset="1" stop-color="${INK}" stop-opacity="0.10"/></linearGradient>`;
+  defs += buildShellSheenDefs(pid, mode, sunFromRight);
 
-  // Floor plane (single uninterrupted pattern anchored at (0, horizonY)).
+  // Floor plane (single uninterrupted pattern anchored at (0, horizonY) + diagonal surface sheen + depth).
   const floorH = BBOT - H;
-  let floorMarkup = `<g class="room-shell-floor floor-${floor.id}" data-floor-style="${floorStyle}">
+  const floorMarkup = `<g class="room-shell-floor floor-${floor.id}" data-floor-style="${floorStyle}">
     <rect x="${BX}" y="${f1(H)}" width="${BW}" height="${f1(floorH)}" fill="url(#${floorPatId})"/>
+    <rect class="room-shell-floor-sheen" x="${BX}" y="${f1(H)}" width="${BW}" height="${f1(floorH)}" fill="url(#${pid}-floor-sheen)"/>
     <rect x="${BX}" y="${f1(H + 60)}" width="${BW}" height="${f1(floorH - 60)}" fill="url(#${pid}-floordepth)"/>
   </g>`;
 
-  // Wall plane (masked so window cutouts reveal Layer 0 live sky).
+  // Wall plane (100% vector, zero SVG masks; indoor window cutouts are painted atop by renderRoomWindowSkyOverlay).
   let wallMarkup = '';
   let framingMarkup = '';
   if (shell.isOutdoor) {
-    wallMarkup = `<g class="room-shell-wall wall-${wall.id}" data-wall-style="${wallStyle}" mask="url(#${maskId})">${gardenParapetMarkup(shell, wallPatId)}<rect x="${BX}" y="${f1(shell.parapetTopY)}" width="${BW}" height="${f1(H - shell.parapetTopY)}" fill="url(#${pid}-paper)"/></g>`;
+    wallMarkup = `<g class="room-shell-wall wall-${wall.id}" data-wall-style="${wallStyle}">${gardenParapetMarkup(shell, wallPatId)}<rect class="room-paper-tex" x="${BX}" y="${f1(shell.parapetTopY)}" width="${BW}" height="${f1(H - shell.parapetTopY)}" fill="url(#${pid}-paper)"/></g>`;
   } else {
     const dadoTop = H - 70;
     let dado = '';
@@ -1470,99 +1563,780 @@ export function renderRoomShellLayer(roomId, roomStyle = {}, lighting = 'day', u
       dado = `<rect x="${BX}" y="${f1(dadoTop)}" width="${BW}" height="70" fill="url(#${dadoPatId})"/><rect x="${BX}" y="${f1(dadoTop - 4)}" width="${BW}" height="6" fill="${mixHex(wall.trim, CREAM_HI, 0.35)}"/><rect x="${BX}" y="${f1(dadoTop - 4)}" width="${BW}" height="1.3" fill="${CREAM_HI}" fill-opacity="0.6"/><line x1="${BX}" y1="${f1(dadoTop - 4)}" x2="${BX + BW}" y2="${f1(dadoTop - 4)}" stroke="${INK}" stroke-width="1.15"/><line x1="${BX}" y1="${f1(dadoTop + 2)}" x2="${BX + BW}" y2="${f1(dadoTop + 2)}" stroke="${INK}" stroke-width="1.15"/>`;
     }
     const C = shell.ceilingY;
-    wallMarkup = `<g class="room-shell-wall wall-${wall.id}" data-wall-style="${wallStyle}" mask="url(#${maskId})">
+    const aoH = Math.max(1, H - C);
+    wallMarkup = `<g class="room-shell-wall wall-${wall.id}" data-wall-style="${wallStyle}">
       <rect x="${BX}" y="${BY}" width="${BW}" height="${f1(H - BY)}" fill="url(#${wallPatId})"/>
       ${dado}
-      <rect x="${BX}" y="${BY}" width="${BW}" height="${f1(H - BY)}" fill="url(#${pid}-paper)"/>
+      <rect class="room-paper-tex" x="${BX}" y="${BY}" width="${BW}" height="${f1(H - BY)}" fill="url(#${pid}-paper)"/>
+      <rect class="room-shell-wall-sheen" x="${BX}" y="${BY}" width="${BW}" height="${f1(H - BY)}" fill="url(#${pid}-wall-sheen)"/>
       <rect x="${BX}" y="${BY}" width="440" height="${f1(H - BY)}" fill="${INK}" fill-opacity="0.045"/>
       <rect x="400" y="${BY}" width="440" height="${f1(H - BY)}" fill="${INK}" fill-opacity="0.045"/>
-      <rect x="-36" y="${f1(C)}" width="72" height="${f1(H - C)}" fill="url(#${pid}-ao)"/>
-      <rect x="364" y="${f1(C)}" width="72" height="${f1(H - C)}" fill="url(#${pid}-ao)"/>
-      <rect x="${BX}" y="${f1(C)}" width="${BW}" height="18" fill="url(#${pid}-ceilshade)"/>
+      <rect class="room-shell-wing-ao" x="-218" y="${f1(C)}" width="42" height="${f1(aoH)}" fill="url(#${pid}-wing-ao)"/>
+      <rect class="room-shell-wing-ao" x="576" y="${f1(C)}" width="42" height="${f1(aoH)}" fill="url(#${pid}-wing-ao)"/>
+      <rect class="room-shell-corner-ao" x="-36" y="${f1(C)}" width="72" height="${f1(aoH)}" fill="url(#${pid}-ao)"/>
+      <rect class="room-shell-corner-ao" x="364" y="${f1(C)}" width="72" height="${f1(aoH)}" fill="url(#${pid}-ao)"/>
+      <rect class="room-shell-cove-ao" x="${BX}" y="${f1(C)}" width="${BW}" height="24" fill="url(#${pid}-ceilshade)"/>
     </g>`;
     const frame = ceilingFramingMarkup(rid, shell, wall, pid);
     defs += frame.defs;
-    framingMarkup = `<g class="room-shell-framing framing-${rid}" mask="url(#${maskId})">${frame.markup}</g>`;
+    framingMarkup = `<g class="room-shell-framing framing-${rid}">${frame.markup}</g>`;
   }
 
-  // Optional edge-feathered painted shell, only while BOTH surfaces are the room defaults.
-  let shellArt = '';
-  if (isDefaultWall && isDefaultFloor && shell.shellHref) {
-    const imgMask = `${pid}-shell-art-mask`;
-    defs += `<linearGradient id="${pid}-fx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="0.04" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="0.96" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>`;
-    defs += `<linearGradient id="${pid}-fy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity="1"/><stop offset="0.07" stop-color="#000000" stop-opacity="0"/><stop offset="0.86" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="1"/></linearGradient>`;
-    defs += `<mask id="${imgMask}" maskUnits="userSpaceOnUse" x="${BX}" y="${BY}" width="${BW}" height="${DYNAMIC_BLEED.h}"><rect x="-320" y="-126" width="1040" height="585" fill="url(#${pid}-fx)"/><rect x="-320" y="-126" width="1040" height="585" fill="url(#${pid}-fy)"/>${active.map((c) => cutoutShape(c, 2, 'fill="#000000"')).join('')}</mask>`;
-    shellArt = `<image class="room-shell-art" href="${escAttr(shell.shellHref)}" x="-320" y="-126" width="1040" height="585" preserveAspectRatio="xMidYMid slice" opacity="0.45" mask="url(#${imgMask})"/>`;
-  }
-
-  // Baseboard (indoor) + floor contact shadow.
+  // Baseboard (indoor) + 2-band floor contact shadow (crisp umbra y: H+2..H+7 + soft bounce AO y: H+2..H+28).
   const trim = wall.trim;
   const baseboard = shell.isOutdoor
     ? ''
     : `<g class="room-shell-baseboard">
         <rect x="${BX}" y="${f1(H - 8)}" width="${BW}" height="10" fill="${trim}"/>
-        <rect x="${BX}" y="${f1(H - 8)}" width="${BW}" height="1.8" fill="${CREAM_HI}" fill-opacity="0.4"/>
+        <rect x="${BX}" y="${f1(H - 8)}" width="${BW}" height="1.8" fill="${CREAM_HI}" fill-opacity="0.45"/>
         <line x1="${BX}" y1="${f1(H - 8)}" x2="${BX + BW}" y2="${f1(H - 8)}" stroke="${INK}" stroke-width="1.15"/>
         <line x1="${BX}" y1="${f1(H + 2)}" x2="${BX + BW}" y2="${f1(H + 2)}" stroke="${INK}" stroke-width="1.6"/>
       </g>`;
-  const contact = `<rect class="room-shell-contact" x="${BX}" y="${f1(H + 2)}" width="${BW}" height="20" fill="url(#${pid}-contact)"/>`;
+  const contact = `<g class="room-shell-contact"><rect class="room-shell-contact-ao" x="${BX}" y="${f1(H + 2)}" width="${BW}" height="26" fill="url(#${pid}-contact)"/><rect class="room-shell-contact-umbra" x="${BX}" y="${f1(H + 2)}" width="${BW}" height="5" fill="url(#${pid}-contact-umbra)"/></g>`;
 
-  return `<g id="room-layer-shell" class="room-layer room-layer-shell shell-${rid}" data-wall-id="${escAttr(wall.id)}" data-floor-id="${escAttr(floor.id)}" data-shell-art="${shellArt ? 'on' : 'off'}" data-lighting="${mode}" pointer-events="none">
+  return `<g id="room-layer-shell" class="room-layer room-layer-shell shell-${rid}" data-wall-id="${escAttr(wall.id)}" data-floor-id="${escAttr(floor.id)}" data-shell-art="off" data-lighting="${mode}" pointer-events="none">
     <defs>${defs}</defs>
     ${floorMarkup}
     ${wallMarkup}
-    ${shellArt}
     ${framingMarkup}
     ${baseboard}
     ${contact}
   </g>`;
 }
 
+export function renderRoomWindowSkyOverlay(roomId, roomStyle = {}, lighting = 'day', uid = 'hcd', layout = null) {
+  ensureRoomDynamicStyles();
+  const style = typeof roomStyle === 'string' ? { skyId: roomStyle } : roomStyle && typeof roomStyle === 'object' ? roomStyle : {};
+  const shell = resolveRoomShellSpec(roomId, layout);
+  const rid = shell.roomId;
+  const spotTiers = style.spotTiers || style.tiers || null;
+  const active = shell.windowCutouts.filter((c) => isCutoutActive(c, spotTiers));
+  if (shell.isOutdoor || active.length === 0) return '';
+  const clipId = `${uid}-${rid}-win-clip`;
+  const clipShapes = active.map((c) => cutoutShape(c, 0)).join('');
+  const skyLayer = renderRoomSkyLayer(rid, style, lighting, `${uid}ws`, layout, {
+    spotTiers,
+    windowOverlay: true,
+  });
+  return `<g class="room-layer-window-sky" clip-path="url(#${clipId})" pointer-events="none"><defs><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse">${clipShapes}</clipPath></defs>${skyLayer}</g>`;
+}
+
+const DYNAMIC_SKY_SHELL_CACHE = new Map();
+const MAX_DYNAMIC_SKY_SHELL_CACHE = 24;
+
+function getCachedDynamicSkyShell(cacheKey, buildFn) {
+  const key = String(cacheKey || '');
+  if (DYNAMIC_SKY_SHELL_CACHE.has(key)) {
+    const hit = DYNAMIC_SKY_SHELL_CACHE.get(key);
+    DYNAMIC_SKY_SHELL_CACHE.delete(key);
+    DYNAMIC_SKY_SHELL_CACHE.set(key, hit);
+    return hit;
+  }
+  const built = buildFn();
+  if (DYNAMIC_SKY_SHELL_CACHE.size >= MAX_DYNAMIC_SKY_SHELL_CACHE) {
+    const oldest = DYNAMIC_SKY_SHELL_CACHE.keys().next().value;
+    if (oldest !== undefined) DYNAMIC_SKY_SHELL_CACHE.delete(oldest);
+  }
+  DYNAMIC_SKY_SHELL_CACHE.set(key, built);
+  return built;
+}
+
+export function renderCachedSkyAndShell(roomId, roomStyle, lighting, uid, layout, spotTiers = null) {
+  const baseStyle = typeof roomStyle === 'string' ? { skyId: roomStyle } : roomStyle && typeof roomStyle === 'object' ? roomStyle : {};
+  const effSpotTiers = spotTiers || baseStyle.spotTiers || baseStyle.tiers || null;
+  const mergedStyle = effSpotTiers ? { ...baseStyle, spotTiers: effSpotTiers } : baseStyle;
+  const shell = resolveRoomShellSpec(roomId, layout);
+  const rid = shell.roomId;
+  const mode = normalizeRoomLighting(lighting);
+  const safeUid = uid || 'hcd';
+  const wall = resolveWall(mergedStyle.previewWallId || mergedStyle.wallId || shell.defaultWallId);
+  const floor = resolveFloor(mergedStyle.previewFloorId || mergedStyle.floorId || shell.defaultFloorId);
+  const sky = resolveSkyId(mergedStyle.previewSkyId || mergedStyle.skyId || shell.defaultSkyId);
+  const active = shell.windowCutouts.filter((c) => isCutoutActive(c, effSpotTiers));
+  const cutoutKey = active.map((c) => `${c.id}:${f1(c.x)},${f1(c.y)},${f1(c.w)},${f1(c.h)}`).join(',');
+  const cacheKey = `${rid}|${wall.id}|${floor.id}|${sky}|${mode}|${shell.isOutdoor ? 'out' : 'in'}|${cutoutKey}`;
+
+  return getCachedDynamicSkyShell(cacheKey, () => {
+    if (shell.isOutdoor) {
+      const skyLayer = renderRoomSkyLayer(rid, mergedStyle, mode, safeUid, layout, { spotTiers: effSpotTiers });
+      const shellLayer = renderRoomShellLayer(rid, mergedStyle, mode, safeUid, layout);
+      return `${skyLayer}\n${shellLayer}`;
+    }
+    const shellLayer = renderRoomShellLayer(rid, mergedStyle, mode, safeUid, layout);
+    const windowSky = renderRoomWindowSkyOverlay(rid, mergedStyle, mode, safeUid, layout);
+    return windowSky ? `${shellLayer}\n${windowSky}` : shellLayer;
+  });
+}
+
 // ============================================================================
-// 5. LAYER 3: VOLUMETRIC GOD RAYS, LIGHT SCATTERING & DUST MOTES (#room-layer-light)
+// 5. LAYER 3: 4-STOP VOLUMETRIC INDOOR LIGHTING, GOD RAYS & DUST MOTES (#room-layer-light)
 // ============================================================================
 
 const RAY_MODES = {
-  day: { core: '#FFF9D2', patch: '#FFF7C2', scatter: 0.22, shaft: 0.42, patchOp: 0.16, slope: 0.6, glowK: 0.6 },
-  golden: { core: '#FFD89A', patch: '#FFD08A', scatter: 0.3, shaft: 0.5, patchOp: 0.22, slope: 1.05, glowK: 0.85 },
-  dusk: { core: '#FFE6C8', patch: '#F8DCC8', scatter: 0.12, shaft: 0.22, patchOp: 0.1, slope: 0.45, glowK: 1 },
-  night: { core: '#F4E6D2', patch: '#EADCD0', scatter: 0.1, shaft: 0.2, patchOp: 0.09, slope: 0.35, glowK: 1 },
+  day: { core: '#FFFBE0', patch: '#FFF7C4', scatter: 0.20, shaft: 0.40, patchOp: 0.16, slope: 0.60, glowK: 0.35 },
+  golden: { core: '#FFD692', patch: '#FFC97A', scatter: 0.28, shaft: 0.48, patchOp: 0.24, slope: 1.05, glowK: 0.72 },
+  dusk: { core: '#FFE2C4', patch: '#F4D4BC', scatter: 0.11, shaft: 0.20, patchOp: 0.10, slope: 0.45, glowK: 0.95 },
+  night: { core: '#E4ECFF', patch: '#D6E2FA', scatter: 0.08, shaft: 0.18, patchOp: 0.08, slope: 0.35, glowK: 1.00 },
+};
+
+const GLOW_PALETTES = {
+  lamp: {
+    bloom: [['0', '#FFFDF4', 0.72], ['0.28', '#FFE89C', 0.44], ['0.64', '#FFBE64', 0.14], ['1', '#FF9E44', 0]],
+    cone: [['0', '#FFE9A4', 0.30], ['0.35', '#FFD47E', 0.16], ['0.72', '#FFBC62', 0.06], ['1', '#FF9E44', 0]],
+    pool: [['0', '#FFE394', 0.30], ['0.44', '#FFC46B', 0.13], ['0.78', '#FFAE56', 0.04], ['1', '#FF9E48', 0]],
+  },
+  hearth: {
+    bloom: [['0', '#FFF7E4', 0.74], ['0.28', '#FFCA78', 0.46], ['0.64', '#FF8E3C', 0.16], ['1', '#E85D24', 0]],
+    cone: [['0', '#FFC876', 0.28], ['0.35', '#FFA24A', 0.16], ['0.72', '#FF7E36', 0.06], ['1', '#E85D24', 0]],
+    pool: [['0', '#FFB85C', 0.32], ['0.46', '#FF923C', 0.15], ['0.78', '#F26E2C', 0.05], ['1', '#D9531E', 0]],
+  },
+  lantern: {
+    bloom: [['0', '#FFFDF0', 0.72], ['0.28', '#FFE596', 0.43], ['0.64', '#FFBA5A', 0.14], ['1', '#F59438', 0]],
+    cone: [['0', '#FFE89E', 0.28], ['0.35', '#FFD074', 0.15], ['0.72', '#FFB454', 0.06], ['1', '#F59438', 0]],
+    pool: [['0', '#FFE08C', 0.29], ['0.45', '#FFC062', 0.13], ['0.78', '#FFA648', 0.04], ['1', '#F59438', 0]],
+  },
+  candle: {
+    bloom: [['0', '#FFFBEF', 0.74], ['0.28', '#FFE290', 0.45], ['0.64', '#FFB254', 0.15], ['1', '#F08532', 0]],
+    cone: [['0', '#FFE396', 0.26], ['0.35', '#FFC86E', 0.14], ['0.72', '#FFA84E', 0.05], ['1', '#F08532', 0]],
+    pool: [['0', '#FFDC88', 0.28], ['0.45', '#FFBA5E', 0.13], ['0.78', '#FA9C42', 0.04], ['1', '#F08532', 0]],
+  },
+  led: {
+    bloom: [['0', '#FFFEF6', 0.70], ['0.28', '#FFECB0', 0.42], ['0.64', '#FFCA74', 0.14], ['1', '#FFA84C', 0]],
+    cone: [['0', '#FFECB4', 0.32], ['0.35', '#FFD888', 0.18], ['0.72', '#FFC26A', 0.07], ['1', '#FFA84C', 0]],
+    pool: [['0', '#FFE8A4', 0.28], ['0.45', '#FFCC76', 0.13], ['0.78', '#FFB45C', 0.04], ['1', '#FFA84C', 0]],
+  },
+  cool: {
+    bloom: [['0', '#F7FCFF', 0.70], ['0.28', '#CFEAFF', 0.42], ['0.64', '#98C8FA', 0.14], ['1', '#74AAF0', 0]],
+    cone: [['0', '#D4EAFF', 0.26], ['0.35', '#B4D6FA', 0.15], ['0.72', '#94BEF2', 0.06], ['1', '#74AAF0', 0]],
+    pool: [['0', '#CCE6FF', 0.25], ['0.46', '#A6CCF8', 0.12], ['0.78', '#86B4EC', 0.04], ['1', '#74AAF0', 0]],
+  },
+  nebula: {
+    bloom: [['0', '#FFFDF6', 0.72], ['0.28', '#FFEAA8', 0.43], ['0.64', '#D8C6FF', 0.16], ['1', '#A896F2', 0]],
+    cone: [['0', '#FFF0B8', 0.28], ['0.35', '#DFCFFF', 0.17], ['0.72', '#BFAEF8', 0.07], ['1', '#9E8CE8', 0]],
+    pool: [['0', '#FFEAB0', 0.27], ['0.46', '#D6C6FC', 0.12], ['0.78', '#B4A4F0', 0.04], ['1', '#9E8CE8', 0]],
+  },
+  caustic: {
+    bloom: [['0', '#FFFEF8', 0.66], ['0.28', '#FFF0C8', 0.38], ['0.64', '#CBECE8', 0.14], ['1', '#9CD6D4', 0]],
+    cone: [['0', '#FFF2CC', 0.24], ['0.35', '#E6F2EA', 0.13], ['0.72', '#BEE4E0', 0.05], ['1', '#9CD6D4', 0]],
+    pool: [['0', '#FFF2C8', 0.28], ['0.46', '#FFE4A8', 0.14], ['0.78', '#CBE8E2', 0.05], ['1', '#A4D8D4', 0]],
+  },
 };
 
 const LIGHT_SOURCES = {
   bakery: [
-    { key: 'lamp-on', kind: 'lamp', x: 66, y: 98, r: 46 },
-    { key: 'oven-open', kind: 'hearth', x: 341, y: 214, r: 54 },
+    // 3-globe milk-glass & brass patisserie chandelier (cx=200, y=46 -> floor 296)
+    {
+      id: 'bakery-chandelier',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 200,
+      y: 46,
+      rx: 46,
+      ry: 30,
+      cone: { x1: 200, y1: 46, topHalf: 28, x2: 200, y2: 296, botHalf: 76 },
+      pool: { cx: 200, cy: 296, rx: 78, ry: 22 },
+    },
+    // Copper dome counter pendant (cx=88, y=50 -> pastry counter 268)
+    {
+      id: 'bakery-counter-pendant',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 88,
+      y: 50,
+      r: 28,
+      cone: { x1: 88, y1: 50, topHalf: 14, x2: 88, y2: 268, botHalf: 52 },
+      pool: { cx: 88, cy: 268, rx: 54, ry: 14 },
+    },
+    // Boulangerie hutch under-shelf warm strip (x:24..108, y:194..228)
+    {
+      id: 'bakery-hutch-strip',
+      key: 'ceiling-on',
+      kind: 'led',
+      x: 66,
+      y: 196,
+      rx: 44,
+      ry: 10,
+      coneSpan: { topX0: 24, topX1: 108, y1: 194, botX0: 20, botX1: 112, y2: 228 },
+      pool: { cx: 66, cy: 228, rx: 44, ry: 8 },
+    },
+    // Hearth oven open spill
+    {
+      id: 'bakery-oven',
+      key: 'oven-open',
+      kind: 'hearth',
+      flicker: true,
+      x: 341,
+      y: 214,
+      r: 52,
+      cone: { x1: 341, y1: 218, topHalf: 20, x2: 336, y2: 274, botHalf: 56 },
+      pool: { cx: 336, cy: 274, rx: 60, ry: 18 },
+    },
+    // Memory wall fairy light glow
+    {
+      id: 'bakery-fairy-wall',
+      key: 'lamp-on',
+      kind: 'lamp',
+      x: 66,
+      y: 98,
+      r: 44,
+      cone: { x1: 66, y1: 104, topHalf: 16, x2: 66, y2: 262, botHalf: 42, op: 0.72 },
+      pool: { cx: 66, cy: 262, rx: 46, ry: 13, op: 0.72 },
+    },
+    // Side-wing bistro pendants (cx=-98 & cx=498)
+    {
+      id: 'bakery-wing-l',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: -98,
+      y: 52,
+      r: 30,
+      cone: { x1: -98, y1: 52, topHalf: 15, x2: -98, y2: 294, botHalf: 56 },
+      pool: { cx: -98, cy: 294, rx: 60, ry: 18 },
+    },
+    {
+      id: 'bakery-wing-r',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 498,
+      y: 52,
+      r: 30,
+      cone: { x1: 498, y1: 52, topHalf: 15, x2: 498, y2: 294, botHalf: 56 },
+      pool: { cx: 498, cy: 294, rx: 60, ry: 18 },
+    },
   ],
   living: [
-    { key: 'fireplace-on', kind: 'hearth', x: 354, y: 222, r: 66 },
-    { key: 'lamp-on', kind: 'lamp', x: 98, y: 96, r: 42 },
+    // Right flanking pleated-linen ceiling pendant (cx=344, y=54; strictly right of TV frame x=318!)
+    {
+      id: 'living-pendant-r',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 344,
+      y: 54,
+      rx: 22,
+      ry: 20,
+      coneSpan: { topX0: 335, topX1: 353, y1: 56, botX0: 320, botX1: 386, y2: 282 },
+      pool: { cx: 353, cy: 282, rx: 48, ry: 16 },
+    },
+    // Left arched mid-century brass floor reading lamp (cx=32, cy=224; strictly left of x=82)
+    {
+      id: 'living-floor-lamp',
+      key: 'floor-lamp-on',
+      kind: 'lamp',
+      x: 32,
+      y: 224,
+      r: 28,
+      cone: { x1: 32, y1: 226, topHalf: 11, x2: 42, y2: 314, botHalf: 44 },
+      pool: { cx: 42, cy: 314, rx: 48, ry: 16 },
+    },
+    // TV screen dynamic cool/pastel floor-bounce wash (STRICTLY y >= 250, 0.0px overlap with y:32..167!)
+    {
+      id: 'living-tv-bounce',
+      key: 'always',
+      kind: 'cool',
+      noBloom: true,
+      weight: 0.85,
+      coneSpan: { topX0: 88, topX1: 312, y1: 250, botX0: 64, botX1: 336, y2: 334 },
+      pool: { cx: 200, cy: 294, rx: 126, ry: 28 },
+    },
+    // Fireplace crackling amber hearth floor-bounce pool (354, 270, rx:78, ry:26)
+    {
+      id: 'living-fireplace',
+      key: 'fireplace-on',
+      kind: 'hearth',
+      flicker: true,
+      x: 354,
+      y: 224,
+      rx: 34,
+      ry: 30,
+      cone: { x1: 354, y1: 228, topHalf: 22, x2: 354, y2: 270, botHalf: 68 },
+      pool: { cx: 354, cy: 270, rx: 78, ry: 26 },
+    },
+    // Right-wall pleated brass cinema sconce glow (cx=374, cy=84; strictly right of TV frame x=318!)
+    {
+      id: 'living-sconce',
+      key: 'lamp-on',
+      kind: 'lamp',
+      x: 374,
+      y: 84,
+      r: 30,
+      coneSpan: { topX0: 365, topX1: 383, y1: 88, botX0: 344, botX1: 398, y2: 248, op: 0.72 },
+      pool: { cx: 371, cy: 256, rx: 32, ry: 10, op: 0.7 },
+    },
+    // Side-wing brass library pendants (cx=-104 & cx=504)
+    {
+      id: 'living-wing-l',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: -104,
+      y: 56,
+      r: 30,
+      cone: { x1: -104, y1: 56, topHalf: 15, x2: -104, y2: 296, botHalf: 58 },
+      pool: { cx: -104, cy: 296, rx: 62, ry: 18 },
+    },
+    {
+      id: 'living-wing-r',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 504,
+      y: 56,
+      r: 30,
+      cone: { x1: 504, y1: 56, topHalf: 15, x2: 504, y2: 296, botHalf: 58 },
+      pool: { cx: 504, cy: 296, rx: 62, ry: 18 },
+    },
   ],
   kitchen: [
-    { key: 'oven-open', kind: 'hearth', x: 189, y: 226, r: 52 },
-    { key: 'fridge-open', kind: 'cool', x: 63, y: 214, r: 46 },
+    // Twin enamel & brass island pendants (cx=114, y=56 & cx=172, y=56) converging onto island
+    {
+      id: 'kitchen-island-pendant-l',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 114,
+      y: 56,
+      r: 26,
+      cone: { x1: 114, y1: 56, topHalf: 13, x2: 126, y2: 316, botHalf: 48 },
+      pool: { cx: 130, cy: 316, rx: 56, ry: 18 },
+    },
+    {
+      id: 'kitchen-island-pendant-r',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 172,
+      y: 56,
+      r: 26,
+      cone: { x1: 172, y1: 56, topHalf: 13, x2: 158, y2: 316, botHalf: 48 },
+      pool: { cx: 154, cy: 316, rx: 56, ry: 18 },
+    },
+    // Pleated milk-glass breakfast pendant (cx=318, y=50)
+    {
+      id: 'kitchen-breakfast-pendant',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 318,
+      y: 50,
+      r: 26,
+      cone: { x1: 318, y1: 50, topHalf: 13, x2: 316, y2: 342, botHalf: 52 },
+      pool: { cx: 316, cy: 342, rx: 56, ry: 18 },
+    },
+    // Under-cabinet LED task glow strips (backsplash, range hood, sink counter)
+    {
+      id: 'kitchen-led-backsplash',
+      key: 'under-cab-on',
+      kind: 'led',
+      x: 114,
+      y: 150,
+      rx: 16,
+      ry: 7,
+      coneSpan: { topX0: 99, topX1: 129, y1: 148, botX0: 97, botX1: 131, y2: 208 },
+      pool: { cx: 114, cy: 208, rx: 17, ry: 5 },
+    },
+    {
+      id: 'kitchen-led-hood',
+      key: 'under-cab-on',
+      kind: 'led',
+      x: 189,
+      y: 138,
+      rx: 53,
+      ry: 9,
+      coneSpan: { topX0: 136, topX1: 242, y1: 136, botX0: 132, botX1: 246, y2: 184 },
+      pool: { cx: 189, cy: 184, rx: 54, ry: 9 },
+    },
+    {
+      id: 'kitchen-led-sink',
+      key: 'under-cab-on',
+      kind: 'led',
+      x: 278,
+      y: 174,
+      rx: 27,
+      ry: 7,
+      coneSpan: { topX0: 252, topX1: 304, y1: 172, botX0: 249, botX1: 307, y2: 212 },
+      pool: { cx: 278, cy: 212, rx: 28, ry: 7 },
+    },
+    // Range oven open hearth spill
+    {
+      id: 'kitchen-oven',
+      key: 'oven-open',
+      kind: 'hearth',
+      flicker: true,
+      x: 189,
+      y: 226,
+      r: 50,
+      cone: { x1: 189, y1: 230, topHalf: 22, x2: 189, y2: 276, botHalf: 56 },
+      pool: { cx: 189, cy: 276, rx: 60, ry: 17 },
+    },
+    // Open fridge cool interior spill
+    {
+      id: 'kitchen-fridge',
+      key: 'fridge-open',
+      kind: 'cool',
+      x: 63,
+      y: 206,
+      r: 46,
+      cone: { x1: 63, y1: 210, topHalf: 18, x2: 63, y2: 272, botHalf: 48 },
+      pool: { cx: 63, cy: 272, rx: 52, ry: 15 },
+    },
+    // Side-wing copper lantern pendants (cx=-98 & cx=498)
+    {
+      id: 'kitchen-wing-l',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: -98,
+      y: 54,
+      r: 30,
+      cone: { x1: -98, y1: 54, topHalf: 15, x2: -98, y2: 296, botHalf: 56 },
+      pool: { cx: -98, cy: 296, rx: 60, ry: 18 },
+    },
+    {
+      id: 'kitchen-wing-r',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 498,
+      y: 54,
+      r: 30,
+      cone: { x1: 498, y1: 54, topHalf: 15, x2: 498, y2: 296, botHalf: 56 },
+      pool: { cx: 498, cy: 296, rx: 60, ry: 18 },
+    },
   ],
   office: [
-    { key: 'lamp-on', kind: 'lamp', x: 126, y: 104, r: 40 },
-    { key: 'lamp-on', kind: 'lamp', x: 274, y: 104, r: 40 },
-    { key: 'lamp-on', kind: 'amber', x: 50, y: 330, r: 34, noCone: true },
+    // Woven rattan & frosted-opal atelier drum pendant (cx=200, y=42)
+    {
+      id: 'office-drum-pendant',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 200,
+      y: 42,
+      rx: 40,
+      ry: 26,
+      cone: { x1: 200, y1: 44, topHalf: 24, x2: 200, y2: 224, botHalf: 108 },
+      pool: { cx: 200, cy: 224, rx: 118, ry: 26 },
+    },
+    // Reading-nook arched brass floor lamp (cx=376, y=258 -> nook pool 322, 356)
+    {
+      id: 'office-nook-lamp',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 376,
+      y: 258,
+      r: 26,
+      cone: { x1: 376, y1: 260, topHalf: 11, x2: 328, y2: 356, botHalf: 56 },
+      pool: { cx: 322, cy: 356, rx: 62, ry: 20 },
+    },
+    // Dual monitor soft pastel screen-glow ((114,214) & (286,214))
+    {
+      id: 'office-monitor-l',
+      key: 'always',
+      kind: 'cool',
+      weight: 0.78,
+      x: 114,
+      y: 204,
+      rx: 34,
+      ry: 22,
+      cone: { x1: 114, y1: 204, topHalf: 18, x2: 114, y2: 228, botHalf: 34 },
+      pool: { cx: 114, cy: 214, rx: 36, ry: 11 },
+    },
+    {
+      id: 'office-monitor-r',
+      key: 'always',
+      kind: 'nebula',
+      weight: 0.78,
+      x: 286,
+      y: 204,
+      rx: 34,
+      ry: 22,
+      cone: { x1: 286, y1: 204, topHalf: 18, x2: 286, y2: 228, botHalf: 34 },
+      pool: { cx: 286, cy: 214, rx: 36, ry: 11 },
+    },
+    // Banker's / mushroom desk lamp pools ((60,214) & (340,214)) + gallery picture sconces
+    {
+      id: 'office-desk-lamp-l',
+      key: 'lamp-on',
+      kind: 'lamp',
+      x: 60,
+      y: 194,
+      r: 24,
+      cone: { x1: 60, y1: 196, topHalf: 9, x2: 60, y2: 218, botHalf: 28 },
+      pool: { cx: 60, cy: 214, rx: 32, ry: 11 },
+    },
+    {
+      id: 'office-desk-lamp-r',
+      key: 'lamp-on',
+      kind: 'lamp',
+      x: 340,
+      y: 194,
+      r: 24,
+      cone: { x1: 340, y1: 196, topHalf: 9, x2: 340, y2: 218, botHalf: 28 },
+      pool: { cx: 340, cy: 214, rx: 32, ry: 11 },
+    },
+    {
+      id: 'office-sconce-l',
+      key: 'lamp-on',
+      kind: 'lamp',
+      weight: 0.75,
+      x: 70,
+      y: 84,
+      r: 30,
+      cone: { x1: 70, y1: 86, topHalf: 12, x2: 70, y2: 176, botHalf: 32, op: 0.65 },
+    },
+    {
+      id: 'office-sconce-r',
+      key: 'lamp-on',
+      kind: 'lamp',
+      weight: 0.75,
+      x: 330,
+      y: 84,
+      r: 30,
+      cone: { x1: 330, y1: 86, topHalf: 12, x2: 330, y2: 176, botHalf: 32, op: 0.65 },
+    },
+    // Side-wing atelier pendants (cx=-98 & cx=498)
+    {
+      id: 'office-wing-l',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: -98,
+      y: 52,
+      r: 30,
+      cone: { x1: -98, y1: 52, topHalf: 15, x2: -98, y2: 292, botHalf: 56 },
+      pool: { cx: -98, cy: 292, rx: 60, ry: 18 },
+    },
+    {
+      id: 'office-wing-r',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      x: 498,
+      y: 52,
+      r: 30,
+      cone: { x1: 498, y1: 52, topHalf: 15, x2: 498, y2: 292, botHalf: 56 },
+      pool: { cx: 498, cy: 292, rx: 60, ry: 18 },
+    },
   ],
-  garden: [{ key: 'lantern-on', kind: 'lantern', x: 352, y: 262, r: 28, noCone: true }],
-  loft: [{ key: 'lamp-on', kind: 'projector', x: 333, y: 206, r: 58 }],
+  garden: [
+    // Carved stone terrace firepit amber ember floor-bounce (firepit-on, (208, 266, rx:68, ry:22))
+    {
+      id: 'garden-firepit',
+      key: 'firepit-on',
+      kind: 'hearth',
+      flicker: true,
+      x: 208,
+      y: 252,
+      rx: 34,
+      ry: 24,
+      cone: { x1: 208, y1: 242, topHalf: 22, x2: 208, y2: 270, botHalf: 58 },
+      pool: { cx: 208, cy: 266, rx: 68, ry: 22 },
+    },
+    // Left-wing Victorian glasshouse conservatory warm interior spill (x:-198..-12, y:64..252)
+    {
+      id: 'garden-conservatory-spill',
+      key: 'always',
+      kind: 'lantern',
+      weight: 0.9,
+      x: -105,
+      y: 162,
+      rx: 96,
+      ry: 88,
+      coneSpan: { topX0: -198, topX1: -12, y1: 64, botX0: -206, botX1: 8, y2: 252 },
+      pool: { cx: -102, cy: 268, rx: 102, ry: 24 },
+    },
+    // 5 garden terrace & moss-stone path lantern pools (cx=-74, 22, 352, 386, 468)
+    {
+      id: 'garden-lantern-wl',
+      key: 'lantern-on',
+      kind: 'lantern',
+      x: -74,
+      y: 250,
+      r: 22,
+      cone: { x1: -74, y1: 250, topHalf: 8, x2: -74, y2: 274, botHalf: 26 },
+      pool: { cx: -74, cy: 274, rx: 32, ry: 11 },
+    },
+    {
+      id: 'garden-lantern-l',
+      key: 'lantern-on',
+      kind: 'lantern',
+      x: 22,
+      y: 250,
+      r: 22,
+      cone: { x1: 22, y1: 250, topHalf: 8, x2: 22, y2: 274, botHalf: 26 },
+      pool: { cx: 22, cy: 274, rx: 32, ry: 11 },
+    },
+    {
+      id: 'garden-lantern-pond',
+      key: 'lantern-on',
+      kind: 'lantern',
+      x: 352,
+      y: 246,
+      r: 24,
+      cone: { x1: 352, y1: 246, topHalf: 9, x2: 352, y2: 268, botHalf: 28 },
+      pool: { cx: 352, cy: 268, rx: 34, ry: 12 },
+    },
+    {
+      id: 'garden-lantern-r',
+      key: 'lantern-on',
+      kind: 'lantern',
+      x: 386,
+      y: 250,
+      r: 22,
+      cone: { x1: 386, y1: 250, topHalf: 8, x2: 386, y2: 274, botHalf: 26 },
+      pool: { cx: 386, cy: 274, rx: 32, ry: 11 },
+    },
+    {
+      id: 'garden-lantern-wr',
+      key: 'lantern-on',
+      kind: 'lantern',
+      x: 468,
+      y: 250,
+      r: 22,
+      cone: { x1: 468, y1: 250, topHalf: 8, x2: 468, y2: 274, botHalf: 26 },
+      pool: { cx: 468, cy: 274, rx: 32, ry: 11 },
+    },
+  ],
+  loft: [
+    // Woven washi crescent-moon & star chandelier (cx=200, y=44 -> 310)
+    {
+      id: 'loft-moon-chandelier',
+      key: 'ceiling-on',
+      kind: 'nebula',
+      x: 200,
+      y: 44,
+      r: 38,
+      cone: { x1: 200, y1: 46, topHalf: 20, x2: 200, y2: 310, botHalf: 86 },
+      pool: { cx: 200, cy: 310, rx: 92, ry: 26 },
+    },
+    // Pleated mushroom nightstand touch-lamp (cx=112, cy=338 -> 368)
+    {
+      id: 'loft-nightstand-lamp',
+      key: 'nightstand-on',
+      kind: 'lamp',
+      x: 112,
+      y: 338,
+      r: 24,
+      cone: { x1: 112, y1: 340, topHalf: 10, x2: 112, y2: 368, botHalf: 38 },
+      pool: { cx: 112, cy: 368, rx: 44, ry: 16 },
+    },
+    // Diagonal star-projector volumetric nebula beam ((333,206) -> (120..310, 18))
+    {
+      id: 'loft-star-projector',
+      key: 'lamp-on',
+      kind: 'nebula',
+      projectorStars: true,
+      x: 333,
+      y: 206,
+      r: 36,
+      coneSpan: { topX0: 326, topX1: 340, y1: 206, botX0: 120, botX1: 310, y2: 18, dir: 'up' },
+      pool: { cx: 333, cy: 236, rx: 38, ry: 12, op: 0.65 },
+    },
+    // Under-eave side-wing paper moon lanterns
+    {
+      id: 'loft-wing-l',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      weight: 0.85,
+      x: -96,
+      y: 128,
+      r: 26,
+      cone: { x1: -96, y1: 130, topHalf: 12, x2: -96, y2: 318, botHalf: 52 },
+      pool: { cx: -96, cy: 318, rx: 56, ry: 17 },
+    },
+    {
+      id: 'loft-wing-r',
+      key: 'ceiling-on',
+      kind: 'lamp',
+      weight: 0.85,
+      x: 492,
+      y: 128,
+      r: 26,
+      cone: { x1: 492, y1: 130, topHalf: 12, x2: 492, y2: 318, botHalf: 52 },
+      pool: { cx: 492, cy: 318, rx: 56, ry: 17 },
+    },
+  ],
   bath: [
-    { key: 'lamp-on', kind: 'lamp', x: 93, y: 150, r: 48 },
-    { key: 'candles-on', kind: 'candle', x: 370, y: 128, r: 30 },
+    // Hinoki cedar & frosted shoji box ceiling lantern (cx=146, y=52 -> 286)
+    {
+      id: 'bath-shoji-lantern',
+      key: 'ceiling-on',
+      kind: 'lantern',
+      x: 146,
+      y: 52,
+      r: 32,
+      cone: { x1: 146, y1: 54, topHalf: 16, x2: 146, y2: 286, botHalf: 70 },
+      pool: { cx: 146, cy: 286, rx: 76, ry: 22 },
+    },
+    // Frosted ryokan wall sconce lantern (cx=368, cy=168)
+    {
+      id: 'bath-ryokan-sconce',
+      key: 'ceiling-on',
+      kind: 'lantern',
+      x: 368,
+      y: 168,
+      r: 38,
+      cone: { x1: 368, y1: 172, topHalf: 12, x2: 366, y2: 286, botHalf: 38 },
+      pool: { cx: 366, cy: 286, rx: 42, ry: 14 },
+    },
+    // Candle amber halo (candles-on, (370, 124))
+    {
+      id: 'bath-candles',
+      key: 'candles-on',
+      kind: 'candle',
+      flicker: true,
+      x: 370,
+      y: 124,
+      r: 34,
+      cone: { x1: 370, y1: 126, topHalf: 11, x2: 368, y2: 224, botHalf: 30, op: 0.7 },
+      pool: { cx: 370, cy: 138, rx: 26, ry: 7 },
+    },
+    // Tub water caustic shimmer ellipse ((250, 342, rx:88, ry:24))
+    {
+      id: 'bath-tub-caustics',
+      key: 'always',
+      kind: 'caustic',
+      shimmer: true,
+      noBloom: true,
+      weight: 0.92,
+      pool: { cx: 250, cy: 342, rx: 88, ry: 24 },
+      causticRings: { cx: 250, cy: 342, rx: 72, ry: 18 },
+    },
+    // Ultrasonic aroma diffuser warm mist glow (diffuser-on)
+    {
+      id: 'bath-diffuser',
+      key: 'diffuser-on',
+      kind: 'caustic',
+      x: 362,
+      y: 316,
+      r: 26,
+      cone: { x1: 362, y1: 318, topHalf: 10, x2: 362, y2: 356, botHalf: 28 },
+      pool: { cx: 362, cy: 356, rx: 32, ry: 11 },
+    },
+    // Vanity mirror warm sconce glow (lamp-on)
+    {
+      id: 'bath-vanity-lamp',
+      key: 'lamp-on',
+      kind: 'lamp',
+      x: 93,
+      y: 146,
+      rx: 56,
+      ry: 38,
+      cone: { x1: 93, y1: 150, topHalf: 24, x2: 93, y2: 268, botHalf: 54 },
+      pool: { cx: 93, cy: 268, rx: 58, ry: 16 },
+    },
+    // Side-wing frosted onsen ceiling lanterns (cx=-98 & cx=498)
+    {
+      id: 'bath-wing-l',
+      key: 'ceiling-on',
+      kind: 'lantern',
+      x: -98,
+      y: 52,
+      r: 30,
+      cone: { x1: -98, y1: 54, topHalf: 15, x2: -98, y2: 292, botHalf: 56 },
+      pool: { cx: -98, cy: 292, rx: 60, ry: 18 },
+    },
+    {
+      id: 'bath-wing-r',
+      key: 'ceiling-on',
+      kind: 'lantern',
+      x: 498,
+      y: 52,
+      r: 30,
+      cone: { x1: 498, y1: 54, topHalf: 15, x2: 498, y2: 292, botHalf: 56 },
+      pool: { cx: 498, cy: 292, rx: 60, ry: 18 },
+    },
   ],
-};
-
-const GLOW_COLORS = {
-  lamp: ['#FFE898', '#FFD27A'],
-  hearth: ['#FFB347', '#FF9A4C'],
-  cool: ['#E4F8FF', '#B9E6FF'],
-  amber: ['#FFC873', '#FFB347'],
-  lantern: ['#FFE08A', '#FFC86A'],
-  projector: ['#FFF0B0', '#C9B8FF'],
-  candle: ['#FFE6A0', '#FFC56E'],
 };
 
 function beamGeometry(c, H, sign, slope) {
@@ -1624,41 +2398,125 @@ function petalMarkup(x, y, dir, color, delay, dur) {
   return `<g transform="translate(${f1(x)} ${f1(y)})"><g class="breeze-petal${dir < 0 ? ' breeze-petal-l' : ''}" style="animation-delay:-${f1(delay)}s;animation-duration:${f1(dur)}s"><path d="M0 -3.4 C2.8 -2.6 3 1.8 0 3.4 C-3 1.8 -2.8 -2.6 0 -3.4 Z" fill="${color}" stroke="${INK}" stroke-width="0.6" stroke-opacity="0.45"/><path d="M0 -2.4 L0 2" stroke="${CREAM_HI}" stroke-width="0.6" stroke-opacity="0.6"/></g></g>`;
 }
 
-function glowSourceMarkup(src, pid, H, mode) {
-  const rm = RAY_MODES[mode] || RAY_MODES.day;
-  const k = rm.glowK;
-  const [c0, c1] = GLOW_COLORS[src.kind] || GLOW_COLORS.lamp;
-  const gid = `${pid}-glow-${src.kind}`;
-  const flicker = src.kind === 'hearth' || src.kind === 'candle' || src.kind === 'lantern';
-  let inner = `<circle cx="${f1(src.x)}" cy="${f1(src.y)}" r="${f1(src.r)}" fill="url(#${gid})" opacity="${f2(clamp(0.85 * k + 0.15, 0, 1))}"/>`;
-  if (!src.noCone) {
-    const fy = H + 20;
-    const halfTop = src.r * 0.22;
-    const halfBot = src.r * 0.95;
-    inner += `<polygon points="${ptsAttr([[src.x - halfTop, src.y + src.r * 0.2], [src.x + halfTop, src.y + src.r * 0.2], [src.x + halfBot, fy], [src.x - halfBot, fy]])}" fill="${c0}" fill-opacity="${f2(0.09 * k + 0.03)}"/>`;
-    inner += `<ellipse cx="${f1(src.x)}" cy="${f1(fy)}" rx="${f1(src.r * 1.1)}" ry="12" fill="${c1}" fill-opacity="${f2(0.12 * k + 0.04)}"/>`;
+function stopsMarkup(stops) {
+  return stops
+    .map(([off, col, op]) => `<stop offset="${off}" stop-color="${col}" stop-opacity="${f2(op)}"/>`)
+    .join('');
+}
+
+function glowDefs(pid, sources) {
+  const kinds = new Set();
+  const upKinds = new Set();
+  for (const s of sources) {
+    kinds.add(s.kind || 'lamp');
+    if (s.coneSpan?.dir === 'up' || s.cone?.dir === 'up') upKinds.add(s.kind || 'lamp');
   }
-  if (src.kind === 'projector') {
+  let out = '';
+  for (const kind of kinds) {
+    const pal = GLOW_PALETTES[kind] || GLOW_PALETTES.lamp;
+    out += `<radialGradient id="${pid}-bloom-${kind}">${stopsMarkup(pal.bloom)}</radialGradient>`;
+    out += `<linearGradient id="${pid}-cone-${kind}" x1="0" y1="0" x2="0" y2="1">${stopsMarkup(pal.cone)}</linearGradient>`;
+    out += `<radialGradient id="${pid}-pool-${kind}">${stopsMarkup(pal.pool)}</radialGradient>`;
+  }
+  for (const kind of upKinds) {
+    const pal = GLOW_PALETTES[kind] || GLOW_PALETTES.lamp;
+    out += `<linearGradient id="${pid}-cone-up-${kind}" x1="0" y1="1" x2="0" y2="0">${stopsMarkup(pal.cone)}</linearGradient>`;
+  }
+  return out;
+}
+
+function glowSourceMarkup(src, pid, mode) {
+  const rm = RAY_MODES[mode] || RAY_MODES.day;
+  const kind = GLOW_PALETTES[src.kind] ? src.kind : 'lamp';
+  const k = clamp(rm.glowK * (src.weight ?? 1), 0, 1.25);
+  let inner = '';
+
+  // 1. Soft downward (or upward) 2-layer volumetric air cone (100% outer scatter + 62% inner core)
+  const sp = src.coneSpan
+    ? src.coneSpan
+    : src.cone
+      ? {
+          topX0: (src.cone.x1 ?? src.x) - src.cone.topHalf,
+          topX1: (src.cone.x1 ?? src.x) + src.cone.topHalf,
+          y1: src.cone.y1 ?? src.y + 2,
+          botX0: (src.cone.x2 ?? src.cone.x1 ?? src.x) - src.cone.botHalf,
+          botX1: (src.cone.x2 ?? src.cone.x1 ?? src.x) + src.cone.botHalf,
+          y2: src.cone.y2,
+          dir: src.cone.dir,
+          op: src.cone.op,
+        }
+      : null;
+
+  if (sp) {
+    const topMid = (sp.topX0 + sp.topX1) / 2;
+    const topHalf = (sp.topX1 - sp.topX0) / 2;
+    const botMid = (sp.botX0 + sp.botX1) / 2;
+    const botHalf = (sp.botX1 - sp.botX0) / 2;
+    const inTop = topHalf * 0.62;
+    const inBot = botHalf * 0.62;
+    const outerPts = [
+      [topMid - topHalf, sp.y1],
+      [topMid + topHalf, sp.y1],
+      [botMid + botHalf, sp.y2],
+      [botMid - botHalf, sp.y2],
+    ];
+    const innerPts = [
+      [topMid - inTop, sp.y1],
+      [topMid + inTop, sp.y1],
+      [botMid + inBot, sp.y2],
+      [botMid - inBot, sp.y2],
+    ];
+    const coneGrad = sp.dir === 'up' ? `${pid}-cone-up-${kind}` : `${pid}-cone-${kind}`;
+    const cScale = sp.op ?? 1;
+    const outerOp = clamp((0.20 + 0.68 * k) * cScale, 0, 1);
+    const innerOp = clamp((0.26 + 0.74 * k) * cScale, 0, 1);
+    inner += `<polygon class="hcd-cone-scatter" points="${ptsAttr(outerPts)}" fill="url(#${coneGrad})" opacity="${f2(outerOp)}"/>`;
+    inner += `<polygon class="hcd-cone-core" points="${ptsAttr(innerPts)}" fill="url(#${coneGrad})" opacity="${f2(innerOp)}"/>`;
+  }
+
+  // 2. Foreshortened elliptical floor / counter bounce pool
+  if (src.pool) {
+    const pScale = src.pool.op ?? 1;
+    const poolOp = clamp((0.24 + 0.76 * k) * pScale, 0, 1);
+    inner += `<ellipse class="hcd-bounce-pool" cx="${f1(src.pool.cx)}" cy="${f1(src.pool.cy)}" rx="${f1(src.pool.rx)}" ry="${f1(src.pool.ry)}" fill="url(#${pid}-pool-${kind})" opacity="${f2(poolOp)}"/>`;
+    inner += `<ellipse class="hcd-bounce-core" cx="${f1(src.pool.cx)}" cy="${f1(src.pool.cy)}" rx="${f1(src.pool.rx * 0.5)}" ry="${f1(src.pool.ry * 0.48)}" fill="url(#${pid}-pool-${kind})" opacity="${f2(poolOp * 0.48)}"/>`;
+  }
+
+  if (src.causticRings) {
+    const cr = src.causticRings;
+    const ringOp = clamp(0.10 + 0.14 * k, 0, 0.3);
+    inner += `<ellipse cx="${f1(cr.cx)}" cy="${f1(cr.cy)}" rx="${f1(cr.rx)}" ry="${f1(cr.ry)}" fill="none" stroke="#FFF6D6" stroke-width="1.4" stroke-opacity="${f2(ringOp)}"/>`;
+    inner += `<ellipse cx="${f1(cr.cx - 8)}" cy="${f1(cr.cy - 2)}" rx="${f1(cr.rx * 0.64)}" ry="${f1(cr.ry * 0.58)}" fill="none" stroke="#E4FAF6" stroke-width="1.1" stroke-opacity="${f2(ringOp * 0.85)}"/>`;
+  }
+
+  // 3. Radial 4-stop filament / shade core bloom
+  if (!src.noBloom && Number.isFinite(src.x) && Number.isFinite(src.y)) {
+    const bloomOp = clamp(0.24 + 0.76 * k, 0, 1);
+    const rx = src.rx ?? src.r ?? 32;
+    const ry = src.ry ?? src.r ?? 32;
+    if (Math.abs(rx - ry) < 0.2) {
+      inner += `<circle class="hcd-core-bloom" cx="${f1(src.x)}" cy="${f1(src.y)}" r="${f1(rx)}" fill="url(#${pid}-bloom-${kind})" opacity="${f2(bloomOp)}"/>`;
+    } else {
+      inner += `<ellipse class="hcd-core-bloom" cx="${f1(src.x)}" cy="${f1(src.y)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="url(#${pid}-bloom-${kind})" opacity="${f2(bloomOp)}"/>`;
+    }
+  }
+
+  if (src.projectorStars) {
     let stars = '';
     const rng = makeRng(hashStr(`${pid}-projector`));
     for (let i = 0; i < 16; i += 1) {
-      const sx = 60 + rng() * 280;
-      const sy = -30 + rng() * 170;
-      stars += `<path d="${SPARK_D}" transform="translate(${f1(sx)} ${f1(sy)}) scale(${f2(0.35 + rng() * 0.4)})" fill="${i % 3 ? '#FFF0B0' : '#D9CCFF'}" fill-opacity="0.85"/>`;
+      const sx = 124 + rng() * 184;
+      const sy = 16 + rng() * 146;
+      stars += `<path d="${SPARK_D}" transform="translate(${f1(sx)} ${f1(sy)}) scale(${f2(0.35 + rng() * 0.42)})" fill="${i % 3 ? '#FFF0B0' : '#D9CCFF'}" fill-opacity="0.86"/>`;
     }
     inner += `<g class="hcd-projector">${stars}</g>`;
   }
-  const body = flicker ? `<g class="hcd-flicker">${inner}</g>` : inner;
-  return `<g class="hcd-glow hcd-glow-${src.key} glow-kind-${src.kind}">${body}</g>`;
-}
 
-function glowDefs(pid, kinds) {
-  return [...kinds]
-    .map((kind) => {
-      const [c0, c1] = GLOW_COLORS[kind] || GLOW_COLORS.lamp;
-      return `<radialGradient id="${pid}-glow-${kind}"><stop offset="0" stop-color="${c0}" stop-opacity="0.55"/><stop offset="0.45" stop-color="${c1}" stop-opacity="0.22"/><stop offset="1" stop-color="${c1}" stop-opacity="0"/></radialGradient>`;
-    })
-    .join('');
+  let body = inner;
+  if (src.flicker) body = `<g class="hcd-flicker">${body}</g>`;
+  else if (src.shimmer) body = `<g class="hcd-shimmer">${body}</g>`;
+  const idCls = src.id ? ` fixture-${src.id}` : '';
+  return `<g class="hcd-glow hcd-glow-${src.key} glow-kind-${kind}${idCls}">${body}</g>`;
 }
 
 export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd', layout = null, opts = {}) {
@@ -1683,8 +2541,8 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
   if (shell.isOutdoor) {
     // Broad diagonal sun shafts from the open sky + dappled pergola sunbars on the terrace.
     if (mode !== 'night') {
-      defs += `<linearGradient id="${pid}-shaft" gradientUnits="userSpaceOnUse" x1="0" y1="-300" x2="160" y2="330"><stop offset="0" stop-color="${rm.core}" stop-opacity="0.55"/><stop offset="0.6" stop-color="${rm.core}" stop-opacity="0.22"/><stop offset="1" stop-color="${rm.core}" stop-opacity="0"/></linearGradient>`;
-      const shaftOp = mode === 'dusk' ? 0.08 : mode === 'golden' ? 0.2 : 0.14;
+      defs += `<linearGradient id="${pid}-shaft" gradientUnits="userSpaceOnUse" x1="0" y1="-300" x2="160" y2="330"><stop offset="0" stop-color="${rm.core}" stop-opacity="0.58"/><stop offset="0.38" stop-color="${rm.core}" stop-opacity="0.32"/><stop offset="0.72" stop-color="${rm.core}" stop-opacity="0.12"/><stop offset="1" stop-color="${rm.core}" stop-opacity="0"/></linearGradient>`;
+      const shaftOp = mode === 'dusk' ? 0.08 : mode === 'golden' ? 0.22 : 0.14;
       for (let i = 0; i < 4; i += 1) {
         const x0 = -280 + i * 170;
         const w = 46 + (i % 2) * 22;
@@ -1692,7 +2550,7 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
         rays += `<g class="godray-shaft" style="animation-delay:-${f1(i * 1.7)}s"><polygon points="${ptsAttr(poly)}" fill="url(#${pid}-shaft)" fill-opacity="${f2(shaftOp)}"/></g>`;
         corridors.push({ a: [x0 + w / 2 + 150, 40], b: [x0 + w / 2 + 260, 270], half: w * 0.4 });
       }
-      const barOp = mode === 'golden' ? 0.14 : mode === 'dusk' ? 0.05 : 0.1;
+      const barOp = mode === 'golden' ? 0.15 : mode === 'dusk' ? 0.05 : 0.1;
       let bars = '';
       for (let i = 0; i < 8; i += 1) {
         const bx = -90 + i * 84;
@@ -1702,11 +2560,11 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
     } else {
       corridors.push({ a: [120, 120], b: [300, 300], half: 60 });
     }
-    // Pergola festoon bulb halos (lanternOn).
+    // Extended pergola festoon bulb halos across side wings & core terrace (lantern-on).
     let bulbs = '';
-    for (let x = 40, i = 0; x <= 360; x += 46, i += 1) {
-      const y = 74 + Math.sin(i * 1.3) * 5;
-      bulbs += `<circle cx="${f1(x)}" cy="${f1(y)}" r="11" fill="#FFE08A" fill-opacity="0.22"/><circle cx="${f1(x)}" cy="${f1(y)}" r="2.4" fill="#FFE9A0" stroke="${INK}" stroke-width="0.8"/>`;
+    for (let x = -190, i = 0; x <= 592; x += 46, i += 1) {
+      const y = 72 + Math.sin(i * 1.25) * 5;
+      bulbs += `<circle cx="${f1(x)}" cy="${f1(y)}" r="13" fill="url(#${pid}-bloom-lantern)" opacity="${f2(clamp(0.32 + 0.68 * rm.glowK, 0, 1))}"/><circle cx="${f1(x)}" cy="${f1(y)}" r="2.4" fill="#FFF2B4" stroke="${INK}" stroke-width="0.75"/>`;
     }
     extra += `<g class="hcd-glow hcd-glow-lantern-on glow-kind-festoon"><g class="hcd-flicker">${bulbs}</g></g>`;
     // Fireflies at golden / dusk / night.
@@ -1737,7 +2595,7 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
     cutouts.forEach((c, i) => {
       const g = beamGeometry(c, H, sign, slope);
       const gid = `${pid}-g${i}`;
-      defs += `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${f1(g.cx)}" y1="${f1(g.ay)}" x2="${f1(g.cx + g.sf)}" y2="${f1(g.y2)}"><stop offset="0" stop-color="${rm.core}" stop-opacity="0.9"/><stop offset="0.55" stop-color="${rm.core}" stop-opacity="0.5"/><stop offset="1" stop-color="${rm.core}" stop-opacity="0.12"/></linearGradient>`;
+      defs += `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${f1(g.cx)}" y1="${f1(g.ay)}" x2="${f1(g.cx + g.sf)}" y2="${f1(g.y2)}"><stop offset="0" stop-color="${rm.core}" stop-opacity="0.92"/><stop offset="0.34" stop-color="${rm.core}" stop-opacity="0.58"/><stop offset="0.72" stop-color="${rm.core}" stop-opacity="0.24"/><stop offset="1" stop-color="${rm.core}" stop-opacity="0.04"/></linearGradient>`;
       const sizeK = clamp((c.w * c.h) / (primary.w * primary.h), 0.45, 1);
       rays += `<g class="god-ray-beam beam-${escAttr(c.id)}">`;
       rays += `<polygon class="god-ray-scatter" points="${ptsAttr(g.outer)}" fill="url(#${gid})" fill-opacity="${f2(rm.scatter * sizeK)}"/>`;
@@ -1770,23 +2628,35 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
     motes += moteMarkup(px, py, moteCls[i % 3], rng() * 12);
   }
 
-  // Lamp / hearth / oven / fridge / candle bounce cones (driven by svg[data-fx-*]).
+  // Semi-realistic 4-stop volumetric indoor & terrace light fixtures (driven by svg[data-fx-*]).
   const sources = LIGHT_SOURCES[rid] || [];
-  const kinds = new Set(sources.map((s) => s.kind));
-  defs += glowDefs(pid, kinds);
-  let glows = sources.map((src) => glowSourceMarkup(src, pid, H, mode)).join('');
+  const allSources = rid === 'garden' ? [...sources, { kind: 'lantern' }] : rid === 'loft' ? [...sources, { kind: 'lamp' }] : sources;
+  defs += glowDefs(pid, allSources);
+  let glows = sources.map((src) => glowSourceMarkup(src, pid, mode)).join('');
   if (rid === 'loft') {
-    // Eave fairy-bulb halos along both rafters (lampOn).
+    // Eave fairy-bulb halos + draped voile canopy swags from (96,22) and (304,22) (lamp-on).
     let bulbs = '';
     const peakX = 200;
     const peakY = -60;
     const footL = peakX - (H - peakY) / 0.775;
+    const haloOp = f2(clamp(0.30 + 0.70 * rm.glowK, 0, 1));
     for (let i = 1; i <= 7; i += 1) {
       const t = i / 8;
       const lx = lerp(peakX, footL, t);
       const ly = lerp(peakY, H, t) + 20;
       const rx = 400 - lx;
-      bulbs += `<circle cx="${f1(lx)}" cy="${f1(ly)}" r="8" fill="#FFE08A" fill-opacity="0.24"/><circle cx="${f1(lx)}" cy="${f1(ly)}" r="2" fill="#FFF1B8" stroke="${INK}" stroke-width="0.7"/><circle cx="${f1(rx)}" cy="${f1(ly)}" r="8" fill="#FFE08A" fill-opacity="0.24"/><circle cx="${f1(rx)}" cy="${f1(ly)}" r="2" fill="#FFF1B8" stroke="${INK}" stroke-width="0.7"/>`;
+      bulbs += `<circle cx="${f1(lx)}" cy="${f1(ly)}" r="10" fill="url(#${pid}-bloom-lamp)" opacity="${haloOp}"/><circle cx="${f1(lx)}" cy="${f1(ly)}" r="2" fill="#FFF3C0" stroke="${INK}" stroke-width="0.7"/>`;
+      bulbs += `<circle cx="${f1(rx)}" cy="${f1(ly)}" r="10" fill="url(#${pid}-bloom-lamp)" opacity="${haloOp}"/><circle cx="${f1(rx)}" cy="${f1(ly)}" r="2" fill="#FFF3C0" stroke="${INK}" stroke-width="0.7"/>`;
+    }
+    // Voile canopy swag bulb halos curving from collar tie (96,22) & (304,22) out toward eaves
+    for (let i = 1; i <= 5; i += 1) {
+      const t = i / 6;
+      const sag = Math.sin(t * Math.PI) * 16;
+      const slx = lerp(96, 18, t);
+      const sly = lerp(22, 108, t) + sag;
+      const srx = 400 - slx;
+      bulbs += `<circle cx="${f1(slx)}" cy="${f1(sly)}" r="9" fill="url(#${pid}-bloom-lamp)" opacity="${haloOp}"/><circle cx="${f1(slx)}" cy="${f1(sly)}" r="1.8" fill="#FFF5C8"/>`;
+      bulbs += `<circle cx="${f1(srx)}" cy="${f1(sly)}" r="9" fill="url(#${pid}-bloom-lamp)" opacity="${haloOp}"/><circle cx="${f1(srx)}" cy="${f1(sly)}" r="1.8" fill="#FFF5C8"/>`;
     }
     glows += `<g class="hcd-glow hcd-glow-lamp-on glow-kind-fairy">${bulbs}</g>`;
   }
@@ -1799,4 +2669,40 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
     ${extra}
     <g class="breeze-petal-emitter">${petals}</g>
   </g>`;
+}
+
+// ============================================================================
+// 6. SPLIT VERTICAL ATMOSPHERIC GRADE (renderRoomAtmosphereGrade)
+// ============================================================================
+
+const ATMOSPHERE_GRADE_STOPS = {
+  day: [
+    ['0', '#F4FAFF', 0.05],
+    ['0.48', '#FFFDF4', 0.02],
+    ['1', '#FFFDF4', 0],
+  ],
+  golden: [
+    ['0', '#FFB264', 0.09],
+    ['0.52', '#FFC070', 0.06],
+    ['1', '#FFCA7A', 0.03],
+  ],
+  dusk: [
+    ['0', '#1E1B3E', 0.20],
+    ['0.50', '#251E40', 0.15],
+    ['1', '#2B2142', 0.11],
+  ],
+  night: [
+    ['0', '#10132C', 0.28],
+    ['0.50', '#161732', 0.21],
+    ['1', '#1C1A38', 0.16],
+  ],
+};
+
+export function renderRoomAtmosphereGrade(roomId, lighting = 'day', uid = 'hcd') {
+  const shell = resolveRoomShellSpec(roomId);
+  const rid = shell.roomId;
+  const mode = normalizeRoomLighting(lighting);
+  const stops = ATMOSPHERE_GRADE_STOPS[mode] || ATMOSPHERE_GRADE_STOPS.day;
+  const gid = `${uid || 'hcd'}-${rid}-atmo-grade`;
+  return `<g class="room-layer room-layer-atmosphere atmo-${rid}" data-lighting="${mode}" pointer-events="none"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">${stopsMarkup(stops)}</linearGradient></defs><rect x="${BX}" y="${BY}" width="${BW}" height="${DYNAMIC_BLEED.h}" fill="url(#${gid})"/></g>`;
 }

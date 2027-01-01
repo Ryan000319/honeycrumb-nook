@@ -1,7 +1,7 @@
 # Second Home (Project Rules for Agents)
 
 ## Overview
-- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v24 / 5.11.0** (full Studio Ghibli painted 16:9 room backdrops & 22 crisp transparent-alpha foreground furniture sprites driven by single-source-of-truth `js/room-layout.js`, collision-proof sub-stepped movement & A* pathfinding across all 7 rooms, true rear-facing Living Room sofa with Arm Around / Lean In / Cheek Kiss poses, sleek single-portal 2-column Watch-Together Cinema TV, fixed 2-way hardware-WebRTC Room Voice chat, bulletproof Host/Partner identity with 4-digit PIN & multi-device tokens, 10 painted travel destinations, 27 co-op mini-games including Discord-style Cozy Chess with Staunton SVG pieces and 4 couple brain games, 10 Jukebox vinyl tracks, 10 watercolor pets, Couple Cozy Rank, City Set Crests).
+- **Product:** Second Home (cozy live 2-player web home for couples), currently on **v25 / 5.12.0** (full Studio Ghibli painted 16:9 room backdrops & 22 crisp transparent-alpha foreground furniture sprites driven by single-source-of-truth `js/room-layout.js`, collision-proof sub-stepped movement & A* pathfinding across all 7 rooms, true rear-facing Living Room sofa with Arm Around / Lean In / Cheek Kiss poses, sleek single-portal 2-column Watch-Together Cinema TV, fixed 2-way hardware-WebRTC Room Voice chat, bulletproof Host/Partner identity with 4-digit PIN & multi-device tokens, 10 painted travel destinations, 27 co-op mini-games including Discord-style Cozy Chess with Staunton SVG pieces and 4 couple brain games, 10 Jukebox vinyl tracks, 10 watercolor pets, Couple Cozy Rank, City Set Crests).
 - **Repository:** `https://github.com/Ryan000319/honeycrumb-nook` (`main` branch).
 - **Live URL:** `https://honeycrumb-nook.honeycrumb.workers.dev` (Cloudflare Workers + Durable Objects SQLite persistence).
 - **Local Preview:** Run `python3 -u scripts/dev-server.py` (serves `http://127.0.0.1:8766` with `Cache-Control: no-store, must-revalidate`).
@@ -16,7 +16,7 @@
 - **Crystal-clear vibrant cozy pastel cel-art** across all 7 house rooms (`bakery`, `living`, `kitchen`, `office`, `garden`, `loft`, `bath`) with clean architectural gradients, layered depth, and bright sunlit lighting.
 - **NO smudgy raster overlays:** Do NOT re-add `*-backdrop.webp`, `assets/skies/*` full-bleed `<image>` layers, `.paper-grain-overlay` speckles, or muddy `sepia` / dimming viewport filters.
 - **Cute Cozy Comic UI:** Preserve `#3B2820` warm espresso comic outlines (`2px` buttons/pills, `2.5px` cards/drawers/modals), crisp solid offset ink shadows (`2px 3px 0 #3B2820`, `4px 5px 0 #3B2820`), lightweight CSS Ben-Day halftone accents, tilted sticker badges, tactile `:active` press squish, manga headers, comic speech bubbles, and comic pop-word bursts.
-- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v24` / `?v=24`).
+- Keep `sw.js` `CACHE_NAME` and `?v=N` query params in `sw.js`, `index.html`, and `ios-download.html` in sync (currently `second-home-v25` / `?v=25`).
 
 ## Z-Order & Animation Invariants
 - **Y-sorted foreground depth occlusion (v20):** In `js/art-room.js` (Bakery), `js/art-room-scenes.js` (Garden, Loft), `js/art-house-rooms.js` (Living, Kitchen, Office, Bath), and `js/art-travel.js` (10 travel destinations), ALWAYS render `#room-furniture-stage` (flat rugs, shadows, mats, back-wall items) immediately **before** `#room-depth-stage`.
@@ -34,13 +34,20 @@
 - **App & audio (`js/app.js`, `js/audio.js`, `js/net.js`, `js/house-features.js`):** Keep shared `stepCoinFlights` RAF loop, capped FX node pools, `clearWheelTimers()`, debounced `persist()` with `pagehide`/`beforeunload`/`visibilitychange` flush, Web Audio voice limiter (`MAX_CONCURRENT_SFX_VOICES = 16`) with 15s idle `AudioContext.suspend()` and hidden suspend, media ducking for Cinema TV, Core Haptics bridge calls, paused ping/BC timers when hidden, and bounded `_lastRemoteTs` / `_lastRemoteSeq` maps.
 
 ## Responsive & QA Matrix
-Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-box clipping (including comic shadows and wrapped drawer tablists) across all 6 viewports:
+Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-box clipping (including comic shadows and wrapped drawer tablists) across all 13 viewports:
 - `375x667` (iPhone SE)
-- `393x852` (iPhone 15)
-- `768x1024` (iPad Portrait; keep `.studio-header` single-row clear of room tabs)
-- `1024x768` (iPad Landscape)
-- `1280x800` (Desktop)
-- `1440x900` (Wide Desktop)
+- `393x852` (iPhone 15 Portrait)
+- `852x393` (iPhone 15 Landscape)
+- `834x1194` (iPad Pro 11 Portrait)
+- `1194x834` (iPad Pro 11 Landscape)
+- `1024x1366` (iPad Pro 13 Portrait)
+- `1366x1024` (iPad Pro 13 Landscape)
+- `1440x900` (MacBook Air 13)
+- `1280x800` (MacBook Air 13 Compact)
+- `1710x1112` (MacBook Air 15)
+- `1920x1080` (Desktop)
+- `2560x1080` (Ultrawide)
+- `900x700` (Split)
 
 ## Key File Map
 - `index.html`, `ios-download.html`, `styles.css`, `sw.js`, `manifest.webmanifest`: shell, `/ios` download page, comic UI system, responsive layout, v17 service worker.
@@ -52,7 +59,7 @@ Verify zero horizontal overflow, zero header/nav overlaps, and zero UI bounding-
 - `js/coop.js`: 60fps walking, sitting slots across 7 rooms + 10 destinations, duets, companion bot, Join Partner chip, speech bubbles, viewport clamping.
 - `js/minigames.js`, `js/minigames-extra.js`, `js/minigames-new.js`, `js/minigames-arcade.js`, `js/minigames-arcade-b.js`, `js/minigames-chess.js`, `js/minigames-brain.js`, `js/minigames-juice.js`: 27 canvas mini-games (including Discord-style Cozy Chess and 4 couple brain games).
 - `js/audio.js`, `js/net.js`, `js/voice.js`, `js/state.js`, `js/catalog.js`, `js/rewards.js`, `js/couple-qol.js`, `js/v3-ui.js`, `js/icons.js`.
-- `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app (`5.11.0`), `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
+- `ios/`: XcodeGen native Swift/SwiftUI iOS 17+ app (`5.12.0`), `SecondHomeWidgets` (Dynamic Island + widgets), Core Haptics, App Intents, ThermalPowerManager.
 - `worker.js`, `wrangler.jsonc`, `.assetsignore`: Cloudflare Worker + `CoupleRoomDO` SQLite Durable Object (Host/Partner auth, 7-room sync, 6 house WS events) + iOS AASA/AltStore/APNs endpoints.
 
 ## Checks Before Pushing or Deploying

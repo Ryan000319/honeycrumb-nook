@@ -76,6 +76,9 @@ export const ROOM_LAYOUTS = {
       { fxKey: 'curtainsOpen', defaultValue: true, spotId: null, cutoutId: 'left_win', label: 'Part Linen Drapes' },
       { fxKey: 'drawerOpen', defaultValue: false, spotId: 'living_tv', label: 'Open Credenza Drawer' },
       { fxKey: 'lampOn', defaultValue: true, spotId: null, label: 'Toggle Cinema Wall Sconce' },
+      { fxKey: 'ceilingOn', defaultValue: true, spotId: null, label: 'Toggle Cinema Ceiling Pendants' },
+      { fxKey: 'floorLampOn', defaultValue: true, spotId: null, label: 'Toggle Arched Brass Reading Lamp' },
+      { fxKey: 'vinylCrateFlip', defaultValue: false, spotId: null, label: 'Flip Through Vinyl LP Crate' },
     ],
     wallColliders: [
       {
@@ -159,7 +162,7 @@ export const ROOM_LAYOUTS = {
         h: 52,
         depthY: 398,
         footprint: { type: 'rect', x1: 116, y1: 338, x2: 284, y2: 398 },
-        hitBox: { x: 114, y: 348, w: 172, h: 52 },
+        hitBox: { x: 146, y: 348, w: 108, h: 52 },
         action: {
           type: 'sit-seat',
           seatId: 'seat_living_sofa',
@@ -317,6 +320,8 @@ export const ROOM_LAYOUTS = {
       { fxKey: 'curtainsOpen', defaultValue: true, spotId: 'spot_window', label: 'Draw Cafe Curtains' },
       { fxKey: 'ovenOpen', defaultValue: false, spotId: 'spot_hearth', label: 'Peek Into Hearth Oven' },
       { fxKey: 'lampOn', defaultValue: true, spotId: 'spot_wall', label: 'Toggle Fairy Lights' },
+      { fxKey: 'ceilingOn', defaultValue: true, spotId: null, label: 'Toggle Patisserie Brass Chandelier' },
+      { fxKey: 'kettleSteam', defaultValue: true, spotId: null, label: 'Brew Copper Pour-Over Kettle' },
     ],
     wallColliders: [
       {
@@ -488,6 +493,9 @@ export const ROOM_LAYOUTS = {
       { fxKey: 'fridgeOpen', defaultValue: false, spotId: 'kitchen_fridge', label: 'Open Pastel Fridge' },
       { fxKey: 'ovenOpen', defaultValue: false, spotId: 'kitchen_range', label: 'Peek Into Range Oven' },
       { fxKey: 'drawerOpen', defaultValue: false, spotId: 'kitchen_island', label: 'Slide Open Island Drawer' },
+      { fxKey: 'ceilingOn', defaultValue: true, spotId: null, label: 'Toggle Kitchen Ceiling Pendants' },
+      { fxKey: 'underCabOn', defaultValue: true, spotId: null, label: 'Toggle Island & Under-Cabinet Task Lights' },
+      { fxKey: 'sinkTapOn', defaultValue: false, spotId: null, label: 'Turn On Farmhouse Sink Faucet' },
     ],
     wallColliders: [
       {
@@ -623,6 +631,8 @@ export const ROOM_LAYOUTS = {
       { fxKey: 'curtainsOpen', defaultValue: true, spotId: 'office_window', label: 'Roll Roman Shade' },
       { fxKey: 'drawerOpen', defaultValue: false, spotId: null, propId: 'office_desks', label: 'Open Shared Supply Drawer' },
       { fxKey: 'lampOn', defaultValue: true, spotId: null, label: 'Toggle Brass Picture Sconces' },
+      { fxKey: 'ceilingOn', defaultValue: true, spotId: null, label: 'Toggle Atelier Drum & Reading Lamps' },
+      { fxKey: 'easelCanvasCycle', defaultValue: false, spotId: null, label: 'Flip Studio Easel Painting' },
     ],
     wallColliders: [
       {
@@ -781,6 +791,7 @@ export const ROOM_LAYOUTS = {
       { fxKey: 'lanternOn', defaultValue: true, spotId: 'patio_pergola', label: 'Toggle Festoon Lanterns' },
       { fxKey: 'spoutOn', defaultValue: true, spotId: 'patio_pond', label: 'Toggle Pond Water Spout' },
       { fxKey: 'basketOpen', defaultValue: false, spotId: 'patio_picnic', label: 'Open Picnic Hamper' },
+      { fxKey: 'firepitOn', defaultValue: true, spotId: null, label: 'Toggle Carved Stone Terrace Firepit' },
     ],
     wallColliders: [
       {
@@ -954,6 +965,9 @@ export const ROOM_LAYOUTS = {
       { fxKey: 'curtainsOpen', defaultValue: true, spotId: 'loft_skylight', label: 'Roll Star Blind' },
       { fxKey: 'drawerOpen', defaultValue: false, spotId: 'loft_shelf', label: 'Open Cubby Cabinet' },
       { fxKey: 'lampOn', defaultValue: true, spotId: 'loft_vinyl', label: 'Toggle Star Projector' },
+      { fxKey: 'ceilingOn', defaultValue: true, spotId: null, label: 'Toggle Washi Moon Chandelier' },
+      { fxKey: 'nightstandOn', defaultValue: true, spotId: null, label: 'Toggle Bedside Mushroom Lamp' },
+      { fxKey: 'dreamCatcherSway', defaultValue: true, spotId: null, label: 'Sway Crystal Moon Suncatcher' },
     ],
     wallColliders: [
       {
@@ -1109,6 +1123,8 @@ export const ROOM_LAYOUTS = {
       { fxKey: 'cabinetOpen', defaultValue: false, spotId: 'bath_vanity', label: 'Open Vanity Cabinet' },
       { fxKey: 'steamBoost', defaultValue: false, spotId: 'bath_tub', label: 'Turn On Tub Faucet' },
       { fxKey: 'lampOn', defaultValue: true, spotId: 'bath_vanity', label: 'Toggle Halo Mirrors' },
+      { fxKey: 'ceilingOn', defaultValue: true, spotId: null, label: 'Toggle Hinoki Spa Lanterns' },
+      { fxKey: 'diffuserOn', defaultValue: true, spotId: null, label: 'Toggle Ultrasonic Aroma Diffuser' },
     ],
     wallColliders: [
       {

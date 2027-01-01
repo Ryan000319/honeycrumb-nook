@@ -69,6 +69,16 @@
   --awning-h: 68px;
   --kb-offset: 0px;
   --preview-scale: 1;
+  --studio-bar-h: 0px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --hud-top: calc(var(--studio-bar-h) + var(--safe-top) + 10px);
+}
+
+html[data-dev-bar="true"] {
+  --studio-bar-h: 52px;
 }
 
 *,
@@ -905,9 +915,9 @@ html[data-view="ipad-portrait"] .notebook-column > * {
 
 .stage-controls-row {
   position: absolute;
-  top: 66px;
-  left: 10px;
-  right: 10px;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 56px);
+  left: calc(10px + var(--safe-left));
+  right: calc(10px + var(--safe-right));
   z-index: 28;
   display: flex;
   align-items: center;
@@ -1014,19 +1024,19 @@ html[data-view="ipad-portrait"] .notebook-column > * {
 
 .toast-ribbon {
   position: absolute;
-  top: calc(106px + env(safe-area-inset-top, 0px));
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px);
   left: 50%;
   transform: translateX(-50%) translateY(-10px);
   z-index: 52;
   width: max-content;
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - 24px - var(--safe-left) - var(--safe-right));
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.22s ease, transform 0.28s var(--spring);
 }
 
 html[data-view="iphone"] .toast-ribbon {
-  top: calc(64px + env(safe-area-inset-top, 0px));
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px);
 }
 
 .toast-ribbon.is-visible {
@@ -1058,9 +1068,9 @@ html[data-view="iphone"] .toast-ribbon {
 
 .coop-invite-banner {
   position: absolute;
-  top: calc(106px + env(safe-area-inset-top, 0px));
-  left: 12px;
-  right: 12px;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px);
+  left: calc(12px + var(--safe-left));
+  right: calc(12px + var(--safe-right));
   z-index: 54;
   border-radius: 18px;
   border: 2.5px solid var(--ink);
@@ -1076,7 +1086,7 @@ html[data-view="iphone"] .toast-ribbon {
 }
 
 html[data-view="iphone"] .coop-invite-banner {
-  top: calc(64px + env(safe-area-inset-top, 0px));
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px);
 }
 
 .coop-invite-banner::before {
@@ -1278,9 +1288,9 @@ html[data-view="ipad-portrait"] .game-screen[data-camera="notes"] .diorama-camer
 /* Minimalist iPhone Room Dropdown & Floating Quick-React Pill */
 .mobile-room-menu {
   position: absolute;
-  top: calc(58px + env(safe-area-inset-top, 0px));
-  left: 10px;
-  right: 10px;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 48px);
+  left: calc(10px + var(--safe-left));
+  right: calc(10px + var(--safe-right));
   max-width: 280px;
   z-index: 62;
   background: var(--cream);
@@ -1714,9 +1724,9 @@ html[data-view="iphone"] .coin-pill {
 .jar-popover,
 .room-unlock-popover {
   position: absolute;
-  top: calc(64px + env(safe-area-inset-top, 0px));
-  left: 12px;
-  right: 12px;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px);
+  left: calc(12px + var(--safe-left));
+  right: calc(12px + var(--safe-right));
   max-width: 440px;
   max-height: calc(100% - 144px - env(safe-area-inset-top, 0px));
   overflow-y: auto;
@@ -3333,7 +3343,7 @@ html[data-view="ipad-portrait"] .scrapbook-grid {
 
 .play-overlay {
   position: absolute;
-  top: 62px;
+  top: var(--hud-top);
   left: 0;
   right: 0;
   bottom: var(--dock-h);
@@ -4585,10 +4595,10 @@ html[data-view="ipad-landscape"] .mobile-studio-btn {
   display: none;
 }
 
-/* On desktop/iPad auto mode, shift room top HUD down below compact pairing pill */
+/* On desktop/iPad auto mode, shift room top HUD down below compact pairing pill when dev bar is active */
 html[data-view="desktop"] .top-awning,
 html[data-view="ipad-landscape"] .top-awning {
-  top: 56px;
+  top: var(--hud-top);
   right: calc(var(--sketchbook-w) + 76px);
 }
 
@@ -4599,7 +4609,7 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .top-awnin
 
 html[data-view="desktop"] .stage-controls-row,
 html[data-view="ipad-landscape"] .stage-controls-row {
-  top: 112px;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 60px);
   right: calc(var(--sketchbook-w) + 76px);
 }
 
@@ -4643,8 +4653,8 @@ html:not([data-format="auto"])[data-view="iphone"] .studio-header {
 /* ---------- Hanging Room Picker Slats (iPhone) ---------- */
 .mobile-room-menu {
   position: absolute !important;
-  top: calc(56px + env(safe-area-inset-top, 0px));
-  left: 14px;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 46px);
+  left: calc(14px + var(--safe-left));
   border: none !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -4966,7 +4976,7 @@ html[data-view="ipad-landscape"] .workspace-grid {
 html[data-view="desktop"] .notebook-column,
 html[data-view="ipad-landscape"] .notebook-column {
   position: absolute;
-  top: 56px;
+  top: var(--hud-top);
   right: 14px;
   bottom: 14px;
   width: var(--sketchbook-w);
@@ -5269,7 +5279,7 @@ html[data-view="ipad-portrait"] .play-overlay {
 }
 
 .toast-ribbon {
-  top: calc(108px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 56px) !important;
 }
 
 .toast-ribbon__card {
@@ -5281,9 +5291,9 @@ html[data-view="ipad-portrait"] .play-overlay {
 .room-unlock-popover,
 .settings-popover {
   position: absolute;
-  top: calc(64px + env(safe-area-inset-top, 0px));
-  right: 14px;
-  width: min(320px, calc(100vw - 28px));
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px);
+  right: calc(14px + var(--safe-right));
+  width: min(320px, calc(100vw - 28px - var(--safe-left) - var(--safe-right)));
   max-height: 76dvh;
   overflow-y: auto;
   background: rgba(255, 250, 242, 0.98) !important;
@@ -5299,7 +5309,7 @@ html[data-view="desktop"] .settings-popover,
 html[data-view="ipad-landscape"] .jar-popover,
 html[data-view="ipad-landscape"] .settings-popover {
   right: calc(var(--sketchbook-w) + 76px);
-  top: 112px;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 60px);
 }
 
 /* Hide legacy mid-room white duet box everywhere (replaced by lower-left Hug & Duets cloud!) */
@@ -6042,7 +6052,7 @@ html[data-view="ipad-landscape"] .drawer-close-btn {
 /* Fix toast placement on Desktop & iPad Landscape so it never covers Guidebook */
 html[data-view="desktop"] .toast-ribbon,
 html[data-view="ipad-landscape"] .toast-ribbon {
-  top: 56px !important;
+  top: var(--hud-top) !important;
 }
 
 /* Crisp right-offset sync for top HUD and popovers */
@@ -6065,7 +6075,7 @@ html[data-view="desktop"] .settings-popover,
 html[data-view="ipad-landscape"] .jar-popover,
 html[data-view="ipad-landscape"] .settings-popover {
   right: calc(var(--sketchbook-w) + 94px);
-  top: 112px;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 60px);
 }
 
 html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .jar-popover,
@@ -6075,17 +6085,17 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .settings-
   right: 76px;
 }
 
-/* iPad Portrait (768x1024): keep HUD clear of #studio-header and keep drawers crisp */
+/* iPad Portrait (768x1024, 834x1194, 1024x1366): keep HUD clear of #studio-header when active and keep drawers crisp */
 html[data-view="ipad-portrait"] .top-awning {
-  top: 54px !important;
+  top: var(--hud-top) !important;
 }
 
 html[data-view="ipad-portrait"] .stage-controls-row {
-  top: 108px !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 62px) !important;
 }
 
 html[data-view="ipad-portrait"] .play-overlay {
-  top: 56px !important;
+  top: var(--hud-top) !important;
   bottom: 0 !important;
   background-color: var(--cream) !important;
   background-image: radial-gradient(rgba(122, 92, 75, 0.12) 1.1px, transparent 1.1px);
@@ -6104,7 +6114,7 @@ html[data-view="iphone"] .drawer-sheet {
 }
 
 html[data-view="iphone"] .play-overlay {
-  top: calc(56px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px) !important;
   bottom: 0 !important;
   background-color: var(--cream) !important;
   background-image: radial-gradient(rgba(122, 92, 75, 0.12) 1.1px, transparent 1.1px);
@@ -6118,13 +6128,13 @@ html[data-view="iphone"] .game-screen[data-camera="closet-lower"] .diorama-camer
 
 html[data-view="iphone"] .settings-popover,
 html[data-view="iphone"] .jar-popover {
-  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
-  left: 12px !important;
-  right: 12px !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px) !important;
+  left: calc(12px + var(--safe-left)) !important;
+  right: calc(12px + var(--safe-right)) !important;
   width: auto !important;
   max-width: 360px;
   margin: 0 auto;
-  max-height: calc(100dvh - 150px);
+  max-height: calc(100dvh - 150px - var(--safe-top) - var(--safe-bot));
 }
 
 /* Fix Miso's 4-Step Tour card centering and animation (zero horizontal clip on 393px/375px) */
@@ -6134,12 +6144,12 @@ html[data-view="iphone"] .jar-popover {
 }
 
 .tour-card {
-  left: 14px !important;
-  right: 14px !important;
+  left: calc(14px + var(--safe-left)) !important;
+  right: calc(14px + var(--safe-right)) !important;
   margin: 0 auto !important;
   width: auto !important;
   max-width: 356px !important;
-  top: calc(68px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 58px) !important;
   bottom: auto !important;
   transform: none !important;
   animation: tour-card-in 0.24s var(--spring) both !important;
@@ -6147,7 +6157,7 @@ html[data-view="iphone"] .jar-popover {
 
 html[data-view="desktop"] .tour-card,
 html[data-view="ipad-landscape"] .tour-card {
-  top: 112px !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 60px) !important;
   left: 14px !important;
   right: calc(var(--sketchbook-w) + 78px) !important;
 }
@@ -7168,35 +7178,35 @@ html[data-view="ipad-landscape"] .clipboard-head {
 /* ---------- 1. Desktop (1280x800, 1440x900) & iPad Landscape (1024x768) ---------- */
 html[data-view="desktop"] .top-awning,
 html[data-view="ipad-landscape"] .top-awning {
-  top: 62px !important;
-  left: 14px !important;
-  right: calc(var(--sketchbook-w) + 94px) !important;
-  max-width: calc(100% - 28px);
+  top: var(--hud-top) !important;
+  left: calc(14px + var(--safe-left)) !important;
+  right: calc(var(--sketchbook-w) + 94px + var(--safe-right)) !important;
+  max-width: calc(100% - 28px - var(--safe-left) - var(--safe-right));
 }
 
 html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .top-awning,
 html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .top-awning {
-  right: 82px !important;
+  right: calc(82px + var(--safe-right)) !important;
 }
 
 html[data-view="desktop"] .stage-controls-row,
 html[data-view="ipad-landscape"] .stage-controls-row {
-  top: 118px !important;
-  left: 14px !important;
-  right: calc(var(--sketchbook-w) + 94px) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
+  left: calc(14px + var(--safe-left)) !important;
+  right: calc(var(--sketchbook-w) + 94px + var(--safe-right)) !important;
 }
 
 html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .stage-controls-row,
 html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .stage-controls-row {
-  right: 82px !important;
+  right: calc(82px + var(--safe-right)) !important;
 }
 
 html[data-view="desktop"] .notebook-column,
 html[data-view="ipad-landscape"] .notebook-column {
-  top: 62px !important;
+  top: var(--hud-top) !important;
   left: auto !important;
-  right: 16px !important;
-  bottom: 16px !important;
+  right: calc(16px + var(--safe-right)) !important;
+  bottom: calc(16px + var(--safe-bot)) !important;
   border: 2.5px solid var(--ink) !important;
   border-radius: 24px !important;
   background-color: var(--cream) !important;
@@ -7313,11 +7323,11 @@ html[data-view="desktop"] .room-unlock-popover,
 html[data-view="ipad-landscape"] .jar-popover,
 html[data-view="ipad-landscape"] .settings-popover,
 html[data-view="ipad-landscape"] .room-unlock-popover {
-  top: 118px !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
   left: auto !important;
-  right: calc(var(--sketchbook-w) + 94px) !important;
-  width: min(330px, calc(100% - var(--sketchbook-w) - 112px)) !important;
-  max-height: calc(100% - 138px) !important;
+  right: calc(var(--sketchbook-w) + 94px + var(--safe-right)) !important;
+  width: min(330px, calc(100% - var(--sketchbook-w) - 112px - var(--safe-left) - var(--safe-right))) !important;
+  max-height: calc(100% - var(--studio-bar-h) - 86px - var(--safe-top) - var(--safe-bot)) !important;
   overflow-y: auto;
 }
 
@@ -7327,76 +7337,76 @@ html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .room-unlock-popo
 html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .jar-popover,
 html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .settings-popover,
 html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .room-unlock-popover {
-  right: 82px !important;
-  width: min(330px, calc(100% - 98px)) !important;
+  right: calc(82px + var(--safe-right)) !important;
+  width: min(330px, calc(100% - 98px - var(--safe-left) - var(--safe-right))) !important;
 }
 
 html[data-view="desktop"] .tour-card,
 html[data-view="ipad-landscape"] .tour-card {
-  top: 118px !important;
-  left: 14px !important;
-  right: calc(var(--sketchbook-w) + 94px) !important;
-  max-height: calc(100% - 140px);
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
+  left: calc(14px + var(--safe-left)) !important;
+  right: calc(var(--sketchbook-w) + 94px + var(--safe-right)) !important;
+  max-height: calc(100% - var(--studio-bar-h) - 88px - var(--safe-top) - var(--safe-bot));
   overflow-y: auto;
 }
 
 html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .tour-card,
 html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .tour-card {
-  right: 82px !important;
+  right: calc(82px + var(--safe-right)) !important;
 }
 
 html[data-view="desktop"] .coop-invite-banner,
 html[data-view="ipad-landscape"] .coop-invite-banner {
-  top: 118px !important;
-  left: 14px !important;
-  right: calc(var(--sketchbook-w) + 94px) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
+  left: calc(14px + var(--safe-left)) !important;
+  right: calc(var(--sketchbook-w) + 94px + var(--safe-right)) !important;
 }
 
 html[data-view="desktop"] .game-screen.is-sketchbook-collapsed .coop-invite-banner,
 html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .coop-invite-banner {
-  right: 82px !important;
+  right: calc(82px + var(--safe-right)) !important;
 }
 
-/* ---------- 2. iPad Portrait (768x1024) ---------- */
+/* ---------- 2. iPad Portrait (768x1024, 834x1194, 1024x1366) ---------- */
 html[data-view="ipad-portrait"] .top-awning {
-  top: 62px !important;
-  left: 12px !important;
-  right: 14px !important;
-  max-width: calc(100% - 26px);
+  top: var(--hud-top) !important;
+  left: calc(12px + var(--safe-left)) !important;
+  right: calc(14px + var(--safe-right)) !important;
+  max-width: calc(100% - 26px - var(--safe-left) - var(--safe-right));
 }
 
 html[data-view="ipad-portrait"] .stage-controls-row {
-  top: 118px !important;
-  left: 12px !important;
-  right: 14px !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
+  left: calc(12px + var(--safe-left)) !important;
+  right: calc(14px + var(--safe-right)) !important;
 }
 
 html[data-view="ipad-portrait"] .jar-popover,
 html[data-view="ipad-portrait"] .settings-popover,
 html[data-view="ipad-portrait"] .room-unlock-popover {
-  top: 118px !important;
-  left: 14px !important;
-  right: 16px !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
+  left: calc(14px + var(--safe-left)) !important;
+  right: calc(16px + var(--safe-right)) !important;
   width: auto !important;
-  max-width: min(380px, calc(100% - 30px)) !important;
+  max-width: min(380px, calc(100% - 30px - var(--safe-left) - var(--safe-right))) !important;
   margin: 0 auto !important;
-  max-height: calc(100% - 208px) !important;
+  max-height: calc(100% - var(--studio-bar-h) - 156px - var(--safe-top) - var(--safe-bot)) !important;
   overflow-y: auto;
 }
 
 html[data-view="ipad-portrait"] .tour-card {
-  top: 118px !important;
-  left: 14px !important;
-  right: 16px !important;
-  max-width: min(380px, calc(100% - 30px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
+  left: calc(14px + var(--safe-left)) !important;
+  right: calc(16px + var(--safe-right)) !important;
+  max-width: min(380px, calc(100% - 30px - var(--safe-left) - var(--safe-right))) !important;
 }
 
 /* ---------- 3. iPhone SE (375x667), iPhone 15 (393x852) & Portrait Shared Dock/Sheets ---------- */
 html[data-view="iphone"] .top-awning {
-  top: calc(10px + env(safe-area-inset-top, 0px)) !important;
-  left: 8px !important;
-  right: 10px !important;
-  max-width: calc(100% - 18px) !important;
+  top: var(--hud-top) !important;
+  left: calc(8px + var(--safe-left)) !important;
+  right: calc(10px + var(--safe-right)) !important;
+  max-width: calc(100% - 18px - var(--safe-left) - var(--safe-right)) !important;
 }
 
 html[data-view="iphone"] .top-awning .awning-canopy {
@@ -7527,10 +7537,10 @@ html[data-view="ipad-portrait"] .drawer-sheet {
 
 html[data-view="iphone"] .play-overlay,
 html[data-view="ipad-portrait"] .play-overlay {
-  left: 8px !important;
-  right: 12px !important;
-  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
-  bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  left: calc(8px + var(--safe-left)) !important;
+  right: calc(12px + var(--safe-right)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 56px) !important;
+  bottom: calc(82px + var(--safe-bot)) !important;
   max-height: none !important;
   border: 2.5px solid var(--ink) !important;
   border-radius: 22px !important;
@@ -7540,8 +7550,8 @@ html[data-view="ipad-portrait"] .play-overlay {
 }
 
 html[data-view="ipad-portrait"] .play-overlay {
-  top: 64px !important;
-  max-width: min(640px, calc(100% - 24px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 64px) !important;
+  max-width: min(640px, calc(100% - 24px - var(--safe-left) - var(--safe-right))) !important;
   margin: 0 auto !important;
 }
 
@@ -7611,38 +7621,38 @@ html[data-view="ipad-portrait"] .expression-dock {
 html[data-view="iphone"] .jar-popover,
 html[data-view="iphone"] .settings-popover,
 html[data-view="iphone"] .room-unlock-popover {
-  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
-  left: 10px !important;
-  right: 12px !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 56px) !important;
+  left: calc(10px + var(--safe-left)) !important;
+  right: calc(12px + var(--safe-right)) !important;
   width: auto !important;
-  max-width: min(360px, calc(100% - 22px)) !important;
-  max-height: calc(100% - 146px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  max-width: min(360px, calc(100% - 22px - var(--safe-left) - var(--safe-right))) !important;
+  max-height: calc(100% - var(--studio-bar-h) - 144px - var(--safe-top) - var(--safe-bot)) !important;
   margin: 0 auto !important;
   overflow-y: auto;
 }
 
 html[data-view="iphone"] .mobile-room-menu {
-  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
-  left: 10px !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 56px) !important;
+  left: calc(10px + var(--safe-left)) !important;
   right: auto !important;
-  max-width: calc(100% - 24px) !important;
-  max-height: calc(100% - 148px) !important;
+  max-width: calc(100% - 24px - var(--safe-left) - var(--safe-right)) !important;
+  max-height: calc(100% - var(--studio-bar-h) - 146px - var(--safe-top) - var(--safe-bot)) !important;
   overflow-y: auto;
 }
 
 html[data-view="iphone"] .tour-card {
-  top: calc(60px + env(safe-area-inset-top, 0px)) !important;
-  left: 10px !important;
-  right: 12px !important;
-  max-width: min(352px, calc(100% - 22px)) !important;
-  max-height: calc(100% - 150px);
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 58px) !important;
+  left: calc(10px + var(--safe-left)) !important;
+  right: calc(12px + var(--safe-right)) !important;
+  max-width: min(352px, calc(100% - 22px - var(--safe-left) - var(--safe-right))) !important;
+  max-height: calc(100% - var(--studio-bar-h) - 148px - var(--safe-top) - var(--safe-bot));
   overflow-y: auto;
 }
 
 html[data-view="iphone"] .coop-invite-banner {
-  top: calc(58px + env(safe-area-inset-top, 0px)) !important;
-  left: 10px !important;
-  right: 12px !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 56px) !important;
+  left: calc(10px + var(--safe-left)) !important;
+  right: calc(12px + var(--safe-right)) !important;
 }
 
 @media (max-width: 820px) {
@@ -8003,7 +8013,7 @@ html[data-power-mode="cool"] .expression-stamp-btn.is-near {
 /* 4. Compact Mobile Web iOS Install Pill */
 .ios-install-pill {
   position: fixed;
-  top: calc(60px + env(safe-area-inset-top, 0px));
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 44;
@@ -8264,15 +8274,25 @@ html[data-power-mode="cool"] .expression-stamp-btn.is-near {
 /* 6. Landscape iPhone Dynamic Island horizontal safe-area clearance */
 @media (orientation: landscape) and (max-height: 520px) {
   .top-awning {
-    padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
-    padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    padding-left: max(10px, var(--safe-left)) !important;
+    padding-right: max(10px, var(--safe-right)) !important;
   }
   .expression-dock {
-    left: max(10px, env(safe-area-inset-left, 0px)) !important;
+    left: max(10px, var(--safe-left)) !important;
+    right: max(10px, var(--safe-right)) !important;
   }
   .bottom-dock {
-    padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;
-    padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;
+    padding-left: max(10px, var(--safe-left)) !important;
+    padding-right: max(10px, var(--safe-right)) !important;
+  }
+  .drawer-sheet,
+  .play-overlay,
+  .jar-popover,
+  .settings-popover,
+  .mobile-room-menu,
+  .hf-overlay {
+    padding-left: max(10px, var(--safe-left));
+    padding-right: max(10px, var(--safe-right));
   }
 }
 
@@ -8542,10 +8562,10 @@ html[data-kb-open="true"][data-view="ipad-portrait"] .drawer-sheet {
   height: min(410px, calc(100% - 76px - env(safe-area-inset-top, 0px) - var(--kb-offset, 0px))) !important;
 }
 
-/* 4. Tall iPhone Room Framing: anchor room right below top awning (no huge ceiling band!) */
+/* 4. Tall iPhone Room Framing: anchor room right below top awning (portrait ONLY!) */
 html[data-view="iphone"] .diorama-stage {
   position: absolute !important;
-  top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 56px) !important;
   left: 0 !important;
   width: 100% !important;
   height: auto !important;
@@ -8591,16 +8611,16 @@ html[data-view="iphone"] .game-screen[data-camera="closet-lower"] .diorama-camer
 
 /* 6. Toast, Popovers, Invite Banner & iPad/Desktop Safe-Area Offsets */
 html[data-view="iphone"] .toast-ribbon {
-  top: calc(60px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px) !important;
 }
 
 html[data-view="ipad-portrait"] .toast-ribbon {
-  top: calc(116px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 64px) !important;
 }
 
 html[data-view="desktop"] .toast-ribbon,
 html[data-view="ipad-landscape"] .toast-ribbon {
-  top: calc(114px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 62px) !important;
   left: calc((100% - var(--sketchbook-w) - 82px) / 2);
 }
 
@@ -8612,24 +8632,24 @@ html[data-view="ipad-landscape"] .game-screen.is-sketchbook-collapsed .toast-rib
 html[data-view="desktop"] .top-awning,
 html[data-view="ipad-landscape"] .top-awning,
 html[data-view="ipad-portrait"] .top-awning {
-  top: calc(62px + env(safe-area-inset-top, 0px)) !important;
+  top: var(--hud-top) !important;
 }
 
 html[data-view="desktop"] .stage-controls-row,
 html[data-view="ipad-landscape"] .stage-controls-row,
 html[data-view="ipad-portrait"] .stage-controls-row {
-  top: calc(118px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
 }
 
 html[data-view="desktop"] .notebook-column,
 html[data-view="ipad-landscape"] .notebook-column {
-  top: calc(62px + env(safe-area-inset-top, 0px)) !important;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  top: var(--hud-top) !important;
+  bottom: calc(16px + var(--safe-bot)) !important;
 }
 
 html[data-view="desktop"] .expression-dock,
 html[data-view="ipad-landscape"] .expression-dock {
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(16px + var(--safe-bot)) !important;
 }
 
 html[data-view="desktop"] .jar-popover,
@@ -8647,22 +8667,22 @@ html[data-view="ipad-portrait"] .settings-popover,
 html[data-view="ipad-portrait"] .room-unlock-popover,
 html[data-view="ipad-portrait"] .coop-invite-banner,
 html[data-view="ipad-portrait"] .tour-card {
-  top: calc(162px + env(safe-area-inset-top, 0px)) !important;
-  max-height: calc(100% - 182px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 110px) !important;
+  max-height: calc(100% - var(--studio-bar-h) - 130px - var(--safe-top) - var(--safe-bot)) !important;
   overflow-y: auto;
 }
 
 html[data-view="ipad-portrait"] .play-overlay {
-  top: calc(118px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
 }
 
 html[data-view="ipad-portrait"] .drawer-sheet {
-  height: min(500px, calc(100% - 210px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--kb-offset, 0px))) !important;
+  height: min(500px, calc(100% - var(--studio-bar-h) - 158px - var(--safe-top) - var(--safe-bot) - var(--kb-offset, 0px))) !important;
 }
 
 html[data-view="iphone"] .mobile-room-menu,
 html[data-view="iphone"] .tour-card {
-  max-height: calc(100% - 150px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+  max-height: calc(100% - var(--studio-bar-h) - 98px - var(--safe-top) - var(--safe-bot)) !important;
 }
 
 html[data-view="iphone"] .drawer-sheet > .washi-tape,
@@ -8894,16 +8914,16 @@ html[data-power-mode="cool"] .hc-jukebox-spin,
 }
 
 html[data-view="iphone"] .travel-trip-bar {
-  top: calc(62px + env(safe-area-inset-top, 0px));
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 54px);
 }
 
 html[data-view="ipad-portrait"] .travel-trip-bar {
-  top: calc(116px + env(safe-area-inset-top, 0px));
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 64px);
 }
 
 html[data-view="desktop"] .travel-trip-bar,
 html[data-view="ipad-landscape"] .travel-trip-bar {
-  top: calc(112px + env(safe-area-inset-top, 0px));
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 60px);
   left: calc((100% - var(--sketchbook-w) - 82px) / 2);
 }
 
@@ -9547,12 +9567,12 @@ html[data-power-mode="cool"] .voice-dock-btn.is-partner-calling,
 /* 1. Centered 6-Tab Bottom Dock (Play, Decor, Closet, Pets, Travel, Us) */
 html[data-view="iphone"] .bottom-dock,
 html[data-view="ipad-portrait"] .bottom-dock {
-  left: 12px !important;
-  right: 12px !important;
+  left: calc(12px + var(--safe-left)) !important;
+  right: calc(12px + var(--safe-right)) !important;
   margin: 0 auto !important;
   width: auto !important;
   height: 64px !important;
-  max-width: min(440px, calc(100% - 24px)) !important;
+  max-width: min(440px, calc(100% - 24px - var(--safe-left) - var(--safe-right))) !important;
   padding: 6px 8px !important;
   gap: 4px !important;
   display: grid !important;
@@ -9719,19 +9739,19 @@ html[data-view="ipad-portrait"] .drawer-sheet {
 
 html[data-view="iphone"] .play-overlay,
 html[data-view="ipad-portrait"] .play-overlay {
-  left: 12px !important;
-  right: 12px !important;
+  left: calc(12px + var(--safe-left)) !important;
+  right: calc(12px + var(--safe-right)) !important;
   margin: 0 auto !important;
   width: auto !important;
-  max-width: min(620px, calc(100% - 24px)) !important;
-  top: calc(62px + env(safe-area-inset-top, 0px)) !important;
-  bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+  max-width: min(620px, calc(100% - 24px - var(--safe-left) - var(--safe-right))) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 56px) !important;
+  bottom: calc(82px + var(--safe-bot)) !important;
   padding: 12px 12px 14px !important;
   box-sizing: border-box !important;
 }
 
 html[data-view="ipad-portrait"] .play-overlay {
-  top: calc(118px + env(safe-area-inset-top, 0px)) !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 66px) !important;
 }
 
 .clipboard-board {
@@ -10366,11 +10386,11 @@ html[data-view="ipad-landscape"] .room-pennant {
   font-size: 10.5px !important;
 }
 
-@media (min-width: 720px) and (max-width: 960px) {
+@media (min-width: 720px) and (max-width: 960px) and (orientation: portrait) {
   .top-awning {
-    left: 10px !important;
-    right: 10px !important;
-    max-width: calc(100vw - 20px) !important;
+    left: calc(10px + var(--safe-left)) !important;
+    right: calc(10px + var(--safe-right)) !important;
+    max-width: calc(100vw - 20px - var(--safe-left) - var(--safe-right)) !important;
   }
   .top-awning .awning-canopy {
     gap: 5px !important;
@@ -10420,9 +10440,9 @@ html[data-view="ipad-landscape"] .room-pennant {
 }
 
 html[data-view="ipad-portrait"] .top-awning {
-  left: 10px !important;
-  right: 10px !important;
-  max-width: calc(100% - 20px) !important;
+  left: calc(10px + var(--safe-left)) !important;
+  right: calc(10px + var(--safe-right)) !important;
+  max-width: calc(100% - 20px - var(--safe-left) - var(--safe-right)) !important;
 }
 
 html[data-view="ipad-portrait"] .top-awning .awning-canopy {
@@ -10626,8 +10646,8 @@ html[data-view="iphone"] .mobile-room-trigger > span {
 
 @media (max-width: 400px) {
   html[data-view="iphone"] .top-awning {
-    left: 10px !important;
-    right: 10px !important;
+    left: calc(10px + var(--safe-left)) !important;
+    right: calc(10px + var(--safe-right)) !important;
   }
   html[data-view="iphone"] .awning-canopy {
     gap: 4px !important;
@@ -12306,13 +12326,417 @@ html[data-motion="reduced"] .depth-furniture-prop .room-game-prop {
 }
 
 /* ==========================================================================
+   SECOND HOME v25: iPhone Landscape Layout & Unified Safe-Area Clearance
+   Full unclipped room (Y: 0..440) at 852x393 / 667x375 with slim HUD rails.
+   ========================================================================== */
+
+/* Safe-area horizontal clearance on mobile modal overlays */
+html[data-view="iphone"] .hf-overlay,
+html[data-view="ipad-portrait"] .hf-overlay {
+  padding-left: max(10px, var(--safe-left));
+  padding-right: max(10px, var(--safe-right));
+}
+
+html[data-view="iphone"] .expression-dock,
+html[data-view="ipad-portrait"] .expression-dock {
+  left: calc(10px + var(--safe-left)) !important;
+  right: calc(12px + var(--safe-right)) !important;
+  max-width: calc(100% - 22px - var(--safe-left) - var(--safe-right)) !important;
+}
+
+html[data-view="iphone"] .drawer-sheet,
+html[data-view="ipad-portrait"] .drawer-sheet {
+  left: calc(8px + var(--safe-left)) !important;
+  right: calc(12px + var(--safe-right)) !important;
+}
+
+/* Complete iPhone Landscape (e.g. 852x393, 667x375) mode */
+html[data-view="iphone-landscape"] .game-frame,
+html[data-view="iphone-landscape"] .game-screen {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+html[data-view="iphone-landscape"] .workspace-grid {
+  display: block !important;
+  width: 100%;
+  height: 100%;
+}
+
+html[data-view="iphone-landscape"] .stage-column {
+  border-right: none !important;
+  width: 100%;
+  height: 100%;
+}
+
+/* Overlay-sheet mode (room keeps 100% viewport width!) */
+html[data-view="iphone-landscape"] .notebook-column {
+  position: absolute !important;
+  inset: 0 !important;
+  width: auto !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: 36;
+  pointer-events: none;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+  overflow: visible !important;
+}
+
+html[data-view="iphone-landscape"] .notebook-column > * {
+  pointer-events: auto;
+}
+
+/* Full-bleed centered diorama stage (never cropped to portrait 400/440 box!) */
+html[data-view="iphone-landscape"] .diorama-viewport {
+  position: absolute !important;
+  inset: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+html[data-view="iphone-landscape"] .diorama-stage {
+  position: absolute !important;
+  inset: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+}
+
+html[data-view="iphone-landscape"] .game-screen[data-camera="room"] .diorama-camera {
+  transform: none !important;
+}
+
+/* Slim single-row top HUD (height <= 40px) with horizontal safe-area clearance */
+html[data-view="iphone-landscape"] .top-awning {
+  position: absolute !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 4px) !important;
+  left: 0 !important;
+  right: 0 !important;
+  max-width: none !important;
+  max-height: 40px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  padding-left: calc(var(--safe-left) + 10px) !important;
+  padding-right: calc(var(--safe-right) + 10px) !important;
+}
+
+html[data-view="iphone-landscape"] .top-awning .awning-canopy {
+  gap: 6px !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  max-height: 40px !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+}
+
+html[data-view="iphone-landscape"] .awning-scallops {
+  display: none !important;
+}
+
+html[data-view="iphone-landscape"] .sh-room-pill,
+html[data-view="iphone-landscape"] .mobile-room-trigger {
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 10px !important;
+  font-size: 11.5px !important;
+  gap: 5px !important;
+}
+
+html[data-view="iphone-landscape"] .room-nav-strip {
+  gap: 4px !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html[data-view="iphone-landscape"] .room-nav-strip::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-view="iphone-landscape"] .room-pennant,
+html[data-view="iphone-landscape"] .room-map-btn {
+  padding: 3px 8px !important;
+  font-size: 10.5px !important;
+  min-height: 28px !important;
+}
+
+html[data-view="iphone-landscape"] .top-hud-right {
+  gap: 5px !important;
+  flex-shrink: 0;
+}
+
+html[data-view="iphone-landscape"] .coin-pill {
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 9px !important;
+  font-size: 11px !important;
+}
+
+html[data-view="iphone-landscape"] .pebble-tool-btn,
+html[data-view="iphone-landscape"] .voice-dock-btn--pill {
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 8px !important;
+  font-size: 11px !important;
+}
+
+html[data-view="iphone-landscape"] .pebble-tool-btn {
+  width: 30px !important;
+  padding: 0 !important;
+}
+
+html[data-view="iphone-landscape"] .dream-jar-medallion svg {
+  width: 34px !important;
+  height: 30px !important;
+}
+
+html[data-view="iphone-landscape"] .stage-controls-row {
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 46px) !important;
+  left: calc(var(--safe-left) + 10px) !important;
+  right: calc(var(--safe-right) + 10px) !important;
+}
+
+/* Slim right-aligned bottom dock (shares bottom row with chat capsule on landscape phones) */
+html[data-view="iphone-landscape"] .bottom-dock {
+  position: absolute !important;
+  top: auto !important;
+  bottom: calc(var(--safe-bot) + 6px) !important;
+  left: auto !important;
+  right: calc(var(--safe-right) + 10px) !important;
+  width: fit-content !important;
+  max-width: min(440px, calc(54% - var(--safe-right) - 10px)) !important;
+  margin: 0 !important;
+  height: 38px !important;
+  min-height: 0 !important;
+  padding: 2px 5px !important;
+  border: 2px solid var(--ink) !important;
+  border-radius: 999px !important;
+  background: var(--cream-hi) !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  z-index: 42;
+}
+
+html[data-view="iphone-landscape"] .dock-key {
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  height: 30px !important;
+  padding: 0 7px !important;
+  border: 1.5px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  color: var(--ink-soft) !important;
+  white-space: nowrap !important;
+}
+
+html[data-view="iphone-landscape"] .dock-key svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex-shrink: 0;
+}
+
+html[data-view="iphone-landscape"] .dock-key.is-active {
+  transform: translate3d(0, -1px, 0) !important;
+  border-color: var(--ink) !important;
+  background: var(--butter) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 2px 0 var(--ink) !important;
+}
+
+/* Slim left-aligned expression dock sharing the single bottom row (leaves sofa & avatars 100% clear) */
+html[data-view="iphone-landscape"] .expression-dock {
+  position: absolute !important;
+  left: calc(var(--safe-left) + 10px) !important;
+  right: auto !important;
+  bottom: calc(var(--safe-bot) + 6px) !important;
+  width: min(310px, calc(43% - var(--safe-left) - 10px)) !important;
+  max-width: calc(43% - var(--safe-left) - 10px) !important;
+  pointer-events: none;
+  z-index: 39;
+}
+
+html[data-view="iphone-landscape"] .expression-dock__row {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 4px !important;
+  max-height: 36px;
+  width: 100% !important;
+  flex-wrap: nowrap !important;
+}
+
+html[data-view="iphone-landscape"] .expression-stamp-btn {
+  width: 32px !important;
+  height: 32px !important;
+  flex-shrink: 0 !important;
+}
+
+html[data-view="iphone-landscape"] .floating-chat-capsule {
+  flex: 1 1 auto !important;
+  height: 32px !important;
+  min-width: 96px !important;
+  width: auto !important;
+  max-width: none !important;
+  padding: 0 6px !important;
+}
+
+html[data-view="iphone-landscape"] .floating-chat-input {
+  font-size: 11px !important;
+}
+
+html[data-view="iphone-landscape"] .voice-dock-controls {
+  flex-shrink: 0 !important;
+}
+
+html[data-view="iphone-landscape"] .voice-dock-btn--pill {
+  padding: 0 6px !important;
+  font-size: 9.5px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+}
+
+/* Compact Living Room TV quick-start overlay inside ~207x120px landscape phone screen */
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-idle {
+  padding: 5px 6px 26px !important;
+  gap: 4px !important;
+}
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-idle__label {
+  font-size: 9px !important;
+}
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-idle__cards {
+  gap: 4px !important;
+}
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-idle-card {
+  border-width: 1.5px !important;
+  border-radius: 6px !important;
+}
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-idle-card__badge {
+  width: 14px !important;
+  height: 14px !important;
+  top: 2px !important;
+  right: 2px !important;
+}
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-idle-card__badge svg {
+  width: 8px !important;
+  height: 8px !important;
+}
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-idle-card__label {
+  font-size: 7.5px !important;
+  left: 3px !important;
+  right: 3px !important;
+  bottom: 2px !important;
+}
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-theater-btn {
+  top: 3px !important;
+  right: 3px !important;
+  padding: 1px 5px !important;
+  font-size: 8px !important;
+}
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-wall-bar {
+  bottom: 3px !important;
+  padding: 2px 4px !important;
+  gap: 2px !important;
+  border-width: 1.5px !important;
+}
+html[data-view="iphone-landscape"] #living-tv-player-portal[data-mode="wall"] .sh-tv-pill {
+  padding: 1px 5px !important;
+  font-size: 7.5px !important;
+}
+
+/* Drawers, modals & popovers stay strictly inside viewport safe-areas */
+html[data-view="iphone-landscape"] .drawer-sheet,
+html[data-view="iphone-landscape"] .play-overlay {
+  position: absolute !important;
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 46px) !important;
+  bottom: calc(var(--safe-bot) + 52px) !important;
+  left: calc(var(--safe-left) + 10px) !important;
+  right: calc(var(--safe-right) + 10px) !important;
+  width: auto !important;
+  max-width: min(640px, calc(100% - var(--safe-left) - var(--safe-right) - 20px)) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bot)) !important;
+  margin: 0 auto !important;
+  border: 2.5px solid var(--ink) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--shadow-comic-lg) !important;
+  padding: 0 !important;
+  overflow: hidden;
+  z-index: 41;
+}
+
+html[data-view="iphone-landscape"] .drawer-sheet > .washi-tape {
+  display: none !important;
+}
+
+html[data-view="iphone-landscape"] .jar-popover,
+html[data-view="iphone-landscape"] .settings-popover,
+html[data-view="iphone-landscape"] .room-unlock-popover,
+html[data-view="iphone-landscape"] .mobile-room-menu,
+html[data-view="iphone-landscape"] .tour-card,
+html[data-view="iphone-landscape"] .coop-invite-banner {
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 46px) !important;
+  left: calc(var(--safe-left) + 10px) !important;
+  right: calc(var(--safe-right) + 10px) !important;
+  max-width: min(380px, calc(100% - var(--safe-left) - var(--safe-right) - 20px)) !important;
+  max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bot) - 48px) !important;
+  overflow-y: auto;
+}
+
+html[data-view="iphone-landscape"] .mobile-room-menu {
+  right: auto !important;
+  margin: 0 !important;
+}
+
+html[data-view="iphone-landscape"] .toast-ribbon {
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 46px) !important;
+  max-width: calc(100% - var(--safe-left) - var(--safe-right) - 20px) !important;
+}
+
+html[data-view="iphone-landscape"] .travel-trip-bar {
+  top: calc(var(--studio-bar-h) + var(--safe-top) + 46px) !important;
+  max-width: calc(100% - var(--safe-left) - var(--safe-right) - 20px) !important;
+}
+
+html[data-view="iphone-landscape"] .hf-overlay {
+  padding: max(8px, var(--safe-top)) max(10px, var(--safe-right)) max(8px, var(--safe-bot)) max(10px, var(--safe-left)) !important;
+}
+
+html[data-view="iphone-landscape"] .hf-overlay > * {
+  max-height: calc(100dvh - 16px - var(--safe-top) - var(--safe-bot)) !important;
+}
+
+/* ==========================================================================
    SECOND HOME v24: Interactive Room FX & Ambient GPU Animations
    GPU-only (transform, opacity). Zero blur, zero drop-shadow filters.
    ========================================================================== */
 
 .room-diorama-svg .fx-part {
   transition: transform 0.34s cubic-bezier(0.28, 1.24, 0.58, 1), opacity 0.28s ease;
-  will-change: transform, opacity;
 }
 
 .room-diorama-svg .fx-part .fx-when-open,
@@ -12454,6 +12878,14 @@ svg.room-diorama-svg[data-fx-window-open="true"] .room-layer-light .breeze-petal
 .room-diorama-svg .fgx-bob { animation: fgx-bob 2.6s ease-in-out infinite; }
 
 /* Strict thermal, saver, occlusion & reduced-motion pause rules */
+html[data-thermal-tier="mobile"] .room-paper-tex { display: none !important; }
+
+html[data-idle-cool="true"] .room-diorama-svg *,
+html[data-idle-cool="true"] .hc-pet-layer *,
+html[data-idle-cool="true"] .coop-avatar-layer * {
+  animation-play-state: paused !important;
+}
+
 #game-screen[data-scene-paused="true"] .room-diorama-svg *,
 html[data-power-mode="cool"] .room-diorama-svg *,
 html[data-power-mode="saver"] .room-diorama-svg * {

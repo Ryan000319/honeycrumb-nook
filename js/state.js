@@ -990,13 +990,13 @@ function createFallbackRoomCode() {
 }
 
 export const DEFAULT_ROOM_FX = {
-  bakery:  { windowOpen: false, curtainsOpen: true,  ovenOpen: false, lampOn: true },
-  living:  { windowOpen: false, curtainsOpen: true,  drawerOpen: false, lampOn: true },
-  kitchen: { windowOpen: false, fridgeOpen: false,   ovenOpen: false, drawerOpen: false },
-  office:  { windowOpen: false, curtainsOpen: true,  drawerOpen: false, lampOn: true },
-  garden:  { windowOpen: false, lanternOn: true,     spoutOn: true,   basketOpen: false },
-  loft:    { windowOpen: false, curtainsOpen: true,  drawerOpen: false, lampOn: true },
-  bath:    { windowOpen: false, cabinetOpen: false,  steamBoost: false, lampOn: true },
+  bakery:  { windowOpen: false, curtainsOpen: true,  ovenOpen: false, lampOn: true, ceilingOn: true, kettleSteam: false },
+  living:  { windowOpen: false, curtainsOpen: true,  drawerOpen: false, lampOn: true, ceilingOn: true, floorLampOn: true, vinylCrateFlip: false },
+  kitchen: { windowOpen: false, fridgeOpen: false,   ovenOpen: false, drawerOpen: false, ceilingOn: true, underCabOn: true, sinkTapOn: false },
+  office:  { windowOpen: false, curtainsOpen: true,  drawerOpen: false, lampOn: true, ceilingOn: true, easelCanvasCycle: false },
+  garden:  { windowOpen: false, lanternOn: true,     spoutOn: true,   basketOpen: false, firepitOn: false },
+  loft:    { windowOpen: false, curtainsOpen: true,  drawerOpen: false, lampOn: true, ceilingOn: true, nightstandOn: true, dreamCatcherSway: false },
+  bath:    { windowOpen: false, cabinetOpen: false,  steamBoost: false, lampOn: true, ceilingOn: true, diffuserOn: false },
 };
 
 export function createDefaultRoomFx() {
@@ -1031,8 +1031,15 @@ export function ensureRoomFxState(s, roomId) {
     }
   }
   if (roomId) {
+    const fallbackDefaults = DEFAULT_ROOM_FX[roomId] || DEFAULT_ROOM_FX.bakery;
     if (!s.ui.roomFx[roomId] || typeof s.ui.roomFx[roomId] !== 'object') {
-      s.ui.roomFx[roomId] = { ...(DEFAULT_ROOM_FX[roomId] || DEFAULT_ROOM_FX.bakery) };
+      s.ui.roomFx[roomId] = { ...fallbackDefaults };
+    } else {
+      for (const [k, defVal] of Object.entries(fallbackDefaults)) {
+        if (typeof s.ui.roomFx[roomId][k] !== 'boolean') {
+          s.ui.roomFx[roomId][k] = defVal;
+        }
+      }
     }
     return s.ui.roomFx[roomId];
   }

@@ -23,6 +23,7 @@ const HEALTH_TIMEOUT_MS = 3000;
 const MAX_LAST_REMOTE_SEQ_ENTRIES = 64;
 
 const BC_HEARTBEAT_INTERVAL_MS = 8000;
+const BC_MOBILE_IDLE_HEARTBEAT_MS = 30000;
 const BC_PEER_STALE_MS = 24000;
 
 const MOVE_THROTTLE_MS = 16;
@@ -262,6 +263,27 @@ function isNativeIosShell() {
   if (typeof window === 'undefined') return false;
   if (window.SecondHomeNative && window.SecondHomeNative.isNative) return true;
   return window.location?.protocol === 'secondhome-app:';
+}
+
+function isMobileWebThermalTier() {
+  if (typeof document !== 'undefined' && document.documentElement?.dataset?.thermalTier === 'mobile') {
+    return true;
+  }
+  if (typeof navigator !== 'undefined') {
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua)) return true;
+    if (/Macintosh/i.test(ua) && Number(navigator.maxTouchPoints || 0) > 1) return true;
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const coarse = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+      const minDim = Math.min(window.innerWidth || 999, window.innerHeight || 999);
+      if (coarse && minDim <= 500) return true;
+    } catch {
+      // Ignore matchMedia errors
+    }
+  }
+  return false;
 }
 
 function getNativeApiOrigin() {
@@ -689,6 +711,7 @@ export class RoomNet {
     this._cursorSeq = 0;
     this._lastRemoteSeq = new Map();
     this._bcHeartbeatTimer = null;
+    this._bcHeartbeatIntervalMs = 0;
 
     // Presence and peer tracking
     this._myStatus = 'online';
@@ -2692,8 +2715,28 @@ export class RoomNet {
     this._postBcRaw(this._makeEnvelope('hello', this._buildHelloPayload(summary, { forWs: false })));
   }
 
+  _getDesiredBcHeartbeatMs() {
+    if (isMobileWebThermalTier() && this._bcPeers.size === 0) {
+      return BC_MOBILE_IDLE_HEARTBEAT_MS;
+    }
+    return BC_HEARTBEAT_INTERVAL_MS;
+  }
+
+  _registerBcPeer(senderId, role, now) {
+    if (!senderId) return;
+    this._bcPeers.set(senderId, { role, lastSeen: now });
+    if (!this._disconnected && !isNativeIosShell() && this._bcHeartbeatIntervalMs !== BC_HEARTBEAT_INTERVAL_MS) {
+      this._startBcHeartbeat();
+    }
+  }
+
   _startBcHeartbeat() {
+    const intervalMs = this._getDesiredBcHeartbeatMs();
+    if (this._bcHeartbeatTimer && this._bcHeartbeatIntervalMs === intervalMs) {
+      return;
+    }
     this._clearBcHeartbeatTimer();
+    this._bcHeartbeatIntervalMs = intervalMs;
     this._bcHeartbeatTimer = setInterval(() => {
       if (this._disconnected) return;
       const now = Date.now();
@@ -2742,7 +2785,12 @@ export class RoomNet {
           this._emitStatus();
         }
       }
-    }, BC_HEARTBEAT_INTERVAL_MS);
+
+      // Step cadence down to 30s idle probe on mobile if 0 BC peers remain
+      if (this._getDesiredBcHeartbeatMs() !== this._bcHeartbeatIntervalMs) {
+        this._startBcHeartbeat();
+      }
+    }, intervalMs);
   }
 
   /* ========================================================================
@@ -3067,7 +3115,7 @@ export class RoomNet {
             lastSeen: now,
           };
           if (source === 'bc' && raw.senderId) {
-            this._bcPeers.set(raw.senderId, { role: peerRole, lastSeen: now });
+            this._registerBcPeer(raw.senderId, peerRole, now);
           }
         } else if (!rawPeers) {
           this.peers[peerRole] = null;
@@ -3341,7 +3389,7 @@ export class RoomNet {
     }
 
     this._clearRemoteSeqFor(peerRole, raw.senderId);
-    this._bcPeers.set(raw.senderId, { role: peerRole, lastSeen: now });
+    this._registerBcPeer(raw.senderId, peerRole, now);
     const prevOnline = this.partnerOnline;
     const prevExtra = isPlainObject(this.peers[peerRole]?.extra) ? this.peers[peerRole].extra : {};
     const nextExtra = isPlainObject(payload.extra)
@@ -3424,7 +3472,7 @@ export class RoomNet {
     }
 
     const peerRole = normalizeRole(raw.role) || getOppositeRole(this.role);
-    this._bcPeers.set(raw.senderId, { role: peerRole, lastSeen: now });
+    this._registerBcPeer(raw.senderId, peerRole, now);
     const prevOnline = this.partnerOnline;
     const prevExtra = isPlainObject(this.peers[peerRole]?.extra) ? this.peers[peerRole].extra : {};
     const nextExtra = isPlainObject(payload.extra)
@@ -3485,7 +3533,7 @@ export class RoomNet {
     if (!raw.senderId || raw.senderId === this.senderId) return;
     const peerRole = normalizeRole(raw.role) || getOppositeRole(this.role);
     const wasKnown = this._bcPeers.has(raw.senderId);
-    this._bcPeers.set(raw.senderId, { role: peerRole, lastSeen: now });
+    this._registerBcPeer(raw.senderId, peerRole, now);
 
     if (peerRole !== this.role) {
       const prevOnline = this.partnerOnline;
@@ -3527,6 +3575,9 @@ export class RoomNet {
     if (!raw.senderId || raw.senderId === this.senderId) return;
     const tracked = this._bcPeers.get(raw.senderId);
     this._bcPeers.delete(raw.senderId);
+    if (!this._disconnected && !isNativeIosShell() && this._getDesiredBcHeartbeatMs() !== this._bcHeartbeatIntervalMs) {
+      this._startBcHeartbeat();
+    }
 
     const peerRole = normalizeRole(raw.role) || tracked?.role || getOppositeRole(this.role);
     this._clearRemoteSeqFor(peerRole, raw.senderId);
@@ -3703,7 +3754,7 @@ export class RoomNet {
   _touchRemotePeer(source, remoteRole, senderId, now) {
     if (remoteRole === this.role) return;
     if (source === 'bc' && senderId) {
-      this._bcPeers.set(senderId, { role: remoteRole, lastSeen: now });
+      this._registerBcPeer(senderId, remoteRole, now);
     }
     const prevOnline = this.partnerOnline;
     const existing = this.peers[remoteRole];
@@ -3850,6 +3901,7 @@ export class RoomNet {
       clearInterval(this._bcHeartbeatTimer);
       this._bcHeartbeatTimer = null;
     }
+    this._bcHeartbeatIntervalMs = 0;
   }
 
   _clearThrottleAndPending() {

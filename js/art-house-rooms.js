@@ -16,10 +16,17 @@ import {
 } from './room-layout.js';
 import {
   ensureRoomDynamicStyles,
-  renderRoomSkyLayer,
-  renderRoomShellLayer,
+  renderCachedSkyAndShell,
   renderVolumetricLightLayer,
+  renderRoomAtmosphereGrade,
 } from './art-room-dynamic.js';
+import {
+  ensureRoomRichStyles,
+  renderRoomRichWallAndWings,
+  renderRoomRichFloorRugs,
+  getRoomRichDepthProps,
+  renderRoomRichInteractiveHits,
+} from './art-room-rich.js';
 import {
   ensureWallSpotStyles,
   KITCHEN_FRIDGE_NOTE_SLOTS,
@@ -112,6 +119,10 @@ function camelToKebab(key) {
 
 function getEffectiveSpotTier(state, spotId) {
   if (!spotId) return 0;
+  const prev = state?.ui?.preview;
+  if (prev && prev.type === 'decor' && prev.spotId === spotId && prev.tier !== undefined) {
+    return clampTier(prev.tier);
+  }
   const entry = state?.spots?.[spotId];
   if (entry == null) return 0;
   if (typeof entry === 'number') return clampTier(entry);
@@ -147,29 +158,34 @@ function resolveRoomFxState(state, roomId, layout) {
 }
 
 function buildRootFxAttrs(roomId, state, roomFx) {
-  const attrs = [];
+  const seen = new Map();
   for (const [key, val] of Object.entries(roomFx || {})) {
-    attrs.push(`data-fx-${camelToKebab(key)}="${val ? 'true' : 'false'}"`);
+    if (typeof val === 'boolean') {
+      seen.set(`data-fx-${camelToKebab(key)}`, val ? 'true' : 'false');
+    }
   }
-  if (roomId === 'living') {
+  if (roomId === 'living' && !seen.has('data-fx-fireplace-on')) {
     const fireplaceOn = state?.house?.living?.fireplaceOn !== false;
-    attrs.push(`data-fx-fireplace-on="${fireplaceOn ? 'true' : 'false'}"`);
-  } else if (roomId === 'bath') {
+    seen.set('data-fx-fireplace-on', fireplaceOn ? 'true' : 'false');
+  } else if (roomId === 'bath' && !seen.has('data-fx-candles-on')) {
     const candlesOn = state?.house?.bath?.candlesOn !== false;
-    attrs.push(`data-fx-candles-on="${candlesOn ? 'true' : 'false'}"`);
+    seen.set('data-fx-candles-on', candlesOn ? 'true' : 'false');
   }
-  return attrs.join(' ');
+  return [...seen.entries()].map(([k, v]) => `${k}="${v}"`).join(' ');
 }
 
 function resolveHouseRoomStyle(state, roomId) {
   const shell = getRoomShell(roomId);
   const defs = HOUSE_DEFAULT_STYLES[roomId] || HOUSE_DEFAULT_STYLES.living;
   const styleSrc = state?.roomStyle || state?.roomStyles?.[roomId] || null;
-  return {
-    wallId: styleSrc?.previewWallId || styleSrc?.wallId || state?.wallId || shell?.defaultWallId || defs.wallId,
-    floorId: styleSrc?.previewFloorId || styleSrc?.floorId || state?.floorId || shell?.defaultFloorId || defs.floorId,
-    skyId: styleSrc?.previewSkyId || styleSrc?.skyId || state?.skyId || shell?.defaultSkyId || defs.skyId,
-  };
+  const prev = state?.ui?.preview || null;
+  let wallId = styleSrc?.previewWallId || styleSrc?.wallId || state?.wallId || shell?.defaultWallId || defs.wallId;
+  let floorId = styleSrc?.previewFloorId || styleSrc?.floorId || state?.floorId || shell?.defaultFloorId || defs.floorId;
+  let skyId = styleSrc?.previewSkyId || styleSrc?.skyId || state?.skyId || shell?.defaultSkyId || defs.skyId;
+  if (prev?.type === 'wall' && prev.itemId) wallId = prev.itemId;
+  if (prev?.type === 'floor' && prev.itemId) floorId = prev.itemId;
+  if (prev?.type === 'sky' && prev.itemId) skyId = prev.itemId;
+  return { wallId, floorId, skyId };
 }
 
 function renderHouseForegroundProp(prop, ctx = {}) {
@@ -191,7 +207,11 @@ function renderHouseForegroundProp(prop, ctx = {}) {
 
   const isSpot = Boolean(prop.spotId);
   const effectiveTier = isSpot ? getEffectiveSpotTier(state, prop.spotId) : 0;
-  const isPreview = Boolean(isSpot && state?.spots?.[prop.spotId]?.isPreview);
+  const isPreview = Boolean(
+    isSpot &&
+      (state?.spots?.[prop.spotId]?.isPreview ||
+        (state?.ui?.preview?.type === 'decor' && state.ui.preview.spotId === prop.spotId))
+  );
   const fgCtx = {
     state,
     roomFx,
@@ -250,8 +270,8 @@ function renderHouseForegroundProp(prop, ctx = {}) {
     ${artMarkup}
     ${beforeHitMarkup}
     ${hitMarkup}
-    ${hoistedFxHits}
     ${overlayMarkup}
+    ${hoistedFxHits}
   </g>`;
 }
 
@@ -744,7 +764,10 @@ function renderWallSpotsLayer(roomId, wallSpots, wallCtx, state, extraWallMarkup
       const effectiveTier = getEffectiveSpotTier(state, spot.id);
       return renderWallSpotTier(spot.id, effectiveTier, {
         ...wallCtx,
-        isPreview: Boolean(state?.spots?.[spot.id]?.isPreview),
+        isPreview: Boolean(
+          state?.spots?.[spot.id]?.isPreview ||
+            (state?.ui?.preview?.type === 'decor' && state.ui.preview.spotId === spot.id)
+        ),
         justUpgraded: state?.ui?.justUpgradedSpot === spot.id,
       });
     })
@@ -826,7 +849,14 @@ function renderLivingRoomBody({
         ? `<rect class="room-hitbox-rect" x="222" y="350" width="42" height="50" rx="6" fill="transparent"
                  data-action="cycle-blanket-color" role="button" tabindex="0" aria-label="Change Throw Blanket Color" style="cursor:pointer"/>`
         : '';
-      overlayMarkup = `${tintStrip}${blanketHit}`;
+      const sofaBaseProp = preProps.find((p) => p.id === 'living_sofa_base');
+      const hoistedSofaGameHits = showInteractive && Array.isArray(sofaBaseProp?.hitBoxes)
+        ? sofaBaseProp.hitBoxes
+            .filter((hb) => hb.id === 'living_popcorn' || hb.id === 'living_wordle')
+            .map((hb) => renderLayoutHitBoxRect(hb))
+            .join('\n')
+        : '';
+      overlayMarkup = `${tintStrip}${blanketHit}${hoistedSofaGameHits}`;
     } else if (prop.id === 'living_hifi_jukebox' && isPlayingMusic) {
       overlayMarkup = renderFloatingMusicNotes(prop.x + 24, prop.y - 6);
     }
@@ -868,20 +898,23 @@ function renderLivingRoomBody({
     ${renderLivingBouquetSvg(bouquetFlowerId, 368, 141, { roomId: 'living', interactive: showInteractive, scale: 0.72 })}
   `;
 
+  const richCtx = { lighting, uid, roomStyle, roomFx, showInteractive, decorMode };
   return `
-    ${renderRoomSkyLayer('living', roomStyle.skyId, lighting, uid, layout, { spotTiers })}
-    ${renderRoomShellLayer('living', { ...roomStyle, spotTiers }, lighting, uid, layout)}
+    ${renderCachedSkyAndShell('living', roomStyle, lighting, uid, layout, spotTiers)}
+    ${renderRoomRichWallAndWings('living', { ...richCtx, skipWallHits: true })}
     ${renderWallSpotsLayer('living', wallSpots, wallCtx, state, extraWallMarkup)}
-    ${renderVolumetricLightLayer('living', lighting, uid, layout, { spotTiers, roomFx })}
 
     ${petStageShell}
 
     <g id="room-furniture-stage" class="room-furniture-stage">
+      ${renderRoomRichFloorRugs('living', { lighting, uid })}
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 142, 396, 0.38)}
     </g>
-    ${buildSortedDepthStage([...actors, ...depthItems])}
+    ${buildSortedDepthStage([...actors, ...depthItems, ...getRoomRichDepthProps('living', richCtx)])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
+    ${renderVolumetricLightLayer('living', lighting, uid, layout, { spotTiers, roomFx })}
+    ${renderRoomAtmosphereGrade('living', lighting, uid)}
   `;
 }
 
@@ -1132,20 +1165,23 @@ function renderKitchenRoomBody({
     </g>
   `;
 
+  const richCtx = { lighting, uid, roomStyle, roomFx, showInteractive, decorMode };
   return `
-    ${renderRoomSkyLayer('kitchen', roomStyle.skyId, lighting, uid, layout, { spotTiers })}
-    ${renderRoomShellLayer('kitchen', { ...roomStyle, spotTiers }, lighting, uid, layout)}
+    ${renderCachedSkyAndShell('kitchen', roomStyle, lighting, uid, layout, spotTiers)}
+    ${renderRoomRichWallAndWings('kitchen', { ...richCtx, skipWallHits: true })}
     ${renderWallSpotsLayer('kitchen', wallSpots, wallCtx, state, extraWallMarkup)}
-    ${renderVolumetricLightLayer('kitchen', lighting, uid, layout, { spotTiers, roomFx })}
 
     ${petStageShell}
 
     <g id="room-furniture-stage" class="room-furniture-stage">
+      ${renderRoomRichFloorRugs('kitchen', { lighting, uid })}
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 222, 356, 0.36)}
     </g>
-    ${buildSortedDepthStage([...actors, ...depthItems])}
+    ${buildSortedDepthStage([...actors, ...depthItems, ...getRoomRichDepthProps('kitchen', richCtx)])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
+    ${renderVolumetricLightLayer('kitchen', lighting, uid, layout, { spotTiers, roomFx })}
+    ${renderRoomAtmosphereGrade('kitchen', lighting, uid)}
   `;
 }
 
@@ -1574,20 +1610,23 @@ function renderOfficeRoomBody({
     ${renderOfficeFocusClockProp(houseOffice.focusTimer, showInteractive, focusClock.cx, focusClock.cy)}
   `;
 
+  const richCtx = { lighting, uid, roomStyle, roomFx, showInteractive, decorMode };
   return `
-    ${renderRoomSkyLayer('office', roomStyle.skyId, lighting, uid, layout, { spotTiers })}
-    ${renderRoomShellLayer('office', { ...roomStyle, spotTiers }, lighting, uid, layout)}
+    ${renderCachedSkyAndShell('office', roomStyle, lighting, uid, layout, spotTiers)}
+    ${renderRoomRichWallAndWings('office', { ...richCtx, skipWallHits: true })}
     ${renderWallSpotsLayer('office', wallSpots, wallCtx, state, extraWallMarkup)}
-    ${renderVolumetricLightLayer('office', lighting, uid, layout, { spotTiers, roomFx })}
 
     ${petStageShell}
 
     <g id="room-furniture-stage" class="room-furniture-stage">
+      ${renderRoomRichFloorRugs('office', { lighting, uid })}
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 184, 348, 0.38)}
     </g>
-    ${buildSortedDepthStage([...actors, ...depthItems])}
+    ${buildSortedDepthStage([...actors, ...depthItems, ...getRoomRichDepthProps('office', richCtx)])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
+    ${renderVolumetricLightLayer('office', lighting, uid, layout, { spotTiers, roomFx })}
+    ${renderRoomAtmosphereGrade('office', lighting, uid)}
   `;
 }
 
@@ -1745,20 +1784,23 @@ function renderBathRoomBody({
     ${renderWallCalendarProp(state, 370, 70, { scale: 0.72 })}
   `;
 
+  const richCtx = { lighting, uid, roomStyle, roomFx, showInteractive, decorMode };
   return `
-    ${renderRoomSkyLayer('bath', roomStyle.skyId, lighting, uid, layout, { spotTiers })}
-    ${renderRoomShellLayer('bath', { ...roomStyle, spotTiers }, lighting, uid, layout)}
+    ${renderCachedSkyAndShell('bath', roomStyle, lighting, uid, layout, spotTiers)}
+    ${renderRoomRichWallAndWings('bath', { ...richCtx, skipWallHits: true })}
     ${renderWallSpotsLayer('bath', wallSpots, wallCtx, state, extraWallMarkup)}
-    ${renderVolumetricLightLayer('bath', lighting, uid, layout, { spotTiers, roomFx })}
 
     ${petStageShell}
 
     <g id="room-furniture-stage" class="room-furniture-stage">
+      ${renderRoomRichFloorRugs('bath', { lighting, uid })}
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 102, 356, 0.38)}
     </g>
-    ${buildSortedDepthStage([...actors, ...depthItems])}
+    ${buildSortedDepthStage([...actors, ...depthItems, ...getRoomRichDepthProps('bath', richCtx)])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
+    ${renderVolumetricLightLayer('bath', lighting, uid, layout, { spotTiers, roomFx })}
+    ${renderRoomAtmosphereGrade('bath', lighting, uid)}
   `;
 }
 
@@ -1836,6 +1878,7 @@ export function renderHouseSpotThumbnail(spotId, tier = 0) {
 export function renderHouseRoomDiorama(state, opts = {}, maybePetMarkup = '') {
   ensureHouseRoomStyles();
   ensureRoomDynamicStyles();
+  ensureRoomRichStyles();
   ensureWallSpotStyles();
 
   const normalizedOpts =
@@ -1894,9 +1937,17 @@ export function renderHouseRoomDiorama(state, opts = {}, maybePetMarkup = '') {
     bodyMarkup = renderBathRoomBody(bodyCtx);
   }
 
-  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="${roomId}"${fxAttrs ? ` ${fxAttrs}` : ''}>
+  const shell = getRoomShell(roomId);
+  const decorMode = activeDrawer === 'decor';
+  const showInteractive = !decorMode;
+  const richHitsMarkup = showInteractive
+    ? renderRoomRichInteractiveHits(roomId, { lighting, uid, roomStyle, roomFx, showInteractive })
+    : '';
+
+  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="${roomId}" data-floor-fill="${shell?.floorFill || '#CFA06E'}"${fxAttrs ? ` ${fxAttrs}` : ''}>
     ${bodyMarkup}
     ${chalkAnchorsMarkup}
     ${justUpgradedSpot ? renderHouseUpgradeSparkles(justUpgradedSpot, roomId) : ''}
+    ${richHitsMarkup}
   </svg>`;
 }

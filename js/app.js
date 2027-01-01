@@ -983,8 +983,7 @@ function getRoomRenderSignature(renderState) {
     const bouquet = house.garden?.bouquets?.[roomId] || '';
     const stableKeys = (o) => JSON.stringify(Object.keys(o || {}).sort().map((k) => [k, o[k]]));
     if (roomId === 'living') {
-      const tv = house.living?.tv || {};
-      houseSig = `liv:${tv.videoId || ''}:${Boolean(tv.playing)}:${Boolean(house.living?.fireplaceOn)}:${house.living?.blanketColor || ''}:${bouquet}`;
+      houseSig = `liv:${Boolean(house.living?.fireplaceOn)}:${house.living?.blanketColor || ''}:${bouquet}`;
     } else if (roomId === 'office') {
       const dy = house.office?.desks?.you || {};
       const dh = house.office?.desks?.her || {};
@@ -1106,8 +1105,23 @@ function syncMirroredStateFields() {
   state.ownedTracks = [...state.jukebox.unlockedTracks];
 }
 
+let lastSyncedCinemaPlaying = null;
+
+function syncCinemaPowerState() {
+  const isCinemaPlaying = Boolean(
+    state.house?.living?.tv?.playing &&
+    state.activeRoomId === 'living' &&
+    !getActiveDestination(state)
+  );
+  if (lastSyncedCinemaPlaying !== isCinemaPlaying) {
+    lastSyncedCinemaPlaying = isCinemaPlaying;
+    powerGovernor?.setCinemaPlaying?.(isCinemaPlaying);
+  }
+}
+
 function persist({ sync = false, immediate = false } = {}) {
   syncMirroredStateFields();
+  syncCinemaPowerState();
   if (immediate) {
     if (saveDebounceTimer) {
       clearTimeout(saveDebounceTimer);
@@ -1316,16 +1330,20 @@ function isPlayingMinigameNow() {
    ========================================================================== */
 
 function computeResolvedView(formatPref) {
-  const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const h = typeof window !== 'undefined' ? window.innerHeight : 800;
   if (formatPref === 'desktop') return 'desktop';
   if (formatPref === 'ipad') return 'ipad-landscape';
   if (formatPref === 'iphone') return 'iphone';
-  if (Math.min(w, h) <= 500) return 'iphone';
-  if (w >= 1180) return 'desktop';
-  if (w >= 901) return 'ipad-landscape';
-  if (w >= 768) return 'ipad-portrait';
-  return 'iphone';
+  const w = (typeof window !== 'undefined' && window.innerWidth) || 1280;
+  const h = (typeof window !== 'undefined' && window.innerHeight) || 720;
+  const isPortrait = h > w;
+  if (Math.min(w, h) <= 500) return isPortrait ? 'iphone' : 'iphone-landscape';
+  if (w >= 768 && isPortrait) return 'ipad-portrait';
+  if (w >= 1180 && !isPortrait) return 'desktop';
+  return 'ipad-landscape';
+}
+
+function isPhoneView(view) {
+  return view === 'iphone' || view === 'iphone-landscape';
 }
 
 function isSplitStageView(view) {
@@ -1377,7 +1395,7 @@ function applyResponsiveFormat({ fromUserSwitch = false } = {}) {
   }
 
   if (fromUserSwitch || viewChanged) {
-    if (view !== 'iphone') {
+    if (!isPhoneView(view)) {
       mobileRoomMenuOpen = false;
     }
     renderStudioHeader();
@@ -1593,8 +1611,9 @@ function updateScreenAttributes() {
    ========================================================================== */
 
 function renderStudioHeader() {
-  if (!dom.studioHeader) return;
   const isDevMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('dev') === '1';
+  document.documentElement.dataset.devBar = String(isDevMode);
+  if (!dom.studioHeader) return;
   if (!isDevMode) {
     dom.studioHeader.hidden = true;
     dom.studioHeader.classList.remove('is-mobile-open');
@@ -1793,7 +1812,7 @@ function renderTopAwning() {
   const partnerOnline = Boolean(state.ui?.netStatus?.partnerOnline);
   const jarTitle = jar.isAllMaxed ? 'Home Complete!' : jar.tierCfg.name;
   const jarCount = jar.isAllMaxed ? 'Full' : jar.isReadyToBuild ? 'Ready!' : `${jar.totalCoins}/${jar.coinCost}`;
-  const isPhone = document.documentElement.dataset.view === 'iphone';
+  const isPhone = isPhoneView(document.documentElement.dataset.view);
   const roomAction = isPhone ? 'toggle-mobile-room-menu' : 'open-house-map';
 
   dom.topAwning.innerHTML = `
@@ -1849,7 +1868,7 @@ function renderTopAwning() {
 
 function renderMobileRoomMenu() {
   if (!dom.mobileRoomMenu) return;
-  const isPhone = document.documentElement.dataset.view === 'iphone';
+  const isPhone = isPhoneView(document.documentElement.dataset.view);
   if (!isPhone || !mobileRoomMenuOpen) {
     dom.mobileRoomMenu.hidden = true;
     dom.mobileRoomMenu.innerHTML = '';
@@ -2409,6 +2428,7 @@ function syncScenePauseState() {
     homeScreenCoachOpen
   );
   powerGovernor.setSceneOccluded(occluded);
+  syncCinemaPowerState();
 }
 
 function renderIosInstallPill() {
@@ -2866,6 +2886,7 @@ function renderRoom({ force = false } = {}) {
   const existingSvg = dom.dioramaStage?.querySelector?.('.room-diorama-svg');
 
   syncDioramaViewportPalette(renderState);
+  syncCinemaPowerState();
 
   if (!force && existingSvg && sig === lastRenderedRoomSig) {
     applyRoomFxToSvg(existingSvg, roomId);
@@ -5304,6 +5325,8 @@ function celebrateMilestoneUpgrade(result, { toastText = '', popWord = 'COZY!', 
   if (!isSplitStageView(document.documentElement.dataset.view)) {
     state.ui.activeDrawer = null;
   }
+  coopCtrl?.setRoom?.(state.activeRoomId);
+  coopCtrl?.invalidateProjection?.();
   flashSpotUpgradeSparkles(spot.id);
 
   renderAll();
@@ -6198,28 +6221,64 @@ async function handleAction(action, target) {
     case 'toggle-room-fx': {
       if (state.ui.activeDrawer === 'decor') break;
       const fxKey = target.dataset.fxKey;
-      const roomId = target.dataset.roomId || state.activeRoomId || 'bakery';
+      const roomId = target.dataset.fxRoom || target.dataset.roomId || state.activeRoomId || 'bakery';
       const roomFx = ensureRoomFxState(state, roomId);
       if (!fxKey || !Object.prototype.hasOwnProperty.call(roomFx, fxKey)) break;
       const nextVal = !Boolean(roomFx[fxKey]);
       roomFx[fxKey] = nextVal;
       const svg = dom.dioramaStage?.querySelector?.('.room-diorama-svg');
       if (svg) applyRoomFxToSvg(svg, roomId);
-      const allowedSounds = new Set(['woodClick', 'paper', 'pop', 'bell']);
-      const requestedSound = target.dataset.fxSound;
-      const sfxName = allowedSounds.has(requestedSound) ? requestedSound : 'pop';
+
+      const fxBurst = target.dataset.fxBurst || 'sparkles';
+      const fxSound = target.dataset.fxSound || 'pop';
+      const toastOn = target.dataset.fxToastOn || '';
+      const toastOff = target.dataset.fxToastOff || '';
+
+      const allowedSounds = new Set([
+        'pop', 'woodClick', 'paper', 'bell', 'chime',
+        'sizzle', 'waterSplash', 'bubbleFizz', 'focusBell',
+      ]);
+      const sfxName = allowedSounds.has(fxSound) ? fxSound : 'pop';
       if (typeof sound?.[sfxName] === 'function') {
         sound[sfxName]();
+      } else if (typeof sound?.playPop === 'function') {
+        sound.playPop();
+      } else if (typeof sound?.pop === 'function') {
+        sound.pop();
+      } else if (typeof sound?.playClick === 'function') {
+        sound.playClick();
+      } else if (typeof sound?.woodClick === 'function') {
+        sound.woodClick();
       }
-      const rect = target.getBoundingClientRect?.();
-      const svgRect = svg?.getBoundingClientRect?.();
-      if (rect && svgRect && svgRect.width > 0 && svgRect.height > 0) {
-        const rx = ((rect.left + rect.width * 0.5 - svgRect.left) / svgRect.width) * 1000;
-        const ry = ((rect.top + rect.height * 0.5 - svgRect.top) / svgRect.height) * 562.5;
-        coopCtrl?.spawnFxAt?.(rx, ry, 'sparkles');
-      } else {
-        coopCtrl?.spawnFxAt?.(500, 280, 'sparkles');
+
+      const readAttrNum = (attrName) => {
+        const raw = target.getAttribute?.(attrName);
+        if (raw === null || raw === undefined || raw === '') return NaN;
+        const parsed = Number(raw);
+        return Number.isFinite(parsed) ? parsed : NaN;
+      };
+      const ax = readAttrNum('x');
+      const ay = readAttrNum('y');
+      const aw = readAttrNum('width');
+      const ah = readAttrNum('height');
+      const acx = readAttrNum('cx');
+      const acy = readAttrNum('cy');
+      let rx = 200;
+      let ry = 220;
+      if (Number.isFinite(ax) && Number.isFinite(ay) && Number.isFinite(aw) && Number.isFinite(ah)) {
+        rx = ax + aw * 0.5;
+        ry = ay + ah * 0.5;
+      } else if (Number.isFinite(acx) && Number.isFinite(acy)) {
+        rx = acx;
+        ry = acy;
       }
+      coopCtrl?.spawnFxAt?.(rx, ry, fxBurst);
+
+      const toastMsg = nextVal ? toastOn : toastOff;
+      if (toastMsg) {
+        showToast(toastMsg, { icon: 'sparkle', tone: 'butter', duration: 2200 });
+      }
+      powerGovernor?.touchActivity?.();
       net?.sendRoomInteract?.({ propId: `fx:${roomId}:${fxKey}`, value: nextVal, roomId });
       break;
     }
@@ -9167,6 +9226,7 @@ function bootControllers() {
     net.on(houseEvt, (msg) => {
       const payload = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;
       houseFeatures?.handleRemoteEvent?.(houseEvt, payload || {});
+      if (houseEvt === 'tv_sync') syncCinemaPowerState();
       syncDemandDrivenTickTimer();
     });
   }
@@ -9398,6 +9458,8 @@ function bootControllers() {
     getTvScreenRect: () => coopCtrl?.getLivingTvScreenRect?.() || null,
     sitOnSofa: (seatId) => coopCtrl?.sitOnSeat?.(seatId || 'seat_living_sofa', { silent: true, forceSit: true }),
     triggerSofaCuddle: (kind) => coopCtrl?.triggerSofaCuddlePose?.(kind),
+    externalFocusTick: true,
+    onFocusStateChange: () => syncDemandDrivenTickTimer(),
     onModalStateChange: () => {
       syncScenePauseState();
       renderIosInstallPill();

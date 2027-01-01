@@ -198,7 +198,47 @@ function createPowerGovernor() {
   let pagehideHandler = null;
   let lastNotifiedKey = '';
 
+  // Idle-Cool Auto-Freeze & mobile frame-delta auto-throttle state
+  let idleCool = false;
+  let cinemaPlaying = false;
+  let lastActivityMs = Date.now();
+  let idleTimerId = null;
+  let autoThrottledSaver = false;
+  let deltaWindow = [];
+  let activityListenersBound = false;
+  let activityHandler = null;
+  let hiddenSinceMs = 0;
+
+  function isMobileThermalTier() {
+    if (isIosDevice()) return true;
+    if (typeof window === 'undefined') return false;
+    try {
+      const coarse = Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+      const minDim = Math.min(window.innerWidth || 999, window.innerHeight || 999);
+      return coarse && minDim <= 500;
+    } catch {
+      return false;
+    }
+  }
+
+  function clearIdleTimer() {
+    if (idleTimerId !== null) {
+      clearTimeout(idleTimerId);
+      idleTimerId = null;
+    }
+  }
+
+  function syncIdleCoolDom() {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.idleCool = String(idleCool);
+    }
+  }
+
   function computeProfile() {
+    const isMobileTier = isMobileThermalTier();
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.dataset.thermalTier = isMobileTier ? 'mobile' : 'desktop';
+    }
     const docHidden = typeof document !== 'undefined' && Boolean(document.hidden);
     if (state.backgrounded || docHidden) {
       return {
@@ -225,7 +265,8 @@ function createPowerGovernor() {
       state.userMode === 'saver' ||
       state.nativeLowPower ||
       state.nativeThermalState === 'fair' ||
-      lowBattery
+      lowBattery ||
+      autoThrottledSaver
     ) {
       return {
         mode: 'saver',
@@ -233,6 +274,16 @@ function createPowerGovernor() {
         minFrameMs: 32,
         maxDpr: 1.5,
         ambientPaused: true,
+        hapticsAllowed: true,
+      };
+    }
+    if (state.userMode === 'auto' && isMobileTier) {
+      return {
+        mode: 'mobile-cool',
+        targetFps: 30,
+        minFrameMs: 32,
+        maxDpr: 1.5,
+        ambientPaused: state.reducedMotion,
         hapticsAllowed: true,
       };
     }
@@ -249,10 +300,21 @@ function createPowerGovernor() {
 
   function applyDomAttributes(profile) {
     if (typeof document === 'undefined') return;
+    const isMobileTier = isMobileThermalTier();
     const root = document.documentElement;
     if (root) {
-      const domMode = profile.mode === 'paused' ? (state.nativeThermalState === 'serious' || state.nativeThermalState === 'critical' ? 'cool' : state.userMode === 'saver' || state.nativeLowPower ? 'saver' : 'nominal') : profile.mode;
+      const fallbackDomMode =
+        state.nativeThermalState === 'serious' || state.nativeThermalState === 'critical'
+          ? 'cool'
+          : state.userMode === 'saver' || state.nativeLowPower || autoThrottledSaver
+            ? 'saver'
+            : state.userMode === 'auto' && isMobileTier
+              ? 'mobile-cool'
+              : 'nominal';
+      const domMode = profile.mode === 'paused' ? fallbackDomMode : profile.mode;
       root.dataset.powerMode = domMode;
+      root.dataset.thermalTier = isMobileTier ? 'mobile' : 'desktop';
+      root.dataset.idleCool = String(idleCool);
       root.dataset.nativeIos = String(isNativeIosApp());
     }
     const screen = document.getElementById('game-screen');
@@ -275,12 +337,13 @@ function createPowerGovernor() {
       state.sceneOccluded,
       state.backgrounded,
       state.reducedMotion,
+      autoThrottledSaver,
     ].join('|');
     if (key === lastNotifiedKey) return;
     lastNotifiedKey = key;
     for (const fn of [...listeners]) {
       try {
-        fn(profile, { ...state });
+        fn(profile, { ...state, idleCool, cinemaPlaying, autoThrottledSaver });
       } catch {
         // Isolate subscriber errors
       }
@@ -315,7 +378,68 @@ function createPowerGovernor() {
     getProfile: computeProfile,
 
     getState() {
-      return { ...state };
+      return { ...state, idleCool, cinemaPlaying, autoThrottledSaver, lastActivityMs };
+    },
+
+    touchActivity() {
+      lastActivityMs = Date.now();
+      if (idleCool) {
+        idleCool = false;
+        syncIdleCoolDom();
+      }
+      clearIdleTimer();
+      const shouldAutoFreeze = isMobileThermalTier() || cinemaPlaying;
+      if (!shouldAutoFreeze) {
+        syncIdleCoolDom();
+        return;
+      }
+      const docHidden = typeof document !== 'undefined' && Boolean(document.hidden);
+      if (state.backgrounded || docHidden) return;
+      idleTimerId = setTimeout(() => {
+        idleTimerId = null;
+        if (isMobileThermalTier() || cinemaPlaying) {
+          idleCool = true;
+          syncIdleCoolDom();
+        }
+      }, 3500);
+    },
+
+    setCinemaPlaying(isPlaying) {
+      cinemaPlaying = Boolean(isPlaying);
+      if (cinemaPlaying) {
+        clearIdleTimer();
+        idleCool = true;
+        syncIdleCoolDom();
+      } else {
+        governor.touchActivity();
+      }
+    },
+
+    reportFrameDelta(ms) {
+      if (!isMobileThermalTier()) return;
+      const docHidden = typeof document !== 'undefined' && Boolean(document.hidden);
+      if (state.backgrounded || docHidden || state.sceneOccluded || idleCool) return;
+      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0 || ms >= 250) return;
+
+      const now = Date.now();
+      deltaWindow.push({ ts: now, ms });
+      const cutoff = now - 3000;
+      while (deltaWindow.length > 0 && (deltaWindow[0].ts < cutoff || deltaWindow.length > 240)) {
+        deltaWindow.shift();
+      }
+      if (deltaWindow.length >= 20) {
+        let sum = 0;
+        for (let i = 0; i < deltaWindow.length; i += 1) {
+          sum += deltaWindow[i].ms;
+        }
+        if (sum / deltaWindow.length > 30) {
+          deltaWindow = [];
+          if (!autoThrottledSaver) {
+            autoThrottledSaver = true;
+            notify();
+          }
+        }
+      }
     },
 
     shouldRenderFrame(nowMs, lastRenderMs) {
@@ -339,8 +463,10 @@ function createPowerGovernor() {
       if (profile.mode === 'saver') {
         if (state.nativeLowPower) return 'Low Power 30fps';
         if (state.nativeThermalState === 'fair') return 'Warm Guard 30fps';
+        if (autoThrottledSaver) return 'Thermal Saver 30fps';
         return 'Battery Saver 30fps';
       }
+      if (profile.mode === 'mobile-cool') return 'Mobile Cool 30fps';
       if (state.userMode === 'balanced') return 'Balanced 60fps';
       return 'Auto 60fps';
     },
@@ -348,6 +474,8 @@ function createPowerGovernor() {
     setUserMode(mode) {
       const next = ['auto', 'balanced', 'saver'].includes(mode) ? mode : 'auto';
       state.userMode = next;
+      autoThrottledSaver = false;
+      deltaWindow = [];
       notify();
     },
 
@@ -366,8 +494,22 @@ function createPowerGovernor() {
     },
 
     setBackgrounded(flag) {
-      state.backgrounded = Boolean(flag);
+      const next = Boolean(flag);
+      if (next && !state.backgrounded) {
+        hiddenSinceMs = Date.now();
+        clearIdleTimer();
+      } else if (!next && state.backgrounded) {
+        if (hiddenSinceMs > 0 && Date.now() - hiddenSinceMs >= 60000) {
+          autoThrottledSaver = false;
+          deltaWindow = [];
+        }
+        hiddenSinceMs = 0;
+      }
+      state.backgrounded = next;
       notify();
+      if (!next && !cinemaPlaying) {
+        governor.touchActivity();
+      }
     },
 
     setNativePowerProfile(payload) {
@@ -402,10 +544,33 @@ function createPowerGovernor() {
 
     init() {
       initBatteryObserver();
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.dataset.thermalTier = isMobileThermalTier() ? 'mobile' : 'desktop';
+        document.documentElement.dataset.idleCool = String(idleCool);
+      }
+      if (typeof window !== 'undefined' && !activityListenersBound) {
+        activityListenersBound = true;
+        activityHandler = () => {
+          governor.touchActivity();
+        };
+        window.addEventListener('pointerdown', activityHandler, { passive: true });
+        window.addEventListener('keydown', activityHandler, { passive: true });
+      }
       if (typeof document !== 'undefined' && !visibilityHandler) {
         visibilityHandler = () => {
           if (document.hidden) {
+            hiddenSinceMs = Date.now();
+            clearIdleTimer();
             flushNativeSnapshot();
+          } else {
+            if (hiddenSinceMs > 0 && Date.now() - hiddenSinceMs >= 60000) {
+              autoThrottledSaver = false;
+              deltaWindow = [];
+            }
+            hiddenSinceMs = 0;
+            if (!cinemaPlaying) {
+              governor.touchActivity();
+            }
           }
           notify();
         };
@@ -422,10 +587,21 @@ function createPowerGovernor() {
       } else {
         notify();
       }
+      if (!cinemaPlaying && isMobileThermalTier()) {
+        governor.touchActivity();
+      }
     },
 
     destroy() {
       batteryRequestToken += 1;
+      clearIdleTimer();
+      deltaWindow = [];
+      if (activityListenersBound && activityHandler && typeof window !== 'undefined') {
+        window.removeEventListener('pointerdown', activityHandler);
+        window.removeEventListener('keydown', activityHandler);
+        activityHandler = null;
+        activityListenersBound = false;
+      }
       if (visibilityHandler && typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', visibilityHandler);
         visibilityHandler = null;

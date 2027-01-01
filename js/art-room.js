@@ -14,8 +14,17 @@ import {
 } from './room-layout.js';
 import {
   ensureRoomDynamicStyles,
+  renderCachedSkyAndShell,
   renderVolumetricLightLayer,
+  renderRoomAtmosphereGrade,
 } from './art-room-dynamic.js';
+import {
+  ensureRoomRichStyles,
+  renderRoomRichWallAndWings,
+  renderRoomRichFloorRugs,
+  getRoomRichDepthProps,
+  renderRoomRichInteractiveHits,
+} from './art-room-rich.js';
 import { ensureWallSpotStyles } from './art-spots-wall.js';
 import {
   renderWallSpotTier,
@@ -38,7 +47,6 @@ import {
   buildSpotTiersMap,
   getEffectiveSpotTier,
   resolveEffectiveRoomStyle,
-  renderCachedSkyAndShell,
 } from './art-room-scenes.js';
 import {
   renderHouseRoomDiorama,
@@ -474,6 +482,7 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   ensureDioramaStyles();
   ensureHouseRoomStyles();
   ensureRoomDynamicStyles();
+  ensureRoomRichStyles();
   ensureWallSpotStyles();
   const lighting = state?.lighting || 'day';
   const uid = 'hcr';
@@ -547,12 +556,6 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     const gardenShell = getRoomShell('garden');
     const gardenFx = resolveEffectiveRoomFx(state, 'garden');
     const gardenChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'garden') : '';
-    const gardenGrade =
-      lighting === 'dusk'
-        ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#262044" fill-opacity="0.10" pointer-events="none"/>`
-        : lighting === 'golden'
-          ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#FFD59E" fill-opacity="0.05" pointer-events="none"/>`
-          : '';
     return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="garden" data-floor-fill="${gardenShell?.floorFill || '#DFC7A0'}" ${getRoomFxAttrs(gardenFx)}>
       <defs>${lightingDefs}</defs>
       ${renderGardenDioramaBody({
@@ -564,7 +567,6 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         petStageMarkup,
         chalkAnchorsMarkup: gardenChalk,
       })}
-      ${gardenGrade}
       ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'garden') : ''}
     </svg>`;
   }
@@ -573,12 +575,6 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     const loftShell = getRoomShell('loft');
     const loftFx = resolveEffectiveRoomFx(state, 'loft');
     const loftChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'loft') : '';
-    const loftGrade =
-      lighting === 'dusk'
-        ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#262044" fill-opacity="0.10" pointer-events="none"/>`
-        : lighting === 'golden'
-          ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#FFD59E" fill-opacity="0.05" pointer-events="none"/>`
-          : '';
     return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="loft" data-floor-fill="${loftShell?.floorFill || '#D4B48E'}" ${getRoomFxAttrs(loftFx)}>
       <defs>${lightingDefs}</defs>
       ${renderLoftDioramaBody({
@@ -590,7 +586,6 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
         petStageMarkup,
         chalkAnchorsMarkup: loftChalk,
       })}
-      ${loftGrade}
       ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'loft') : ''}
     </svg>`;
   }
@@ -716,22 +711,25 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   });
 
   const skyAndShellMarkup = renderCachedSkyAndShell('bakery', roomStyle, lighting, uid, bakeryLayout, spotTiers);
+  const richCtx = { lighting, uid, roomStyle, roomFx: bakeryFx, showInteractive, decorMode };
+  const richWallMarkup = renderRoomRichWallAndWings('bakery', { ...richCtx, skipWallHits: true });
+  const richRugsMarkup = renderRoomRichFloorRugs('bakery', { lighting, uid });
+  const richDepthProps = getRoomRichDepthProps('bakery', richCtx);
   const lightLayerMarkup = renderVolumetricLightLayer('bakery', lighting, uid, bakeryLayout, {
     spotTiers,
     roomFx: bakeryFx,
   });
-  const bakeryGrade =
-    lighting === 'dusk'
-      ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#262044" fill-opacity="0.10" pointer-events="none"/>`
-      : lighting === 'golden'
-        ? `<rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="#FFD59E" fill-opacity="0.05" pointer-events="none"/>`
-        : '';
+  const atmoGradeMarkup = renderRoomAtmosphereGrade('bakery', lighting, uid);
+  const richHitsMarkup = showInteractive ? renderRoomRichInteractiveHits('bakery', richCtx) : '';
 
   return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="bakery" data-floor-fill="${bakeryShell?.floorFill || '#D4A16A'}" ${getRoomFxAttrs(bakeryFx)}>
     <defs>${lightingDefs}</defs>
 
-    <!-- Layer 0: Live Sky + Layer 1: Empty Room Shell, Live Wallpaper & Flooring -->
+    <!-- Layer 0+1: Zero-Mask Shell, Live Wallpaper/Flooring & Window-Clipped Sky -->
     ${skyAndShellMarkup}
+
+    <!-- Layer 1b: Rich Side-Wing Extensions, Core Built-Ins & Ceiling Chandelier -->
+    ${richWallMarkup}
 
     <!-- Layer 2: Upgradeable Back-Wall Spots (Window, Memory Wall, Hearth) + Couple Wall Widgets -->
     <g id="room-layer-wall-spots" class="room-layer room-layer-wall-spots">
@@ -740,26 +738,26 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
       ${renderQuestionJarProp(state, 314, 78, { shelf: true, scale: 0.82 })}
     </g>
 
-    <!-- Layer 3: Volumetric God Rays, Light Scattering, Dust Motes & Breeze Petals -->
-    ${lightLayerMarkup}
-
     ${petStageShell}
 
-    <!-- Layer 4a: Single Base Furniture Stage strictly BEFORE #room-depth-stage -->
+    <!-- Layer 3: Base Furniture Stage & Heirloom Rugs strictly BEFORE #room-depth-stage -->
     <g id="room-furniture-stage" class="room-furniture-stage">
+      ${richRugsMarkup}
       ${prePropsMarkup}
     </g>
 
-    <!-- Chalk Anchor Badges (Decor mode only) -->
-    ${bakeryChalk}
-
-    <!-- Layer 4b: 2.5D Y-Sorted Depth Stage -->
-    ${buildSortedDepthStage([...actors, ...depthItems])}
+    <!-- Layer 4: 2.5D Y-Sorted Depth Stage -->
+    ${buildSortedDepthStage([...actors, ...depthItems, ...richDepthProps])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
 
-    <!-- Gentle Lighting Grade & Upgrade Sparkles -->
-    ${bakeryGrade}
+    <!-- Layer 5: 4-Stop Volumetric Light Cones, Bounce Pools & Split Atmospheric Grade -->
+    ${lightLayerMarkup}
+    ${atmoGradeMarkup}
+
+    <!-- Layer 6: Chalk Anchor Badges, Upgrade Sparkles & Rich Interactive Hitboxes -->
+    ${bakeryChalk}
     ${justUpgradedSpot ? renderUpgradeSparkles(justUpgradedSpot, 'bakery') : ''}
+    ${richHitsMarkup}
   </svg>`;
 }
 

@@ -21,6 +21,7 @@ import {
   getRoomWalkBounds,
   getLivingTvScreenRectFromLayout,
 } from './room-layout.js';
+import { powerGovernor } from './ios-bridge.js';
 
 const INK = '#4A352A';
 const WALK_SPEED = 115; // px per second in 400x440 room space
@@ -832,6 +833,8 @@ const NON_WALK_FLOOR_ACTIONS = new Set([
   'open-house-map',
   'open-role-picker',
   'open-room-identity',
+  'toggle-room-fx',
+  'toggle-cinema-dim',
 ]);
 
 const MOVE_KEY_MAP = {
@@ -2004,6 +2007,7 @@ function ensureCoopStyles() {
     html.is-reduced-motion #coop-hand-link .coop-hand-link-heart,
     html[data-power-mode="cool"] #coop-hand-link .coop-hand-link-heart,
     html[data-power-mode="saver"] #coop-hand-link .coop-hand-link-heart,
+    html[data-idle-cool="true"] #coop-hand-link .coop-hand-link-heart,
     #game-screen[data-scene-paused="true"] #coop-hand-link .coop-hand-link-heart {
       animation: none !important;
     }
@@ -2339,12 +2343,17 @@ export function createCoopController(config = {}) {
   let externallyPaused = false;
   let sceneBlockedPaused = false;
   let rafId = null;
+  let idleWakeTimer = null;
   let lastFrameMs = 0;
+  let lastRafTickMs = 0;
   let lastRenderMs = 0;
   let currentRoomId = initialRoom;
   let lastMyWho = getMyWho();
   let lastInProximity = null;
   let wakeCheckQueued = false;
+  let cameraSliding = false;
+  let cameraSlideUntil = 0;
+  let partnerSeatedByCoop = false;
 
   // Local input state
   const pressedKeys = new Set();
@@ -2497,8 +2506,8 @@ export function createCoopController(config = {}) {
     overlayDom.typingTransformCache.her = '';
     handLinkTransformCache = '';
     joinChipTransformCache = '';
-    if (sceneBlockedPaused) {
-      ensureRafRunning();
+    if (running && !destroyed && !externallyPaused) {
+      requestMotionFrame();
     }
   }
 
@@ -2649,13 +2658,56 @@ export function createCoopController(config = {}) {
     });
   }
 
+  function handleCameraTransitionStart(e) {
+    if (e && e.propertyName && e.propertyName !== 'transform') return;
+    cameraSliding = true;
+    cameraSlideUntil = performance.now() + 600;
+    invalidateProjection();
+  }
+
   function handleCameraTransitionEnd(e) {
     if (e && e.propertyName && e.propertyName !== 'transform') return;
+    cameraSliding = false;
+    cameraSlideUntil = 0;
     invalidateProjection();
   }
 
   const netUnsubs = [];
   const managedTimeouts = new Set();
+  const activeBurstParticles = [];
+  const MAX_ACTIVE_BURST_PARTICLES = 36;
+  const VALID_FX_BURST_KINDS = new Set([
+    'sparkles',
+    'hearts',
+    'music',
+    'tea',
+    'petals',
+    'waves',
+    'lantern',
+    'aurora',
+  ]);
+
+  function getPowerGovernor() {
+    if (typeof window !== 'undefined' && window.__shPower) {
+      return window.__shPower;
+    }
+    return powerGovernor;
+  }
+
+  function touchPowerActivity() {
+    try {
+      getPowerGovernor()?.touchActivity?.();
+    } catch {
+      // Ignore power governor errors
+    }
+  }
+
+  function clearIdleWakeTimer() {
+    if (idleWakeTimer !== null) {
+      clearManagedTimeout(idleWakeTimer);
+      idleWakeTimer = null;
+    }
+  }
 
   function scheduleTimeout(fn, delayMs) {
     const id = setTimeout(() => {
@@ -2770,21 +2822,75 @@ export function createCoopController(config = {}) {
     );
   }
 
-  function ensureRafRunning() {
+  function computeNextIdleWakeDelayMs(now) {
+    let earliest = Infinity;
+    for (const who of ['you', 'her']) {
+      const t = actorTimers[who];
+      if (t.bubbleUntil > 0) earliest = Math.min(earliest, t.bubbleUntil);
+      if (t.typingUntil > 0) earliest = Math.min(earliest, t.typingUntil);
+      if (t.emoteUntil > 0) earliest = Math.min(earliest, t.emoteUntil);
+      if (t.poseUntil > 0) earliest = Math.min(earliest, t.poseUntil);
+      if (t.exprUntil > 0) earliest = Math.min(earliest, t.exprUntil);
+    }
+    if (isBotActive()) {
+      const partner = actors[getPartnerWho()];
+      if (!bot.greeted) {
+        earliest = Math.min(earliest, Math.max(now + 400, 2250));
+      }
+      if (partner && !partner.seatId) {
+        if (bot.nextStrollAt > 0) earliest = Math.min(earliest, bot.nextStrollAt);
+        if (bot.nextCuriosityAt > 0) earliest = Math.min(earliest, bot.nextCuriosityAt);
+        if (bot.nextIdleWaveAt > 0) earliest = Math.min(earliest, bot.nextIdleWaveAt);
+      }
+    }
+    if (!Number.isFinite(earliest)) {
+      return 2500;
+    }
+    const delta = Math.ceil(earliest - now);
+    return Math.max(400, Math.min(2500, delta));
+  }
+
+  function scheduleIdleWake(now) {
+    clearIdleWakeTimer();
     if (!running || destroyed || externallyPaused) return;
     if (typeof document !== 'undefined' && document.hidden) return;
-    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    const power = getPowerGovernor();
     if (power?.getProfile?.()?.mode === 'paused') return;
     if (isSceneBlocked()) {
       sceneBlockedPaused = true;
       return;
     }
+    const delayMs = computeNextIdleWakeDelayMs(now);
+    idleWakeTimer = scheduleTimeout(() => {
+      idleWakeTimer = null;
+      if (!rafId && !destroyed && !isSceneBlocked()) {
+        requestMotionFrame();
+      }
+    }, delayMs);
+  }
+
+  function requestMotionFrame() {
+    if (!running || destroyed || externallyPaused) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const power = getPowerGovernor();
+    if (power?.getProfile?.()?.mode === 'paused') return;
+    if (isSceneBlocked()) {
+      sceneBlockedPaused = true;
+      clearIdleWakeTimer();
+      return;
+    }
     sceneBlockedPaused = false;
+    clearIdleWakeTimer();
     if (rafId === null && typeof requestAnimationFrame === 'function') {
       lastFrameMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      lastRafTickMs = 0;
       lastRenderMs = 0;
       rafId = requestAnimationFrame(stepFrame);
     }
+  }
+
+  function ensureRafRunning() {
+    requestMotionFrame();
   }
 
   function scheduleWakeCheck() {
@@ -2792,7 +2898,7 @@ export function createCoopController(config = {}) {
     wakeCheckQueued = true;
     scheduleTimeout(() => {
       wakeCheckQueued = false;
-      ensureRafRunning();
+      requestMotionFrame();
     }, 0);
   }
 
@@ -3216,13 +3322,47 @@ export function createCoopController(config = {}) {
     }, 2450);
   }
 
-  function spawnBurstAtRoomPoint(rx, ry, kind = 'hearts') {
-    const layer = ensureOverlayLayer();
-    const svg = resolveRoomSvg();
-    const pos = projectRoomPointCached(svg, layer, rx, ry);
-    if (!layer || !pos) return;
+  function renderBurstParticleSvg(safeKind, i) {
+    if (safeKind === 'music') {
+      return i % 2 === 0 ? buildNoteSvg(16, '#F28B99') : buildSparkleSvg(14, '#FFE27A');
+    }
+    if (safeKind === 'tea') {
+      return i % 2 === 0 ? buildSteamSvg(17) : buildHeartSvg(15, '#98C379');
+    }
+    if (safeKind === 'lantern') {
+      return i % 2 === 0 ? buildLanternSvg(17) : buildSparkleSvg(14, '#FFE27A');
+    }
+    if (safeKind === 'aurora') {
+      const auroraCols = ['#8AE8CE', '#B8D4F4', '#FFE27A', '#C8A8F8'];
+      return buildSparkleSvg(15, auroraCols[i % auroraCols.length]);
+    }
+    if (safeKind === 'petals') {
+      const petalCols = ['#FBC2D4', '#FFD7E2', '#FFE6A0'];
+      return i % 3 === 2 ? buildHeartSvg(14, '#F07D8F') : buildPetalSvg(15, petalCols[i % petalCols.length]);
+    }
+    if (safeKind === 'waves') {
+      const waveCols = ['#7CDCF0', '#9EE8D0', '#FFE27A'];
+      return i % 2 === 0 ? buildSparkleSvg(15, waveCols[i % waveCols.length]) : buildHeartSvg(14, '#F597A5');
+    }
+    if (safeKind === 'sparkles') {
+      return i % 2 === 0 ? buildSparkleSvg(16, '#FFE27A') : buildHeartSvg(15, '#F597A5');
+    }
+    const fills = ['#F07D8F', '#FF9EB0', '#E86F7A', '#FFE27A'];
+    return i % 3 === 2 ? buildSparkleSvg(14, '#FFE27A') : buildHeartSvg(16, fills[i % fills.length]);
+  }
 
-    const count = kind === 'hearts' ? 7 : 6;
+  function spawnOverlayBurstAtPos(layer, pos, kind = 'sparkles') {
+    if (!layer || !pos) return false;
+    const safeKind = VALID_FX_BURST_KINDS.has(kind) ? kind : 'sparkles';
+    const isMobile = typeof document !== 'undefined' && document.documentElement?.dataset?.thermalTier === 'mobile';
+    const count = safeKind === 'hearts' ? (isMobile ? 5 : 7) : (isMobile ? 4 : 6);
+
+    // Enforce capped node pool so rapid prop taps never accumulate unbounded DOM nodes
+    while (activeBurstParticles.length + count > MAX_ACTIVE_BURST_PARTICLES) {
+      const oldest = activeBurstParticles.shift();
+      if (oldest && oldest.isConnected) oldest.remove();
+    }
+
     const frag = document.createDocumentFragment();
     const nodes = [];
     const fxX = `${pos.x.toFixed(1)}px`;
@@ -3241,39 +3381,41 @@ export function createCoopController(config = {}) {
       node.style.setProperty('--bx', `${bx.toFixed(1)}px`);
       node.style.setProperty('--by', `${by.toFixed(1)}px`);
       node.style.animationDelay = `${(i * 28).toFixed(0)}ms`;
-
-      if (kind === 'music') {
-        node.innerHTML = i % 2 === 0 ? buildNoteSvg(16, '#F28B99') : buildSparkleSvg(14, '#FFE27A');
-      } else if (kind === 'tea') {
-        node.innerHTML = i % 2 === 0 ? buildSteamSvg(17) : buildHeartSvg(15, '#98C379');
-      } else if (kind === 'lantern') {
-        node.innerHTML = i % 2 === 0 ? buildLanternSvg(17) : buildSparkleSvg(14, '#FFE27A');
-      } else if (kind === 'aurora') {
-        const auroraCols = ['#8AE8CE', '#B8D4F4', '#FFE27A', '#C8A8F8'];
-        node.innerHTML = buildSparkleSvg(15, auroraCols[i % auroraCols.length]);
-      } else if (kind === 'petals') {
-        const petalCols = ['#FBC2D4', '#FFD7E2', '#FFE6A0'];
-        node.innerHTML = i % 3 === 2 ? buildHeartSvg(14, '#F07D8F') : buildPetalSvg(15, petalCols[i % petalCols.length]);
-      } else if (kind === 'waves') {
-        const waveCols = ['#7CDCF0', '#9EE8D0', '#FFE27A'];
-        node.innerHTML = i % 2 === 0 ? buildSparkleSvg(15, waveCols[i % waveCols.length]) : buildHeartSvg(14, '#F597A5');
-      } else if (kind === 'sparkles') {
-        node.innerHTML = i % 2 === 0 ? buildSparkleSvg(16, '#FFE27A') : buildHeartSvg(15, '#F597A5');
-      } else {
-        const fills = ['#F07D8F', '#FF9EB0', '#E86F7A', '#FFE27A'];
-        node.innerHTML = i % 3 === 2 ? buildSparkleSvg(14, '#FFE27A') : buildHeartSvg(16, fills[i % fills.length]);
-      }
+      node.innerHTML = renderBurstParticleSvg(safeKind, i);
 
       frag.appendChild(node);
       nodes.push(node);
+      activeBurstParticles.push(node);
     }
 
     layer.appendChild(frag);
     scheduleTimeout(() => {
       for (let i = 0; i < nodes.length; i += 1) {
-        nodes[i].remove();
+        const node = nodes[i];
+        node.remove();
+        const idx = activeBurstParticles.indexOf(node);
+        if (idx !== -1) activeBurstParticles.splice(idx, 1);
       }
     }, 1020);
+    return true;
+  }
+
+  function spawnFxAt(roomX, roomY, kind = 'sparkles') {
+    const layer = ensureOverlayLayer();
+    const svg = resolveRoomSvg();
+    const rx = Number.isFinite(Number(roomX)) ? Number(roomX) : 200;
+    const ry = Number.isFinite(Number(roomY)) ? Number(roomY) : 240;
+    const pos = roomToOverlayPx(svg, layer, rx, ry);
+    if (!layer || !pos) return false;
+    return spawnOverlayBurstAtPos(layer, pos, kind);
+  }
+
+  function spawnBurstAtRoomPoint(rx, ry, kind = 'hearts') {
+    const layer = ensureOverlayLayer();
+    const svg = resolveRoomSvg();
+    const pos = projectRoomPointCached(svg, layer, rx, ry);
+    if (!layer || !pos) return;
+    spawnOverlayBurstAtPos(layer, pos, kind);
   }
 
   function spawnCoinPop(rx, ry, amount, extraTag = '') {
@@ -3513,8 +3655,15 @@ export function createCoopController(config = {}) {
         case 'footTap':
           sound.footTap?.();
           break;
+        case 'chime':
+          sound.chime?.(3);
+          break;
         default:
-          sound.pop?.();
+          if (cue && typeof sound[cue] === 'function') {
+            sound[cue]();
+          } else {
+            sound.pop?.();
+          }
       }
     } catch {
       // Never block interaction on audio errors
@@ -3680,6 +3829,7 @@ export function createCoopController(config = {}) {
 
     syncStateActorsMirror();
     updateOverlayPositions(now);
+    requestMotionFrame();
   }
 
   function setTyping(who, isTyping) {
@@ -3689,6 +3839,7 @@ export function createCoopController(config = {}) {
     actor.typing = active;
     actorTimers[who].typingUntil = active ? performance.now() + 4500 : 0;
     syncStateActorsMirror();
+    requestMotionFrame();
   }
 
   function notifyLocalTyping(isTyping) {
@@ -3879,6 +4030,10 @@ export function createCoopController(config = {}) {
         scheduleBotEmoteMirror(emote.id);
       }
     }
+    if (!opts.fromBot) {
+      touchPowerActivity();
+    }
+    requestMotionFrame();
   }
 
   function isSameRoom() {
@@ -4129,6 +4284,8 @@ export function createCoopController(config = {}) {
 
     // Escalating Daily Duet Variety bonus (+5 / +8 / +12 with 12s recharge)
     awardDuetReward(action.id, mid.x, mid.y, { showToast: true });
+    touchPowerActivity();
+    requestMotionFrame();
 
     return true;
   }
@@ -4149,6 +4306,8 @@ export function createCoopController(config = {}) {
 
     if (!myActor || !partnerActor) return;
 
+    touchPowerActivity();
+
     // Already within cozy hug reach: trigger right away
     if (isInProximity()) {
       triggerCoopAction(action.id);
@@ -4159,6 +4318,14 @@ export function createCoopController(config = {}) {
     const now = performance.now();
     walkQueue = [];
     localStallMs = 0;
+
+    // Stand seated avatars up cleanly before setting walk targets (prevents seated gliding/bot freeze)
+    if (myActor.seatId) {
+      standUp(myWho, { silent: true });
+    }
+    if (!peerLive && partnerActor.seatId) {
+      standUp(partnerWho, { silent: true });
+    }
 
     if (peerLive) {
       // Walk toward live partner and wave so they see you coming
@@ -4210,6 +4377,7 @@ export function createCoopController(config = {}) {
         showSpeechBubble(partnerWho, 'Coming right over!', 2400);
       }
     }
+    requestMotionFrame();
   }
 
   /* ------------------------------------------------------------------------
@@ -4421,6 +4589,8 @@ export function createCoopController(config = {}) {
     spawnBurstAtRoomPoint(myActor.x, myActor.y - 68, 'sparkles');
     sound?.pop?.();
     syncSvgActors(false);
+    touchPowerActivity();
+    requestMotionFrame();
     return [walkTarget, ...walkQueue];
   }
 
@@ -4475,6 +4645,8 @@ export function createCoopController(config = {}) {
     syncStateActorsMirror();
     syncSvgActors(false);
     onPoseUpdate?.(partnerWho, { ...partnerActor });
+    touchPowerActivity();
+    requestMotionFrame();
   }
 
   function didConsumeStageClick() {
@@ -5211,15 +5383,45 @@ export function createCoopController(config = {}) {
     actorVisualDirty = true;
   }
 
+  function computeIsActiveMotion(ts) {
+    const handLinkNeedsMotion = Boolean(
+      holdingHands &&
+      isSameRoom() &&
+      !actors.you.seatId &&
+      !actors.her.seatId &&
+      Math.abs(getDistance() - HOLD_HANDS_SIDE) > 5,
+    );
+    return Boolean(
+      pressedKeys.size > 0 ||
+      walkTarget ||
+      walkQueue.length > 0 ||
+      (duetAlign && ts < duetAlign.until) ||
+      remoteTarget ||
+      bot.walkTarget ||
+      bot.walkQueue.length > 0 ||
+      actors.you.moving ||
+      actors.her.moving ||
+      activeProjectiles.length > 0 ||
+      actorVisualDirty ||
+      pendingDuet ||
+      handLinkNeedsMotion ||
+      cameraSliding
+    );
+  }
+
   function stepFrame(now) {
     if (!running || destroyed || externallyPaused) {
       rafId = null;
+      lastRafTickMs = 0;
+      clearIdleWakeTimer();
       return;
     }
-    const power = typeof window !== 'undefined' ? window.__shPower : null;
+    const power = getPowerGovernor();
     const powerProfile = power?.getProfile?.();
     if ((typeof document !== 'undefined' && document.hidden) || powerProfile?.mode === 'paused') {
       rafId = null;
+      lastRafTickMs = 0;
+      clearIdleWakeTimer();
       return;
     }
 
@@ -5234,39 +5436,34 @@ export function createCoopController(config = {}) {
       pendingAvatarTap = null;
       updateOverlayPositions(now, true);
       rafId = null;
+      lastRafTickMs = 0;
+      clearIdleWakeTimer();
       return;
     }
     sceneBlockedPaused = false;
 
-    rafId = requestAnimationFrame(stepFrame);
-
-    if (power && !power.shouldRenderFrame(now, lastRenderMs)) {
-      return;
+    if (cameraSliding) {
+      if (now >= cameraSlideUntil) {
+        cameraSliding = false;
+        cameraSlideUntil = 0;
+      } else {
+        projectionCache.valid = false;
+      }
     }
 
-    const handLinkNeedsMotion = Boolean(
-      holdingHands &&
-      isSameRoom() &&
-      !actors.you.seatId &&
-      !actors.her.seatId &&
-      Math.abs(getDistance() - HOLD_HANDS_SIDE) > 5,
-    );
-    const isActiveMotion = Boolean(
-      pressedKeys.size > 0 ||
-      walkTarget ||
-      walkQueue.length > 0 ||
-      duetAlign ||
-      remoteTarget ||
-      bot.walkTarget ||
-      actors.you.moving ||
-      actors.her.moving ||
-      activeProjectiles.length > 0 ||
-      actorVisualDirty ||
-      pendingDuet ||
-      handLinkNeedsMotion
-    );
-    if (!isActiveMotion && lastRenderMs > 0 && now - lastRenderMs < 100) {
-      return;
+    const rawRafDeltaMs = lastRafTickMs > 0 ? (now - lastRafTickMs) : 0;
+    lastRafTickMs = now;
+
+    // Evaluate active motion BEFORE rescheduling RAF so idle scenes truly sleep at 0fps
+    const isActiveMotion = computeIsActiveMotion(now);
+    if (isActiveMotion) {
+      if (rawRafDeltaMs > 0 && rawRafDeltaMs < 250) {
+        power?.reportFrameDelta?.(rawRafDeltaMs);
+      }
+      if (power && !power.shouldRenderFrame(now, lastRenderMs)) {
+        rafId = requestAnimationFrame(stepFrame);
+        return;
+      }
     }
 
     const dt = lastFrameMs ? Math.min(0.055, Math.max(0.001, (now - lastFrameMs) / 1000)) : 0.016;
@@ -5615,6 +5812,19 @@ export function createCoopController(config = {}) {
       syncSvgActors(false);
     }
     updateOverlayPositions(now, modalOpenNow);
+    if (actorVisualDirty) {
+      actorVisualDirty = false;
+      syncSvgActors(false);
+    }
+
+    // Demand-driven RAF sleep: reschedule RAF only when motion/animation is active; otherwise sleep until next event
+    if (computeIsActiveMotion(now)) {
+      rafId = requestAnimationFrame(stepFrame);
+    } else {
+      rafId = null;
+      lastRafTickMs = 0;
+      scheduleIdleWake(now);
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -5638,6 +5848,7 @@ export function createCoopController(config = {}) {
     bot.walkTarget = null;
     bot.walkQueue = [];
     bot.pendingCuriosity = null;
+    partnerSeatedByCoop = false;
     followPathCache = { at: 0, goalX: 0, goalY: 0, wp: null };
 
     const myWho = getMyWho();
@@ -5694,6 +5905,10 @@ export function createCoopController(config = {}) {
     const st = safeGetState();
     const dest = clampToWalkMesh(roomId, x, y, st);
 
+    if (actors[who]?.seatId) {
+      standUp(who, { silent: true });
+    }
+
     if (who === getMyWho()) {
       duetAlign = null;
       pendingDuet = null;
@@ -5709,6 +5924,8 @@ export function createCoopController(config = {}) {
     } else if (!isLiveHumanPeerConnected()) {
       setBotWalkPath(roomId, dest.x, dest.y, BOT_HUG_SPEED, st);
     }
+    touchPowerActivity();
+    requestMotionFrame();
     return dest;
   }
 
@@ -5720,7 +5937,8 @@ export function createCoopController(config = {}) {
     if (destroyed || isModalOrGameOpen()) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     lastRenderMs = 0;
-    ensureRafRunning();
+    touchPowerActivity();
+    requestMotionFrame();
 
     const svg = resolveRoomSvg();
     if (!svg) return;
@@ -5848,6 +6066,7 @@ export function createCoopController(config = {}) {
     const moved = lastDragRipplePos
       ? Math.hypot(dest.x - lastDragRipplePos.x, dest.y - lastDragRipplePos.y)
       : 999;
+    requestMotionFrame();
     if (now - lastDragRippleMs >= 240 && moved >= 22) {
       lastDragRippleMs = now;
       lastDragRipplePos = { x: dest.x, y: dest.y };
@@ -5886,7 +6105,8 @@ export function createCoopController(config = {}) {
       }
       return;
     }
-    ensureRafRunning();
+    touchPowerActivity();
+    requestMotionFrame();
 
     // 1. Directional walking (WASD + Arrow Keys)
     const dir = MOVE_KEY_MAP[e.code];
@@ -5956,15 +6176,27 @@ export function createCoopController(config = {}) {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
+      lastRafTickMs = 0;
+      clearIdleWakeTimer();
     } else {
-      ensureRafRunning();
+      requestMotionFrame();
     }
   }
 
   function bindSceneWakeObservers() {
-    if (typeof window !== 'undefined' && window.__shPower?.subscribe && !powerUnsub) {
-      powerUnsub = window.__shPower.subscribe(() => {
-        ensureRafRunning();
+    const power = getPowerGovernor();
+    if (power?.subscribe && !powerUnsub) {
+      powerUnsub = power.subscribe((profile) => {
+        if (profile?.mode === 'paused') {
+          if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          lastRafTickMs = 0;
+          clearIdleWakeTimer();
+        } else {
+          requestMotionFrame();
+        }
       });
     }
     if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && !modalObserver) {
@@ -6107,7 +6339,8 @@ export function createCoopController(config = {}) {
           remoteSnapBuffer.length = 0;
           actorVisualDirty = true;
           updateOverlayPositions(performance.now());
-          ensureRafRunning();
+          touchPowerActivity();
+          requestMotionFrame();
           return;
         } else if (actors[partnerWho].seatId) {
           clearSeatPoseInPlace(partnerWho, prevActorRoom);
@@ -6165,9 +6398,10 @@ export function createCoopController(config = {}) {
       }
 
       // Only reset frame cadence when RAF was idle so active frames never double-render
+      touchPowerActivity();
       if (rafId === null) {
         lastRenderMs = 0;
-        ensureRafRunning();
+        requestMotionFrame();
       }
     });
 
@@ -6178,7 +6412,8 @@ export function createCoopController(config = {}) {
       const rawWho = msg?.who || msg?.role;
       const who = rawWho === 'you' || rawWho === 'her' ? rawWho : getPartnerWho();
       triggerEmote(emoteId, who, { fromRemote: true });
-      ensureRafRunning();
+      touchPowerActivity();
+      requestMotionFrame();
     });
 
     const handleRemoteCoop = (msg) => {
@@ -6197,6 +6432,7 @@ export function createCoopController(config = {}) {
       }
 
       markPeerOnline(true);
+      touchPowerActivity();
       if (actionId === 'hold_hands') {
         const active = Boolean(msg?.active ?? msg?.payload?.active);
         const leader = msg?.leader || msg?.payload?.leader || getPartnerWho();
@@ -6230,6 +6466,8 @@ export function createCoopController(config = {}) {
       }
       if (propId) {
         triggerRoomProp(propId, { fromRemote: true });
+        touchPowerActivity();
+        requestMotionFrame();
       }
     });
 
@@ -6242,6 +6480,8 @@ export function createCoopController(config = {}) {
       const rawWho = msg?.who || msg?.role;
       const who = rawWho === 'you' || rawWho === 'her' ? rawWho : getPartnerWho();
       triggerFunnyFace(faceId, { broadcast: false, fromRemote: true, who });
+      touchPowerActivity();
+      requestMotionFrame();
     });
 
     addSub('nudge', (msg) => {
@@ -6250,6 +6490,8 @@ export function createCoopController(config = {}) {
         ? msg
         : (msg?.name || msg?.fromName || msg?.payload?.name || getDisplayName(getPartnerWho()));
       triggerNudgeWave(fromName);
+      touchPowerActivity();
+      requestMotionFrame();
     });
 
     addSub('chat', (msg) => {
@@ -6270,7 +6512,8 @@ export function createCoopController(config = {}) {
         isBot: false,
         ts: msg?.ts || Date.now(),
       });
-      ensureRafRunning();
+      touchPowerActivity();
+      requestMotionFrame();
     });
 
     addSub('typing', (msg) => {
@@ -6279,7 +6522,8 @@ export function createCoopController(config = {}) {
         ? msg
         : Boolean(msg?.typing ?? msg?.isTyping ?? msg?.active);
       setTyping(getPartnerWho(), isTyping);
-      ensureRafRunning();
+      touchPowerActivity();
+      requestMotionFrame();
     });
 
     const handlePresence = (msg) => {
@@ -6412,6 +6656,7 @@ export function createCoopController(config = {}) {
       document.addEventListener('visibilitychange', handleVisibilityChange);
       cameraElBound = document.getElementById('diorama-camera');
       if (cameraElBound) {
+        cameraElBound.addEventListener('transitionstart', handleCameraTransitionStart);
         cameraElBound.addEventListener('transitionend', handleCameraTransitionEnd);
       }
     }
@@ -6459,6 +6704,9 @@ export function createCoopController(config = {}) {
     pendingAvatarTap = null;
     localStallMs = 0;
     botStallMs = 0;
+    partnerSeatedByCoop = false;
+    cameraSliding = false;
+    cameraSlideUntil = 0;
     followPathCache = { at: 0, goalX: 0, goalY: 0, wp: null };
 
     if (holdingHands) {
@@ -6518,6 +6766,8 @@ export function createCoopController(config = {}) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    lastRafTickMs = 0;
+    clearIdleWakeTimer();
     if (resizeRafId != null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(resizeRafId);
       resizeRafId = null;
@@ -6537,16 +6787,21 @@ export function createCoopController(config = {}) {
       furnitureWalkTimer = null;
     }
     if (sofaKissSettleTimer) {
-      clearTimeout(sofaKissSettleTimer);
+      clearManagedTimeout(sofaKissSettleTimer);
       sofaKissSettleTimer = null;
     }
     if (botJoinTimer) {
-      clearTimeout(botJoinTimer);
+      clearManagedTimeout(botJoinTimer);
       botJoinTimer = null;
     }
     if (botStandTimer) {
-      clearTimeout(botStandTimer);
+      clearManagedTimeout(botStandTimer);
       botStandTimer = null;
+    }
+
+    while (activeBurstParticles.length > 0) {
+      const node = activeBurstParticles.pop();
+      node?.remove?.();
     }
 
     remoteTarget = null;
@@ -6636,6 +6891,7 @@ export function createCoopController(config = {}) {
     }
 
     if (cameraElBound) {
+      cameraElBound.removeEventListener('transitionstart', handleCameraTransitionStart);
       cameraElBound.removeEventListener('transitionend', handleCameraTransitionEnd);
       cameraElBound = null;
     }
@@ -6804,8 +7060,13 @@ export function createCoopController(config = {}) {
             ? seat.roleSlot[partnerWho]
             : (myCurrentSlot === 0 ? 1 : 0);
           applySeatPoseInPlace(partnerWho, seatId, otherSlot, roomId);
+          if (holdingHands || opts.immediateBotJoin) {
+            partnerSeatedByCoop = true;
+          }
         }
         emitNetMove(myWho, true);
+        touchPowerActivity();
+        requestMotionFrame();
         return true;
       }
       standUp(myWho);
@@ -6855,15 +7116,16 @@ export function createCoopController(config = {}) {
 
     // Solo Partner Companion Bot happily joins you in the unoccupied opposite slot (strictly gated on !peerLive!)
     if (botStandTimer) {
-      clearTimeout(botStandTimer);
+      clearManagedTimeout(botStandTimer);
       botStandTimer = null;
     }
     if (botJoinTimer) {
-      clearTimeout(botJoinTimer);
+      clearManagedTimeout(botJoinTimer);
       botJoinTimer = null;
     }
     if (!peerLive && ((isBotActive() && !opts.noBotJoin) || holdingHands || opts.immediateBotJoin)) {
-      const joinDelay = holdingHands || opts.immediateBotJoin ? 120 : 650;
+      const joinedByCoop = Boolean(holdingHands || opts.immediateBotJoin);
+      const joinDelay = joinedByCoop ? 120 : 650;
       botJoinTimer = scheduleTimeout(() => {
         botJoinTimer = null;
         if (destroyed || isLiveHumanPeerConnected() || actors[myWho].seatId !== seatId) return;
@@ -6873,6 +7135,9 @@ export function createCoopController(config = {}) {
           ? seat.roleSlot[partnerWho]
           : (myCurrentSlot === 0 ? 1 : 0);
         applySeatPoseInPlace(partnerWho, seatId, otherSlot, roomId);
+        if (joinedByCoop) {
+          partnerSeatedByCoop = true;
+        }
         showSpeechBubble(partnerWho, holdingHands ? 'Sitting right beside you!' : 'Saving the best seat next to you!');
         const midX = (actors.you.x + actors.her.x) * 0.5;
         spawnBurstAtRoomPoint(midX, actors[myWho].y - 46, 'hearts');
@@ -6882,6 +7147,8 @@ export function createCoopController(config = {}) {
         }
       }, joinDelay);
     }
+    touchPowerActivity();
+    requestMotionFrame();
     return true;
   }
 
@@ -6919,7 +7186,7 @@ export function createCoopController(config = {}) {
     syncStateActorsMirror();
 
     if (sofaKissSettleTimer) {
-      clearTimeout(sofaKissSettleTimer);
+      clearManagedTimeout(sofaKissSettleTimer);
       sofaKissSettleTimer = null;
     }
 
@@ -6970,14 +7237,27 @@ export function createCoopController(config = {}) {
     const who = whoArg === 'you' || whoArg === 'her' ? whoArg : getMyWho();
     if (!actors[who]?.seatId) return false;
     if (botJoinTimer) {
-      clearTimeout(botJoinTimer);
+      clearManagedTimeout(botJoinTimer);
       botJoinTimer = null;
     }
     clearSeatPoseInPlace(who);
-    if (who === getMyWho()) {
+    const myWho = getMyWho();
+    const partnerWho = getPartnerWho();
+    if (who === partnerWho) {
+      partnerSeatedByCoop = false;
+    }
+    if (who === myWho) {
       emitNetMove(who, true);
-      if (isBotActive() && actors[getPartnerWho()]?.seatId) {
-        if (botStandTimer) clearTimeout(botStandTimer);
+      const shouldStandPartner =
+        !isLiveHumanPeerConnected() &&
+        Boolean(actors[partnerWho]?.seatId) &&
+        (isBotActive() || holdingHands || partnerSeatedByCoop);
+      if (shouldStandPartner) {
+        partnerSeatedByCoop = false;
+        if (botStandTimer) {
+          clearManagedTimeout(botStandTimer);
+          botStandTimer = null;
+        }
         botStandTimer = scheduleTimeout(() => {
           botStandTimer = null;
           if (!destroyed && !isLiveHumanPeerConnected() && actors[getPartnerWho()]?.seatId) {
@@ -6989,6 +7269,8 @@ export function createCoopController(config = {}) {
         playSoundCue('footTap');
       }
     }
+    touchPowerActivity();
+    requestMotionFrame();
     return true;
   }
 
@@ -7014,6 +7296,9 @@ export function createCoopController(config = {}) {
           ? curSeat.roleSlot[partnerWho]
           : (mySlot === 0 ? 1 : 0);
         applySeatPoseInPlace(partnerWho, curSeatId, otherSlot, roomId);
+        if (holdingHands || opts.immediateBotJoin) {
+          partnerSeatedByCoop = true;
+        }
         showSpeechBubble(partnerWho, 'Saving the best seat next to you!');
         spawnBurstAtRoomPoint((actors.you.x + actors.her.x) * 0.5, actors[myWho].y - 46, 'hearts');
         playSoundCue('heart');
@@ -7041,6 +7326,8 @@ export function createCoopController(config = {}) {
     if (next) {
       if (actors.you?.seatId) clearSeatPoseInPlace('you');
       if (actors.her?.seatId) clearSeatPoseInPlace('her');
+      partnerSeatedByCoop = false;
+      emitNetMove(myWho, true);
       holdingHands = true;
       handLeader = opts.leader === 'you' || opts.leader === 'her' ? opts.leader : myWho;
       holdHandsStartedAt = performance.now();
@@ -7075,7 +7362,8 @@ export function createCoopController(config = {}) {
     }
     onHoldHandsChange?.(holdingHands);
     actorVisualDirty = true;
-    ensureRafRunning();
+    touchPowerActivity();
+    requestMotionFrame();
     return holdingHands;
   }
 
@@ -7152,6 +7440,14 @@ export function createCoopController(config = {}) {
     seoul_lantern:   { x: 200, y: 270, burst: 'lantern',  sound: 'yay',     line: 'Our moon-rabbit lantern glowed golden against the alley sky!', sel: '.seoul-lantern-prop' },
     tuscany_fountain:{ x: 200, y: 272, burst: 'sparkles', sound: 'share_tea', line: 'Plish! Cool courtyard sparkles danced among the sunflowers.', sel: '.tuscany-fountain-prop' },
     maldives_chime:  { x: 200, y: 270, burst: 'waves',    sound: 'heart',   line: 'Chime! Sea-glass bells sang with the turquoise breeze.', sel: '.maldives-chime-prop' },
+    bakery_music_box:    { x: 91,  y: 217, burst: 'music',    sound: 'chime',       line: 'Wound the croissant music box: a sweet waltz filled the bakery!', sel: '[data-prop-id="bakery_music_box"]' },
+    living_cocoa_clink:  { x: 170, y: 316, burst: 'hearts',   sound: 'chime',       line: 'Clink! Toasted marshmallow hot cocoa for movie night.', sel: '[data-prop-id="living_cocoa_clink"]' },
+    kitchen_spice_grind: { x: 114, y: 187, burst: 'tea',      sound: 'woodClick',   line: 'Crushed fresh rosemary, sea salt, and sweet basil!', sel: '[data-prop-id="kitchen_spice_grind"]' },
+    office_globe_spin:   { x: 377, y: 239, burst: 'sparkles', sound: 'woodClick',   line: 'Spun the brass globe: finger landed on our next dream trip!', sel: '[data-prop-id="office_globe_spin"]' },
+    garden_koi_feed:     { x: 266, y: 297, burst: 'waves',    sound: 'waterSplash', line: 'Tossed treats into the lily pond: the calico koi did a happy splash!', sel: '[data-prop-id="garden_koi_feed"]' },
+    garden_birdbath:     { x: 19,  y: 255, burst: 'petals',   sound: 'bell',        line: 'Tweet! A little garden sparrow splashed in the sunlit birdbath.', sel: '[data-prop-id="garden_birdbath"]' },
+    loft_guitar_strum:   { x: 24,  y: 311, burst: 'music',    sound: 'chime',       line: 'Strummed a soft bedtime lullaby under the attic rafters.', sel: '[data-prop-id="loft_guitar_strum"]' },
+    bath_singing_bowl:   { x: 182, y: 232, burst: 'sparkles', sound: 'focusBell',   line: 'Bong... a warm brass singing-bowl chime melted every worry away.', sel: '[data-prop-id="bath_singing_bowl"]' },
   };
 
   function triggerRoomProp(propId, opts = {}) {
@@ -7240,13 +7536,17 @@ export function createCoopController(config = {}) {
           cancelAnimationFrame(rafId);
           rafId = null;
         }
+        lastRafTickMs = 0;
+        clearIdleWakeTimer();
       } else {
-        ensureRafRunning();
+        requestMotionFrame();
       }
     },
     syncRoomDom,
+    syncAfterRoomRender: syncRoomDom,
     onRoomRendered: syncRoomDom,
     invalidateProjection,
+    spawnFxAt,
     setRoom(roomId) {
       const myWho = getMyWho();
       if (actors[myWho]?.seatId) clearSeatPoseInPlace(myWho);
@@ -7254,6 +7554,8 @@ export function createCoopController(config = {}) {
         const partnerWho = getPartnerWho();
         if (actors[partnerWho]?.seatId) clearSeatPoseInPlace(partnerWho);
       }
+      partnerSeatedByCoop = false;
+      touchPowerActivity();
       applyRoomTransition(roomId);
     },
     walkTo,

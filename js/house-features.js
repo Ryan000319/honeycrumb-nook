@@ -46,6 +46,7 @@ import {
   cycleBathRubberDuck,
   getPartnerDisplayName,
   getEffectiveLook,
+  getActiveDestination,
 } from './state.js';
 
 const INK = '#3B2820';
@@ -940,7 +941,7 @@ function renderHouseFloorplanSvg(state, net, actorRooms, now) {
         ` : ''}
         ${act ? `
           <rect x="${rm.x + rm.w - 68}" y="${rm.y + rm.h - 24}" width="60" height="17" rx="8.5" fill="${act.bg}" stroke="${INK}" stroke-width="1.5"/>
-          <text x="${rm.x + rm.w - 38}" y="${rm.y + rm.h - 12.2}" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="8" font-weight="700" fill="${INK}">${esc(act.label)}</text>
+          <text${rm.id === 'office' && focusLive ? ' id="hf-map-focus-countdown" data-hf-map-countdown="office"' : ''} x="${rm.x + rm.w - 38}" y="${rm.y + rm.h - 12.2}" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="8" font-weight="700" fill="${INK}">${esc(act.label)}</text>
         ` : ''}
         ${badges.join('')}
       </g>
@@ -1827,6 +1828,8 @@ export function createHouseFeaturesController(ctx = {}) {
   const sendChatMessage = typeof ctx.sendChatMessage === 'function' ? ctx.sendChatMessage : () => {};
   const onRoleClaimed = typeof ctx.onRoleClaimed === 'function' ? ctx.onRoleClaimed : () => {};
   const onModalStateChange = typeof ctx.onModalStateChange === 'function' ? ctx.onModalStateChange : () => {};
+  const externalFocusTick = Boolean(ctx.externalFocusTick);
+  const onFocusStateChange = typeof ctx.onFocusStateChange === 'function' ? ctx.onFocusStateChange : null;
 
   let destroyed = false;
   let featureOverlayEl = null;
@@ -1866,6 +1869,11 @@ export function createHouseFeaturesController(ctx = {}) {
   let tvHostObservedNodes = new Set();
   let tvSlotScrollEl = null;
   let tvPortalGeomRaf = 0;
+  let tvCameraTransitionEl = null;
+  let tvCameraTransitionRaf = 0;
+  let tvCameraTransitionActive = false;
+  let tvCameraTransitionDeadline = 0;
+  const TV_CAMERA_TRANSITION_MAX_MS = 650;
   let tvModeTransitionTimer = null;
   let tvWallBarHideTimer = null;
   let tvWallBarHovering = false;
@@ -2494,7 +2502,7 @@ export function createHouseFeaturesController(ctx = {}) {
   function syncCinemaDimVeil() {
     const state = getState();
     const houseLiving = ensureHouseState(state).living;
-    const isLivingDim = state?.activeRoomId === 'living' && !state?.activeDestinationId && Boolean(houseLiving.cinemaDim);
+    const isLivingDim = state?.activeRoomId === 'living' && !getActiveDestination(state) && Boolean(houseLiving.cinemaDim);
     const isGeneralDim = Boolean(state?.roomDim);
     const active = !destroyed && (isLivingDim || isGeneralDim);
     const el = ensureCinemaDimVeil();
@@ -2654,6 +2662,92 @@ export function createHouseFeaturesController(ctx = {}) {
     });
   }
 
+  function stopCameraTransitionSync() {
+    tvCameraTransitionActive = false;
+    tvCameraTransitionDeadline = 0;
+    if (tvCameraTransitionRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(tvCameraTransitionRaf);
+      tvCameraTransitionRaf = 0;
+    }
+  }
+
+  function stepCameraTransitionSync() {
+    tvCameraTransitionRaf = 0;
+    if (destroyed || !tvCameraTransitionActive || !tvPortalEl || tvPortalEl.hidden || tvPortalEl.classList.contains('is-occluded')) {
+      stopCameraTransitionSync();
+      return;
+    }
+    syncPortalGeometryNow();
+    const now = typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
+    if (now >= tvCameraTransitionDeadline) {
+      stopCameraTransitionSync();
+      return;
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      tvCameraTransitionRaf = requestAnimationFrame(stepCameraTransitionSync);
+    } else {
+      stopCameraTransitionSync();
+    }
+  }
+
+  function startCameraTransitionSync(durationMs = TV_CAMERA_TRANSITION_MAX_MS) {
+    if (destroyed || !tvPortalEl || tvPortalEl.hidden || tvPortalEl.classList.contains('is-occluded')) return;
+    if (tvPortalState.mode !== 'wall') return;
+    const now = typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
+    tvCameraTransitionActive = true;
+    tvCameraTransitionDeadline = Math.max(tvCameraTransitionDeadline, now + durationMs);
+    syncPortalGeometryNow();
+    if (!tvCameraTransitionRaf && typeof requestAnimationFrame === 'function') {
+      tvCameraTransitionRaf = requestAnimationFrame(stepCameraTransitionSync);
+    }
+  }
+
+  function onCameraTransitionRun(e) {
+    if (e && e.target !== tvCameraTransitionEl) return;
+    if (e && e.propertyName && e.propertyName !== 'transform') return;
+    syncLivingTvStageOverlay();
+    startCameraTransitionSync(TV_CAMERA_TRANSITION_MAX_MS);
+  }
+
+  function onCameraTransitionEnd(e) {
+    if (e && e.target !== tvCameraTransitionEl) return;
+    if (e && e.propertyName && e.propertyName !== 'transform') return;
+    stopCameraTransitionSync();
+    syncPortalGeometryNow();
+  }
+
+  function syncLivingCameraTransitionListeners(inLivingRoom) {
+    if (typeof document === 'undefined') return;
+    if (!inLivingRoom || destroyed) {
+      stopCameraTransitionSync();
+      if (tvCameraTransitionEl) {
+        tvCameraTransitionEl.removeEventListener('transitionrun', onCameraTransitionRun);
+        tvCameraTransitionEl.removeEventListener('transitionend', onCameraTransitionEnd);
+        tvCameraTransitionEl.removeEventListener('transitioncancel', onCameraTransitionEnd);
+        tvCameraTransitionEl = null;
+      }
+      return;
+    }
+    const camEl = document.getElementById('diorama-camera');
+    if (camEl === tvCameraTransitionEl) return;
+    if (tvCameraTransitionEl) {
+      tvCameraTransitionEl.removeEventListener('transitionrun', onCameraTransitionRun);
+      tvCameraTransitionEl.removeEventListener('transitionend', onCameraTransitionEnd);
+      tvCameraTransitionEl.removeEventListener('transitioncancel', onCameraTransitionEnd);
+      tvCameraTransitionEl = null;
+    }
+    if (camEl) {
+      tvCameraTransitionEl = camEl;
+      camEl.addEventListener('transitionrun', onCameraTransitionRun);
+      camEl.addEventListener('transitionend', onCameraTransitionEnd);
+      camEl.addEventListener('transitioncancel', onCameraTransitionEnd);
+    }
+  }
+
   function syncPortalGeometryNow() {
     if (destroyed || !tvPortalEl || tvPortalEl.hidden) return;
     const hostInfo = getHostLocalScale(getHostContainer());
@@ -2805,6 +2899,7 @@ export function createHouseFeaturesController(ctx = {}) {
     tvPortalState.mode = 'hidden';
     tvPortalState.pausedByUnrelatedOverlay = false;
     tvEmbedErrorCode = 0;
+    stopCameraTransitionSync();
     detachYoutubeMessageListener();
     setTvAudioDuck(false);
   }
@@ -2933,7 +3028,7 @@ export function createHouseFeaturesController(ctx = {}) {
     if (drawerOpen) {
       const view = document.documentElement.dataset.view || 'desktop';
       if (drawer === 'closet' || drawer === 'decor' || drawer === 'play') return true;
-      if (view === 'iphone' || view === 'ipad-portrait') return true;
+      if (view === 'iphone' || view === 'iphone-landscape' || view === 'ipad-portrait') return true;
     }
     const blockingIds = [
       'qol-modal-overlay',
@@ -2964,7 +3059,7 @@ export function createHouseFeaturesController(ctx = {}) {
     const targets = [];
     const host = getHostContainer();
     if (host) targets.push(host);
-    const stage = document.getElementById('room-stage');
+    const stage = document.getElementById('diorama-stage');
     if (stage) targets.push(stage);
     const svg = stage?.querySelector('.room-diorama-svg') || document.querySelector('.room-diorama-svg');
     if (svg) targets.push(svg);
@@ -2993,6 +3088,7 @@ export function createHouseFeaturesController(ctx = {}) {
 
   function syncLivingOcclusionObserver(inLivingRoom) {
     syncLivingHostResizeObserver(inLivingRoom);
+    syncLivingCameraTransitionListeners(inLivingRoom);
     if (typeof MutationObserver !== 'function' || typeof document === 'undefined') return;
     if (!inLivingRoom || destroyed) {
       if (tvOcclusionObserver) {
@@ -3003,8 +3099,13 @@ export function createHouseFeaturesController(ctx = {}) {
     }
     if (tvOcclusionObserver) return;
     let rafPending = false;
-    tvOcclusionObserver = new MutationObserver(() => {
-      if (destroyed || rafPending) return;
+    tvOcclusionObserver = new MutationObserver((mutations) => {
+      if (destroyed) return;
+      const cameraMutated = Array.isArray(mutations) && mutations.some((m) => m.attributeName === 'data-camera');
+      if (cameraMutated) {
+        syncPortalGeometryNow();
+      }
+      if (rafPending) return;
       rafPending = true;
       const run = () => {
         rafPending = false;
@@ -3018,6 +3119,10 @@ export function createHouseFeaturesController(ctx = {}) {
       attributes: true,
       attributeFilter: ['data-drawer-open', 'data-view'],
     });
+    const gameScreen = document.getElementById('game-screen');
+    if (gameScreen) {
+      tvOcclusionObserver.observe(gameScreen, { attributes: true, attributeFilter: ['data-camera'] });
+    }
     const watchIds = [
       'drawer-sheet',
       'play-overlay',
@@ -3125,7 +3230,7 @@ export function createHouseFeaturesController(ctx = {}) {
   function syncLivingTvStageOverlay() {
     syncCinemaDimVeil();
     const state = getState();
-    const inLivingRoom = !destroyed && state?.activeRoomId === 'living' && !state?.activeDestinationId;
+    const inLivingRoom = !destroyed && state?.activeRoomId === 'living' && !getActiveDestination(state);
     syncLivingOcclusionObserver(inLivingRoom);
 
     // Room exit: cleanly unmount iframe and reset portal state
@@ -3260,6 +3365,16 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function syncFocusTickLoop() {
+    if (onFocusStateChange) {
+      onFocusStateChange();
+    }
+    if (externalFocusTick) {
+      if (focusTickInterval) {
+        clearInterval(focusTickInterval);
+        focusTickInterval = null;
+      }
+      return;
+    }
     if (shouldRunFocusInterval()) {
       if (!focusTickInterval && typeof setInterval === 'function') {
         focusTickInterval = setInterval(() => {
@@ -3337,6 +3452,22 @@ export function createHouseFeaturesController(ctx = {}) {
       const circ = 2 * Math.PI * 62;
       const pct = Math.max(0, Math.min(1, 1 - remSec / total));
       ringEl.setAttribute('stroke-dashoffset', String((circ * (1 - pct)).toFixed(1)));
+    }
+  }
+
+  function updateHouseMapDomInPlace(now = Date.now()) {
+    if (!featureOverlayEl || !activeModal || activeModal.kind !== 'house_map') return;
+    const state = getState();
+    const ft = ensureHouseState(state).office.focusTimer;
+    const focusLive = Boolean(ft?.active && Number(ft.endsAt) > now);
+    const countdownEl = featureOverlayEl.querySelector('#hf-map-focus-countdown, [data-hf-map-countdown="office"]');
+    if (focusLive && countdownEl) {
+      const nextText = `FOCUS ${formatClock((ft.endsAt - now) / 1000)}`;
+      if (countdownEl.textContent !== nextText) {
+        countdownEl.textContent = nextText;
+      }
+    } else if (focusLive !== Boolean(countdownEl)) {
+      renderActiveFeatureModal();
     }
   }
 
@@ -6138,7 +6269,7 @@ export function createHouseFeaturesController(ctx = {}) {
       case 'tv_react': {
         const rxId = String(data.reactionId || 'heart');
         const xPct = Number(data.xPct || 50);
-        const inLiving = state.activeRoomId === 'living' && !state.activeDestinationId;
+        const inLiving = state.activeRoomId === 'living' && !getActiveDestination(state);
         if (activeModal?.kind === 'living_tv' || (inLiving && tvPortalEl && !tvPortalEl.hidden && !tvPortalEl.classList.contains('is-occluded'))) {
           spawnFloatingTvReaction(rxId, xPct);
           playSfx('pop');
@@ -6418,7 +6549,7 @@ export function createHouseFeaturesController(ctx = {}) {
     if (activeModal?.kind === 'focus_timer') {
       updateFocusDomInPlace(now);
     } else if (activeModal?.kind === 'house_map') {
-      renderActiveFeatureModal();
+      updateHouseMapDomInPlace(now);
     } else if (state.activeRoomId === 'office') {
       // Lightweight Office wall clock refresh via renderRoom only every 5s if desired, or skip to stay ultra-cool
     }
