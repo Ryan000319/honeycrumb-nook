@@ -13,7 +13,11 @@ import {
   getDestinationConfig,
   isDestinationId,
 } from './catalog.js';
-import { renderAvatarFaceInner, renderChibiAvatar } from './art-avatars.js';
+import {
+  renderAvatarFaceInner,
+  renderChibiAvatar,
+  renderDuoActorMarkupList,
+} from './art-avatars.js';
 import {
   getRoomLayout,
   getRoomObstacles,
@@ -59,7 +63,7 @@ const DEFAULT_WALK_BOUNDS = {
 const ALL_HOUSE_ROOM_IDS = ['bakery', 'living', 'kitchen', 'office', 'garden', 'loft', 'bath'];
 
 const HOUSE_ROOM_WALK_BOUNDS = {
-  living:  { minX: 46, maxX: 356, minY: 258, maxY: 424 },
+  living:  { minX: 46, maxX: 356, minY: 258, maxY: 432 },
   kitchen: { minX: 46, maxX: 356, minY: 258, maxY: 424 },
   office:  { minX: 46, maxX: 356, minY: 262, maxY: 424 },
   bath:    { minX: 48, maxX: 352, minY: 260, maxY: 424 },
@@ -92,7 +96,122 @@ const DUET_POSE_IDS = new Set([
   'kiss',
   'sway',
   'celebrate',
+  'sleep_tucked',
+  'vanity_brush',
+  'vanity_mask',
+  'sofa_blanket',
+  'popcorn_toss',
+  'kitchen_taste',
+  'office_shoulder_pat',
 ]);
+
+const COUPLE_ACTIVITY_CONFIG = {
+  sleep_tucked: {
+    visualPose: 'sleep_tucked',
+    poseCls: 'sleep_tucked',
+    seated: true,
+    expression: 'sleepy',
+    partnerExpr: 'sleepy',
+    duration: 6000,
+    burst: 'aurora',
+    sound: 'playFabricRustle',
+    fallbackSound: 'sleepy',
+    selfLine: 'Tucked in warm and cozy... sweet dreams!',
+    partnerLine: 'Goodnight! Best pillow fort ever.',
+    toast: 'Tucked in together for a cozy rest!',
+    icon: 'heart',
+  },
+  vanity_brush: {
+    visualPose: 'vanity_brush',
+    poseCls: 'vanity_brush',
+    seated: false,
+    expression: 'happy',
+    partnerExpr: 'happy',
+    duration: 4200,
+    burst: 'sparkles',
+    sound: 'playBrushStroke',
+    fallbackSound: 'giggle',
+    selfLine: 'Minty fresh! Matching brush routine.',
+    partnerLine: 'Sparkling smiles ready for the day!',
+    toast: 'Twin vanity brush routine!',
+    icon: 'sparkle',
+  },
+  vanity_mask: {
+    visualPose: 'vanity_mask',
+    poseCls: 'vanity_mask',
+    seated: false,
+    expression: 'happy',
+    partnerExpr: 'blush',
+    duration: 5000,
+    burst: 'petals',
+    sound: 'playFabricRustle',
+    fallbackSound: 'blush',
+    selfLine: 'Spa sheet masks and cool cucumber slices!',
+    partnerLine: 'Five-star couple spa glow right at home.',
+    toast: 'Relaxing spa sheet masks together!',
+    icon: 'heart',
+  },
+  sofa_blanket: {
+    visualPose: 'sofa_blanket',
+    poseCls: 'sofa_blanket',
+    seated: true,
+    expression: 'blush',
+    partnerExpr: 'blush',
+    duration: 5000,
+    burst: 'hearts',
+    sound: 'playFabricRustle',
+    fallbackSound: 'hug',
+    selfLine: 'Pulled our warm knit blanket right over us!',
+    partnerLine: 'Snuggest blanket burrito on the sofa.',
+    toast: 'Wrapped up cozy under the sofa blanket!',
+    icon: 'heart',
+  },
+  popcorn_toss: {
+    visualPose: 'popcorn_toss',
+    poseCls: 'popcorn_toss',
+    seated: false,
+    expression: 'happy',
+    partnerExpr: 'celebrate',
+    duration: 3200,
+    burst: 'sparkles',
+    sound: 'playCrunch',
+    fallbackSound: 'boop',
+    selfLine: 'Catch! Extra buttered movie popcorn!',
+    partnerLine: 'Got it! Best cinema snack ever.',
+    toast: 'Popcorn toss! Movie night snack time!',
+    icon: 'sparkle',
+  },
+  kitchen_taste: {
+    visualPose: 'kitchen_cook',
+    poseCls: 'kitchen_taste',
+    seated: false,
+    expression: 'happy',
+    partnerExpr: 'blush',
+    duration: 3600,
+    burst: 'tea',
+    sound: 'share_tea',
+    fallbackSound: 'share_tea',
+    selfLine: 'Try a spoonful! Does it need a pinch more honey?',
+    partnerLine: 'Mmm, tastes like pure cozy perfection!',
+    toast: 'Kitchen taste test together!',
+    icon: 'heart',
+  },
+  office_shoulder_pat: {
+    visualPose: 'cuddle_lean',
+    poseCls: 'office_shoulder_pat',
+    seated: false,
+    expression: 'happy',
+    partnerExpr: 'blush',
+    duration: 3000,
+    burst: 'hearts',
+    sound: 'heart',
+    fallbackSound: 'heart',
+    selfLine: 'You are doing amazing! Quick shoulder squeeze.',
+    partnerLine: 'Needed that! Best studio teammate ever.',
+    toast: 'Sweet shoulder pat boost!',
+    icon: 'heart',
+  },
+};
 
 // Travel destination obstacles (all 7 house rooms compile from js/room-layout.js)
 const ROOM_OBSTACLES = {
@@ -302,8 +421,8 @@ const ROOM_SPAWNS = {
     her: { x: 224, y: 398, facing: -1 },
   },
   living: {
-    you: { x: 146, y: 424, facing: 1 },
-    her: { x: 254, y: 424, facing: -1 },
+    you: { x: 168, y: 426, facing: 1 },
+    her: { x: 232, y: 426, facing: -1 },
   },
   kitchen: {
     you: { x: 116, y: 402, facing: 1 },
@@ -383,8 +502,8 @@ const BOT_WAYPOINTS = {
     { x: 200, y: 320 },
     { x: 316, y: 324 },
     { x: 342, y: 338 },
-    { x: 136, y: 424 },
-    { x: 200, y: 424 },
+    { x: 176, y: 424 },
+    { x: 222, y: 424 },
     { x: 316, y: 422 },
   ],
   kitchen: [
@@ -835,6 +954,22 @@ const NON_WALK_FLOOR_ACTIONS = new Set([
   'open-room-identity',
   'toggle-room-fx',
   'toggle-cinema-dim',
+  // v26 Living-Home interactive room actions
+  'open-mail-slot',
+  'open-bakery-bar',
+  'refill-pet-bowl',
+  'open-wall-polaroids',
+  'open-loft-sleep',
+  'open-shared-easel',
+  'eat-plated-meal',
+  'start-bath-vanity',
+  'garden-pizza-bake',
+  'living-pass-popcorn',
+  'living-blanket-wrap',
+  'office-shoulder-pat',
+  'kitchen-taste-test',
+  'open-sky-weather',
+  'open-guidebook',
 ]);
 
 const MOVE_KEY_MAP = {
@@ -849,11 +984,133 @@ const MOVE_KEY_MAP = {
 };
 
 /* ==========================================================================
-   Walk Mesh Clamping (400x440 Room Floor + Soft Elliptical Obstacle Sliding)
+   Walk Mesh Clamping (400x440 Core & Wide Side-Wing Floor + Soft Sliding)
    ========================================================================== */
 
-function getClampedRoomBounds(roomId) {
+let wideWalkBoundsActive = false;
+
+export function isWideWalkBoundsActive() {
+  return wideWalkBoundsActive;
+}
+
+export function setWideWalkBoundsActive(active) {
+  wideWalkBoundsActive = Boolean(active);
+  return wideWalkBoundsActive;
+}
+
+export function resolveActiveCarriedDrink(state, who) {
+  const cd = state?.livingHome?.bakery?.carriedDrink?.[who];
+  if (!cd || typeof cd !== 'object' || !cd.kind) return null;
+  if (Number(cd.expiresAt) > Date.now()) {
+    return cd;
+  }
+  return null;
+}
+
+export function computeRoomAvatarLighting(roomId, state = null) {
+  const validRoom = isKnownStageRoomId(roomId) ? roomId : 'bakery';
+  const rawMode = String(state?.lighting || 'day').toLowerCase();
+  const mode = rawMode === 'golden' || rawMode === 'dusk' || rawMode === 'night' ? rawMode : 'day';
+  const fireplaceOn = state?.house?.living?.fireplaceOn !== false;
+  const gardenFirepitOn = Boolean(state?.roomFx?.garden?.firepitOn ?? state?.ui?.roomFx?.garden?.firepitOn);
+
+  let lightDirX = 0.35;
+  let rimColor = '#FFF6D6';
+  let rimOpacity = 0.34;
+
+  if (mode === 'golden') {
+    rimColor = '#FFD48A';
+    rimOpacity = 0.50;
+  } else if (mode === 'dusk') {
+    rimColor = '#FFC68C';
+    rimOpacity = 0.44;
+  } else if (mode === 'night') {
+    rimColor = '#C8DCFF';
+    rimOpacity = 0.38;
+  }
+
+  if (validRoom === 'living') {
+    if ((mode === 'dusk' || mode === 'night') && fireplaceOn) {
+      // Corner fireplace sits on the right side (casts warm rim on right edge, shadow left)
+      lightDirX = -0.75;
+      rimColor = '#FFBA70';
+      rimOpacity = mode === 'night' ? 0.60 : 0.54;
+    } else {
+      // Left bay window casts warm sunlit rim on left edge, shadow right
+      lightDirX = mode === 'golden' ? 0.85 : mode === 'day' ? 0.70 : 0.40;
+    }
+  } else if (validRoom === 'kitchen') {
+    // Herb window sits on the right wall
+    lightDirX = mode === 'golden' ? -0.82 : mode === 'day' ? -0.68 : -0.45;
+  } else if (validRoom === 'bath') {
+    // Spa window and candle alcove sit on the right side
+    lightDirX = mode === 'golden' ? -0.74 : mode === 'day' ? -0.58 : -0.62;
+    if (mode === 'dusk' || mode === 'night') {
+      rimColor = '#FFCE84';
+      rimOpacity = 0.50;
+    }
+  } else if (validRoom === 'bakery') {
+    // Center bay window + left roundel in daytime; warm right oven hearth at dusk/night
+    if (mode === 'dusk' || mode === 'night') {
+      lightDirX = -0.35;
+      rimColor = '#FFC57E';
+      rimOpacity = 0.48;
+    } else {
+      lightDirX = mode === 'golden' ? 0.65 : 0.35;
+    }
+  } else if (validRoom === 'office') {
+    lightDirX = mode === 'golden' ? 0.55 : mode === 'day' ? 0.30 : 0;
+  } else if (validRoom === 'loft') {
+    lightDirX = mode === 'golden' ? 0.55 : mode === 'night' ? 0.35 : 0.25;
+  } else if (validRoom === 'garden') {
+    if ((mode === 'dusk' || mode === 'night') && gardenFirepitOn) {
+      lightDirX = -0.50;
+      rimColor = '#FFBC74';
+      rimOpacity = 0.52;
+    } else {
+      lightDirX = mode === 'golden' ? 0.80 : mode === 'day' ? 0.45 : 0.30;
+    }
+  } else {
+    // Travel outdoor terraces
+    lightDirX = mode === 'golden' ? 0.75 : mode === 'day' ? 0.45 : 0.30;
+  }
+
+  return { lightDirX, rimColor, rimOpacity };
+}
+
+export function renderDuoActorsWithLighting(state, options = {}) {
+  const roomId = options?.roomId || state?.activeRoomId || 'bakery';
+  const lighting = computeRoomAvatarLighting(roomId, state);
+  const blanketColor = options?.blanketColor ?? state?.house?.living?.blanketColor ?? '';
+  return renderDuoActorMarkupList(state, {
+    ...lighting,
+    blanketColor,
+    ...options,
+  });
+}
+
+function getClampedRoomBounds(roomId, opts = null) {
+  const layout = getRoomLayout(roomId);
   const layoutBounds = getRoomWalkBounds(roomId);
+  const useWide = opts && typeof opts.wide === 'boolean'
+    ? opts.wide
+    : wideWalkBoundsActive;
+  if (useWide && layout) {
+    const wb = layout.wideWalkBounds || (layoutBounds ? {
+      minX: -175,
+      maxX: 575,
+      minY: layoutBounds.minY,
+      maxY: layoutBounds.maxY,
+    } : null);
+    if (wb && Number.isFinite(wb.minX) && Number.isFinite(wb.maxX)) {
+      return {
+        minX: wb.minX,
+        maxX: wb.maxX,
+        minY: Number.isFinite(wb.minY) ? wb.minY : (layoutBounds?.minY ?? DEFAULT_WALK_BOUNDS.minY),
+        maxY: Number.isFinite(wb.maxY) ? wb.maxY : (layoutBounds?.maxY ?? DEFAULT_WALK_BOUNDS.maxY),
+      };
+    }
+  }
   if (layoutBounds) {
     return {
       minX: layoutBounds.minX,
@@ -903,9 +1160,9 @@ function isObstacleActive(obs, stateOrTiers) {
   return true;
 }
 
-export function clampToWalkMesh(roomId, x, y, stateOrTiers = null) {
+export function clampToWalkMesh(roomId, x, y, stateOrTiers = null, opts = null) {
   const validRoomId = isKnownStageRoomId(roomId) ? roomId : 'bakery';
-  const bounds = getClampedRoomBounds(validRoomId);
+  const bounds = getClampedRoomBounds(validRoomId, opts);
   const obstacles = resolveObstaclesForRoom(validRoomId, stateOrTiers);
 
   let px = Number.isFinite(Number(x)) ? Number(x) : 200;
@@ -1184,7 +1441,8 @@ export function findWalkPath(roomId, sx, sy, tx, ty, stateOrTiers = null) {
   let bestHNode = startId;
   let bestH = startH;
   let guard = 0;
-  while (open.length > 0 && guard < 1800) {
+  const maxGuard = Math.max(1800, size + 256);
+  while (open.length > 0 && guard < maxGuard) {
     guard += 1;
     let bestI = 0;
     let bestF = fScore[open[0]];
@@ -1635,6 +1893,27 @@ function ensureCoopStyles() {
     .coop-actor.is-pose-celebrate .coop-actor-motion {
       animation: hc-coop-pose-celebrate 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) 2;
     }
+    .coop-actor.is-pose-sleep_tucked .coop-actor-motion {
+      animation: hc-coop-pose-sway 2.8s ease-in-out infinite;
+    }
+    .coop-actor.is-pose-vanity_brush .coop-actor-motion {
+      animation: hc-coop-pose-wave 0.78s ease-in-out infinite;
+    }
+    .coop-actor.is-pose-vanity_mask .coop-actor-motion {
+      animation: hc-coop-pose-sway 2.2s ease-in-out infinite;
+    }
+    .coop-actor.is-pose-sofa_blanket .coop-actor-motion {
+      animation: hc-coop-pose-hug 1.8s ease-in-out infinite;
+    }
+    .coop-actor.is-pose-popcorn_toss .coop-actor-motion {
+      animation: hc-coop-pose-hop 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) 2;
+    }
+    .coop-actor.is-pose-kitchen_taste .coop-actor-motion {
+      animation: hc-coop-pose-tea 1.2s ease-in-out infinite;
+    }
+    .coop-actor.is-pose-office_shoulder_pat .coop-actor-motion {
+      animation: hc-coop-pose-hug 0.9s ease-in-out 2;
+    }
 
     :where(#coop-overlay-layer) {
       position: absolute;
@@ -1957,6 +2236,89 @@ function ensureCoopStyles() {
       will-change: transform, opacity;
     }
 
+    :where(.coop-prop-choice-pill) {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 6px;
+      border-radius: 18px;
+      border: 2.5px solid #3B2820;
+      background: #FFF9EE;
+      color: #3B2820;
+      box-shadow: 3px 4px 0 #3B2820;
+      pointer-events: auto;
+      z-index: 32;
+      contain: layout style;
+      transform-origin: center bottom;
+      animation: hc-coop-bubble-in 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    :where(.coop-prop-choice-pill)::before {
+      content: '';
+      position: absolute;
+      left: calc(50% + var(--tail-shift, 0px));
+      bottom: -11px;
+      width: 0;
+      height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 11px solid #3B2820;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+    :where(.coop-prop-choice-pill)::after {
+      content: '';
+      position: absolute;
+      left: calc(50% + var(--tail-shift, 0px));
+      bottom: -7px;
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 8.5px solid #FFF9EE;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+    :where(.coop-prop-choice-btn) {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 2px solid #3B2820;
+      background: #FFFDF7;
+      color: #3B2820;
+      font-family: var(--font-display, 'Fredoka', system-ui, sans-serif);
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.15;
+      white-space: nowrap;
+      box-shadow: 1.5px 2px 0 #3B2820;
+      cursor: pointer;
+      transition: background-color 0.12s ease, transform 0.1s ease;
+    }
+    :where(.coop-prop-choice-btn:nth-child(2)) {
+      background: #FDE9EE;
+    }
+    :where(.coop-prop-choice-btn:hover) {
+      background: #FCE4CE;
+    }
+    :where(.coop-prop-choice-btn:active) {
+      transform: translateY(1px) scale(0.95);
+    }
+    :where(.coop-prop-choice-btn:focus-visible) {
+      outline: 2.5px solid #E86F82;
+      outline-offset: 2px;
+    }
+    :where(.coop-prop-choice-icon) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
     :where(.coop-nudge-wave) {
       position: absolute;
       left: 0;
@@ -2239,6 +2601,7 @@ export function createCoopController(config = {}) {
     onProximityChange = null,
     onCoupleSelfie = null,
     onHoldHandsChange = null,
+    onRoomPresenceChange = null,
   } = config || {};
 
   ensureCoopStyles();
@@ -2428,6 +2791,9 @@ export function createCoopController(config = {}) {
   let joinChipTransformCache = '';
   let onJoinChipPointerDown = null;
   let onJoinChipClick = null;
+  let propChoiceEl = null;
+  let propChoiceCleanup = null;
+  let lastRoomPresenceKey = null;
   const voiceSpeaking = { you: false, her: false };
   const voiceBadgeEls = { you: null, her: null };
   const voiceBadgeTransformCache = { you: '', her: '' };
@@ -2511,6 +2877,101 @@ export function createCoopController(config = {}) {
     }
   }
 
+  function computeRoomPresence(myRoomOverride = null) {
+    const myRoomId = myRoomOverride || currentRoomId || getActiveRoomId();
+    const partnerWho = getPartnerWho();
+    const peerLive = isLiveHumanPeerConnected();
+    const partnerRoomId = peerLive
+      ? (actors[partnerWho]?.roomId || myRoomId)
+      : myRoomId;
+    const sameRoom = myRoomId === partnerRoomId;
+    return { sameRoom, myRoomId, partnerRoomId };
+  }
+
+  function emitRoomPresenceIfChanged(myRoomOverride = null) {
+    const next = computeRoomPresence(myRoomOverride);
+    const key = `${next.sameRoom ? '1' : '0'}|${next.myRoomId}|${next.partnerRoomId}`;
+    if (key === lastRoomPresenceKey) return false;
+    lastRoomPresenceKey = key;
+    if (typeof onRoomPresenceChange === 'function') {
+      try {
+        onRoomPresenceChange(next);
+      } catch {
+        // Never disrupt coop loop on presence callback errors
+      }
+    }
+    return true;
+  }
+
+  function clampActorsToCoreBounds() {
+    const activeRoom = currentRoomId || getActiveRoomId();
+    const core = getClampedRoomBounds(activeRoom, { wide: false });
+    const st = safeGetState();
+    let changed = false;
+
+    for (const who of ['you', 'her']) {
+      const actor = actors[who];
+      if (!actor || actor.roomId !== activeRoom) continue;
+      if (actor.seatId) {
+        if (actor.x < core.minX || actor.x > core.maxX || actor.y < core.minY || actor.y > core.maxY) {
+          clearSeatPoseInPlace(who, activeRoom);
+          changed = true;
+        }
+        continue;
+      }
+      if (actor.x < core.minX || actor.x > core.maxX || actor.y < core.minY || actor.y > core.maxY) {
+        const clamped = clampToWalkMesh(activeRoom, actor.x, actor.y, st, { wide: false });
+        actor.x = clamped.x;
+        actor.y = clamped.y;
+        changed = true;
+      }
+    }
+
+    if (walkTarget && (walkTarget.x < core.minX || walkTarget.x > core.maxX)) {
+      walkTarget = clampToWalkMesh(activeRoom, walkTarget.x, walkTarget.y, st, { wide: false });
+      walkQueue = [];
+    }
+    if (bot.walkTarget && (bot.walkTarget.x < core.minX || bot.walkTarget.x > core.maxX)) {
+      const clampedBot = clampToWalkMesh(activeRoom, bot.walkTarget.x, bot.walkTarget.y, st, { wide: false });
+      bot.walkTarget = { x: clampedBot.x, y: clampedBot.y, speed: bot.walkTarget.speed || BOT_STROLL_SPEED };
+      bot.walkQueue = [];
+    }
+
+    if (changed) {
+      syncStateActorsMirror();
+      syncSvgActors(true);
+      actorVisualDirty = true;
+    }
+  }
+
+  function updateViewportWideWalkBounds(svg) {
+    if (!svg || typeof document === 'undefined') return wideWalkBoundsActive;
+    let vpEl = projectionCache.viewportEl;
+    if (!vpEl || !vpEl.isConnected) {
+      vpEl = document.getElementById('diorama-viewport');
+      projectionCache.viewportEl = vpEl || null;
+    }
+    const vpRect = vpEl?.getBoundingClientRect?.() || svg.getBoundingClientRect?.() || null;
+    if (!vpRect || vpRect.width <= 0 || vpRect.height <= 0) {
+      return wideWalkBoundsActive;
+    }
+    const midY = vpRect.top + vpRect.height * 0.5;
+    const leftPt = clientToRoomCoords(svg, vpRect.left, midY);
+    const rightPt = clientToRoomCoords(svg, vpRect.right, midY);
+    if (!leftPt || !rightPt) return wideWalkBoundsActive;
+
+    const minVisX = Math.min(leftPt.x, rightPt.x);
+    const maxVisX = Math.max(leftPt.x, rightPt.x);
+    const nextWide = Boolean(minVisX < -50 && maxVisX > 450);
+    if (wideWalkBoundsActive !== nextWide) {
+      wideWalkBoundsActive = nextWide;
+      if (!nextWide) {
+        clampActorsToCoreBounds();
+      }
+    }
+    return wideWalkBoundsActive;
+  }
+
   function ensureProjectionCache(svg, layer) {
     if (!layer) return false;
     if (projectionCache.valid && projectionCache.svg === svg && projectionCache.layer === layer) {
@@ -2559,6 +3020,10 @@ export function createCoopController(config = {}) {
     projectionCache.visMaxX = visMaxX;
     projectionCache.visMinY = visMinY;
     projectionCache.visMaxY = visMaxY;
+
+    if (svg) {
+      updateViewportWideWalkBounds(svg);
+    }
 
     return Boolean(rect && rect.width > 0 && rect.height > 0);
   }
@@ -2655,6 +3120,7 @@ export function createCoopController(config = {}) {
       resizeRafId = null;
       if (destroyed) return;
       invalidateProjection();
+      updateViewportWideWalkBounds(resolveRoomSvg());
     });
   }
 
@@ -2922,9 +3388,24 @@ export function createCoopController(config = {}) {
 
   function syncStateActorsMirror() {
     const st = safeGetState();
-    if (st && st.actors && typeof st.actors === 'object') {
-      for (const who of ['you', 'her']) {
-        const src = actors[who];
+    const activeRoom = currentRoomId || getActiveRoomId();
+    const roomLighting = computeRoomAvatarLighting(activeRoom, st);
+    const blanketColor = st?.house?.living?.blanketColor || '';
+
+    if (st && st.ui && typeof st.ui === 'object') {
+      st.ui.avatarLighting = roomLighting;
+    }
+
+    for (const who of ['you', 'her']) {
+      const src = actors[who];
+      const activeDrink = resolveActiveCarriedDrink(st, who);
+      src.lightDirX = roomLighting.lightDirX;
+      src.rimColor = roomLighting.rimColor;
+      src.rimOpacity = roomLighting.rimOpacity;
+      src.blanketColor = blanketColor;
+      src.carriedDrink = activeDrink;
+
+      if (st && st.actors && typeof st.actors === 'object') {
         let dst = st.actors[who];
         if (!dst || typeof dst !== 'object') {
           dst = {};
@@ -2946,6 +3427,11 @@ export function createCoopController(config = {}) {
         dst.seatDepthY = src.seatDepthY;
         dst.seatScale = src.seatScale;
         dst.activityPose = src.activityPose || null;
+        dst.lightDirX = roomLighting.lightDirX;
+        dst.rimColor = roomLighting.rimColor;
+        dst.rimOpacity = roomLighting.rimOpacity;
+        dst.blanketColor = blanketColor;
+        dst.carriedDrink = activeDrink;
       }
     }
   }
@@ -3658,6 +4144,22 @@ export function createCoopController(config = {}) {
         case 'chime':
           sound.chime?.(3);
           break;
+        case 'playFabricRustle':
+          if (typeof sound.playFabricRustle === 'function') sound.playFabricRustle();
+          else sound.chime?.(2);
+          break;
+        case 'playCrunch':
+          if (typeof sound.playCrunch === 'function') sound.playCrunch();
+          else sound.pop?.();
+          break;
+        case 'playBrushStroke':
+          if (typeof sound.playBrushStroke === 'function') sound.playBrushStroke();
+          else sound.paper?.();
+          break;
+        case 'playDoorBell':
+          if (typeof sound.playDoorBell === 'function') sound.playDoorBell();
+          else sound.bell?.();
+          break;
         default:
           if (cue && typeof sound[cue] === 'function') {
             sound[cue]();
@@ -4148,7 +4650,273 @@ export function createCoopController(config = {}) {
     };
   }
 
+  function hidePropChoicePill() {
+    if (typeof propChoiceCleanup === 'function') {
+      try {
+        propChoiceCleanup();
+      } catch {
+        // Ignore cleanup errors
+      }
+      propChoiceCleanup = null;
+    }
+    if (propChoiceEl) {
+      try {
+        propChoiceEl.remove();
+      } catch {
+        // Ignore remove errors
+      }
+      propChoiceEl = null;
+    }
+  }
+
+  function showPropChoicePill(roomX, roomY, choices = []) {
+    hidePropChoicePill();
+    if (destroyed || typeof document === 'undefined') return null;
+
+    const validChoices = Array.isArray(choices)
+      ? choices.filter((c) => c && String(c.label || '').trim())
+      : [];
+    if (validChoices.length === 0) return null;
+
+    const layer = ensureOverlayLayer();
+    if (!layer) return null;
+    const svg = resolveRoomSvg();
+    const rx = Number.isFinite(Number(roomX)) ? Number(roomX) : 200;
+    const ry = Number.isFinite(Number(roomY)) ? Number(roomY) : 260;
+
+    const rawPos = roomToOverlayPx(svg, layer, rx, ry);
+    const layerRect = layer.getBoundingClientRect?.() || null;
+    const width = rawPos?.width || layer.offsetWidth || layerRect?.width || 400;
+    const height = rawPos?.height || layer.offsetHeight || layerRect?.height || 440;
+    const pos = rawPos || { x: (rx / 400) * width, y: (ry / 440) * height, width, height };
+
+    let visMinX = 0;
+    let visMaxX = width;
+    let visMinY = 0;
+    let visMaxY = height;
+    const vpEl = document.getElementById('diorama-viewport');
+    const vpRect = vpEl?.getBoundingClientRect?.() || null;
+    if (layerRect && layerRect.width > 0 && layerRect.height > 0 && vpRect && vpRect.width > 0 && vpRect.height > 0) {
+      const sx = width > 0 ? (layerRect.width / width) : 1;
+      const sy = height > 0 ? (layerRect.height / height) : 1;
+      visMinX = (vpRect.left - layerRect.left) / (sx || 1);
+      visMaxX = (vpRect.right - layerRect.left) / (sx || 1);
+      visMinY = (vpRect.top - layerRect.top) / (sy || 1);
+      visMaxY = (vpRect.bottom - layerRect.top) / (sy || 1);
+    }
+
+    const estW = Math.min(
+      280,
+      validChoices.reduce((sum, c) => sum + 42 + String(c.label).trim().length * 7, 18),
+    );
+    const halfW = estW * 0.5;
+    const minX = visMinX + halfW + 10;
+    const maxX = visMaxX - halfW - 10;
+    const clampedX = minX <= maxX
+      ? Math.max(minX, Math.min(maxX, pos.x))
+      : (visMinX + visMaxX) * 0.5;
+    const minY = visMinY + 58;
+    const maxY = visMaxY - 14;
+    const clampedY = minY <= maxY
+      ? Math.max(minY, Math.min(maxY, pos.y - 10))
+      : (visMinY + visMaxY) * 0.5;
+    const maxShift = Math.max(0, halfW - 20);
+    const tailShift = Math.max(-maxShift, Math.min(maxShift, pos.x - clampedX));
+
+    const pill = document.createElement('div');
+    pill.className = 'coop-prop-choice-pill';
+    pill.dataset.propChoicePill = 'true';
+    pill.setAttribute('role', 'menu');
+    pill.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    pill.style.setProperty('--tail-shift', `${tailShift.toFixed(1)}px`);
+
+    const stopBubble = (e) => {
+      e.stopPropagation();
+    };
+    pill.addEventListener('pointerdown', stopBubble);
+    pill.addEventListener('click', stopBubble);
+
+    validChoices.forEach((choice, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'coop-prop-choice-btn';
+      btn.setAttribute('role', 'menuitem');
+      const labelText = String(choice.label || '').trim();
+      const iconMarkup = choice.icon
+        ? `<span class="coop-prop-choice-icon">${safeRenderIcon(renderIcon, choice.icon, 14)}</span>`
+        : '';
+      btn.innerHTML = `${iconMarkup}<span>${escapeHtml(labelText)}</span>`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hidePropChoicePill();
+        playSoundCue('pop');
+        try {
+          choice.onSelect?.(choice, idx);
+        } catch {
+          // Never throw out of UI click callback
+        }
+      });
+      pill.appendChild(btn);
+    });
+
+    layer.appendChild(pill);
+    propChoiceEl = pill;
+
+    const openingEvent = typeof window !== 'undefined' ? window.event : null;
+    const handleOutside = (e) => {
+      if (!propChoiceEl) return;
+      if (openingEvent && e === openingEvent) return;
+      if (openingEvent && openingEvent.type === 'pointerdown' && e.type === 'click' && e.target === openingEvent.target) {
+        return;
+      }
+      if (e.target && typeof propChoiceEl.contains === 'function' && propChoiceEl.contains(e.target)) {
+        return;
+      }
+      hidePropChoicePill();
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        hidePropChoicePill();
+      }
+    };
+
+    document.addEventListener('pointerdown', handleOutside, true);
+    document.addEventListener('click', handleOutside, true);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', handleEsc, true);
+    }
+
+    propChoiceCleanup = () => {
+      pill.removeEventListener('pointerdown', stopBubble);
+      pill.removeEventListener('click', stopBubble);
+      document.removeEventListener('pointerdown', handleOutside, true);
+      document.removeEventListener('click', handleOutside, true);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('keydown', handleEsc, true);
+      }
+    };
+
+    return pill;
+  }
+
+  function clearTempActivityPoseIfAny(who) {
+    const actor = actors[who];
+    if (!actor || actor.seatId) return;
+    if (actor.activityPose || COUPLE_ACTIVITY_CONFIG[actor.pose]) {
+      actor.activityPose = null;
+      if (COUPLE_ACTIVITY_CONFIG[actor.pose]) {
+        actor.pose = 'idle';
+      }
+      actorTimers[who].poseUntil = 0;
+      swapActorSvgSeated(who, false, null);
+    }
+  }
+
+  function triggerCoupleActivityPose(actionId, opts = {}) {
+    const cfg = COUPLE_ACTIVITY_CONFIG[actionId];
+    if (!cfg) return false;
+
+    const now = performance.now();
+    const myWho = getMyWho();
+    const partnerWho = getPartnerWho();
+    const peerLive = isLiveHumanPeerConnected();
+    const sameRoom = isSameRoom();
+    const targetWho = opts.who === 'you' || opts.who === 'her'
+      ? opts.who
+      : (opts.fromRemote ? partnerWho : myWho);
+    const otherWho = targetWho === 'you' ? 'her' : 'you';
+    const duration = Number.isFinite(Number(opts.duration))
+      ? Math.max(0, Number(opts.duration))
+      : (opts.persistent ? 0 : cfg.duration);
+
+    if (targetWho === myWho) {
+      walkTarget = null;
+      walkQueue = [];
+      localStallMs = 0;
+      pendingDuet = null;
+    }
+    if (!peerLive && sameRoom) {
+      bot.walkTarget = null;
+      bot.walkQueue = [];
+      bot.pendingCuriosity = null;
+      botStallMs = 0;
+    }
+
+    const applyToActor = (who, isPrimary) => {
+      const actor = actors[who];
+      if (!actor) return;
+      actor.moving = false;
+      actor.pose = cfg.poseCls;
+      actor.poseSeq = (actor.poseSeq || 0) + 1;
+      actor.activityPose = cfg.visualPose;
+      actor.expression = isPrimary ? cfg.expression : cfg.partnerExpr;
+      actorTimers[who].poseUntil = duration > 0 ? (now + duration) : 0;
+      actorTimers[who].exprUntil = duration > 0 ? (now + duration) : 0;
+      swapActorSvgSeated(who, Boolean(actor.seatId || cfg.seated), cfg.visualPose);
+      onPoseUpdate?.(who, { ...actor });
+    };
+
+    applyToActor(targetWho, true);
+
+    const includePartner = Boolean(
+      sameRoom &&
+      opts.soloOnly !== true &&
+      (!peerLive || opts.bothActors === true),
+    );
+    if (includePartner && actors[otherWho]) {
+      if (actors[targetWho] && !actors[otherWho].seatId && !actors[targetWho].seatId) {
+        actors[targetWho].facing = actors[otherWho].x >= actors[targetWho].x ? 1 : -1;
+        actors[otherWho].facing = actors[targetWho].x >= actors[otherWho].x ? 1 : -1;
+      }
+      applyToActor(otherWho, false);
+    }
+
+    const primaryActor = actors[targetWho];
+    const burstX = includePartner && actors[otherWho]
+      ? (primaryActor.x + actors[otherWho].x) * 0.5
+      : primaryActor.x;
+    const burstY = primaryActor.y - 62;
+
+    if (opts.silent !== true) {
+      playSoundCue(cfg.sound || cfg.fallbackSound, targetWho);
+      spawnBurstAtRoomPoint(burstX, burstY, cfg.burst);
+      if (cfg.burst !== 'hearts') {
+        spawnBurstAtRoomPoint(burstX, burstY - 6, 'hearts');
+      }
+      const line = opts.speechText || (opts.fromRemote ? cfg.partnerLine : cfg.selfLine);
+      if (line) {
+        showSpeechBubble(targetWho, line, 2800);
+      }
+      if (includePartner && !peerLive && cfg.partnerLine) {
+        scheduleTimeout(() => {
+          if (!destroyed && isSameRoom()) {
+            showSpeechBubble(otherWho, cfg.partnerLine, 2600);
+          }
+        }, 550);
+      }
+      if (!opts.fromRemote && opts.showToast !== false && cfg.toast) {
+        onToast?.(cfg.toast, { icon: cfg.icon || 'heart', tone: 'rose', duration: 2200 });
+      }
+    }
+
+    syncStateActorsMirror();
+    syncSvgActors(true);
+
+    if (!opts.fromRemote && targetWho === myWho) {
+      emitNetCoopAction(actionId, myWho, Math.round(primaryActor.x), Math.round(primaryActor.y));
+      emitNetMove(myWho, true);
+    }
+
+    touchPowerActivity();
+    requestMotionFrame();
+    return true;
+  }
+
   function triggerCoopAction(actionId, opts = {}) {
+    if (COUPLE_ACTIVITY_CONFIG[actionId]) {
+      return triggerCoupleActivityPose(actionId, opts);
+    }
+
     if (actionId === 'hold_hands') {
       if (!isSameRoom()) {
         if (!opts.fromRemote) {
@@ -5032,11 +5800,26 @@ export function createCoopController(config = {}) {
         onPoseUpdate?.(who, { ...actor });
       }
       if (actor.pose !== 'idle' && timers.poseUntil > 0 && now >= timers.poseUntil) {
-        actor.pose = 'idle';
-        if (!(timers.exprUntil > now)) {
-          actor.expression = 'idle';
-        }
+        const hadTempActivity = Boolean(COUPLE_ACTIVITY_CONFIG[actor.pose] || (!actor.seatId && actor.activityPose));
         timers.poseUntil = 0;
+        if (!(timers.exprUntil > now)) {
+          actor.expression = actor.seatId ? 'happy' : 'idle';
+        }
+        if (actor.seatId) {
+          const seats = getRoomSeats(actor.roomId || activeRoom, safeGetState());
+          const seat = seats[actor.seatId];
+          actor.pose = 'seated';
+          actor.activityPose = seat?.activityPose || null;
+          if (hadTempActivity) {
+            swapActorSvgSeated(who, true, actor.activityPose);
+          }
+        } else {
+          actor.pose = 'idle';
+          actor.activityPose = null;
+          if (hadTempActivity) {
+            swapActorSvgSeated(who, false, null);
+          }
+        }
         actorVisualDirty = true;
         onPoseUpdate?.(who, { ...actor });
       }
@@ -5536,6 +6319,8 @@ export function createCoopController(config = {}) {
       if (kx !== 0 || ky !== 0) {
         if (myActor.seatId) {
           standUp(myWho, { silent: true });
+        } else {
+          clearTempActivityPoseIfAny(myWho);
         }
         walkTarget = null;
         walkQueue = [];
@@ -5787,12 +6572,13 @@ export function createCoopController(config = {}) {
       }
     }
 
-    // 4c. Notify host when proximity changes
+    // 4c. Notify host when proximity or room presence changes
     const proxNow = isInProximity();
     if (proxNow !== lastInProximity) {
       lastInProximity = proxNow;
       onProximityChange?.(proxNow, getDistance());
     }
+    emitRoomPresenceIfChanged();
 
     // 5. Update Bezier projectiles, SVG transforms & HTML overlay nodes at 60fps
     if (activeProjectiles.length > 0) {
@@ -5832,6 +6618,7 @@ export function createCoopController(config = {}) {
      ------------------------------------------------------------------------ */
 
   function applyRoomTransition(nextRoomId) {
+    hidePropChoicePill();
     const valid = isKnownStageRoomId(nextRoomId) ? nextRoomId : 'bakery';
     const st = safeGetState();
     currentRoomId = valid;
@@ -5857,7 +6644,7 @@ export function createCoopController(config = {}) {
     const myPos = clampToWalkMesh(valid, spawn[myWho].x, spawn[myWho].y, st);
     const partnerPos = clampToWalkMesh(valid, spawn[partnerWho].x, spawn[partnerWho].y, st);
 
-    const myWasSeated = Boolean(actors[myWho].seatId);
+    const myHadCustomSvg = Boolean(actors[myWho].seatId || actors[myWho].activityPose);
     actors[myWho].x = myPos.x;
     actors[myWho].y = myPos.y;
     actors[myWho].facing = spawn[myWho].facing;
@@ -5869,10 +6656,10 @@ export function createCoopController(config = {}) {
     actors[myWho].activityPose = null;
     actors[myWho].pose = 'idle';
     actors[myWho].roomId = valid;
-    if (myWasSeated) swapActorSvgSeated(myWho, false);
+    if (myHadCustomSvg) swapActorSvgSeated(myWho, false, null);
 
     if (!isLiveHumanPeerConnected()) {
-      const partnerWasSeated = Boolean(actors[partnerWho].seatId);
+      const partnerHadCustomSvg = Boolean(actors[partnerWho].seatId || actors[partnerWho].activityPose);
       actors[partnerWho].x = partnerPos.x;
       actors[partnerWho].y = partnerPos.y;
       actors[partnerWho].facing = spawn[partnerWho].facing;
@@ -5884,7 +6671,7 @@ export function createCoopController(config = {}) {
       actors[partnerWho].activityPose = null;
       actors[partnerWho].pose = 'idle';
       actors[partnerWho].roomId = valid;
-      if (partnerWasSeated) swapActorSvgSeated(partnerWho, false);
+      if (partnerHadCustomSvg) swapActorSvgSeated(partnerWho, false, null);
       resolveAvatarSeparation(partnerWho);
     } else if (holdingHands && actors[partnerWho]?.roomId && actors[partnerWho].roomId !== valid) {
       holdingHands = false;
@@ -5895,6 +6682,7 @@ export function createCoopController(config = {}) {
     syncStateActorsMirror();
     syncSvgActors(true);
     updateOverlayPositions(performance.now());
+    emitRoomPresenceIfChanged(valid);
     emitNetMove(getMyWho(), true);
     ensureRafRunning();
   }
@@ -5907,6 +6695,8 @@ export function createCoopController(config = {}) {
 
     if (actors[who]?.seatId) {
       standUp(who, { silent: true });
+    } else {
+      clearTempActivityPoseIfAny(who);
     }
 
     if (who === getMyWho()) {
@@ -5996,6 +6786,8 @@ export function createCoopController(config = {}) {
 
     if (actors[myWho]?.seatId) {
       standUp(myWho, { silent: true });
+    } else {
+      clearTempActivityPoseIfAny(myWho);
     }
     duetAlign = null;
     pendingDuet = null;
@@ -6339,6 +7131,7 @@ export function createCoopController(config = {}) {
           remoteSnapBuffer.length = 0;
           actorVisualDirty = true;
           updateOverlayPositions(performance.now());
+          emitRoomPresenceIfChanged();
           touchPowerActivity();
           requestMotionFrame();
           return;
@@ -6395,7 +7188,10 @@ export function createCoopController(config = {}) {
           actors[partnerWho].facing = remoteTarget.facing;
         }
         actorVisualDirty = true;
+      } else {
+        actors[partnerWho].roomId = targetRoom;
       }
+      emitRoomPresenceIfChanged();
 
       // Only reset frame cadence when RAF was idle so active frames never double-render
       touchPowerActivity();
@@ -6448,6 +7244,7 @@ export function createCoopController(config = {}) {
       }
       triggerCoopAction(actionId, {
         fromRemote: true,
+        who: msg?.who === 'you' || msg?.who === 'her' ? msg.who : undefined,
         x: msg?.x ?? msg?.payload?.x,
         y: msg?.y ?? msg?.payload?.y,
         seatId: msg?.seatId ?? msg?.payload?.seatId ?? null,
@@ -6576,6 +7373,7 @@ export function createCoopController(config = {}) {
           emitNetMove(getMyWho(), true);
         }
       }
+      emitRoomPresenceIfChanged();
       ensureRafRunning();
     };
     addSub('presence', handlePresence);
@@ -6591,6 +7389,7 @@ export function createCoopController(config = {}) {
       }
       syncSvgActors(true);
       updateOverlayPositions(performance.now());
+      emitRoomPresenceIfChanged();
       emitNetMove(getMyWho(), true);
       ensureRafRunning();
     });
@@ -6598,6 +7397,7 @@ export function createCoopController(config = {}) {
     const handlePeerJoined = () => {
       resetRemoteSeqTracking();
       markPeerOnline(true);
+      emitRoomPresenceIfChanged();
       emitNetMove(getMyWho(), true);
       ensureRafRunning();
     };
@@ -6612,6 +7412,7 @@ export function createCoopController(config = {}) {
       }
       syncSvgActors(true);
       updateOverlayPositions(performance.now());
+      emitRoomPresenceIfChanged();
     };
     addSub('peer_join', handlePeerJoined);
     addSub('peer-join', handlePeerJoined);
@@ -6664,7 +7465,10 @@ export function createCoopController(config = {}) {
     subscribeNet();
     syncStateActorsMirror();
     syncSvgActors(true);
+    updateViewportWideWalkBounds(resolveRoomSvg());
     lastInProximity = isInProximity();
+    const initPresence = computeRoomPresence();
+    lastRoomPresenceKey = `${initPresence.sameRoom ? '1' : '0'}|${initPresence.myRoomId}|${initPresence.partnerRoomId}`;
 
     ensureRafRunning();
   }
@@ -6675,19 +7479,28 @@ export function createCoopController(config = {}) {
     bindSceneWakeObservers();
     cachedSvg = null;
     invalidateProjection();
+    updateViewportWideWalkBounds(resolveRoomSvg());
     actorDom.you.el = null;
     actorDom.her.el = null;
+    const activeRoom = getActiveRoomId();
+    if (activeRoom !== currentRoomId) {
+      applyRoomTransition(activeRoom);
+      return;
+    }
     for (const who of ['you', 'her']) {
-      if (actors[who]?.seatId) {
-        swapActorSvgSeated(who, true, actors[who].activityPose || null);
+      if (actors[who]?.seatId || actors[who]?.activityPose) {
+        swapActorSvgSeated(who, Boolean(actors[who]?.seatId), actors[who].activityPose || null);
       }
     }
+    syncStateActorsMirror();
     syncSvgActors(true);
     updateOverlayPositions(performance.now());
+    emitRoomPresenceIfChanged();
     ensureRafRunning();
   }
 
   function reset() {
+    hidePropChoicePill();
     pauseBotImmediately();
     clearPressedKeys();
     walkTarget = null;
@@ -6753,6 +7566,7 @@ export function createCoopController(config = {}) {
     syncSvgActors(true);
     updateOverlayPositions(performance.now());
     lastInProximity = isInProximity();
+    emitRoomPresenceIfChanged();
     ensureRafRunning();
   }
 
@@ -6761,6 +7575,9 @@ export function createCoopController(config = {}) {
     destroyed = true;
     running = false;
     sceneBlockedPaused = false;
+    wideWalkBoundsActive = false;
+    lastRoomPresenceKey = null;
+    hidePropChoicePill();
 
     if (rafId != null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(rafId);
@@ -6925,11 +7742,21 @@ export function createCoopController(config = {}) {
     if (!look || !actor || typeof renderChibiAvatar !== 'function') return;
     const slotWrap = el.querySelector('.coop-actor-flip-box > g');
     if (slotWrap) {
+      const roomId = actor.roomId || currentRoomId || getActiveRoomId();
+      const lighting = computeRoomAvatarLighting(roomId, st);
+      const dir = normalizeFacing(actor.facing, who === 'you' ? 1 : -1);
+      const carriedDrink = resolveActiveCarriedDrink(st, who);
+      const blanketColor = st?.house?.living?.blanketColor || '';
       slotWrap.innerHTML = renderChibiAvatar(look, {
         who,
         expression: actor.expression === 'idle' ? 'normal' : actor.expression,
         seated: Boolean(seatedFlag),
         activityPose: activityPose || null,
+        blanketColor,
+        carriedDrink,
+        lightDirX: lighting.lightDirX * dir,
+        rimColor: lighting.rimColor,
+        rimOpacity: lighting.rimOpacity,
         flipX: false,
         standalone: false,
         speechText: '',
@@ -6965,12 +7792,15 @@ export function createCoopController(config = {}) {
     const preferredRoleSlot = seat.roleSlot && (seat.roleSlot[who] === 0 || seat.roleSlot[who] === 1)
       ? seat.roleSlot[who]
       : null;
-    let safeSlot = preferredRoleSlot !== null ? preferredRoleSlot : (slotIndex === 0 ? 0 : 1);
+    const slotCount = Array.isArray(seat.slots) ? seat.slots.length : 0;
+    let safeSlot = slotCount <= 1
+      ? 0
+      : (preferredRoleSlot !== null ? preferredRoleSlot : (slotIndex === 0 ? 0 : 1));
 
-    // Guarantee two actors on the same seat ALWAYS occupy opposite slots (never stack at the same x)
+    // Guarantee two actors on the same multi-slot seat ALWAYS occupy opposite slots (never stack at the same x)
     const otherWho = who === 'you' ? 'her' : 'you';
     const otherActor = actors[otherWho];
-    if (otherActor && otherActor.seatId === seatId && otherActor.roomId === roomId) {
+    if (slotCount >= 2 && otherActor && otherActor.seatId === seatId && otherActor.roomId === roomId) {
       const otherSlot = resolveOccupiedSeatSlot(otherActor, seat, otherWho);
       otherActor.seatSlot = otherSlot;
       if (safeSlot === otherSlot) {
@@ -7052,6 +7882,8 @@ export function createCoopController(config = {}) {
         playSoundCue('heart');
         if (
           !peerLive &&
+          Array.isArray(seat.slots) &&
+          seat.slots.length >= 2 &&
           actors[partnerWho]?.seatId !== seatId &&
           ((isBotActive() && !opts.noBotJoin) || holdingHands || opts.immediateBotJoin)
         ) {
@@ -7123,7 +7955,12 @@ export function createCoopController(config = {}) {
       clearManagedTimeout(botJoinTimer);
       botJoinTimer = null;
     }
-    if (!peerLive && ((isBotActive() && !opts.noBotJoin) || holdingHands || opts.immediateBotJoin)) {
+    if (
+      !peerLive &&
+      Array.isArray(seat.slots) &&
+      seat.slots.length >= 2 &&
+      ((isBotActive() && !opts.noBotJoin) || holdingHands || opts.immediateBotJoin)
+    ) {
       const joinedByCoop = Boolean(holdingHands || opts.immediateBotJoin);
       const joinDelay = joinedByCoop ? 120 : 650;
       botJoinTimer = scheduleTimeout(() => {
@@ -7547,6 +8384,25 @@ export function createCoopController(config = {}) {
     onRoomRendered: syncRoomDom,
     invalidateProjection,
     spawnFxAt,
+    showPropChoicePill,
+    hidePropChoicePill,
+    triggerCoupleActivityPose,
+    getRoomAvatarLighting(roomId) {
+      return computeRoomAvatarLighting(roomId || currentRoomId || getActiveRoomId(), safeGetState());
+    },
+    getRoomPresence() {
+      return computeRoomPresence();
+    },
+    isWideWalkBoundsActive() {
+      return wideWalkBoundsActive;
+    },
+    refreshActorVisuals() {
+      for (const who of ['you', 'her']) {
+        swapActorSvgSeated(who, Boolean(actors[who]?.seatId), actors[who]?.activityPose || null);
+      }
+      syncStateActorsMirror();
+      syncSvgActors(true);
+    },
     setRoom(roomId) {
       const myWho = getMyWho();
       if (actors[myWho]?.seatId) clearSeatPoseInPlace(myWho);
@@ -7625,6 +8481,7 @@ export function createCoopController(config = {}) {
       }
       syncSvgActors(true);
       updateOverlayPositions(performance.now());
+      emitRoomPresenceIfChanged();
     },
     setPartnerBotEnabled(enabled) {
       const st = safeGetState();

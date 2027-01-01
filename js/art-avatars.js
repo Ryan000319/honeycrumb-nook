@@ -185,6 +185,34 @@ export function ensureAvatarMotionStyles() {
       50% { transform: translate(2px, -4px) scale(1.08); opacity: 1; }
       100% { transform: translate(3px, -10px) scale(0.88); opacity: 0; }
     }
+    @keyframes hc-zzz-float {
+      0% { transform: translate3d(0px, 3px, 0) scale(0.88); opacity: 0; }
+      20% { opacity: 0.94; }
+      78% { opacity: 0.86; }
+      100% { transform: translate3d(6px, -11px, 0) scale(1.06); opacity: 0; }
+    }
+    @keyframes hc-vanity-brush {
+      0%, 100% { transform: translate3d(-1.8px, 0px, 0) rotate(-2deg); }
+      50% { transform: translate3d(2.0px, -0.8px, 0) rotate(2.4deg); }
+    }
+    @keyframes hc-popcorn-arm {
+      0%, 100% { transform: rotate(0deg); }
+      45% { transform: translate3d(0px, -2.4px, 0) rotate(-7deg); }
+    }
+    @keyframes hc-popcorn-toss {
+      0%, 100% { transform: translate3d(0px, 4px, 0) scale(0.88) rotate(-12deg); opacity: 0.72; }
+      50% { transform: translate3d(-4px, -12px, 0) scale(1.08) rotate(18deg); opacity: 1; }
+    }
+    @keyframes hc-cook-spoon-stir {
+      0%, 100% { transform: translate3d(-1.8px, 0px, 0) rotate(-3deg); }
+      50% { transform: translate3d(2.2px, 0.8px, 0) rotate(3.5deg); }
+    }
+    @keyframes hc-arm-carry-steady {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: translateY(-1px) rotate(4deg); }
+      50% { transform: rotate(0deg); }
+      75% { transform: translateY(-1px) rotate(-4deg); }
+    }
     .chibi-activity-anim {
       transform-box: fill-box;
       transform-origin: 50% 85%;
@@ -210,12 +238,40 @@ export function ensureAvatarMotionStyles() {
     .chibi-activity-anim.is-activity-desk_type {
       animation: hc-act-type 0.85s ease-in-out infinite;
     }
-    .chibi-activity-anim.is-activity-cuddle_lean {
+    .chibi-activity-anim.is-activity-cuddle_lean,
+    .chibi-activity-anim.is-activity-sofa_blanket,
+    .chibi-activity-anim.is-activity-vanity_mask {
       animation: hc-act-cuddle 3.1s ease-in-out infinite;
     }
     .chibi-activity-anim.is-activity-cook_stir,
+    .chibi-activity-anim.is-activity-kitchen_cook,
     .chibi-activity-anim.is-activity-water_plant {
       animation: hc-act-stir 1.1s ease-in-out infinite;
+    }
+    .chibi-zzz-float {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: hc-zzz-float 2.9s ease-in-out infinite;
+    }
+    .chibi-brush-motion {
+      transform-box: fill-box;
+      transform-origin: 65% 45%;
+      animation: hc-vanity-brush 0.48s ease-in-out infinite;
+    }
+    .chibi-popcorn-arm {
+      transform-box: fill-box;
+      transform-origin: 20% 80%;
+      animation: hc-popcorn-arm 1.15s ease-in-out infinite;
+    }
+    .chibi-popcorn-puff {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: hc-popcorn-toss 1.15s ease-in-out infinite;
+    }
+    .chibi-cook-spoon {
+      transform-box: fill-box;
+      transform-origin: 68% 60%;
+      animation: hc-cook-spoon-stir 1.1s ease-in-out infinite;
     }
     .eye-blink {
       transform-box: fill-box;
@@ -312,6 +368,10 @@ export function ensureAvatarMotionStyles() {
     .chibi-walk-rig.is-walking .arm-right {
       animation: hc-arm-swing-r 0.38s cubic-bezier(0.36, 0, 0.64, 1) infinite;
     }
+    .is-walking .arm-right.arm-carry-steady,
+    .chibi-walk-rig.is-walking .arm-right.arm-carry-steady {
+      animation: hc-arm-carry-steady 0.38s ease-in-out infinite;
+    }
     .is-walking .chibi-ground-shadow {
       animation: hc-shadow-pulse 0.38s cubic-bezier(0.36, 0, 0.64, 1) infinite;
     }
@@ -381,6 +441,16 @@ export function ensureAvatarMotionStyles() {
     .coop-actor.is-cuddling-right .chibi-cuddle-heart-2 {
       animation: hc-cuddle-heart-rise 3.2s ease-in-out 1.6s infinite;
     }
+    [data-scene-paused="true"] .chibi-group *,
+    [data-scene-paused="true"] .duo-stage *,
+    [data-idle-cool="true"] .chibi-group *,
+    [data-idle-cool="true"] .duo-stage *,
+    [data-power-mode="cool"] .chibi-group *,
+    [data-power-mode="cool"] .duo-stage *,
+    [data-power-mode="saver"] .chibi-group *,
+    [data-power-mode="saver"] .duo-stage * {
+      animation-play-state: paused !important;
+    }
     @media (prefers-reduced-motion: reduce) {
       .eye-blink,
       .steam-wisp,
@@ -398,7 +468,14 @@ export function ensureAvatarMotionStyles() {
       .coop-actor-motion,
       .duo-duet-fx,
       .chibi-cuddle-heart-1,
-      .chibi-cuddle-heart-2 {
+      .chibi-cuddle-heart-2,
+      .chibi-activity-anim,
+      .chibi-tv-kiss-pop,
+      .chibi-zzz-float,
+      .chibi-brush-motion,
+      .chibi-popcorn-arm,
+      .chibi-popcorn-puff,
+      .chibi-cook-spoon {
         animation: none !important;
       }
     }
@@ -1366,11 +1443,13 @@ function renderHairFront(hairId, hc, hatId = 'hat_none') {
 // 2. Ground Shadow, Legs, Shoes & Cozy Tucked Seated Chibi Feet
 // ---------------------------------------------------------------------------
 
-function renderGroundShadow(seated) {
+function renderGroundShadow(seated, shadowDx = 0) {
+  const dx = Number.isFinite(shadowDx) ? Math.max(-6, Math.min(6, shadowDx)) : 0;
+  const cxAttr = Math.abs(dx) < 0.05 ? '60' : (60 + dx).toFixed(1);
   if (seated) {
-    return `<ellipse class="chibi-ground-shadow chibi-seat-cushion-shadow" cx="60" cy="133.5" rx="25" ry="5" fill="#5D3F31" opacity="0.2" />`;
+    return `<ellipse class="chibi-ground-shadow chibi-seat-cushion-shadow" cx="${cxAttr}" cy="133.5" rx="25" ry="5" fill="#5D3F31" opacity="0.2" />`;
   }
-  return `<ellipse class="chibi-ground-shadow" cx="60" cy="138.5" rx="26" ry="5.5" fill="#5D3F31" opacity="0.16" />`;
+  return `<ellipse class="chibi-ground-shadow" cx="${cxAttr}" cy="138.5" rx="26" ry="5.5" fill="#5D3F31" opacity="0.16" />`;
 }
 
 function getFootwearPalette(outfitId) {
@@ -1673,7 +1752,7 @@ function getSleevePalette(outfitId) {
   }
 }
 
-function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'normal', hidePaws = false, propMarkup = '', style = 'feminine' } = {}) {
+function renderArmsAndPaws(outfitId, skin, { hasProp = false, steadyCarry = false, expression = 'normal', hidePaws = false, propMarkup = '', style = 'feminine' } = {}) {
   const sl = getSleevePalette(outfitId);
   const cheerfulLift =
     expression === 'happy' ||
@@ -1681,6 +1760,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
     expression === 'celebrate' ||
     expression === 'face_starstruck';
   const shiftX = style === 'masculine' ? 2.2 : style === 'cozy' ? 1.0 : 0;
+  const steadyCls = steadyCarry ? ' arm-carry-steady' : '';
 
   const leftArmInner = cheerfulLift
     ? `
@@ -1704,7 +1784,7 @@ function renderArmsAndPaws(outfitId, skin, { hasProp = false, expression = 'norm
 
   const rightArmInner = hasProp
     ? `
-      <g class="arm-right arm-holding">
+      <g class="arm-right arm-holding${steadyCls}">
         <path d="M 79 90 C 88 92, 95 98, 93 106 C 91 110, 85 110, 82 105 L 77 99 Z"
           fill="${sl.fill}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
         <path d="M 84.5 104 Q 88.5 106.8 92.5 104" fill="none" stroke="${sl.cuff}" stroke-width="3.2" stroke-linecap="round" />
@@ -3893,6 +3973,363 @@ function normalizeExpression(expr) {
   return 'normal';
 }
 
+function clampNum(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function mixHexAv(hexA, hexB, t) {
+  const parse = (h) => {
+    const clean = String(h || '#FFFFFF').replace('#', '');
+    const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
+    const n = parseInt(full, 16);
+    return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [255, 243, 220];
+  };
+  const a = parse(hexA);
+  const b = parse(hexB);
+  const k = clampNum(t, 0, 1);
+  const ch = (i) => Math.round(a[i] + (b[i] - a[i]) * k).toString(16).padStart(2, '0');
+  return `#${ch(0)}${ch(1)}${ch(2)}`;
+}
+
+const AVATAR_BLANKET_SWATCHES = {
+  cream: '#FFF3DC',
+  rose: '#F9B4C6',
+  blush: '#F6B8C8',
+  sage: '#B5DBAA',
+  butter: '#FCE082',
+  lavender: '#D4C2F7',
+  sky: '#A8D4F4',
+  peach: '#FFC3A6',
+};
+
+function resolveBlanketPalette(blanketColor, who = 'you') {
+  const raw = String(blanketColor || '').trim();
+  const key = raw.toLowerCase();
+  const main = AVATAR_BLANKET_SWATCHES[key]
+    ? AVATAR_BLANKET_SWATCHES[key]
+    : /^#[0-9a-fA-F]{3,6}$/.test(raw)
+      ? raw
+      : who === 'her'
+        ? AVATAR_BLANKET_SWATCHES.rose
+        : AVATAR_BLANKET_SWATCHES.cream;
+  return {
+    main,
+    hi: mixHexAv(main, '#FFFDF9', 0.48),
+    shade: mixHexAv(main, '#5C3D2E', 0.2),
+    stitch: mixHexAv(main, '#3B2820', 0.34),
+  };
+}
+
+function normalizeCarriedDrink(carriedDrink) {
+  if (!carriedDrink) return null;
+  if (typeof carriedDrink === 'string') {
+    const kind = carriedDrink.trim();
+    return kind ? { kind, label: kind } : null;
+  }
+  if (typeof carriedDrink === 'object') {
+    const kind = String(carriedDrink.kind || carriedDrink.id || '').trim();
+    const label = String(carriedDrink.label || kind || 'Cozy Mug').trim();
+    if (!kind && !carriedDrink.label) return null;
+    return { kind: kind || 'honey_latte', label };
+  }
+  return null;
+}
+
+function renderCarriedDrinkProp(drinkInfo, cx = 97, cy = 104) {
+  if (!drinkInfo) return '';
+  const k = String(drinkInfo.kind || '').toLowerCase();
+  const pal =
+    k === 'matcha_cloud' || k.includes('matcha')
+      ? { cup: '#F6FBF2', band: '#A8D896', drink: '#86C270', art: '#FFFDF7' }
+      : k === 'rose_cocoa' || k.includes('rose') || k.includes('cocoa')
+        ? { cup: '#FFEBEF', band: '#F4A2B8', drink: '#C96E84', art: '#FFFDF7' }
+        : k === 'peach_tea' || k.includes('peach') || k.includes('tea')
+          ? { cup: '#FFF1E6', band: '#F7B086', drink: '#E8925C', art: '#FFF8EC' }
+          : { cup: '#FFF5E2', band: '#F4C96B', drink: '#DC9B4E', art: '#FFFDF7' };
+  const labelAttr = escapeXml(drinkInfo.label || drinkInfo.kind || 'Cozy Drink');
+  return `
+    <g class="chibi-carried-drink" data-drink-kind="${escapeXml(drinkInfo.kind)}" data-drink-label="${labelAttr}">
+      <!-- Curling warm steam puff (inner path has zero inline transform) -->
+      <path class="steam-wisp" d="M ${(cx - 2.2).toFixed(1)} ${(cy - 10.5).toFixed(1)} C ${(cx - 5.4).toFixed(1)} ${(cy - 15.2).toFixed(1)}, ${(cx + 2.4).toFixed(1)} ${(cy - 18.4).toFixed(1)}, ${(cx - 0.8).toFixed(1)} ${(cy - 23.0).toFixed(1)}"
+        fill="none" stroke="#FFFDF7" stroke-width="2.1" stroke-linecap="round" opacity="0.88" />
+      <path class="steam-wisp" d="M ${(cx + 3.0).toFixed(1)} ${(cy - 9.8).toFixed(1)} C ${(cx + 5.8).toFixed(1)} ${(cy - 13.6).toFixed(1)}, ${(cx + 1.0).toFixed(1)} ${(cy - 16.5).toFixed(1)}, ${(cx + 3.6).toFixed(1)} ${(cy - 20.2).toFixed(1)}"
+        fill="none" stroke="#FFF9EE" stroke-width="1.6" stroke-linecap="round" opacity="0.72" />
+      <!-- Ceramic mug ear handle & body -->
+      <path d="M ${(cx + 6.5).toFixed(1)} ${(cy - 4.2).toFixed(1)} C ${(cx + 11.4).toFixed(1)} ${(cy - 4.2).toFixed(1)}, ${(cx + 11.4).toFixed(1)} ${(cy + 3.6).toFixed(1)}, ${(cx + 6.2).toFixed(1)} ${(cy + 3.6).toFixed(1)}"
+        fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M ${(cx - 7.0).toFixed(1)} ${(cy - 6.5).toFixed(1)} L ${(cx + 7.0).toFixed(1)} ${(cy - 6.5).toFixed(1)} L ${(cx + 6.0).toFixed(1)} ${(cy + 5.4).toFixed(1)} C ${(cx + 5.6).toFixed(1)} ${(cy + 8.0).toFixed(1)}, ${(cx - 5.6).toFixed(1)} ${(cy + 8.0).toFixed(1)}, ${(cx - 6.0).toFixed(1)} ${(cy + 5.4).toFixed(1)} Z"
+        fill="${pal.cup}" stroke="${INK}" stroke-width="2.0" stroke-linejoin="round" />
+      <!-- Cozy pastel ceramic glaze band -->
+      <rect x="${(cx - 6.3).toFixed(1)}" y="${(cy - 1.4).toFixed(1)}" width="12.6" height="4.2" rx="1.2" fill="${pal.band}" stroke="${INK}" stroke-width="1.2" />
+      <!-- Steaming drink rim & tiny foam dot -->
+      <ellipse cx="${cx.toFixed(1)}" cy="${(cy - 6.5).toFixed(1)}" rx="6.8" ry="2.5" fill="${pal.drink}" stroke="${INK}" stroke-width="1.7" />
+      <ellipse cx="${(cx - 0.6).toFixed(1)}" cy="${(cy - 6.6).toFixed(1)}" rx="2.4" ry="0.95" fill="${pal.art}" opacity="0.9" />
+    </g>
+  `;
+}
+
+function renderRimLightOverlay(localLightDirX, rimColor, rimOpacity, poseMode = 'default') {
+  const op = clampNum(Number.isFinite(Number(rimOpacity)) ? Number(rimOpacity) : 0, 0, 0.85);
+  if (!(op > 0)) return '';
+  const col = rimColor && String(rimColor).trim() ? escapeXml(String(rimColor).trim()) : '#FFE8B0';
+  let paths = '';
+  if (poseMode === 'sleep_tucked') {
+    paths = `
+      <path d="M 18 64 Q 36 44 62 56 M 54 78 Q 80 72 104 84" fill="none" stroke="${col}" stroke-width="3.2" stroke-linecap="round" opacity="0.46" />
+      <path d="M 18 64 Q 36 44 62 56 M 54 78 Q 80 72 104 84" fill="none" stroke="${col}" stroke-width="1.6" stroke-linecap="round" opacity="0.94" />
+    `;
+  } else if (poseMode === 'watch_tv') {
+    const d = localLightDirX < -0.08
+      ? 'M 64 33 C 81 34, 88 47, 87 63 M 81 79 C 86 84, 88 94, 86 106'
+      : 'M 56 33 C 39 34, 32 47, 33 63 M 39 79 C 34 84, 32 94, 34 106';
+    paths = `
+      <path d="${d}" fill="none" stroke="${col}" stroke-width="3.4" stroke-linecap="round" opacity="0.44" />
+      <path d="${d}" fill="none" stroke="${col}" stroke-width="1.7" stroke-linecap="round" opacity="0.92" />
+    `;
+  } else if (localLightDirX > 0.08) {
+    // Light source on -x (casting shadow toward +x): crisp rim crescent along left crown, cheek & shoulder
+    const d = 'M 55 24 C 34 25, 22.5 41, 23.2 61 C 23.8 72, 29.5 80.5, 37 84.5 M 38.5 87.5 C 30.5 92, 26.8 100, 28.5 108.5';
+    paths = `
+      <path d="${d}" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round" opacity="0.44" />
+      <path d="${d}" fill="none" stroke="${col}" stroke-width="1.75" stroke-linecap="round" opacity="0.94" />
+    `;
+  } else if (localLightDirX < -0.08) {
+    // Light source on +x (casting shadow toward -x): crisp rim crescent along right crown, cheek & shoulder
+    const d = 'M 65 24 C 86 25, 97.5 41, 96.8 61 C 96.2 72, 90.5 80.5, 83 84.5 M 81.5 87.5 C 89.5 92, 93.2 100, 91.5 108.5';
+    paths = `
+      <path d="${d}" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round" opacity="0.44" />
+      <path d="${d}" fill="none" stroke="${col}" stroke-width="1.75" stroke-linecap="round" opacity="0.94" />
+    `;
+  } else {
+    // Overhead / centered rim crescent
+    const d = 'M 33 39 C 42 23.5, 78 23.5, 87 39';
+    paths = `
+      <path d="${d}" fill="none" stroke="${col}" stroke-width="3.4" stroke-linecap="round" opacity="0.44" />
+      <path d="${d}" fill="none" stroke="${col}" stroke-width="1.7" stroke-linecap="round" opacity="0.94" />
+    `;
+  }
+  return `<g class="chibi-rim-light" data-rim-color="${col}" opacity="${op.toFixed(2)}" pointer-events="none">${paths}</g>`;
+}
+
+function renderSpaHeadband(who = 'you') {
+  const isHer = who === 'her';
+  const bandFill = isHer ? '#FFD6E4' : '#D2F0F7';
+  const bandHi = '#FFFDF9';
+  const bowFill = isHer ? '#FF9EB5' : '#8AD2E6';
+  const earInner = isHer ? '#FFB3C6' : '#A6E1F0';
+  return `
+    <g class="chibi-spa-headband">
+      <!-- Plush spa bunny/cloud ears -->
+      <ellipse cx="38" cy="21" rx="6.2" ry="11.5" transform="rotate(-18 38 21)" fill="${bandFill}" stroke="${INK}" stroke-width="2.2" />
+      <ellipse cx="38" cy="21.5" rx="3.0" ry="7.0" transform="rotate(-18 38 21.5)" fill="${earInner}" />
+      <ellipse cx="82" cy="21" rx="6.2" ry="11.5" transform="rotate(18 82 21)" fill="${bandFill}" stroke="${INK}" stroke-width="2.2" />
+      <ellipse cx="82" cy="21.5" rx="3.0" ry="7.0" transform="rotate(18 82 21.5)" fill="${earInner}" />
+      <!-- Fluffy scalloped terry-cloth spa band hugging hairline -->
+      <path d="M 22.5 44 C 21 35, 31 28, 43 29 C 50 25.5, 70 25.5, 77 29 C 89 28, 99 35, 97.5 44 C 95 49, 82 43.5, 60 43.5 C 38 43.5, 25 49, 22.5 44 Z"
+        fill="${bandFill}" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
+      <path d="M 30 37 Q 60 31 90 37" fill="none" stroke="${bandHi}" stroke-width="2.2" stroke-linecap="round" opacity="0.75" />
+      <!-- Puffy center spa bow -->
+      <path d="M 60 30 C 52 23, 44 27, 47 34 C 50 38, 56 35, 60 32 Z" fill="${bowFill}" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+      <path d="M 60 30 C 68 23, 76 27, 73 34 C 70 38, 64 35, 60 32 Z" fill="${bowFill}" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+      <circle cx="60" cy="31.2" r="3.6" fill="${bandHi}" stroke="${INK}" stroke-width="1.8" />
+    </g>
+  `;
+}
+
+function renderVanityBrushMouthFoam() {
+  return `
+    <g class="chibi-tooth-foam" pointer-events="none">
+      <circle cx="56.2" cy="74.2" r="3.1" fill="#FFFFFF" stroke="${INK}" stroke-width="1.2" />
+      <circle cx="61.0" cy="75.0" r="3.6" fill="#E6FCF7" stroke="${INK}" stroke-width="1.2" />
+      <circle cx="65.6" cy="73.8" r="2.8" fill="#FFFFFF" stroke="${INK}" stroke-width="1.2" />
+      <circle cx="68.8" cy="70.8" r="1.9" fill="#D5F8EF" stroke="${INK}" stroke-width="1.0" />
+      <circle cx="60.2" cy="73.8" r="1.0" fill="#FFFFFF" />
+    </g>
+  `;
+}
+
+function renderVanityBrushArm(skin, sl, who = 'you') {
+  const brushCol = who === 'her' ? '#FF9EB5' : '#6FD4C8';
+  return `
+    <g class="chibi-vanity-brush-arm">
+      <g class="chibi-brush-motion">
+        <!-- Raised brushing sleeve & paw -->
+        <path d="M 79 90 C 90 88, 95 81, 89 75 C 85 71, 79 75, 77 82 L 76 96 Z"
+          fill="${sl.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+        <ellipse cx="83.5" cy="77.2" rx="5.2" ry="4.8" fill="${skin.fill}" stroke="${INK}" stroke-width="2.2" />
+        <!-- Cute pastel toothbrush & bristles reaching mouth -->
+        <line x1="88.5" y1="78.5" x2="63.5" y2="73.6" stroke="${INK}" stroke-width="4.4" stroke-linecap="round" />
+        <line x1="88.5" y1="78.5" x2="63.5" y2="73.6" stroke="${brushCol}" stroke-width="2.5" stroke-linecap="round" />
+        <rect x="61.5" y="69.8" width="6.8" height="3.6" rx="1.4" fill="#FFFFFF" stroke="${INK}" stroke-width="1.3" />
+      </g>
+    </g>
+  `;
+}
+
+function renderVanityMaskOverlay() {
+  const cucumber = (cx, cy) => `
+    <g class="chibi-cucumber-slice">
+      <circle cx="${cx}" cy="${cy}" r="7.5" fill="#4E9E54" stroke="${INK}" stroke-width="1.9" />
+      <circle cx="${cx}" cy="${cy}" r="5.5" fill="#CCF2B8" stroke="#78BE72" stroke-width="0.9" />
+      <circle cx="${cx}" cy="${cy}" r="2.9" fill="#E8FCD8" />
+      <ellipse cx="${cx}" cy="${(cy - 2.2).toFixed(1)}" rx="0.8" ry="1.3" fill="#7AC074" />
+      <ellipse cx="${cx}" cy="${(cy + 2.2).toFixed(1)}" rx="0.8" ry="1.3" fill="#7AC074" />
+      <ellipse cx="${(cx - 2.2).toFixed(1)}" cy="${cy}" rx="1.3" ry="0.8" fill="#7AC074" />
+      <ellipse cx="${(cx + 2.2).toFixed(1)}" cy="${cy}" rx="1.3" ry="0.8" fill="#7AC074" />
+      <circle cx="${(cx - 2.3).toFixed(1)}" cy="${(cy - 2.4).toFixed(1)}" r="1.0" fill="#FFFFFF" opacity="0.88" />
+    </g>
+  `;
+  return `
+    <g class="chibi-vanity-mask">
+      <!-- Soothing pastel botanical sheet mask fitted inside mochi cheeks -->
+      <path d="M 60 44 C 41 44, 29.5 53, 29.5 65.5 C 29.5 77.5, 41.5 84, 60 84 C 78.5 84, 90.5 77.5, 90.5 65.5 C 90.5 53, 79 44, 60 44 Z"
+        fill="#EFFBF5" stroke="#8AC7B0" stroke-width="1.8" stroke-linejoin="round" />
+      <!-- Tiny sheet-mask fit slits & dewy sheen -->
+      <line x1="60" y1="80.5" x2="60" y2="83.6" stroke="#8AC7B0" stroke-width="1.3" stroke-linecap="round" />
+      <line x1="30.2" y1="66" x2="33.2" y2="66" stroke="#8AC7B0" stroke-width="1.3" stroke-linecap="round" />
+      <line x1="86.8" y1="66" x2="89.8" y2="66" stroke="#8AC7B0" stroke-width="1.3" stroke-linecap="round" />
+      <path d="M 42 49 Q 51 46.5 58 48" fill="none" stroke="#FFFFFF" stroke-width="2.0" stroke-linecap="round" opacity="0.85" />
+      <!-- Cute sheet-mask mouth cutout & serene spa smile -->
+      <ellipse cx="60" cy="74.2" rx="6.4" ry="3.6" fill="#FFE6D4" stroke="#8AC7B0" stroke-width="1.3" />
+      <path d="M 56.6 73.6 Q 60 76.4 63.4 73.6" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round" />
+      <!-- Two crisp green cucumber eye rounds -->
+      ${cucumber(43.5, 65.2)}
+      ${cucumber(76.5, 65.2)}
+      ${renderSparkle(95, 52, 3.8, '#FFF3B0', INK, 1.0)}
+    </g>
+  `;
+}
+
+function renderSofaBlanketWrap(blanketPal, skin) {
+  return `
+    <g class="chibi-sofa-blanket" data-blanket-fill="${escapeXml(blanketPal.main)}">
+      <!-- Cozy knit throw draped around seated shoulders & lap -->
+      <path d="M 37 84.5 C 25.5 89, 23 103, 26.5 118 C 34 125.5, 86 125.5, 93.5 118 C 97 103, 94.5 89, 83 84.5 Q 60 92.5 37 84.5 Z"
+        fill="${blanketPal.main}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+      <!-- Soft folded collar roll -->
+      <path d="M 35.5 86 C 35 94, 48 97.5, 60 97.5 C 72 97.5, 85 94, 84.5 86 Q 60 92.5 35.5 86 Z"
+        fill="${blanketPal.hi}" stroke="${INK}" stroke-width="2.0" stroke-linejoin="round" />
+      <!-- Cable-knit rib stitches & warm fold shading -->
+      <path d="M 39 102 L 37 119 M 49 103 L 48 121 M 60 103.5 L 60 122 M 71 103 L 72 121 M 81 102 L 83 119"
+        fill="none" stroke="${blanketPal.stitch}" stroke-width="1.5" stroke-linecap="round" opacity="0.45" />
+      <path d="M 31 118.5 Q 60 124.2 89 118.5" fill="none" stroke="${blanketPal.shade}" stroke-width="2.4" stroke-linecap="round" opacity="0.65" />
+      <!-- Tiny cream yarn fringe ticks along bottom edge -->
+      <path d="M 34 122.5 L 33 125.8 M 44 124 L 43.5 127.2 M 55 124.8 L 55 128 M 65 124.8 L 65 128 M 76 124 L 76.5 127.2 M 86 122.5 L 87 125.8"
+        fill="none" stroke="#FFF9EE" stroke-width="2.0" stroke-linecap="round" />
+      <!-- Cozy peeking mitten paws -->
+      <ellipse cx="52.5" cy="107.5" rx="4.8" ry="4.2" fill="${skin.fill}" stroke="${INK}" stroke-width="2.1" />
+      <ellipse cx="67.5" cy="107.5" rx="4.8" ry="4.2" fill="${skin.fill}" stroke="${INK}" stroke-width="2.1" />
+    </g>
+  `;
+}
+
+function renderPopcornTossRig(skin, sl) {
+  return {
+    leftArm: `
+      <g class="arm-left chibi-popcorn-bucket-arm">
+        <path d="M 41 90 C 31 93, 25 101, 28 109 C 30 113, 36 112, 39 107 L 43 99 Z"
+          fill="${sl.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+        <!-- Mini cinema striped popcorn tub + golden kernels -->
+        <circle cx="25.5" cy="99" r="3.4" fill="#FFE27A" stroke="${INK}" stroke-width="1.4" />
+        <circle cx="30.5" cy="97.8" r="3.6" fill="#FFF3B8" stroke="${INK}" stroke-width="1.4" />
+        <circle cx="35.2" cy="99.2" r="3.2" fill="#FFD460" stroke="${INK}" stroke-width="1.4" />
+        <path d="M 22 100.5 L 38.5 100.5 L 36.2 115.5 L 24.3 115.5 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round" />
+        <path d="M 25.5 101 L 26.8 115 M 30.3 101 L 30.3 115 M 35.0 101 L 33.7 115" stroke="#E86A78" stroke-width="2.1" stroke-linecap="round" />
+        <ellipse cx="30.2" cy="109.5" rx="4.8" ry="4.2" fill="${skin.fill}" stroke="${INK}" stroke-width="2.1" />
+      </g>
+    `,
+    rightArm: `
+      <g class="chibi-popcorn-toss-right">
+        <g class="chibi-popcorn-arm">
+          <path d="M 78 90 C 87 84, 94 74, 91 66 C 88 61, 82 64, 80 71 L 76 86 Z"
+            fill="${sl.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+          <ellipse cx="87.5" cy="65.5" rx="5.1" ry="4.7" fill="${skin.fill}" stroke="${INK}" stroke-width="2.2" />
+        </g>
+        <!-- Tiny flying buttered popcorn puff above raised hand -->
+        <g transform="translate(85 45)">
+          <g class="chibi-popcorn-puff">
+            <circle cx="-2.4" cy="0.8" r="3.3" fill="#FFE074" stroke="${INK}" stroke-width="1.5" />
+            <circle cx="2.3" cy="0.6" r="3.1" fill="#FFF5C0" stroke="${INK}" stroke-width="1.5" />
+            <circle cx="0" cy="-2.4" r="3.4" fill="#FFF8D6" stroke="${INK}" stroke-width="1.5" />
+            <circle cx="-0.6" cy="-2.8" r="1.1" fill="#FFFFFF" />
+          </g>
+        </g>
+        <path d="M 86 58 Q 88 53 86 49" fill="none" stroke="#F2B857" stroke-width="1.5" stroke-dasharray="2.5 2.5" stroke-linecap="round" />
+      </g>
+    `,
+  };
+}
+
+function renderKitchenCookArm(skin, sl) {
+  return `
+    <g class="chibi-kitchen-cook-arm">
+      <g class="chibi-cook-spoon">
+        <!-- Front stirring sleeve & paw -->
+        <path d="M 79 90 C 88 94, 89 104, 82 109 C 77 112, 73 108, 75 102 L 76 95 Z"
+          fill="${sl.fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" />
+        <!-- Honey-oak wooden cooking spoon held in front -->
+        <line x1="82.5" y1="112.5" x2="64.5" y2="95.5" stroke="${INK}" stroke-width="5.0" stroke-linecap="round" />
+        <line x1="82.5" y1="112.5" x2="64.5" y2="95.5" stroke="#C98A52" stroke-width="2.9" stroke-linecap="round" />
+        <ellipse cx="62.2" cy="93.2" rx="6.2" ry="4.4" transform="rotate(-42 62.2 93.2)" fill="#D89B62" stroke="${INK}" stroke-width="2.0" />
+        <ellipse cx="62.4" cy="93.4" rx="3.8" ry="2.4" transform="rotate(-42 62.4 93.4)" fill="#F2A85C" />
+        <ellipse cx="78.5" cy="107.2" rx="5.1" ry="4.6" fill="${skin.fill}" stroke="${INK}" stroke-width="2.2" />
+        <path class="steam-wisp" d="M 61 86 C 58.5 81.5, 63.5 78.5, 61 74" fill="none" stroke="#FFFDF7" stroke-width="1.8" stroke-linecap="round" opacity="0.82" />
+      </g>
+    </g>
+  `;
+}
+
+function renderSleepTuckedRig(resolved, skin, hc, blanketPal, avGradId, rimMarkup) {
+  const sleepySmileFace = `
+    <g class="face-sleep-tucked">
+      ${getStyleCheeks(resolved.style, 0.14)}
+      <path d="M 38.2 65.4 Q 43.5 69.2 48.8 65.4" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" />
+      <path d="M 71.2 65.4 Q 76.5 69.2 81.8 65.4" fill="none" stroke="${INK}" stroke-width="2.5" stroke-linecap="round" />
+      <path d="M 55.4 72.6 Q 60 76.2 64.6 72.6" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" />
+    </g>
+  `;
+  return `
+    <g class="chibi-sleep-tucked-rig">
+      <g class="chibi-breathe-wrap">
+        <!-- Fluffy scalloped cream pillow -->
+        <g transform="translate(36 86) rotate(-14)">
+          <rect x="-26" y="-20" width="52" height="38" rx="13" fill="#FFFDF8" stroke="${INK}" stroke-width="2.3" />
+          <rect x="-21" y="-15" width="42" height="28" rx="9" fill="none" stroke="#EADBC6" stroke-width="1.5" stroke-dasharray="4 3" />
+        </g>
+        <!-- Reclined horizontal/pillowed chibi head -->
+        <g transform="translate(42 84) rotate(-64) translate(-60 -60)">
+          ${renderHairBack(resolved.hair, hc, resolved.hat)}
+          ${renderMochiHead(skin, resolved.style)}
+          <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
+          <ellipse cx="38" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
+          <ellipse cx="82" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
+          <g class="chibi-face">${sleepySmileFace}</g>
+          ${renderHairFront(resolved.hair, hc, resolved.hat)}
+          ${renderHat(resolved.hat)}
+        </g>
+        <!-- Puffy quilted duvet tucked snugly over horizontal shoulders & body -->
+        <path d="M 48 76 C 64 70, 96 74, 108 88 C 113 98, 110 114, 98 119 C 80 124, 54 122, 45 112 C 40 104, 41 84, 48 76 Z"
+          fill="${blanketPal.main}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" />
+        <!-- Folded cream sheet turn-down collar -->
+        <path d="M 48 76 C 55 73, 63 75, 65 82 C 67 91, 63 106, 54 114 C 46 113, 41 103, 43 90 C 44 83, 45 78, 48 76 Z"
+          fill="${blanketPal.hi}" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round" />
+        <!-- Cozy quilt stitching & resting mitten paw -->
+        <path d="M 73 78 Q 76 96 71 116 M 90 81 Q 93 98 88 117" fill="none" stroke="${blanketPal.stitch}" stroke-width="1.5" stroke-linecap="round" opacity="0.42" />
+        <ellipse cx="57" cy="98" rx="5.2" ry="4.6" fill="${skin.fill}" stroke="${INK}" stroke-width="2.1" />
+        ${rimMarkup}
+      </g>
+      <!-- Tiny floating pastel Zzz -->
+      <g transform="translate(64 46)" pointer-events="none">
+        <g class="chibi-zzz-float">
+          <path d="M 0 6 L 6 6 L 0 12 L 6 12" fill="none" stroke="#8FAEE8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 10 -3 L 18 -3 L 10 5 L 18 5" fill="none" stroke="#B99EF0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 22 -14 L 32 -14 L 22 -4 L 32 -4" fill="none" stroke="#F0C466" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        </g>
+      </g>
+    </g>
+  `;
+}
+
 export function renderChibiAvatar(look, options = {}) {
   ensureAvatarMotionStyles();
 
@@ -3901,20 +4338,52 @@ export function renderChibiAvatar(look, options = {}) {
     expression = 'normal',
     seated = false,
     activityPose = null,
+    pose = '',
+    blanketColor = '',
+    carriedDrink = null,
+    lightDirX = 0,
+    rimColor = '',
+    rimOpacity = 0,
     flipX = false,
     standalone = true,
     speechText = '',
     moving = false,
   } = options;
-  const normActivity = activityPose ? String(activityPose) : '';
+  const rawActivity = activityPose || pose || '';
+  const normActivity = rawActivity ? String(rawActivity).trim() : '';
   const activityCls = normActivity ? ` is-activity-${escapeXml(normActivity)}` : '';
 
-  const cleanExpr = normalizeExpression(expression);
+  const isSleepTucked = normActivity === 'sleep_tucked';
+  const isVanityBrush = normActivity === 'vanity_brush';
+  const isVanityMask = normActivity === 'vanity_mask';
+  const isSofaBlanket = normActivity === 'sofa_blanket';
+  const isPopcornToss = normActivity === 'popcorn_toss';
+  const isKitchenCook = normActivity === 'kitchen_cook';
+  const effSeated = Boolean(seated || isSofaBlanket);
+
+  const numLightDirX = Number.isFinite(Number(lightDirX)) ? Number(lightDirX) : 0;
+  const worldShadowDx = clampNum(numLightDirX * 6, -6, 6);
+  const localShadowDx = flipX ? -worldShadowDx : worldShadowDx;
+  const localLightDirX = flipX ? -numLightDirX : numLightDirX;
+
+  const baseExpr = isPopcornToss && (expression === 'normal' || expression === 'idle')
+    ? 'happy'
+    : isVanityBrush && (expression === 'normal' || expression === 'idle')
+      ? 'happy'
+      : expression;
+  const cleanExpr = normalizeExpression(baseExpr);
   const resolved = normalizeLook(look, who);
   const skin = getSkin(resolved.skin);
   const hc = getHairColor(resolved.hairColor);
-  const hasProp = resolved.prop && resolved.prop !== 'prop_none';
-  const propMarkup = hasProp ? renderProp(resolved.prop) : '';
+  const sl = getSleevePalette(resolved.outfit);
+  const blanketPal = resolveBlanketPalette(blanketColor, who);
+  const drinkInfo = normalizeCarriedDrink(carriedDrink);
+  const drinkPropMarkup = drinkInfo ? renderCarriedDrinkProp(drinkInfo) : '';
+
+  const hasClosetProp = resolved.prop && resolved.prop !== 'prop_none';
+  const useDrinkInHand = Boolean(drinkInfo && !isVanityBrush && !isPopcornToss && !isKitchenCook && !isSleepTucked);
+  const hasProp = useDrinkInHand || Boolean(hasClosetProp && !isVanityBrush && !isPopcornToss && !isKitchenCook && !isSofaBlanket);
+  const propMarkup = useDrinkInHand ? drinkPropMarkup : (hasProp ? renderProp(resolved.prop) : '');
   const avGradId = nextUid(`av_${who}`);
   const painterlyDefs = `<defs>
     <radialGradient id="${avGradId}_sheen" cx="42%" cy="28%" r="65%">
@@ -3927,15 +4396,29 @@ export function renderChibiAvatar(look, options = {}) {
       <stop offset="100%" stop-color="#FF9EB2" stop-opacity="0"/>
     </radialGradient>
   </defs>`;
-  const arms = renderArmsAndPaws(resolved.outfit, skin, {
+  const baseArms = renderArmsAndPaws(resolved.outfit, skin, {
     hasProp,
+    steadyCarry: useDrinkInHand,
     expression: cleanExpr === 'normal' ? resolved.face : cleanExpr,
     propMarkup,
     style: resolved.style,
   });
-  const walkCls = moving && !seated ? ' is-walking' : '';
+  const popcornArms = isPopcornToss ? renderPopcornTossRig(skin, sl) : null;
+  const arms = {
+    leftArm: popcornArms
+      ? popcornArms.leftArm
+      : (isKitchenCook && drinkInfo ? `${baseArms.leftArm}${renderCarriedDrinkProp(drinkInfo, 24, 106)}` : baseArms.leftArm),
+    rightArm: isVanityBrush
+      ? renderVanityBrushArm(skin, sl, who)
+      : popcornArms
+        ? popcornArms.rightArm
+        : isKitchenCook
+          ? renderKitchenCookArm(skin, sl)
+          : baseArms.rightArm,
+  };
+  const walkCls = moving && !effSeated && !isSleepTucked ? ' is-walking' : '';
 
-  const cuddleHeartsMarkup = seated
+  const cuddleHeartsMarkup = effSeated
     ? `
       <g class="chibi-cuddle-hearts" aria-hidden="true">
         <g class="chibi-cuddle-heart-1">
@@ -3978,6 +4461,19 @@ export function renderChibiAvatar(look, options = {}) {
   const hairBackFill = escapeXml(hc.fill || '#5C4033');
   const hairHiFill = escapeXml(hc.hi || '#FFF8E8');
   const skinMainFill = escapeXml(skin.fill || '#FFE8D6');
+
+  const rimDefault = renderRimLightOverlay(localLightDirX, rimColor, rimOpacity, 'default');
+  const rimWatchTv = renderRimLightOverlay(localLightDirX, rimColor, rimOpacity, 'watch_tv');
+  const rimSleep = renderRimLightOverlay(localLightDirX, rimColor, rimOpacity, 'sleep_tucked');
+
+  const headWearMarkup = isVanityBrush || isVanityMask ? renderSpaHeadband(who) : renderHat(resolved.hat);
+  const effectiveHatForHair = isVanityBrush || isVanityMask ? 'hat_none' : resolved.hat;
+  const faceInnerMarkup = isVanityMask
+    ? renderVanityMaskOverlay()
+    : `${renderAvatarFaceInner(resolved, cleanExpr)}${isVanityBrush ? renderVanityBrushMouthFoam() : ''}`;
+  const sofaBlanketOverlay = isSofaBlanket
+    ? `${renderSofaBlanketWrap(blanketPal, skin)}${drinkInfo ? renderCarriedDrinkProp(drinkInfo, 76, 106) : ''}`
+    : '';
 
   // Local +x ALWAYS points toward partner on the sofa (slot 0 facing:1 unflipped; slot 1 facing:-1 flipped around center).
   const rearArmAroundMarkup = normActivity === 'watch_tv_arm' || normActivity === 'watch_tv_kiss'
@@ -4030,6 +4526,7 @@ export function renderChibiAvatar(look, options = {}) {
           <path d="M40 86 Q60 94 80 86" fill="none" stroke="#FFFDF7" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
           <circle cx="34" cy="96" r="8" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.2"/>
           ${normActivity === 'watch_tv_arm' || normActivity === 'watch_tv_kiss' ? '' : `<circle cx="86" cy="96" r="8" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.2"/>`}
+          ${drinkInfo ? renderCarriedDrinkProp(drinkInfo, 94, 96) : ''}
           <!--Cozy back-of-head silhouette with hair shine & rim glow from the big TV-->
           <g class="chibi-rear-head-lean"${rearHeadTransform}>
             <ellipse cx="32" cy="60" rx="5.5" ry="6.5" fill="${skinMainFill}" stroke="#3B2820" stroke-width="2.1"/>
@@ -4042,6 +4539,7 @@ export function renderChibiAvatar(look, options = {}) {
             ${tvGlowOverlay}
             ${renderHat(resolved.hat)}
           </g>
+          ${rimWatchTv}
         </g>
       </g>
       ${rearKissPopMarkup}
@@ -4049,28 +4547,31 @@ export function renderChibiAvatar(look, options = {}) {
     </g>
   `;
 
-  const bodyRigMarkup = isWatchTvRear && seated
+  const bodyRigMarkup = isSleepTucked
+    ? renderSleepTuckedRig(resolved, skin, hc, blanketPal, avGradId, rimSleep)
+    : isWatchTvRear && effSeated
     ? watchTvRearMarkup
-    : seated
+    : effSeated
     ? `
       <g class="chibi-seated-offset" transform="translate(0 5)">
         <g class="chibi-activity-anim${activityCls}">
           <g class="chibi-walk-rig">
             <g class="chibi-breathe-wrap">
-              ${renderHairBack(resolved.hair, hc, resolved.hat)}
-              ${arms.leftArm}
+              ${renderHairBack(resolved.hair, hc, effectiveHatForHair)}
+              ${isSofaBlanket ? '' : arms.leftArm}
               ${renderOutfitTorso(resolved.outfit, resolved.style, true)}
               ${normActivity === 'bath_soak' ? '' : renderSeatedLapContour(resolved.style)}
               ${normActivity === 'bath_soak' ? '' : renderLegsAndShoes(resolved.outfit, true, resolved.style)}
-              ${arms.rightArm}
+              ${isSofaBlanket ? sofaBlanketOverlay : arms.rightArm}
               ${renderMochiHead(skin, resolved.style)}
               <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
               <ellipse cx="38" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
               <ellipse cx="82" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
-              <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
-              ${renderHairFront(resolved.hair, hc, resolved.hat)}
-              ${renderHat(resolved.hat)}
+              <g class="chibi-face">${faceInnerMarkup}</g>
+              ${renderHairFront(resolved.hair, hc, effectiveHatForHair)}
+              ${headWearMarkup}
               ${bathFoamOverlay}
+              ${rimDefault}
             </g>
           </g>
         </g>
@@ -4081,7 +4582,7 @@ export function renderChibiAvatar(look, options = {}) {
       <g class="chibi-walk-rig${walkCls}">
         <g class="chibi-activity-anim${activityCls}">
           <g class="chibi-breathe-wrap">
-            ${renderHairBack(resolved.hair, hc, resolved.hat)}
+            ${renderHairBack(resolved.hair, hc, effectiveHatForHair)}
             ${renderLegsAndShoes(resolved.outfit, false, resolved.style)}
             ${arms.leftArm}
             ${renderOutfitTorso(resolved.outfit, resolved.style, false)}
@@ -4090,18 +4591,25 @@ export function renderChibiAvatar(look, options = {}) {
             <ellipse cx="60" cy="60" rx="28" ry="26" fill="url(#${avGradId}_sheen)" pointer-events="none"/>
             <ellipse cx="38" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
             <ellipse cx="82" cy="70" rx="9.5" ry="5.5" fill="url(#${avGradId}_blush)" pointer-events="none"/>
-            <g class="chibi-face">${renderAvatarFaceInner(resolved, cleanExpr)}</g>
-            ${renderHairFront(resolved.hair, hc, resolved.hat)}
-            ${renderHat(resolved.hat)}
+            <g class="chibi-face">${faceInnerMarkup}</g>
+            ${renderHairFront(resolved.hair, hc, effectiveHatForHair)}
+            ${headWearMarkup}
+            ${rimDefault}
           </g>
         </g>
       </g>
     `;
 
+  const shadowMarkup = isWatchTvRear
+    ? ''
+    : isSleepTucked
+      ? `<ellipse class="chibi-ground-shadow chibi-bed-tuck-shadow" cx="${Math.abs(localShadowDx) < 0.05 ? '64' : (64 + localShadowDx).toFixed(1)}" cy="123.5" rx="42" ry="7.5" fill="#5D3F31" opacity="0.16" />`
+      : renderGroundShadow(effSeated, localShadowDx);
+
   const characterLayers = `
     ${painterlyDefs}
     <g class="chibi-body-layers"${flipX ? ' transform="translate(120 0) scale(-1 1)"' : ''}>
-      ${isWatchTvRear ? '' : renderGroundShadow(seated)}
+      ${shadowMarkup}
       ${bodyRigMarkup}
     </g>
     ${speechText ? renderSpeechSticker(speechText, 60, standalone ? 10 : -10, standalone) : ''}
@@ -4891,8 +5399,9 @@ function getDuetActorPoseConfig(duetId, who, isLeftSide) {
   }
 }
 
-function buildDuoStageData(state) {
+function buildDuoStageData(state, stageOpts = {}) {
   ensureAvatarMotionStyles();
+  const safeOpts = stageOpts && typeof stageOpts === 'object' ? stageOpts : {};
   const safeState = state && typeof state === 'object' ? state : {};
   const roomId = getActiveRoomId(safeState);
   const spotId = pickActiveDuoSpot(safeState, roomId);
@@ -5014,13 +5523,34 @@ function buildDuoStageData(state) {
   actors.sort((a, b) => a.depthY - b.depthY);
 
   const actorByWho = { you: '', her: '' };
+  const sharedBlanketColor = safeOpts.blanketColor || safeState?.house?.living?.blanketColor || '';
+  const sharedLighting = { ...(safeState?.ui?.avatarLighting || {}), ...safeOpts };
+  const resolveStageCarriedDrink = (who, posObj) => {
+    if (posObj && posObj.carriedDrink) return posObj.carriedDrink;
+    const cd = safeState?.livingHome?.bakery?.carriedDrink?.[who];
+    if (!cd || typeof cd !== 'object') return null;
+    if (typeof cd.expiresAt === 'number' && cd.expiresAt > 0 && cd.expiresAt < Date.now()) return null;
+    return cd;
+  };
   const actorMarkup = actors
     .map((actor) => {
+      const dir = actor.facing === 'left' ? -1 : 1;
+      const posObj = freeWalk?.[actor.who] || null;
+      const worldLightDir = Number.isFinite(Number(posObj?.lightDirX))
+        ? Number(posObj.lightDirX)
+        : Number.isFinite(Number(sharedLighting.lightDirX))
+          ? Number(sharedLighting.lightDirX)
+          : 0;
       const chibiGroup = renderChibiAvatar(actor.look, {
         who: actor.who,
         expression: actor.expression,
         seated: actor.seated,
-        activityPose: actor.activityPose,
+        activityPose: actor.activityPose || ( actor.pose && !['idle', 'sit', 'seated', 'walk'].includes(actor.pose) ? actor.pose : null ),
+        blanketColor: posObj?.blanketColor || sharedBlanketColor,
+        carriedDrink: resolveStageCarriedDrink(actor.who, posObj),
+        lightDirX: worldLightDir * dir,
+        rimColor: posObj?.rimColor ?? sharedLighting.rimColor ?? '',
+        rimOpacity: posObj?.rimOpacity ?? sharedLighting.rimOpacity ?? 0,
         flipX: false,
         standalone: false,
         speechText: '',
@@ -5029,7 +5559,6 @@ function buildDuoStageData(state) {
 
       const walkClass = actor.moving ? ' is-walking' : '';
       const seatedClass = actor.seated ? ' is-seated' : '';
-      const dir = actor.facing === 'left' ? -1 : 1;
       const flipAttr = ` transform="scale(${dir}, 1)"`;
       const poseRigTransform =
         actor.tilt !== 0
@@ -5060,7 +5589,7 @@ function buildDuoStageData(state) {
             ${actor.speechText ? renderSpeechSticker(actor.speechText, 0, -148, false) : ''}
           </g>
         </g>
-        <rect x="-32" y="-88" width="64" height="90" rx="18" fill="transparent" />
+        <rect x="-20" y="-70" width="40" height="72" rx="14" fill="transparent" />
       </g>`;
       actorByWho[actor.who] = markup;
       return markup;
@@ -5095,8 +5624,8 @@ function buildDuoStageData(state) {
   };
 }
 
-export function renderDuoActorMarkupList(state) {
-  const { actorByWho } = buildDuoStageData(state);
+export function renderDuoActorMarkupList(state, options = {}) {
+  const { actorByWho } = buildDuoStageData(state, options);
   return { you: actorByWho.you, her: actorByWho.her };
 }
 
@@ -5116,7 +5645,7 @@ export function renderDuoStageInRoom(state, options = {}) {
     bubbleText,
     celebrating,
     showCenterBubble,
-  } = buildDuoStageData(state);
+  } = buildDuoStageData(state, options);
 
   if (options && options.unwrapStage === true) {
     return actorMarkup;

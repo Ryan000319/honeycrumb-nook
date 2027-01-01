@@ -62,6 +62,10 @@ export const ALL_MINIGAME_IDS = [
   'pegDrop',
   'teacupChime',
   'cozyChess',
+  'cozyWordle',
+  'wordLinks',
+  'honeyHive',
+  'codeBrew',
 ];
 
 const FALLBACK_GAME_NAMES = {
@@ -88,6 +92,10 @@ const FALLBACK_GAME_NAMES = {
   pegDrop: 'Honeybee Peg Drop',
   teacupChime: 'Teacup Chime Duet',
   cozyChess: 'Cozy Pastry Chess',
+  cozyWordle: 'Cozy Wordle',
+  wordLinks: 'Word Links',
+  honeyHive: 'Honey Hive',
+  codeBrew: 'Code Brew',
 };
 
 const FALLBACK_GAME_THRESHOLDS = {
@@ -114,6 +122,10 @@ const FALLBACK_GAME_THRESHOLDS = {
   pegDrop: [240, 500, 820],
   teacupChime: [320, 720, 1200],
   cozyChess: [90, 180, 290],
+  cozyWordle: [130, 200, 260],
+  wordLinks: [110, 200, 280],
+  honeyHive: [80, 180, 300],
+  codeBrew: [120, 200, 270],
 };
 
 const FALLBACK_GAME_CATEGORIES = {
@@ -140,6 +152,10 @@ const FALLBACK_GAME_CATEGORIES = {
   pegDrop: 'cozy',
   teacupChime: 'kitchen',
   cozyChess: 'board',
+  cozyWordle: 'board',
+  wordLinks: 'board',
+  honeyHive: 'board',
+  codeBrew: 'board',
 };
 
 const FALLBACK_DAILY_QUESTIONS = [
@@ -184,6 +200,8 @@ const FALLBACK_STAR_MILESTONES = [
   { stars: 60, label: 'Cozy Grandmasters',   reward: { coins: 420, materials: { berries: 5, yarn: 5, oak: 5 } } },
   { stars: 66, label: 'Second Home Legends', reward: { coins: 500, materials: { berries: 6, yarn: 6, oak: 6 } } },
   { stars: 69, label: 'Grand Pastry Masters', reward: { coins: 680, materials: { berries: 8, yarn: 8, oak: 8 } } },
+  { stars: 75, label: 'Wordsmith Partners',  reward: { coins: 850, materials: { berries: 12, yarn: 12, oak: 12 } } },
+  { stars: 81, label: 'Brilliant Soulmates', reward: { coins: 1000, materials: { berries: 15, yarn: 15, oak: 15 } } },
 ];
 
 export const WHEEL_PRESETS = {
@@ -2361,12 +2379,12 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
 
   const sfxPct = Math.round(Math.max(0, Math.min(1, Number(state.settings.sfxVolume ?? 0.85))) * 100);
   const musicPct = Math.round(Math.max(0, Math.min(1, Number(state.settings.musicVolume ?? 0.7))) * 100);
+  const ambiencePct = Math.round(Math.max(0, Math.min(100, Number(opts?.ambienceVolume ?? 36))));
   const reduced = Boolean(state.settings.reducedMotion);
   const isMuted = Boolean(opts?.isMuted);
   const lighting = state.lighting || 'day';
   const lightingIcon = lighting === 'day' ? 'sun' : lighting === 'golden' ? 'sunset' : 'moon';
   const lightingText = lighting === 'day' ? 'Day' : lighting === 'golden' ? 'Golden' : 'Dusk';
-  const roomCode = cleanText(state.roomCode || 'COZY', 10);
   const youDisplayName = stateGetPartnerDisplayName(state, 'you');
   const herDisplayName = stateGetPartnerDisplayName(state, 'her');
 
@@ -2396,24 +2414,15 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
             <span>${isMuted ? 'Muted' : 'Sound On'}</span>
           </button>
         </div>
-        <div class="qol-quick-row qol-room-quick" style="flex-direction:column; gap:6px;">
-          <div style="display:flex; gap:6px; width:100%; flex-wrap:wrap;">
-            <span class="qol-ticket qol-ticket--sky tabular" style="flex:1 1 130px; min-width:0; justify-content:center; overflow:hidden; text-overflow:ellipsis;">Cloud Room: ${escapeHtml(roomCode)}</span>
-            <button type="button" class="qol-pebble-btn qol-pebble-btn--rose" style="min-height:34px; padding:5px 11px;" data-action="invite-partner">
-              ${safeIcon('link', 14)}
-              <span>Invite</span>
-            </button>
-          </div>
-          <div style="display:flex; gap:6px; width:100%;">
-            <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" style="flex:1; min-height:32px; padding:4px 10px; font-size:12px;" data-action="create-new-room">
-              ${safeIcon('sparkle', 13)}
-              <span>New Room</span>
-            </button>
-          </div>
-          <form id="settings-join-room-form" style="display:flex; gap:5px; width:100%;">
-            <input id="settings-join-room-input" class="qol-input" type="text" maxlength="8" placeholder="Join code..." autocomplete="off" style="flex:1; min-width:0; min-height:32px; padding:4px 8px; font-size:16px; text-transform:uppercase;">
-            <button type="submit" class="qol-pebble-btn qol-pebble-btn--butter" style="min-height:32px; padding:4px 10px; font-size:12px;">Join</button>
-          </form>
+        <div class="qol-quick-row" style="gap:6px;" aria-label="Cottage Shortcuts">
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--sky" style="flex:1; min-height:36px; padding:6px 10px;" data-action="open-sky-weather">
+            ${safeIcon('sun', 15)}
+            <span>Sky &amp; Weather</span>
+          </button>
+          <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" style="flex:1; min-height:36px; padding:6px 10px;" data-action="open-guidebook">
+            ${safeIcon('guidebook', 15)}
+            <span>Guidebook</span>
+          </button>
         </div>
       </div>
       <label class="qol-slider-row">
@@ -2429,6 +2438,13 @@ export function renderSettingsPopoverHtml(state, opts = {}) {
           <strong class="tabular" data-role="music-vol-pct">${musicPct}%</strong>
         </span>
         <input type="range" min="0" max="100" value="${musicPct}" data-action="set-music-volume">
+      </label>
+      <label class="qol-slider-row">
+        <span class="qol-row-between qol-sub">
+          <span class="qol-title-row" style="gap:5px;">${safeIcon('sparkle', 14)} Room Ambience</span>
+          <strong class="tabular" data-role="ambience-vol-pct">${ambiencePct}%</strong>
+        </span>
+        <input type="range" min="0" max="100" value="${ambiencePct}" data-action="ambience-volume" data-input="ambience-volume">
       </label>
       <div class="qol-quick-row" style="gap:6px;" aria-label="Quick Audio Check">
         <button type="button" class="qol-pebble-btn qol-pebble-btn--matcha" style="flex:1; min-height:34px; padding:5px 10px; font-size:12px;" data-action="test-sound">
@@ -2550,7 +2566,7 @@ export function renderGuidebookOverlayHtml(state, activeTab = 'walk') {
     coins: [
       { icon: 'flame', title: 'Daily 2x Spotlight', text: 'One rotating mini-game pays double coins each day. Check the yellow pennant.' },
       { icon: 'quest', title: 'Cozy Parcel Quests', text: 'Finish any 2 of 3 daily quests for +55 Honey Coins and fresh materials, plus cook in Kitchen for +15% Well-Fed coins.' },
-      { icon: 'star', title: '69-Star Milestones', text: 'Earn 1 to 3 stars in all 23 mini-games to unlock coins, materials, and vinyls.' },
+      { icon: 'star', title: '81-Star Milestones', text: 'Earn 1 to 3 stars in all 27 mini-games to unlock coins, materials, and vinyls.' },
     ],
     coop: [
       { icon: 'users', title: 'Host Key & Live Home', text: 'Share your 6-letter room code with your partner, and use your 4-digit Host PIN to sign in as Host on any device.' },

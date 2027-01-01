@@ -142,6 +142,85 @@ export function normalizeRoomLighting(lighting) {
   return 'day';
 }
 
+export function normalizeRoomWeather(weather) {
+  const v = String(weather || '').trim().toLowerCase();
+  if (v === 'rain' || v === 'rainy' || v === 'storm' || v === 'drizzle') return 'rain';
+  if (v === 'snow' || v === 'snowy' || v === 'frost' || v === 'winter') return 'snow';
+  if (v === 'autumn' || v === 'fall' || v === 'leaves' || v === 'maple') return 'autumn';
+  if (v === 'breeze' || v === 'wind' || v === 'windy' || v === 'petals' || v === 'spring') return 'breeze';
+  return 'clear';
+}
+
+export function normalizeLocalHour(localHour) {
+  if (localHour === null || localHour === undefined || localHour === '' || typeof localHour === 'boolean') {
+    return null;
+  }
+  const n = Number(localHour);
+  if (!Number.isFinite(n)) return null;
+  const wrapped = ((n % 24) + 24) % 24;
+  return clamp(wrapped, 0, 23.999);
+}
+
+function localHourBucket(localHour) {
+  const h = normalizeLocalHour(localHour);
+  if (h === null) return 'nh';
+  return String(Math.floor(h + 0.5) % 24);
+}
+
+function smoothStep01(t) {
+  const k = clamp(t, 0, 1);
+  return 0.5 - 0.5 * Math.cos(Math.PI * k);
+}
+
+// Smooth 24-hour sun/moon ray vector:
+// Morning east angle -> midday upright -> long golden afternoon angle -> silver moonbeam slant at night.
+function computeDynamicSunBeam(mode, localHour, roomId, winCenterX, defaultSlope) {
+  const defaultSign = winCenterX > 220 ? -1 : 1;
+  const h = normalizeLocalHour(localHour);
+  if (h === null) {
+    const baseSlope = roomId === 'loft' ? defaultSlope * 0.45 : defaultSlope;
+    return { sign: defaultSign, slope: baseSlope };
+  }
+
+  // Signed horizontal ray throw across 0..24h (negative = morning east-to-west slant, ~0 = upright noon,
+  // positive peak ~17.5h = long golden afternoon slant, gentle silver lunar slant overnight).
+  let signed;
+  if (h < 5.5) {
+    // Late night / pre-dawn silver moonbeam slant (00:00..05:30): +0.34 -> +0.44
+    signed = lerp(0.34, 0.44, smoothStep01(h / 5.5));
+  } else if (h < 7.0) {
+    // Dawn transition into crisp east morning sun (05:30..07:00)
+    signed = lerp(-0.88, -0.78, smoothStep01((h - 5.5) / 1.5));
+  } else if (h < 12.0) {
+    // Morning east angle -> midday upright (07:00..12:00): -0.78 -> 0.04
+    signed = lerp(-0.78, 0.04, smoothStep01((h - 7.0) / 5.0));
+  } else if (h < 17.5) {
+    // Midday upright -> long golden afternoon angle (12:00..17:30): 0.04 -> 1.16
+    signed = lerp(0.04, 1.16, smoothStep01((h - 12.0) / 5.5));
+  } else if (h < 20.5) {
+    // Sunset / dusk softening slant (17:30..20:30): 1.16 -> 0.42
+    signed = lerp(1.16, 0.42, smoothStep01((h - 17.5) / 3.0));
+  } else {
+    // Evening / night silver moonbeam slant (20:30..24:00): 0.42 -> 0.34
+    signed = lerp(0.42, 0.34, smoothStep01((h - 20.5) / 3.5));
+  }
+
+  // Side-wall apertures (e.g. living x~44, kitchen x~320, bath x~274) always project inward onto the room floor
+  // while preserving the exact smooth magnitude curve (morning slant -> upright noon -> long golden afternoon -> night moonbeam).
+  const isSideWindow = winCenterX < 110 || winCenterX > 260;
+  let mag = Math.abs(signed);
+  let sign = signed < 0 ? -1 : 1;
+  if (isSideWindow) {
+    sign = defaultSign;
+    mag = Math.max(0.14, mag);
+  }
+  if (mode === 'night') {
+    mag = clamp(mag, 0.24, 0.52);
+  }
+  const finalSlope = roomId === 'loft' ? mag * 0.48 : mag;
+  return { sign, slope: finalSlope };
+}
+
 // ============================================================================
 // 1. GPU STYLE INJECTION (self-contained keyframes + pause rules)
 // ============================================================================
@@ -159,6 +238,18 @@ const ROOM_DYNAMIC_STYLE_CSS = `
 .room-layer .hcd-rain-far{animation:hcd-rain-far 1.05s linear infinite}
 @keyframes hcd-rain-near{from{transform:translate3d(0,0,0)}to{transform:translate3d(-16px,40px,0)}}
 @keyframes hcd-rain-far{from{transform:translate3d(0,0,0)}to{transform:translate3d(-12px,30px,0)}}
+.room-layer .hcd-glass-drop{animation:hcd-glass-drop 3.4s ease-in infinite}
+@keyframes hcd-glass-drop{0%{opacity:0;transform:translate3d(0,-12px,0)}14%{opacity:.92}82%{opacity:.86}100%{opacity:0;transform:translate3d(-3px,54px,0)}}
+.room-layer .hcd-autumn-leaf{transform-box:view-box;transform-origin:0 0;animation:hcd-autumn-leaf 10s ease-in-out infinite}
+@keyframes hcd-autumn-leaf{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg)}12%{opacity:.96}55%{opacity:.94;transform:translate3d(28px,46px,0) rotate(118deg)}88%{opacity:.9}100%{opacity:0;transform:translate3d(54px,96px,0) rotate(230deg)}}
+.room-layer .hcd-snowflake{transform-box:view-box;transform-origin:0 0;animation:hcd-snow-fall 9.5s linear infinite}
+.room-layer .hcd-snowflake.hcd-snowflake-alt{animation-name:hcd-snow-fall-alt;animation-duration:11.5s}
+@keyframes hcd-snow-fall{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg)}14%{opacity:.92}52%{opacity:.9;transform:translate3d(10px,46px,0) rotate(90deg)}88%{opacity:.86}100%{opacity:0;transform:translate3d(-6px,94px,0) rotate(180deg)}}
+@keyframes hcd-snow-fall-alt{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg)}14%{opacity:.88}50%{opacity:.86;transform:translate3d(-11px,48px,0) rotate(-90deg)}88%{opacity:.82}100%{opacity:0;transform:translate3d(8px,96px,0) rotate(-180deg)}}
+.room-layer .hcd-breeze-petal{transform-box:view-box;transform-origin:0 0;animation:hcd-breeze-petal 7.6s ease-in-out infinite}
+@keyframes hcd-breeze-petal{0%{opacity:0;transform:translate3d(-12px,0,0) rotate(0deg)}14%{opacity:.94}55%{opacity:.92;transform:translate3d(38px,26px,0) rotate(150deg)}88%{opacity:.85}100%{opacity:0;transform:translate3d(86px,56px,0) rotate(300deg)}}
+.room-layer .hcd-breeze-wisp{animation:hcd-breeze-wisp 6.8s ease-in-out infinite}
+@keyframes hcd-breeze-wisp{0%{opacity:0;transform:translate3d(-24px,2px,0)}25%{opacity:.46}75%{opacity:.38}100%{opacity:0;transform:translate3d(44px,-6px,0)}}
 .room-layer .hcd-sway{transform-box:view-box;transform-origin:0 0;animation:hcd-sway 6.5s ease-in-out infinite alternate}
 @keyframes hcd-sway{0%{transform:rotate(-2deg)}100%{transform:rotate(2.6deg)}}
 .room-layer .hcd-aurora{animation:hcd-aurora 14s ease-in-out infinite alternate}
@@ -184,12 +275,21 @@ svg[data-fx-window-open="true"][data-fx-curtains-open="false"] .room-layer-light
 @keyframes godray-mote-b{0%,100%{transform:translate3d(0,0,0);opacity:.6}50%{transform:translate3d(-10px,-12px,0);opacity:1}}
 @keyframes godray-mote-c{0%,100%{transform:translate3d(0,0,0);opacity:.5}50%{transform:translate3d(6px,-16px,0);opacity:.95}}
 .room-layer-light .breeze-petal-emitter{opacity:0;transition:opacity .5s ease}
-svg[data-fx-window-open="true"] .room-layer-light .breeze-petal-emitter{opacity:1}
+svg[data-fx-window-open="true"] .room-layer-light .breeze-petal-emitter,
+.room-layer-light .breeze-petal-emitter.is-window-open{opacity:1}
 .room-layer-light .breeze-petal{transform-box:view-box;transform-origin:0 0;animation:breeze-drift-r 8s linear infinite;animation-play-state:paused}
 .room-layer-light .breeze-petal.breeze-petal-l{animation-name:breeze-drift-l}
-svg[data-fx-window-open="true"] .room-layer-light .breeze-petal{animation-play-state:running}
+svg[data-fx-window-open="true"] .room-layer-light .breeze-petal,
+.room-layer-light .breeze-petal-emitter.is-window-open .breeze-petal{animation-play-state:running}
 @keyframes breeze-drift-r{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg)}10%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translate3d(230px,180px,0) rotate(320deg)}}
 @keyframes breeze-drift-l{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg)}10%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translate3d(-230px,180px,0) rotate(-320deg)}}
+.room-layer-light .autumn-sill-emitter{opacity:.38;transition:opacity .5s ease}
+svg[data-fx-window-open="true"] .room-layer-light .autumn-sill-emitter,
+.room-layer-light .autumn-sill-emitter.is-window-open{opacity:1}
+.room-layer-light .autumn-sill-leaf{transform-box:view-box;transform-origin:0 0;animation:autumn-sill-r 8.6s ease-in-out infinite}
+.room-layer-light .autumn-sill-leaf.autumn-sill-leaf-l{animation-name:autumn-sill-l}
+@keyframes autumn-sill-r{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg)}14%{opacity:.95}55%{opacity:.92;transform:translate3d(58px,52px,0) rotate(135deg)}88%{opacity:.82}100%{opacity:0;transform:translate3d(118px,112px,0) rotate(260deg)}}
+@keyframes autumn-sill-l{0%{opacity:0;transform:translate3d(0,0,0) rotate(0deg)}14%{opacity:.95}55%{opacity:.92;transform:translate3d(-58px,52px,0) rotate(-135deg)}88%{opacity:.82}100%{opacity:0;transform:translate3d(-118px,112px,0) rotate(-260deg)}}
 .room-layer-light .hcd-glow{opacity:0;transition:opacity .45s ease}
 .room-layer-light .hcd-glow-always,
 .room-layer-light .hcd-glow-ceiling-on,
@@ -229,9 +329,13 @@ svg[data-fx-diffuser-on="false"] .room-layer-light .hcd-glow-diffuser-on{opacity
 @keyframes hcd-projector{0%{transform:translate3d(-14px,3px,0)}100%{transform:translate3d(14px,-3px,0)}}
 html[data-thermal-tier="mobile"] .room-paper-tex{display:none !important}
 #game-screen[data-scene-paused="true"] .room-layer *,
+[data-scene-paused="true"] .room-layer *,
 html[data-idle-cool="true"] .room-layer *,
+[data-idle-cool="true"] .room-layer *,
 html[data-power-mode="cool"] .room-layer *,
-html[data-power-mode="saver"] .room-layer *{animation-play-state:paused !important}
+[data-power-mode="cool"] .room-layer *,
+html[data-power-mode="saver"] .room-layer *,
+[data-power-mode="saver"] .room-layer *{animation-play-state:paused !important}
 @media (prefers-reduced-motion: reduce){.room-layer *{animation:none !important;transition:none !important}}
 `;
 
@@ -596,6 +700,21 @@ const CLOUD_PATHS = [
 
 const SPARK_D = 'M0 -4.5 C0.6 -1.5 1.5 -0.6 4.5 0 C1.5 0.6 0.6 1.5 0 4.5 C-0.6 1.5 -1.5 0.6 -4.5 0 C-1.5 -0.6 -0.6 -1.5 0 -4.5 Z';
 const PETAL_D = 'M0 -3 C2.4 -2.4 2.6 1.6 0 3 C-2.6 1.6 -2.4 -2.4 0 -3 Z';
+const MAPLE_LEAF_D = 'M0 -5.2 L1.3 -2.6 L4.2 -3.4 L2.8 -0.6 L4.8 1.2 L1.9 2.0 L2.4 4.4 L0 3.1 L-2.4 4.4 L-1.9 2.0 L-4.8 1.2 L-2.8 -0.6 L-4.2 -3.4 L-1.3 -2.6 Z';
+const AUTUMN_LEAF_COLS = ['#E87A3D', '#F2A341', '#D95B38', '#F4C152', '#C96A32'];
+const BREEZE_PETAL_COLS = ['#FFD1DF', '#FFE6EE', '#FFF4D2', '#D8F0DC', '#E4D8FA'];
+
+function mapleLeafMarkup(x, y, s, color, cls, delay, dur) {
+  return `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f2(s)})"><g class="${cls}" style="animation-delay:-${f1(delay)}s;animation-duration:${f1(dur)}s"><path d="${MAPLE_LEAF_D}" fill="${color}" stroke="${INK}" stroke-width="0.65" stroke-opacity="0.58" stroke-linejoin="round"/><line x1="0" y1="-3.4" x2="0" y2="5.2" stroke="${INK}" stroke-width="0.6" stroke-opacity="0.52" stroke-linecap="round"/></g></g>`;
+}
+
+function snowflakeMarkup(x, y, s, crystal, alt, delay, dur) {
+  const cls = alt ? 'hcd-snowflake hcd-snowflake-alt' : 'hcd-snowflake';
+  const shape = crystal
+    ? `<path d="M0 -3.6 V3.6 M-3.1 -1.8 L3.1 1.8 M-3.1 1.8 L3.1 -1.8" stroke="#FFFFFF" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.92"/><circle r="1.1" fill="#FFFFFF"/>`
+    : `<circle r="3.1" fill="#E6F4FF" fill-opacity="0.34"/><circle r="1.9" fill="#FFFFFF" fill-opacity="0.9"/>`;
+  return `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f2(s)})"><g class="${cls}" style="animation-delay:-${f1(delay)}s;animation-duration:${f1(dur)}s">${shape}</g></g>`;
+}
 
 function cloudMarkup(x, y, s, pal, variant, dur, delay) {
   const [d, under] = CLOUD_PATHS[variant % CLOUD_PATHS.length];
@@ -848,9 +967,31 @@ function mountainsMarkup(region, landY, sc, rng, lc, snowy) {
 }
 
 function buildOutdoorScene(o) {
-  const { pid, region, landY, mode, sky, theme, sc, rng, primary, roomId, outdoor, cutouts } = o;
-  const lc = landColors(theme, mode);
-  const cpal = cloudPalette(theme, mode);
+  const { pid, region, landY, mode, sky, theme, sc, rng, primary, roomId, outdoor, cutouts, weather = 'clear', localHour = null } = o;
+  const isRainWeather = weather === 'rain';
+  const isSnowWeather = weather === 'snow';
+  const isAutumnWeather = weather === 'autumn';
+  const isBreezeWeather = weather === 'breeze';
+  const effTheme = isRainWeather && !theme.rain ? { ...theme, rain: true } : theme;
+  const baseLc = landColors(effTheme, mode);
+  const lc = isSnowWeather
+    ? {
+        ...baseLc,
+        back: mixHex(baseLc.back, '#EDF5FC', mode === 'night' || mode === 'dusk' ? 0.28 : 0.56),
+        fore: mixHex(baseLc.fore, '#F5FAFF', mode === 'night' || mode === 'dusk' ? 0.32 : 0.64),
+        tree: mixHex(baseLc.tree, '#D9ECF7', mode === 'night' || mode === 'dusk' ? 0.22 : 0.38),
+        treeHi: '#FFFFFF',
+      }
+    : isAutumnWeather
+      ? {
+          ...baseLc,
+          back: mixHex(baseLc.back, '#E6A44E', mode === 'night' || mode === 'dusk' ? 0.2 : 0.42),
+          fore: mixHex(baseLc.fore, '#D28B44', mode === 'night' || mode === 'dusk' ? 0.18 : 0.34),
+          tree: mixHex(baseLc.tree, '#E8823E', mode === 'night' || mode === 'dusk' ? 0.24 : 0.55),
+          treeHi: mixHex(baseLc.treeHi, '#F6C458', 0.55),
+        }
+      : baseLc;
+  const cpal = cloudPalette(effTheme, mode);
   const bottom = region.y + region.h + 8;
   const x0 = region.x - 12;
   const x1 = region.x + region.w + 12;
@@ -858,7 +999,20 @@ function buildOutdoorScene(o) {
   let body = '';
 
   // Sky gradient (gentle 3-stop matte wash, padded beyond stops).
-  const [c0, c1, c2] = skyColors(sky, mode);
+  let [c0, c1, c2] = skyColors(sky, mode);
+  if (isRainWeather) {
+    const rainTint = mode === 'night' ? '#1B2542' : mode === 'dusk' ? '#3E4870' : '#8BA6BE';
+    c0 = mixHex(c0, rainTint, 0.38);
+    c1 = mixHex(c1, rainTint, 0.32);
+    c2 = mixHex(c2, '#DCE8F2', mode === 'night' ? 0.1 : 0.26);
+  } else if (isSnowWeather) {
+    c0 = mixHex(c0, '#9EC0DC', mode === 'night' ? 0.14 : 0.28);
+    c1 = mixHex(c1, '#DCECF8', mode === 'night' ? 0.12 : 0.32);
+    c2 = mixHex(c2, '#F4FAFF', mode === 'night' ? 0.1 : 0.36);
+  } else if (isAutumnWeather && (mode === 'day' || mode === 'golden')) {
+    c1 = mixHex(c1, '#FFD6A0', 0.2);
+    c2 = mixHex(c2, '#FFE8BD', 0.24);
+  }
   const gTop = outdoor ? Math.max(region.y, landY - 430) : region.y;
   const gBot = landY + 8;
   defs += `<linearGradient id="${pid}-grad" gradientUnits="userSpaceOnUse" x1="0" y1="${f1(gTop)}" x2="0" y2="${f1(gBot)}"><stop offset="0" stop-color="${c0}"/><stop offset="0.58" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`;
@@ -880,14 +1034,22 @@ function buildOutdoorScene(o) {
     body += `<g class="hcd-stars">${stars}</g>`;
   }
 
-  // Sun / moon.
-  if (!theme.rain || mode === 'night' || mode === 'dusk') {
+  // Sun / moon (subtly tracks localHour when provided).
+  if (!effTheme.rain || mode === 'night' || mode === 'dusk') {
+    const h = normalizeLocalHour(localHour);
     if (mode === 'day') {
-      body += sunMarkup(primary.x + primary.w * 0.76, primary.y + primary.h * 0.2, sc, mode);
+      const dayT = h !== null ? clamp((h - 6) / 11, 0, 1) : 0.72;
+      const sunX = primary.x + primary.w * lerp(0.82, 0.24, dayT);
+      const sunY = primary.y + primary.h * (0.16 + Math.abs(dayT - 0.5) * 0.16);
+      body += sunMarkup(sunX, sunY, sc, mode);
     } else if (mode === 'golden') {
-      body += sunMarkup(primary.x + primary.w * 0.36, landY - 6, sc, mode);
+      const goldT = h !== null ? clamp((h - 15.5) / 3.5, 0, 1) : 0.5;
+      const sunX = primary.x + primary.w * lerp(0.46, 0.26, goldT);
+      body += sunMarkup(sunX, landY - lerp(12, 3, goldT), sc, mode);
     } else {
-      body += moonMarkup(primary.x + primary.w * 0.74, primary.y + primary.h * 0.24, sc * 0.95);
+      const nightT = h !== null ? (h >= 18 ? (h - 18) / 12 : (h + 6) / 12) : 0.45;
+      const moonX = primary.x + primary.w * lerp(0.82, 0.28, clamp(nightT, 0, 1));
+      body += moonMarkup(moonX, primary.y + primary.h * 0.24, sc * 0.95);
     }
   }
 
@@ -895,13 +1057,13 @@ function buildOutdoorScene(o) {
 
   // Clouds (drifting slowly on inner fx groups).
   const cloudBase = clamp(Math.round(region.w / 110), 2, 10);
-  const cloudCount = theme.rain ? cloudBase + 2 : mode === 'night' ? Math.ceil(cloudBase / 2) : cloudBase;
+  const cloudCount = effTheme.rain ? cloudBase + 2 : isSnowWeather ? cloudBase + 1 : mode === 'night' ? Math.ceil(cloudBase / 2) : cloudBase;
   let clouds = '';
   for (let i = 0; i < cloudCount; i += 1) {
     const cx = region.x + ((i + 0.2 + rng() * 0.6) / cloudCount) * region.w;
     const span = Math.max(12, landY - region.y);
-    const cy = region.y + span * (theme.rain ? 0.06 + rng() * 0.3 : 0.08 + rng() * 0.38);
-    const s = sc * (theme.rain ? 1.05 + rng() * 0.5 : 0.7 + rng() * 0.6);
+    const cy = region.y + span * (effTheme.rain ? 0.06 + rng() * 0.3 : 0.08 + rng() * 0.38);
+    const s = sc * (effTheme.rain ? 1.05 + rng() * 0.5 : 0.7 + rng() * 0.6);
     clouds += cloudMarkup(cx, cy, s, cpal, Math.floor(rng() * 2), 38 + rng() * 28, rng() * 40);
   }
   body += `<g class="hcd-clouds">${clouds}</g>`;
@@ -936,7 +1098,7 @@ function buildOutdoorScene(o) {
   } else if (theme.land === 'city') {
     body += `<path d="${hillsPath(x0, x1, landY - 6 * sc, 10 * sc, 150 * sc, rng, bottom)}" fill="${lc.far}" stroke="${INK}" stroke-width="0.9" stroke-opacity="0.35"/>`;
     if ((theme.extras || []).includes('tower')) body += towerMarkup(primary.x + primary.w * 0.68, landY + 2, sc, mode);
-    body += cityRowMarkup(x0, x1, landY + 8 * sc, sc, rng, mode, Boolean(theme.rain));
+    body += cityRowMarkup(x0, x1, landY + 8 * sc, sc, rng, mode, Boolean(effTheme.rain));
     body += `<rect x="${f1(x0)}" y="${f1(landY + 8 * sc)}" width="${f1(x1 - x0)}" height="${f1(Math.max(2, bottom - landY - 8 * sc))}" fill="${lc.fore}"/>`;
     body += `<line x1="${f1(x0)}" y1="${f1(landY + 8 * sc)}" x2="${f1(x1)}" y2="${f1(landY + 8 * sc)}" stroke="${INK}" stroke-width="1" stroke-opacity="0.45"/>`;
     if ((theme.extras || []).includes('canal')) body += canalMarkup(region, landY + 8 * sc, mode, rng);
@@ -982,8 +1144,29 @@ function buildOutdoorScene(o) {
     }
   }
 
-  // Falling sky petals.
-  if (theme.petals && mode !== 'night') {
+  // Falling sky petals (theme default or airy breeze weather).
+  if (isBreezeWeather) {
+    const targets = outdoor ? [primary] : cutouts.length ? cutouts : [primary];
+    let breezeFx = '';
+    targets.forEach((box, bi) => {
+      const n = outdoor ? 12 : clamp(Math.round(box.w / 24), 4, 8);
+      for (let i = 0; i < n; i += 1) {
+        const px = outdoor ? region.x + 220 + rng() * 760 : box.x - 10 + rng() * (box.w + 12);
+        const py = outdoor ? -110 + rng() * 260 : box.y + 4 + rng() * Math.max(16, box.h * 0.72);
+        const col = BREEZE_PETAL_COLS[(i + bi) % BREEZE_PETAL_COLS.length];
+        const s = 0.8 + rng() * 0.45;
+        breezeFx += `<g transform="translate(${f1(px)} ${f1(py)}) scale(${f2(s)})"><g class="hcd-breeze-petal" style="animation-delay:-${f1(rng() * 7.6)}s;animation-duration:${f1(6.4 + rng() * 3.2)}s"><path d="${PETAL_D}" fill="${col}" stroke="${INK}" stroke-width="0.58" stroke-opacity="0.48"/></g></g>`;
+      }
+      const wispCount = outdoor ? 3 : 2;
+      for (let w = 0; w < wispCount; w += 1) {
+        const wx = outdoor ? 30 + w * 130 : box.x + box.w * (0.14 + w * 0.34);
+        const wy = outdoor ? 30 + w * 54 : box.y + box.h * (0.28 + w * 0.3);
+        const wl = outdoor ? 64 : clamp(box.w * 0.42, 22, 54);
+        breezeFx += `<g transform="translate(${f1(wx)} ${f1(wy)})"><g class="hcd-breeze-wisp" style="animation-delay:-${f1(w * 2.3 + bi)}s"><path d="M0 0 Q${f1(wl * 0.48)} -5 ${f1(wl)} -1" fill="none" stroke="${CREAM_HI}" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.52"/></g></g>`;
+      }
+    });
+    body += `<g class="hcd-weather-breeze">${breezeFx}</g>`;
+  } else if (theme.petals && mode !== 'night') {
     const n = outdoor ? 9 : clamp(cutouts.length * 3, 3, 6);
     let petals = '';
     for (let i = 0; i < n; i += 1) {
@@ -994,15 +1177,46 @@ function buildOutdoorScene(o) {
     body += petals;
   }
 
-  // Rain streaks.
-  if (theme.rain) {
+  // Autumn maple leaves drifting gently across windows / outdoor sky.
+  if (isAutumnWeather) {
+    const targets = outdoor ? [primary] : cutouts.length ? cutouts : [primary];
+    let leaves = '';
+    targets.forEach((box, bi) => {
+      const n = outdoor ? 11 : clamp(Math.round(box.w / 22), 4, 8);
+      for (let i = 0; i < n; i += 1) {
+        const lx = outdoor ? region.x + 240 + rng() * 720 : box.x - 8 + rng() * (box.w * 0.92);
+        const ly = outdoor ? -110 + rng() * 250 : box.y - 6 + rng() * Math.max(16, box.h * 0.56);
+        const col = AUTUMN_LEAF_COLS[(i + bi) % AUTUMN_LEAF_COLS.length];
+        leaves += mapleLeafMarkup(lx, ly, 0.78 + rng() * 0.44, col, 'hcd-autumn-leaf', rng() * 10, 8.4 + rng() * 3.4);
+      }
+    });
+    body += `<g class="hcd-weather-autumn">${leaves}</g>`;
+  }
+
+  // Soft drifting snowflakes outside window / across outdoor sky.
+  if (isSnowWeather) {
+    const targets = outdoor ? [primary] : cutouts.length ? cutouts : [primary];
+    let flakes = '';
+    targets.forEach((box, bi) => {
+      const n = outdoor ? 18 : clamp(Math.round(box.w / 16), 6, 11);
+      for (let i = 0; i < n; i += 1) {
+        const sx = outdoor ? region.x + 220 + rng() * 780 : box.x + 4 + rng() * Math.max(10, box.w - 8);
+        const sy = outdoor ? -120 + rng() * 260 : box.y - 8 + rng() * Math.max(14, box.h * 0.62);
+        flakes += snowflakeMarkup(sx, sy, 0.72 + rng() * 0.48, (i + bi) % 3 === 0, i % 2 === 1, rng() * 11, 8.2 + rng() * 3.6);
+      }
+    });
+    body += `<g class="hcd-weather-snow">${flakes}</g>`;
+  }
+
+  // Rain streaks (rainy sky theme or live rain weather).
+  if (effTheme.rain) {
     const rain = rainMarkup(pid, region);
     defs += rain.defs;
     body += rain.body;
   }
 
   // Periodic shooting star (loft after dusk, or any night sky).
-  if (mode === 'night' || (roomId === 'loft' && mode === 'dusk')) {
+  if ((mode === 'night' || (roomId === 'loft' && mode === 'dusk')) && !isRainWeather && !isSnowWeather) {
     const sx = primary.x + primary.w * 0.86;
     const sy = primary.y + primary.h * 0.14;
     const cls = outdoor ? 'hcd-shooting-star' : 'hcd-shooting-star-sm';
@@ -1020,18 +1234,21 @@ export function renderRoomSkyLayer(roomId, skyId, lighting = 'day', uid = 'hcd',
   const styleObj = skyId && typeof skyId === 'object' ? skyId : null;
   const rawSkyId = styleObj ? styleObj.previewSkyId || styleObj.skyId : skyId;
   const sky = resolveSkyId(rawSkyId || shell.defaultSkyId);
+  const weather = normalizeRoomWeather(opts?.weather ?? styleObj?.previewWeather ?? styleObj?.weather);
+  const localHour = normalizeLocalHour(opts?.localHour ?? styleObj?.localHour);
+  const hourAttr = localHour !== null ? ` data-local-hour="${localHourBucket(localHour)}"` : '';
   const theme = SKY_THEMES[sky] || SKY_THEMES.sky_meadow;
   const pid = `${uid}-${rid}-sky`;
-  const rng = makeRng(hashStr(`${rid}|${sky}|${mode}`));
+  const rng = makeRng(hashStr(`${rid}|${sky}|${mode}|${weather}`));
   const isOverlay = Boolean(opts?.windowOverlay || String(uid || '').endsWith('ws'));
   const groupIdAttr = isOverlay ? `id="${escAttr(pid)}-layer"` : 'id="room-layer-sky"';
-  const wrapOpen = `<g ${groupIdAttr} class="room-layer room-layer-sky sky-${sky} sky-theme-${theme.key}" data-sky-id="${escAttr(sky)}" data-lighting="${mode}" pointer-events="none">`;
+  const wrapOpen = `<g ${groupIdAttr} class="room-layer room-layer-sky sky-${sky} sky-theme-${theme.key} weather-${weather}" data-sky-id="${escAttr(sky)}" data-lighting="${mode}" data-weather="${weather}"${hourAttr} pointer-events="none">`;
 
   if (shell.isOutdoor) {
     const region = { x: BX, y: BY, w: BW, h: shell.horizonY + 4 - BY };
     const landY = Math.max(120, shell.parapetTopY - 20);
     const primary = { x: 40, y: -40, w: 320, h: 230 };
-    const scene = buildOutdoorScene({ pid, region, landY, mode, sky, theme, sc: 1.15, rng, primary, roomId: rid, outdoor: true, cutouts: [] });
+    const scene = buildOutdoorScene({ pid, region, landY, mode, sky, theme, sc: 1.15, rng, primary, roomId: rid, outdoor: true, cutouts: [], weather, localHour });
     return `${wrapOpen}<defs>${scene.defs}</defs>${scene.body}</g>`;
   }
 
@@ -1043,7 +1260,7 @@ export function renderRoomSkyLayer(roomId, skyId, lighting = 'day', uid = 'hcd',
   const primary = largestCutout(cutouts);
   const landRatio = rid === 'loft' ? 0.9 : 0.7;
   const landY = region.y + 14 + (region.h - 28) * landRatio;
-  const scene = buildOutdoorScene({ pid, region, landY, mode, sky, theme, sc: 0.8, rng, primary, roomId: rid, outdoor: false, cutouts });
+  const scene = buildOutdoorScene({ pid, region, landY, mode, sky, theme, sc: 0.8, rng, primary, roomId: rid, outdoor: false, cutouts, weather, localHour });
   const clip = `<clipPath id="${pid}-clip" clipPathUnits="userSpaceOnUse">${cutouts.map((c) => cutoutShape(c, 10)).join('')}</clipPath>`;
   return `${wrapOpen}<defs>${clip}${scene.defs}</defs><g clip-path="url(#${pid}-clip)">${scene.body}</g></g>`;
 }
@@ -1604,25 +1821,110 @@ export function renderRoomShellLayer(roomId, roomStyle = {}, lighting = 'day', u
   </g>`;
 }
 
-export function renderRoomWindowSkyOverlay(roomId, roomStyle = {}, lighting = 'day', uid = 'hcd', layout = null) {
+function buildWindowGlassSpecularMarkup(active, gradId, mode) {
+  const opK = mode === 'night' ? 0.56 : mode === 'dusk' ? 0.70 : mode === 'golden' ? 0.92 : 1.0;
+  const defs = `<linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="${f2(0.04 * opK)}"/><stop offset="0.24" stop-color="#FFFFFF" stop-opacity="${f2(0.24 * opK)}"/><stop offset="0.54" stop-color="#FFFDF7" stop-opacity="${f2(0.13 * opK)}"/><stop offset="0.82" stop-color="#FFFFFF" stop-opacity="${f2(0.03 * opK)}"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>`;
+  let ribbons = '';
+  for (const c of active) {
+    const x = c.x;
+    const y = c.y;
+    const w = c.w;
+    const h = c.h;
+    const mainPts = [
+      [x + w * 0.10, y - 2],
+      [x + w * 0.32, y - 2],
+      [x + w * 0.86, y + h + 2],
+      [x + w * 0.64, y + h + 2],
+    ];
+    const thinPts = [
+      [x + w * 0.38, y - 2],
+      [x + w * 0.45, y - 2],
+      [x + w * 0.99, y + h + 2],
+      [x + w * 0.92, y + h + 2],
+    ];
+    ribbons += `<polygon class="hcd-glass-spec-ribbon" points="${ptsAttr(mainPts)}" fill="url(#${gradId})"/>`;
+    ribbons += `<polygon class="hcd-glass-spec-sliver" points="${ptsAttr(thinPts)}" fill="url(#${gradId})" opacity="0.72"/>`;
+  }
+  return { defs, body: `<g class="hcd-window-glass-specular" pointer-events="none">${ribbons}</g>` };
+}
+
+function buildWindowRainDropsMarkup(active, rid) {
+  const rng = makeRng(hashStr(`${rid}|win-rain-beads`));
+  const totalDrops = clamp(active.length > 1 ? 8 : 7, 6, 8);
+  let drops = '';
+  for (let i = 0; i < totalDrops; i += 1) {
+    const c = active[i % active.length];
+    const bx = c.x + c.w * (0.12 + 0.76 * ((i + 0.25 + rng() * 0.45) / totalDrops));
+    const by = c.y + c.h * (0.10 + rng() * 0.42);
+    const dur = 2.6 + rng() * 1.8;
+    const delay = rng() * 3.8;
+    const sc = 0.86 + rng() * 0.34;
+    drops += `<g transform="translate(${f1(bx)} ${f1(by)}) scale(${f2(sc)})"><g class="hcd-glass-drop" style="animation-duration:${f1(dur)}s;animation-delay:-${f1(delay)}s"><line x1="0" y1="-12" x2="-0.9" y2="-1.8" stroke="#EAF6FF" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.58"/><path d="M0 -2.4 C1.6 -0.5 1.8 1.6 0 2.5 C-1.8 1.6 -1.6 -0.5 0 -2.4 Z" fill="#E3F4FF" fill-opacity="0.78" stroke="#FFFFFF" stroke-width="0.65" stroke-opacity="0.88"/><circle cx="-0.4" cy="0.7" r="0.55" fill="#FFFFFF"/></g></g>`;
+  }
+  return `<g class="hcd-window-rain-beads" pointer-events="none">${drops}</g>`;
+}
+
+function frostCornerSprig(cx, cy, sx, sy, s) {
+  return `<g transform="translate(${f1(cx)} ${f1(cy)}) scale(${sx} ${sy}) scale(${f2(s)})"><path d="M0 0 L20 0 Q10 10 0 20 Z" fill="#E6F5FF" fill-opacity="0.24"/><path d="M1 1 L17 3.8 M7.5 2.4 L11.5 6.8 M12 3.1 L15.2 1.2 M1 1 L12.5 12.5 M6.8 6.8 L6.8 12.4 M6.8 6.8 L12.4 6.8 M1 1 L3.8 17 M2.4 7.5 L6.8 11.5" fill="none" stroke="#FFFFFF" stroke-width="0.95" stroke-linecap="round" stroke-opacity="0.82"/><circle cx="15.5" cy="4.2" r="0.85" fill="#FFFFFF" fill-opacity="0.86"/><circle cx="11.2" cy="11.2" r="0.75" fill="#FFFFFF" fill-opacity="0.82"/><circle cx="4.2" cy="15.5" r="0.85" fill="#FFFFFF" fill-opacity="0.86"/></g>`;
+}
+
+function buildWindowFrostFiligreeMarkup(active) {
+  let out = '';
+  for (const c of active) {
+    const s = clamp(Math.min(c.w, c.h) / 96, 0.68, 1.18);
+    if (c.type === 'circle' || c.type === 'ellipse') {
+      const rx = c.type === 'circle' ? c.r : c.rx;
+      const ry = c.type === 'circle' ? c.r : c.ry;
+      const k = 0.707;
+      out += frostCornerSprig(c.cx - rx * k, c.cy - ry * k, 1, 1, s * 0.82);
+      out += frostCornerSprig(c.cx + rx * k, c.cy - ry * k, -1, 1, s * 0.82);
+      out += frostCornerSprig(c.cx - rx * k, c.cy + ry * k, 1, -1, s * 0.82);
+      out += frostCornerSprig(c.cx + rx * k, c.cy + ry * k, -1, -1, s * 0.82);
+    } else if (c.type === 'arch') {
+      const archY = c.y + Math.min(c.w / 2, c.h * 0.62) * 0.55;
+      out += frostCornerSprig(c.x + 2, archY, 1, 1, s * 0.85);
+      out += frostCornerSprig(c.x + c.w - 2, archY, -1, 1, s * 0.85);
+      out += frostCornerSprig(c.x, c.y + c.h, 1, -1, s);
+      out += frostCornerSprig(c.x + c.w, c.y + c.h, -1, -1, s);
+    } else {
+      out += frostCornerSprig(c.x, c.y, 1, 1, s);
+      out += frostCornerSprig(c.x + c.w, c.y, -1, 1, s);
+      out += frostCornerSprig(c.x, c.y + c.h, 1, -1, s);
+      out += frostCornerSprig(c.x + c.w, c.y + c.h, -1, -1, s);
+    }
+  }
+  return `<g class="hcd-window-frost-filigree" pointer-events="none">${out}</g>`;
+}
+
+export function renderRoomWindowSkyOverlay(roomId, roomStyle = {}, lighting = 'day', uid = 'hcd', layout = null, opts = {}) {
   ensureRoomDynamicStyles();
   const style = typeof roomStyle === 'string' ? { skyId: roomStyle } : roomStyle && typeof roomStyle === 'object' ? roomStyle : {};
   const shell = resolveRoomShellSpec(roomId, layout);
   const rid = shell.roomId;
-  const spotTiers = style.spotTiers || style.tiers || null;
+  const mode = normalizeRoomLighting(lighting);
+  const weather = normalizeRoomWeather(opts?.weather ?? style.previewWeather ?? style.weather);
+  const localHour = normalizeLocalHour(opts?.localHour ?? style.localHour);
+  const spotTiers = opts?.spotTiers || style.spotTiers || style.tiers || null;
   const active = shell.windowCutouts.filter((c) => isCutoutActive(c, spotTiers));
   if (shell.isOutdoor || active.length === 0) return '';
   const clipId = `${uid}-${rid}-win-clip`;
+  const glassGradId = `${uid}-${rid}-glass-spec`;
   const clipShapes = active.map((c) => cutoutShape(c, 0)).join('');
-  const skyLayer = renderRoomSkyLayer(rid, style, lighting, `${uid}ws`, layout, {
+  const skyLayer = renderRoomSkyLayer(rid, style, mode, `${uid}ws`, layout, {
     spotTiers,
     windowOverlay: true,
+    weather,
+    localHour,
   });
-  return `<g class="room-layer-window-sky" clip-path="url(#${clipId})" pointer-events="none"><defs><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse">${clipShapes}</clipPath></defs>${skyLayer}</g>`;
+  const spec = buildWindowGlassSpecularMarkup(active, glassGradId, mode);
+  let glassWeather = '';
+  if (weather === 'rain') glassWeather += buildWindowRainDropsMarkup(active, rid);
+  if (weather === 'snow') glassWeather += buildWindowFrostFiligreeMarkup(active);
+  return `<g class="room-layer room-layer-window-sky weather-${weather}" data-weather="${weather}" clip-path="url(#${clipId})" pointer-events="none"><defs><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse">${clipShapes}</clipPath>${spec.defs}</defs>${skyLayer}${glassWeather}${spec.body}</g>`;
 }
 
 const DYNAMIC_SKY_SHELL_CACHE = new Map();
-const MAX_DYNAMIC_SKY_SHELL_CACHE = 24;
+const MAX_DYNAMIC_SKY_SHELL_CACHE = 36;
 
 function getCachedDynamicSkyShell(cacheKey, buildFn) {
   const key = String(cacheKey || '');
@@ -1641,10 +1943,28 @@ function getCachedDynamicSkyShell(cacheKey, buildFn) {
   return built;
 }
 
-export function renderCachedSkyAndShell(roomId, roomStyle, lighting, uid, layout, spotTiers = null) {
+export function renderCachedSkyAndShell(roomId, roomStyle, lighting, uid, layout, spotTiers = null, opts = {}) {
   const baseStyle = typeof roomStyle === 'string' ? { skyId: roomStyle } : roomStyle && typeof roomStyle === 'object' ? roomStyle : {};
-  const effSpotTiers = spotTiers || baseStyle.spotTiers || baseStyle.tiers || null;
-  const mergedStyle = effSpotTiers ? { ...baseStyle, spotTiers: effSpotTiers } : baseStyle;
+  const tiersLooksLikeOpts = Boolean(
+    spotTiers &&
+    typeof spotTiers === 'object' &&
+    ('weather' in spotTiers || 'localHour' in spotTiers) &&
+    !('spot_lounge' in spotTiers)
+  );
+  const effOpts = opts && typeof opts === 'object' ? opts : {};
+  const effSpotTiers = (tiersLooksLikeOpts ? spotTiers.spotTiers : spotTiers) || effOpts.spotTiers || baseStyle.spotTiers || baseStyle.tiers || null;
+  const weather = normalizeRoomWeather(
+    effOpts.weather ?? (tiersLooksLikeOpts ? spotTiers.weather : undefined) ?? baseStyle.previewWeather ?? baseStyle.weather
+  );
+  const rawHour = effOpts.localHour ?? (tiersLooksLikeOpts ? spotTiers.localHour : undefined) ?? baseStyle.localHour;
+  const hourBkt = localHourBucket(rawHour);
+  const roundedHour = hourBkt === 'nh' ? null : Number(hourBkt);
+  const mergedStyle = {
+    ...baseStyle,
+    ...(effSpotTiers ? { spotTiers: effSpotTiers } : {}),
+    weather,
+    localHour: roundedHour,
+  };
   const shell = resolveRoomShellSpec(roomId, layout);
   const rid = shell.roomId;
   const mode = normalizeRoomLighting(lighting);
@@ -1654,16 +1974,24 @@ export function renderCachedSkyAndShell(roomId, roomStyle, lighting, uid, layout
   const sky = resolveSkyId(mergedStyle.previewSkyId || mergedStyle.skyId || shell.defaultSkyId);
   const active = shell.windowCutouts.filter((c) => isCutoutActive(c, effSpotTiers));
   const cutoutKey = active.map((c) => `${c.id}:${f1(c.x)},${f1(c.y)},${f1(c.w)},${f1(c.h)}`).join(',');
-  const cacheKey = `${rid}|${wall.id}|${floor.id}|${sky}|${mode}|${shell.isOutdoor ? 'out' : 'in'}|${cutoutKey}`;
+  const cacheKey = `${rid}|${wall.id}|${floor.id}|${sky}|${mode}|${weather}|h${hourBkt}|${shell.isOutdoor ? 'out' : 'in'}|${cutoutKey}`;
 
   return getCachedDynamicSkyShell(cacheKey, () => {
     if (shell.isOutdoor) {
-      const skyLayer = renderRoomSkyLayer(rid, mergedStyle, mode, safeUid, layout, { spotTiers: effSpotTiers });
+      const skyLayer = renderRoomSkyLayer(rid, mergedStyle, mode, safeUid, layout, {
+        spotTiers: effSpotTiers,
+        weather,
+        localHour: roundedHour,
+      });
       const shellLayer = renderRoomShellLayer(rid, mergedStyle, mode, safeUid, layout);
       return `${skyLayer}\n${shellLayer}`;
     }
     const shellLayer = renderRoomShellLayer(rid, mergedStyle, mode, safeUid, layout);
-    const windowSky = renderRoomWindowSkyOverlay(rid, mergedStyle, mode, safeUid, layout);
+    const windowSky = renderRoomWindowSkyOverlay(rid, mergedStyle, mode, safeUid, layout, {
+      spotTiers: effSpotTiers,
+      weather,
+      localHour: roundedHour,
+    });
     return windowSky ? `${shellLayer}\n${windowSky}` : shellLayer;
   });
 }
@@ -2404,7 +2732,28 @@ function stopsMarkup(stops) {
     .join('');
 }
 
-function glowDefs(pid, sources) {
+const FLOOR_GLINT_STOPS = {
+  warm: [
+    ['0', '#FFFDF2', 0.46],
+    ['0.32', '#FFE8A2', 0.24],
+    ['0.68', '#FFC86B', 0.07],
+    ['1', '#FFA84C', 0],
+  ],
+  hearth: [
+    ['0', '#FFF6E2', 0.50],
+    ['0.34', '#FFCA74', 0.26],
+    ['0.70', '#FF8E3C', 0.08],
+    ['1', '#E85D24', 0],
+  ],
+  cool: [
+    ['0', '#F4FAFF', 0.36],
+    ['0.34', '#C6E4FF', 0.18],
+    ['0.70', '#8ABCF4', 0.05],
+    ['1', '#74AAF0', 0],
+  ],
+};
+
+function glowDefs(pid, sources, includeGlints = false) {
   const kinds = new Set();
   const upKinds = new Set();
   for (const s of sources) {
@@ -2422,14 +2771,20 @@ function glowDefs(pid, sources) {
     const pal = GLOW_PALETTES[kind] || GLOW_PALETTES.lamp;
     out += `<linearGradient id="${pid}-cone-up-${kind}" x1="0" y1="1" x2="0" y2="0">${stopsMarkup(pal.cone)}</linearGradient>`;
   }
+  if (includeGlints) {
+    out += `<radialGradient id="${pid}-glint-warm">${stopsMarkup(FLOOR_GLINT_STOPS.warm)}</radialGradient>`;
+    out += `<radialGradient id="${pid}-glint-hearth">${stopsMarkup(FLOOR_GLINT_STOPS.hearth)}</radialGradient>`;
+    out += `<radialGradient id="${pid}-glint-cool">${stopsMarkup(FLOOR_GLINT_STOPS.cool)}</radialGradient>`;
+  }
   return out;
 }
 
-function glowSourceMarkup(src, pid, mode) {
+function glowSourceMarkup(src, pid, mode, horizonY = 250) {
   const rm = RAY_MODES[mode] || RAY_MODES.day;
   const kind = GLOW_PALETTES[src.kind] ? src.kind : 'lamp';
   const k = clamp(rm.glowK * (src.weight ?? 1), 0, 1.25);
   let inner = '';
+  let staticGlint = '';
 
   // 1. Soft downward (or upward) 2-layer volumetric air cone (100% outer scatter + 62% inner core)
   const sp = src.coneSpan
@@ -2474,12 +2829,19 @@ function glowSourceMarkup(src, pid, mode) {
     inner += `<polygon class="hcd-cone-core" points="${ptsAttr(innerPts)}" fill="url(#${coneGrad})" opacity="${f2(innerOp)}"/>`;
   }
 
-  // 2. Foreshortened elliptical floor / counter bounce pool
+  // 2. Foreshortened elliptical floor / counter bounce pool + static dusk/night floorboard specular glints
   if (src.pool) {
     const pScale = src.pool.op ?? 1;
     const poolOp = clamp((0.24 + 0.76 * k) * pScale, 0, 1);
     inner += `<ellipse class="hcd-bounce-pool" cx="${f1(src.pool.cx)}" cy="${f1(src.pool.cy)}" rx="${f1(src.pool.rx)}" ry="${f1(src.pool.ry)}" fill="url(#${pid}-pool-${kind})" opacity="${f2(poolOp)}"/>`;
     inner += `<ellipse class="hcd-bounce-core" cx="${f1(src.pool.cx)}" cy="${f1(src.pool.cy)}" rx="${f1(src.pool.rx * 0.5)}" ry="${f1(src.pool.ry * 0.48)}" fill="url(#${pid}-pool-${kind})" opacity="${f2(poolOp * 0.48)}"/>`;
+    if ((mode === 'dusk' || mode === 'night') && src.pool.cy >= horizonY + 6 && !src.causticRings) {
+      const glintKind = kind === 'hearth' ? 'hearth' : kind === 'cool' ? 'cool' : 'warm';
+      const glintOp = clamp((mode === 'night' ? 0.92 : 0.76) * pScale, 0.25, 0.96);
+      const grx = clamp(src.pool.rx * 0.44, 14, 48);
+      const gry = clamp(src.pool.ry * 0.22, 2.2, 5.2);
+      staticGlint += `<g class="hcd-floor-glint" opacity="${f2(glintOp)}"><ellipse cx="${f1(src.pool.cx)}" cy="${f1(src.pool.cy - 1)}" rx="${f1(grx)}" ry="${f1(gry)}" fill="url(#${pid}-glint-${glintKind})"/><ellipse cx="${f1(src.pool.cx - grx * 0.34)}" cy="${f1(src.pool.cy + 8)}" rx="${f1(grx * 0.56)}" ry="${f1(Math.max(1.6, gry * 0.65))}" fill="url(#${pid}-glint-${glintKind})" opacity="0.72"/></g>`;
+    }
   }
 
   if (src.causticRings) {
@@ -2516,7 +2878,7 @@ function glowSourceMarkup(src, pid, mode) {
   if (src.flicker) body = `<g class="hcd-flicker">${body}</g>`;
   else if (src.shimmer) body = `<g class="hcd-shimmer">${body}</g>`;
   const idCls = src.id ? ` fixture-${src.id}` : '';
-  return `<g class="hcd-glow hcd-glow-${src.key} glow-kind-${kind}${idCls}">${body}</g>`;
+  return `<g class="hcd-glow hcd-glow-${src.key} glow-kind-${kind}${idCls}">${staticGlint}${body}</g>`;
 }
 
 export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd', layout = null, opts = {}) {
@@ -2524,10 +2886,15 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
   const shell = resolveRoomShellSpec(roomId, layout);
   const rid = shell.roomId;
   const mode = normalizeRoomLighting(lighting);
+  const weather = normalizeRoomWeather(opts?.weather ?? opts?.roomStyle?.previewWeather ?? opts?.roomStyle?.weather);
+  const localHour = normalizeLocalHour(opts?.localHour ?? opts?.roomStyle?.localHour);
+  const hourAttr = localHour !== null ? ` data-local-hour="${localHourBucket(localHour)}"` : '';
+  const winOpenCls = opts?.roomFx?.windowOpen === true ? ' is-window-open' : '';
   const rm = RAY_MODES[mode];
+  const rayWeatherK = weather === 'rain' ? 0.58 : weather === 'snow' ? 0.78 : 1.0;
   const pid = `${uid}-${rid}-light`;
   const H = shell.horizonY;
-  const rng = makeRng(hashStr(`${rid}|light|${mode}`));
+  const rng = makeRng(hashStr(`${rid}|light|${mode}|${weather}`));
   const spotTiers = opts?.spotTiers || opts?.roomStyle?.spotTiers || null;
   const cutouts = shell.windowCutouts.filter((c) => isCutoutActive(c, spotTiers));
 
@@ -2535,28 +2902,41 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
   let rays = '';
   let motes = '';
   let petals = '';
+  let autumnSill = '';
   let extra = '';
   const corridors = [];
 
+  if (rid === 'living') {
+    // Sacred TV exclusion clipPath: 0.0px overlap with Living Room TV tvScreenRect (x:82..318, y:28..172).
+    defs += `<clipPath id="${pid}-tv-safe" clipPathUnits="userSpaceOnUse"><path clip-rule="evenodd" d="M${BX} ${BY} H${DYNAMIC_BLEED.right} V${BBOT} H${BX} Z M82 28 V172 H318 V28 Z"/></clipPath>`;
+  }
+  const tvSafeAttr = rid === 'living' ? ` clip-path="url(#${pid}-tv-safe)"` : '';
+
   if (shell.isOutdoor) {
-    // Broad diagonal sun shafts from the open sky + dappled pergola sunbars on the terrace.
-    if (mode !== 'night') {
-      defs += `<linearGradient id="${pid}-shaft" gradientUnits="userSpaceOnUse" x1="0" y1="-300" x2="160" y2="330"><stop offset="0" stop-color="${rm.core}" stop-opacity="0.58"/><stop offset="0.38" stop-color="${rm.core}" stop-opacity="0.32"/><stop offset="0.72" stop-color="${rm.core}" stop-opacity="0.12"/><stop offset="1" stop-color="${rm.core}" stop-opacity="0"/></linearGradient>`;
-      const shaftOp = mode === 'dusk' ? 0.08 : mode === 'golden' ? 0.22 : 0.14;
+    const outBeam = computeDynamicSunBeam(mode, localHour, rid, 200, rm.slope);
+    const throwX = outBeam.sign * clamp(outBeam.slope * 340, 60, 420);
+    const barThrow = outBeam.sign * clamp(outBeam.slope * 82, 16, 108);
+    // Broad diagonal sun/moon shafts from the open sky + dappled pergola bars on the terrace.
+    if (mode !== 'night' || localHour !== null) {
+      defs += `<linearGradient id="${pid}-shaft" gradientUnits="userSpaceOnUse" x1="0" y1="-300" x2="${f1(throwX * 0.55)}" y2="330"><stop offset="0" stop-color="${rm.core}" stop-opacity="0.58"/><stop offset="0.38" stop-color="${rm.core}" stop-opacity="0.32"/><stop offset="0.72" stop-color="${rm.core}" stop-opacity="0.12"/><stop offset="1" stop-color="${rm.core}" stop-opacity="0"/></linearGradient>`;
+      const baseShaftOp = mode === 'night' ? 0.06 : mode === 'dusk' ? 0.08 : mode === 'golden' ? 0.22 : 0.14;
+      const shaftOp = baseShaftOp * rayWeatherK;
       for (let i = 0; i < 4; i += 1) {
-        const x0 = -280 + i * 170;
+        const x0 = (throwX < 0 ? -40 : -280) + i * 170;
         const w = 46 + (i % 2) * 22;
-        const poly = [[x0, -300], [x0 + w, -300], [x0 + w + 300, 330], [x0 + 300, 330]];
+        const poly = [[x0, -300], [x0 + w, -300], [x0 + w + throwX, 330], [x0 + throwX, 330]];
         rays += `<g class="godray-shaft" style="animation-delay:-${f1(i * 1.7)}s"><polygon points="${ptsAttr(poly)}" fill="url(#${pid}-shaft)" fill-opacity="${f2(shaftOp)}"/></g>`;
-        corridors.push({ a: [x0 + w / 2 + 150, 40], b: [x0 + w / 2 + 260, 270], half: w * 0.4 });
+        corridors.push({ a: [x0 + w / 2 + throwX * 0.5, 40], b: [x0 + w / 2 + throwX * 0.86, 270], half: w * 0.4 });
       }
-      const barOp = mode === 'golden' ? 0.15 : mode === 'dusk' ? 0.05 : 0.1;
-      let bars = '';
-      for (let i = 0; i < 8; i += 1) {
-        const bx = -90 + i * 84;
-        bars += `<polygon points="${ptsAttr([[bx, H + 14], [bx + 34, H + 14], [bx + 98, H + 172], [bx + 58, H + 172]])}" fill="${rm.patch}" fill-opacity="${f2(barOp)}"/>`;
+      if (mode !== 'night') {
+        const barOp = (mode === 'golden' ? 0.15 : mode === 'dusk' ? 0.05 : 0.1) * rayWeatherK;
+        let bars = '';
+        for (let i = 0; i < 8; i += 1) {
+          const bx = -90 + i * 84;
+          bars += `<polygon points="${ptsAttr([[bx, H + 14], [bx + 34, H + 14], [bx + 34 + barThrow, H + 172], [bx + barThrow * 0.9, H + 172]])}" fill="${rm.patch}" fill-opacity="${f2(barOp)}"/>`;
+        }
+        rays += `<g class="garden-pergola-sunbars">${bars}</g>`;
       }
-      rays += `<g class="garden-pergola-sunbars">${bars}</g>`;
     } else {
       corridors.push({ a: [120, 120], b: [300, 300], half: 60 });
     }
@@ -2568,7 +2948,7 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
     }
     extra += `<g class="hcd-glow hcd-glow-lantern-on glow-kind-festoon"><g class="hcd-flicker">${bulbs}</g></g>`;
     // Fireflies at golden / dusk / night.
-    if (mode !== 'day') {
+    if (mode !== 'day' && weather !== 'rain' && weather !== 'snow') {
       let flies = '';
       for (let i = 0; i < 8; i += 1) {
         const fx = 30 + rng() * 340;
@@ -2577,26 +2957,40 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
       }
       extra += `<g class="garden-fireflies">${flies}</g>`;
     }
-    // Ambient drifting garden petals (always on, gentle) + denser breeze emitter.
-    let ambient = '';
-    for (let i = 0; i < 5; i += 1) {
-      const px = 40 + rng() * 320;
-      const py = 40 + rng() * 140;
-      ambient += `<g transform="translate(${f1(px)} ${f1(py)})"><g class="hcd-ambient-petal" style="animation-delay:-${f1(rng() * 9)}s;animation-duration:${f1(9 + rng() * 4)}s"><path d="${PETAL_D}" fill="${i % 2 ? '#CDB5F7' : '#FFADBF'}" stroke="${INK}" stroke-width="0.6" stroke-opacity="0.4"/></g></g>`;
+    // Ambient drifting garden petals (or warm autumn terrace leaves).
+    if (weather === 'autumn') {
+      let terraceLeaves = '';
+      for (let i = 0; i < 7; i += 1) {
+        const lx = 24 + rng() * 340;
+        const ly = 56 + rng() * 160;
+        terraceLeaves += mapleLeafMarkup(lx, ly, 0.85 + rng() * 0.35, AUTUMN_LEAF_COLS[i % AUTUMN_LEAF_COLS.length], 'hcd-autumn-leaf', rng() * 9, 8.5 + rng() * 3);
+      }
+      extra += `<g class="garden-autumn-leaves">${terraceLeaves}</g>`;
+    } else {
+      let ambient = '';
+      const ambCount = weather === 'breeze' ? 9 : 5;
+      for (let i = 0; i < ambCount; i += 1) {
+        const px = 40 + rng() * 320;
+        const py = 40 + rng() * 140;
+        const col = weather === 'breeze' ? BREEZE_PETAL_COLS[i % BREEZE_PETAL_COLS.length] : (i % 2 ? '#CDB5F7' : '#FFADBF');
+        ambient += `<g transform="translate(${f1(px)} ${f1(py)})"><g class="hcd-ambient-petal" style="animation-delay:-${f1(rng() * 9)}s;animation-duration:${f1(9 + rng() * 4)}s"><path d="${PETAL_D}" fill="${col}" stroke="${INK}" stroke-width="0.6" stroke-opacity="0.4"/></g></g>`;
+      }
+      extra += `<g class="garden-ambient-petals">${ambient}</g>`;
     }
-    extra += `<g class="garden-ambient-petals">${ambient}</g>`;
     for (let i = 0; i < 10; i += 1) {
       petals += petalMarkup(-60 + rng() * 260, -20 + rng() * 140, 1, ['#FFB7C9', '#FFD3DF', '#CDB5F7', '#F7A1B5'][i % 4], rng() * 8, 7 + rng() * 3);
     }
   } else if (cutouts.length) {
     const primary = largestCutout(cutouts);
-    const sign = primary.x + primary.w / 2 > 220 ? -1 : 1;
-    const slope = rid === 'loft' ? rm.slope * 0.45 : rm.slope;
+    const primaryCx = primary.x + primary.w / 2;
+    const dynBeam = computeDynamicSunBeam(mode, localHour, rid, primaryCx, rm.slope);
+    const sign = dynBeam.sign;
+    const slope = dynBeam.slope;
     cutouts.forEach((c, i) => {
       const g = beamGeometry(c, H, sign, slope);
       const gid = `${pid}-g${i}`;
       defs += `<linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="${f1(g.cx)}" y1="${f1(g.ay)}" x2="${f1(g.cx + g.sf)}" y2="${f1(g.y2)}"><stop offset="0" stop-color="${rm.core}" stop-opacity="0.92"/><stop offset="0.34" stop-color="${rm.core}" stop-opacity="0.58"/><stop offset="0.72" stop-color="${rm.core}" stop-opacity="0.24"/><stop offset="1" stop-color="${rm.core}" stop-opacity="0.04"/></linearGradient>`;
-      const sizeK = clamp((c.w * c.h) / (primary.w * primary.h), 0.45, 1);
+      const sizeK = clamp((c.w * c.h) / (primary.w * primary.h), 0.45, 1) * rayWeatherK;
       rays += `<g class="god-ray-beam beam-${escAttr(c.id)}">`;
       rays += `<polygon class="god-ray-scatter" points="${ptsAttr(g.outer)}" fill="url(#${gid})" fill-opacity="${f2(rm.scatter * sizeK)}"/>`;
       g.shafts.forEach((shaft, si) => {
@@ -2610,9 +3004,21 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
     });
     // Breeze petals launch from the primary window toward room center.
     const pc = { x: primary.x + primary.w * 0.5, y: primary.y + primary.h * 0.55 };
-    const petalCols = ['#FFB7C9', '#FFD3DF', '#F7A1B5', '#CDE8A6'];
-    for (let i = 0; i < 8; i += 1) {
-      petals += petalMarkup(pc.x + (rng() - 0.5) * primary.w * 0.7, pc.y + (rng() - 0.5) * primary.h * 0.5, sign, petalCols[i % 4], rng() * 8, 7 + rng() * 3);
+    const petalCols = weather === 'breeze' ? BREEZE_PETAL_COLS : ['#FFB7C9', '#FFD3DF', '#F7A1B5', '#CDE8A6'];
+    const petalCount = weather === 'breeze' ? 11 : 8;
+    const inwardDir = primaryCx > 220 ? -1 : 1;
+    for (let i = 0; i < petalCount; i += 1) {
+      petals += petalMarkup(pc.x + (rng() - 0.5) * primary.w * 0.7, pc.y + (rng() - 0.5) * primary.h * 0.5, inwardDir, petalCols[i % petalCols.length], rng() * 8, 7 + rng() * 3);
+    }
+    // Autumn maple leaves drifting gently near the open window sill.
+    if (weather === 'autumn') {
+      const sillBaseY = rid === 'living' ? Math.max(176, primary.y + primary.h + 6) : primary.y + primary.h - 6;
+      const leafCls = inwardDir < 0 ? 'autumn-sill-leaf autumn-sill-leaf-l' : 'autumn-sill-leaf';
+      for (let i = 0; i < 6; i += 1) {
+        const lx = primary.x + primary.w * (0.14 + 0.72 * ((i + rng() * 0.4) / 6));
+        const ly = sillBaseY + (rng() - 0.3) * 8;
+        autumnSill += mapleLeafMarkup(lx, ly, 0.82 + rng() * 0.34, AUTUMN_LEAF_COLS[i % AUTUMN_LEAF_COLS.length], leafCls, rng() * 8.4, 7.6 + rng() * 2.8);
+      }
     }
   }
 
@@ -2631,8 +3037,9 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
   // Semi-realistic 4-stop volumetric indoor & terrace light fixtures (driven by svg[data-fx-*]).
   const sources = LIGHT_SOURCES[rid] || [];
   const allSources = rid === 'garden' ? [...sources, { kind: 'lantern' }] : rid === 'loft' ? [...sources, { kind: 'lamp' }] : sources;
-  defs += glowDefs(pid, allSources);
-  let glows = sources.map((src) => glowSourceMarkup(src, pid, mode)).join('');
+  const includeGlints = mode === 'dusk' || mode === 'night';
+  defs += glowDefs(pid, allSources, includeGlints);
+  let glows = sources.map((src) => glowSourceMarkup(src, pid, mode, H)).join('');
   if (rid === 'loft') {
     // Eave fairy-bulb halos + draped voile canopy swags from (96,22) and (304,22) (lamp-on).
     let bulbs = '';
@@ -2661,13 +3068,14 @@ export function renderVolumetricLightLayer(roomId, lighting = 'day', uid = 'hcd'
     glows += `<g class="hcd-glow hcd-glow-lamp-on glow-kind-fairy">${bulbs}</g>`;
   }
 
-  return `<g id="room-layer-light" class="room-layer room-layer-light light-${rid}" data-lighting="${mode}" pointer-events="none">
+  return `<g id="room-layer-light" class="room-layer room-layer-light light-${rid} weather-${weather}" data-lighting="${mode}" data-weather="${weather}"${hourAttr} pointer-events="none">
     <defs>${defs}</defs>
-    <g class="god-ray-group">${rays}</g>
-    <g class="godray-motes">${motes}</g>
+    <g class="god-ray-group"${tvSafeAttr}>${rays}</g>
+    <g class="godray-motes"${tvSafeAttr}>${motes}</g>
     <g class="room-light-sources">${glows}</g>
     ${extra}
-    <g class="breeze-petal-emitter">${petals}</g>
+    ${autumnSill ? `<g class="autumn-sill-emitter${winOpenCls}"${tvSafeAttr}>${autumnSill}</g>` : ''}
+    <g class="breeze-petal-emitter${winOpenCls}"${tvSafeAttr}>${petals}</g>
   </g>`;
 }
 
@@ -2698,11 +3106,54 @@ const ATMOSPHERE_GRADE_STOPS = {
   ],
 };
 
-export function renderRoomAtmosphereGrade(roomId, lighting = 'day', uid = 'hcd') {
+function buildAtmosphereStops(mode, weather, localHour) {
+  const base = (ATMOSPHERE_GRADE_STOPS[mode] || ATMOSPHERE_GRADE_STOPS.day).map(([off, col, op]) => [off, col, op]);
+  if (weather === 'rain') {
+    // Soft cool overcast rainy-day tint across ceiling-to-floor vertical grade
+    const overcastCol = mode === 'night' ? '#14223C' : mode === 'dusk' ? '#243456' : mode === 'golden' ? '#6B7F9E' : '#7B98B8';
+    const extraOp = mode === 'night' || mode === 'dusk' ? 0.05 : 0.07;
+    return base.map(([off, col, op], idx) => [
+      off,
+      mixHex(col, overcastCol, mode === 'day' ? 0.72 : 0.48),
+      clamp(op + extraOp * (1 - idx * 0.22), 0, 0.42),
+    ]);
+  }
+  if (weather === 'snow') {
+    const frostCol = mode === 'night' ? '#1D2C4E' : mode === 'dusk' ? '#32426C' : '#D8EEFF';
+    return base.map(([off, col, op], idx) => [
+      off,
+      mixHex(col, frostCol, 0.36),
+      clamp(op + 0.03 * (1 - idx * 0.25), 0, 0.38),
+    ]);
+  }
+  if (weather === 'autumn' && (mode === 'day' || mode === 'golden')) {
+    return base.map(([off, col, op], idx) => [
+      off,
+      mixHex(col, '#FFBE76', 0.32),
+      clamp(op + 0.02 * (1 - idx * 0.3), 0, 0.34),
+    ]);
+  }
+  if (localHour !== null && mode === 'day' && localHour < 8.5) {
+    // Crisp early-morning rose-gold dawn hint
+    return base.map(([off, col, op]) => [off, mixHex(col, '#FFE6D2', 0.25), op]);
+  }
+  return base;
+}
+
+export function renderRoomAtmosphereGrade(roomId, lighting = 'day', uid = 'hcd', opts = {}) {
   const shell = resolveRoomShellSpec(roomId);
   const rid = shell.roomId;
   const mode = normalizeRoomLighting(lighting);
-  const stops = ATMOSPHERE_GRADE_STOPS[mode] || ATMOSPHERE_GRADE_STOPS.day;
-  const gid = `${uid || 'hcd'}-${rid}-atmo-grade`;
-  return `<g class="room-layer room-layer-atmosphere atmo-${rid}" data-lighting="${mode}" pointer-events="none"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">${stopsMarkup(stops)}</linearGradient></defs><rect x="${BX}" y="${BY}" width="${BW}" height="${DYNAMIC_BLEED.h}" fill="url(#${gid})"/></g>`;
+  const uidIsObj = Boolean(uid && typeof uid === 'object');
+  const safeUid = uidIsObj ? (uid.uid || 'hcd') : (uid || 'hcd');
+  const effOpts = uidIsObj ? uid : (opts && typeof opts === 'object' ? opts : {});
+  const weather = normalizeRoomWeather(effOpts.weather ?? effOpts.roomStyle?.previewWeather ?? effOpts.roomStyle?.weather);
+  const localHour = normalizeLocalHour(effOpts.localHour ?? effOpts.roomStyle?.localHour);
+  const hourAttr = localHour !== null ? ` data-local-hour="${localHourBucket(localHour)}"` : '';
+  const stops = buildAtmosphereStops(mode, weather, localHour);
+  const gid = `${safeUid}-${rid}-atmo-grade`;
+  const gradeShape = rid === 'living'
+    ? `<path fill-rule="evenodd" d="M${BX} ${BY} H${DYNAMIC_BLEED.right} V${BBOT} H${BX} Z M82 28 V172 H318 V28 Z" fill="url(#${gid})"/>`
+    : `<rect x="${BX}" y="${BY}" width="${BW}" height="${DYNAMIC_BLEED.h}" fill="url(#${gid})"/>`;
+  return `<g class="room-layer room-layer-atmosphere atmo-${rid} weather-${weather}" data-lighting="${mode}" data-weather="${weather}"${hourAttr} pointer-events="none"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">${stopsMarkup(stops)}</linearGradient></defs>${gradeShape}</g>`;
 }

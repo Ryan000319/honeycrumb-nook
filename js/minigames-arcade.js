@@ -4,11 +4,11 @@
 // Escalating Fever, Core Haptics, procedural SFX, and live Co-Op Race/Cheer sync.
 
 import {
-  createArcadeRunner,
   buildArcadeReward,
   INK,
   CREAM,
 } from './minigames-juice.js';
+import { createArcadeRunner } from './minigames-arcade-b.js';
 
 const W = 340;
 const H = 400;
@@ -42,6 +42,9 @@ function wrapRunnerHandle(runner) {
     resume: runner.resume,
     finishEarly: runner.finishEarly,
     finishNow: runner.finishNow,
+    setPartnerCursor: runner.setPartnerCursor,
+    triggerPartnerAssist: runner.triggerPartnerAssist,
+    getCoopAssistBonus: runner.getCoopAssistBonus,
   };
 }
 
@@ -4820,6 +4823,7 @@ export function startCloudHopGame(canvas, callbacks = {}, coopOption = null) {
 }
 
 export {
+  createArcadeRunner,
   startMouseBoopGame,
   startMemoryPairGame,
   startCreekHopGame,

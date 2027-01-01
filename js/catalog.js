@@ -1167,12 +1167,12 @@ export const FURNITURE_GAME_LINKS = {
   bakery_display:   { gameId: 'blockBake',   walkX: 182, walkY: 288, label: 'Pastry Showcase',      quip: 'Picking warm biscuits from the glass dome!' },
   bakery_durian:    { gameId: 'durian',      walkX: 202, walkY: 396, label: 'Fruit Basket',         quip: 'Stacking tropical fruit up to King Durian!' },
   bakery_chess_table: { gameId: 'cozyChess', walkX: 342, walkY: 348, label: 'Bistro Chess Table',   quip: 'Ready for a cozy game of Pastry Chess!' },
-  living_popcorn:   { gameId: 'candySwap',   walkX: 126, walkY: 422, label: 'Popcorn Bowl',         quip: 'Swapping sweet treats by the cinema sofa!' },
+  living_popcorn:   { gameId: 'candySwap',   walkX: 118, walkY: 428, label: 'Popcorn Bowl',         quip: 'Swapping sweet treats by the cinema sofa!' },
   living_console:   { gameId: 'teaMerge',    walkX: 200, walkY: 318, label: 'Retro Console',        quip: 'Booting up our cozy living room console!' },
   living_cushion:   { gameId: 'cloudHop',    walkX: 96,  walkY: 422, label: 'Plush Floor Pouf',     quip: 'Bouncing high across plush floor poufs!' },
   living_plushies:  { gameId: 'plushieClaw', walkX: 332, walkY: 320, label: 'Plushie Shelf',        quip: 'Aiming the cozy claw for a bunny plush!' },
   living_chess:     { gameId: 'cozyChess',   walkX: 338, walkY: 420, label: 'Cozy Chess Table',     quip: 'Setting up the Staunton chess pieces!' },
-  living_wordle:    { gameId: 'cozyWordle',  walkX: 274, walkY: 422, label: 'Wordle Magazine',      quip: 'Opening our daily 5-letter Wordle puzzle!' },
+  living_wordle:    { gameId: 'cozyWordle',  walkX: 282, walkY: 428, label: 'Wordle Magazine',      quip: 'Opening our daily 5-letter Wordle puzzle!' },
   kitchen_griddle:  { gameId: 'pancake',     walkX: 162, walkY: 280, label: 'Pancake Griddle',      quip: 'Flipping golden pancakes on the kitchen range!' },
   kitchen_toaster:  { gameId: 'kayaToast',   walkX: 242, walkY: 280, label: 'Retro Toaster',        quip: 'Toasting warm kaya butter slices together!' },
   kitchen_bento:    { gameId: 'bentoPack',   walkX: 108, walkY: 398, label: 'Bento Prep Board',     quip: 'Packing a neat lunch box on the butcher block!' },
@@ -2287,4 +2287,30 @@ export function getKitchenRecipeConfig(recipeId) {
 export function getBathBombConfig(bombId) {
   return BATH_BOMBS.find((b) => b.id === bombId) || BATH_BOMBS[0];
 }
+
+export const WEATHER_MODES = [
+  { id: 'clear', label: 'Clear' },
+  { id: 'rain', label: 'Rain' },
+  { id: 'autumn', label: 'Autumn' },
+  { id: 'snow', label: 'Snow' },
+  { id: 'breeze', label: 'Breeze' },
+];
+
+export const BAKERY_DRINK_MENU = [
+  { id: 'honey_latte', label: 'Honey Latte', color: '#E8B872', accent: '#FFF3CC', pastry: 'croissant', coins: 0 },
+  { id: 'matcha_cloud', label: 'Matcha Cloud', color: '#9AC885', accent: '#F2FAEC', pastry: 'mochi', coins: 0 },
+  { id: 'rose_cocoa', label: 'Rose Cocoa', color: '#D9899A', accent: '#FCE8EE', pastry: 'macaron', coins: 0 },
+  { id: 'peach_tea', label: 'Peach Tea', color: '#F3B082', accent: '#FFF1E3', pastry: 'tart', coins: 0 },
+];
+
+export const KITCHEN_PANTRY_ITEMS = [
+  { id: 'berries', label: 'Berries', source: 'Garden', color: '#E06C88' },
+  { id: 'honey', label: 'Honey', source: 'Apiary', color: '#F2B84B' },
+  { id: 'matcha', label: 'Matcha', source: 'Tea Tin', color: '#7BB661' },
+  { id: 'flour', label: 'Flour', source: 'Bakery', color: '#F3E6CE' },
+  { id: 'herbs', label: 'Herbs', source: 'Window Box', color: '#6DA47D' },
+  { id: 'cream', label: 'Cream', source: 'Icebox', color: '#FFF8EC' },
+];
+
+export const COOP_LIVE_GAME_IDS = MINIGAMES_CATALOG.map((g) => g.id);
 

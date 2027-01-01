@@ -43,6 +43,8 @@ import {
   buildSortedDepthStage,
   extractDepthActors,
   resolveEffectiveRoomFx,
+  resolveEffectiveRoomWeather,
+  resolveEffectiveLocalHour,
   getRoomFxAttrs,
   buildSpotTiersMap,
   getEffectiveSpotTier,
@@ -488,6 +490,11 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
   const uid = 'hcr';
   const activeRoomId = resolveActiveRoomId(state);
   const roomStyle = resolveRoomStyle(state, activeRoomId);
+  const weather = resolveEffectiveRoomWeather(state);
+  const localHour = resolveEffectiveLocalHour(state);
+  const shellStyle = { ...roomStyle, weather, localHour };
+  const livingHome = state?.livingHome || null;
+  const scrapbook = Array.isArray(state?.scrapbook) ? state.scrapbook : [];
 
   const activeDrawer = state?.ui?.activeDrawer || null;
   const decorMode = activeDrawer === 'decor';
@@ -502,7 +509,7 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
       ? state.travel.activeDestId
       : null;
   if (activeDestId) {
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="${activeDestId}">
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-weather="${weather}" data-room="${activeDestId}">
       ${renderTravelDioramaBody({
         destId: activeDestId,
         state,
@@ -542,7 +549,11 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
       roomId: activeRoomId,
       lighting,
       uid,
-      roomStyle,
+      roomStyle: shellStyle,
+      weather,
+      localHour,
+      livingHome,
+      scrapbook,
       avatarStageMarkup,
       petStageMarkup,
       showChalkAnchors,
@@ -556,13 +567,17 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     const gardenShell = getRoomShell('garden');
     const gardenFx = resolveEffectiveRoomFx(state, 'garden');
     const gardenChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'garden') : '';
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="garden" data-floor-fill="${gardenShell?.floorFill || '#DFC7A0'}" ${getRoomFxAttrs(gardenFx)}>
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-weather="${weather}" data-room="garden" data-floor-fill="${gardenShell?.floorFill || '#DFC7A0'}" ${getRoomFxAttrs(gardenFx)}>
       <defs>${lightingDefs}</defs>
       ${renderGardenDioramaBody({
         state,
         lighting,
         uid,
-        roomStyle,
+        roomStyle: shellStyle,
+        weather,
+        localHour,
+        livingHome,
+        scrapbook,
         avatarStageMarkup,
         petStageMarkup,
         chalkAnchorsMarkup: gardenChalk,
@@ -575,13 +590,17 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     const loftShell = getRoomShell('loft');
     const loftFx = resolveEffectiveRoomFx(state, 'loft');
     const loftChalk = showChalkAnchors ? renderChalkAnchors(decorFilter, 'loft') : '';
-    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="loft" data-floor-fill="${loftShell?.floorFill || '#D4B48E'}" ${getRoomFxAttrs(loftFx)}>
+    return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-weather="${weather}" data-room="loft" data-floor-fill="${loftShell?.floorFill || '#D4B48E'}" ${getRoomFxAttrs(loftFx)}>
       <defs>${lightingDefs}</defs>
       ${renderLoftDioramaBody({
         state,
         lighting,
         uid,
-        roomStyle,
+        roomStyle: shellStyle,
+        weather,
+        localHour,
+        livingHome,
+        scrapbook,
         avatarStageMarkup,
         petStageMarkup,
         chalkAnchorsMarkup: loftChalk,
@@ -710,19 +729,32 @@ export function renderRoomDiorama(state, avatarStageMarkup = '', petStageMarkup 
     };
   });
 
-  const skyAndShellMarkup = renderCachedSkyAndShell('bakery', roomStyle, lighting, uid, bakeryLayout, spotTiers);
-  const richCtx = { lighting, uid, roomStyle, roomFx: bakeryFx, showInteractive, decorMode };
+  const skyAndShellMarkup = renderCachedSkyAndShell('bakery', shellStyle, lighting, uid, bakeryLayout, spotTiers);
+  const richCtx = {
+    lighting,
+    uid,
+    roomStyle: shellStyle,
+    roomFx: bakeryFx,
+    showInteractive,
+    decorMode,
+    livingHome,
+    scrapbook,
+    weather,
+    localHour,
+  };
   const richWallMarkup = renderRoomRichWallAndWings('bakery', { ...richCtx, skipWallHits: true });
-  const richRugsMarkup = renderRoomRichFloorRugs('bakery', { lighting, uid });
+  const richRugsMarkup = renderRoomRichFloorRugs('bakery', richCtx);
   const richDepthProps = getRoomRichDepthProps('bakery', richCtx);
   const lightLayerMarkup = renderVolumetricLightLayer('bakery', lighting, uid, bakeryLayout, {
     spotTiers,
     roomFx: bakeryFx,
+    weather,
+    localHour,
   });
-  const atmoGradeMarkup = renderRoomAtmosphereGrade('bakery', lighting, uid);
+  const atmoGradeMarkup = renderRoomAtmosphereGrade('bakery', lighting, uid, { weather, localHour });
   const richHitsMarkup = showInteractive ? renderRoomRichInteractiveHits('bakery', richCtx) : '';
 
-  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="bakery" data-floor-fill="${bakeryShell?.floorFill || '#D4A16A'}" ${getRoomFxAttrs(bakeryFx)}>
+  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-weather="${weather}" data-room="bakery" data-floor-fill="${bakeryShell?.floorFill || '#D4A16A'}" ${getRoomFxAttrs(bakeryFx)}>
     <defs>${lightingDefs}</defs>
 
     <!-- Layer 0+1: Zero-Mask Shell, Live Wallpaper/Flooring & Window-Clipped Sky -->

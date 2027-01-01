@@ -187,6 +187,203 @@ async function handleYouTubeSearchRequest(url, ctx) {
   }
   return resp;
 }
+const WEATHER_CACHE = new Map();
+const WEATHER_CACHE_TTL_MS = 15 * 60 * 1000;
+const WEATHER_CACHE_MAX_ENTRIES = 64;
+const WEATHER_FETCH_TIMEOUT_MS = 3500;
+const VALID_LIGHTING_MODES = new Set(["day", "golden", "dusk", "night"]);
+const VALID_WEATHER_CONDITIONS = new Set(["clear", "rain", "snow", "autumn", "breeze"]);
+const DEFAULT_LIVING_PANTRY = {
+  berries: 3,
+  honey: 2,
+  matcha: 2,
+  flour: 3,
+  herbs: 2,
+  cream: 2,
+};
+
+function sanitizeWeatherCity(raw) {
+  return String(raw || "")
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "")
+    .replace(/[^\p{L}\p{N}\s,.'-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 64);
+}
+
+function mapWmoToWeather(wmoCode, tempC, latitude = 0, date = new Date()) {
+  const code = Number.isFinite(Number(wmoCode)) ? Math.floor(Number(wmoCode)) : 0;
+  const month = date.getUTCMonth() + 1; // 1..12
+  const isSouthern = Number.isFinite(Number(latitude)) && Number(latitude) < 0;
+  const isAutumn = isSouthern ? (month >= 3 && month <= 5) : (month >= 9 && month <= 11);
+
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+    return { condition: "snow", label: "Soft Snowfall" };
+  }
+  if (code === 56 || code === 57 || code === 66 || code === 67) {
+    return { condition: "snow", label: "Freezing Mist" };
+  }
+  if (code === 95 || code === 96 || code === 99) {
+    return { condition: "rain", label: "Stormy Skies" };
+  }
+  if (code >= 80 && code <= 82) {
+    return { condition: "rain", label: "Passing Showers" };
+  }
+  if (code >= 61 && code <= 65) {
+    return { condition: "rain", label: "Cozy Rain" };
+  }
+  if (code >= 51 && code <= 55) {
+    return { condition: "rain", label: "Light Drizzle" };
+  }
+  if (code === 45 || code === 48) {
+    return isAutumn
+      ? { condition: "autumn", label: "Crisp Autumn Mist" }
+      : { condition: "breeze", label: "Misty Breeze" };
+  }
+  if (code === 2 || code === 3) {
+    return isAutumn
+      ? { condition: "autumn", label: "Crisp Autumn Air" }
+      : { condition: "breeze", label: "Gentle Breeze" };
+  }
+  if (code === 1) {
+    return isAutumn
+      ? { condition: "autumn", label: "Golden Autumn" }
+      : { condition: "clear", label: "Mostly Clear" };
+  }
+  if (code === 0) {
+    if (isAutumn && Number.isFinite(tempC) && tempC <= 18) {
+      return { condition: "autumn", label: "Crisp Autumn Sky" };
+    }
+    return { condition: "clear", label: "Clear Skies" };
+  }
+  return isAutumn
+    ? { condition: "autumn", label: "Autumn Air" }
+    : { condition: "clear", label: "Clear Skies" };
+}
+
+function buildWeatherFallbackResponse(city) {
+  return Response.json(
+    {
+      ok: true,
+      fallback: true,
+      condition: "clear",
+      label: "Clear Skies",
+      tempC: 21,
+      city,
+    },
+    {
+      status: 200,
+      headers: CORS_NO_STORE_HEADERS,
+    }
+  );
+}
+
+async function handleWeatherRequest(url) {
+  const city = sanitizeWeatherCity(url.searchParams.get("city") || "");
+  if (!city) {
+    return buildWeatherFallbackResponse("");
+  }
+
+  const now = Date.now();
+  const cacheKey = city.toLowerCase();
+  const cached = WEATHER_CACHE.get(cacheKey);
+  if (cached && now - cached.storedAt < WEATHER_CACHE_TTL_MS) {
+    WEATHER_CACHE.delete(cacheKey);
+    WEATHER_CACHE.set(cacheKey, cached);
+    return Response.json(cached.payload, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, max-age=900",
+        "Access-Control-Allow-Origin": "*",
+      },
+    });
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WEATHER_FETCH_TIMEOUT_MS);
+  try {
+    const geoRes = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`,
+      {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      }
+    );
+    if (!geoRes.ok) {
+      return buildWeatherFallbackResponse(city);
+    }
+    const geoData = await geoRes.json();
+    const place = Array.isArray(geoData?.results) ? geoData.results[0] : null;
+    if (!place || !Number.isFinite(Number(place.latitude)) || !Number.isFinite(Number(place.longitude))) {
+      return buildWeatherFallbackResponse(city);
+    }
+
+    const lat = Number(place.latitude);
+    const lon = Number(place.longitude);
+    const resolvedCity = sanitizeWeatherCity(place.name) || city;
+
+    const wxRes = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=weather_code,temperature_2m`,
+      {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      }
+    );
+    if (!wxRes.ok) {
+      return buildWeatherFallbackResponse(resolvedCity);
+    }
+    const wxData = await wxRes.json();
+    const current = wxData?.current;
+    if (!isPlainObject(current)) {
+      return buildWeatherFallbackResponse(resolvedCity);
+    }
+
+    const rawTemp = Number(current.temperature_2m);
+    const tempC = Number.isFinite(rawTemp) ? Math.max(-60, Math.min(60, Math.round(rawTemp))) : 21;
+    const wmoCode = Number.isFinite(Number(current.weather_code)) ? Math.floor(Number(current.weather_code)) : 0;
+    const mapped = mapWmoToWeather(wmoCode, tempC, lat, new Date(now));
+
+    const payload = {
+      ok: true,
+      fallback: false,
+      condition: mapped.condition,
+      label: mapped.label,
+      tempC,
+      city: resolvedCity,
+      wmoCode,
+      fetchedAt: now,
+    };
+
+    // Prune expired entries and enforce max 64 entries in isolate memory Map
+    for (const [k, entry] of WEATHER_CACHE.entries()) {
+      if (now - entry.storedAt >= WEATHER_CACHE_TTL_MS) {
+        WEATHER_CACHE.delete(k);
+      }
+    }
+    while (WEATHER_CACHE.size >= WEATHER_CACHE_MAX_ENTRIES) {
+      const oldestKey = WEATHER_CACHE.keys().next().value;
+      if (oldestKey === undefined) break;
+      WEATHER_CACHE.delete(oldestKey);
+    }
+    WEATHER_CACHE.set(cacheKey, { storedAt: now, payload });
+
+    return Response.json(payload, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, max-age=900",
+        "Access-Control-Allow-Origin": "*",
+      },
+    });
+  } catch {
+    return buildWeatherFallbackResponse(city);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const HEX_TOKEN_RE = /^[0-9a-fA-F]{32,256}$/;
 const HOST_PIN_RE = /^\d{4}$/;
 const MAX_HOST_TOKENS = 8;
@@ -1650,6 +1847,405 @@ function stripSecretKeys(obj) {
   return obj;
 }
 
+function sanitizeRoomFxMap(raw) {
+  const out = {};
+  if (!isPlainObject(raw)) return out;
+  for (const [rid, val] of Object.entries(raw)) {
+    if (!isSafeKey(rid) || !isPlainObject(val)) continue;
+    const roomObj = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (isSafeKey(k) && typeof v === "boolean") {
+        roomObj[k] = v;
+      }
+    }
+    out[rid] = roomObj;
+  }
+  return out;
+}
+
+function mergeRoomFxMap(prevRaw, nextRaw) {
+  const merged = sanitizeRoomFxMap(prevRaw);
+  const incoming = sanitizeRoomFxMap(nextRaw);
+  for (const [rid, val] of Object.entries(incoming)) {
+    merged[rid] = {
+      ...(isPlainObject(merged[rid]) ? merged[rid] : {}),
+      ...val,
+    };
+  }
+  return merged;
+}
+
+function sanitizeWeatherCacheObj(raw) {
+  if (!isPlainObject(raw)) return null;
+  const condition = VALID_WEATHER_CONDITIONS.has(raw.condition) ? raw.condition : "clear";
+  const rawTemp = Number(raw.tempC);
+  return {
+    condition,
+    label: sanitizeString(raw.label, 48) || "Clear Skies",
+    tempC: Number.isFinite(rawTemp) ? Math.max(-60, Math.min(60, Math.round(rawTemp))) : 21,
+    city: sanitizeWeatherCity(raw.city),
+    fetchedAt: safeNonNegInt(raw.fetchedAt, 0),
+  };
+}
+
+function sanitizeCarriedDrinkObj(raw) {
+  if (!isPlainObject(raw)) return null;
+  const kind = sanitizeString(raw.kind, 32);
+  if (!kind) return null;
+  return {
+    kind,
+    label: sanitizeString(raw.label, 48) || kind,
+    expiresAt: safeNonNegInt(raw.expiresAt, 0),
+  };
+}
+
+function sanitizeLivingMailItem(raw) {
+  if (!isPlainObject(raw)) return null;
+  const id = sanitizeString(raw.id, 64);
+  if (!id) return null;
+  const from = raw.from === "her" ? "her" : "you";
+  const to = raw.to === "you" || raw.to === "her" ? raw.to : (from === "you" ? "her" : "you");
+  return {
+    id,
+    from,
+    to,
+    title: sanitizeString(raw.title, 80),
+    body: sanitizeString(raw.body, 500),
+    sealColor: sanitizeString(raw.sealColor, 24) || "rose",
+    giftCoins: Math.min(5000, safeNonNegInt(raw.giftCoins, 0)),
+    deliverAt: safeNonNegInt(raw.deliverAt, 0),
+    createdAt: safeNonNegInt(raw.createdAt, 0),
+    openedAt: safeNonNegInt(raw.openedAt, 0),
+  };
+}
+
+function sanitizeLivingWish(wish) {
+  if (typeof wish === "string") {
+    const clean = sanitizeString(wish, 140);
+    return clean || null;
+  }
+  if (!isPlainObject(wish)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(wish)) {
+    if (!isSafeKey(k)) continue;
+    if (typeof v === "string") out[k] = sanitizeString(v, 140);
+    else if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === "boolean") out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function sanitizeLivingHomeState(raw) {
+  const src = isPlainObject(raw) ? raw : {};
+  const rw = isPlainObject(src.weather) ? src.weather : {};
+  const rl = isPlainObject(src.loft) ? src.loft : {};
+  const rk = isPlainObject(src.kitchen) ? src.kitchen : {};
+  const rb = isPlainObject(src.bakery) ? src.bakery : {};
+  const rp = isPlainObject(src.pets) ? src.pets : {};
+  const ro = isPlainObject(src.office) ? src.office : {};
+  const rpol = isPlainObject(src.polaroids) ? src.polaroids : {};
+  const rrit = isPlainObject(src.rituals) ? src.rituals : {};
+
+  const mailById = new Map();
+  if (Array.isArray(src.mail)) {
+    for (const item of src.mail) {
+      const clean = sanitizeLivingMailItem(item);
+      if (clean && !mailById.has(clean.id)) {
+        mailById.set(clean.id, clean);
+      }
+    }
+  }
+
+  const wishes = [];
+  if (Array.isArray(rl.wishes)) {
+    for (const w of rl.wishes) {
+      const cw = sanitizeLivingWish(w);
+      if (cw !== null) wishes.push(cw);
+      if (wishes.length >= 30) break;
+    }
+  }
+
+  const rawPantry = isPlainObject(rk.pantry) ? rk.pantry : {};
+  const pantry = {};
+  for (const [k, defVal] of Object.entries(DEFAULT_LIVING_PANTRY)) {
+    const rawVal = rawPantry[k];
+    pantry[k] = typeof rawVal === "number" && Number.isFinite(rawVal)
+      ? Math.max(0, Math.min(99, Math.floor(rawVal)))
+      : defVal;
+  }
+
+  const rtp = isPlainObject(rk.tablePlates) ? rk.tablePlates : {};
+  const clampPct = (v, fb) =>
+    typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.floor(v))) : fb;
+
+  return {
+    weather: {
+      enabled: Boolean(rw.enabled),
+      mode: rw.mode === "manual" ? "manual" : "auto",
+      manual: VALID_WEATHER_CONDITIONS.has(rw.manual) ? rw.manual : "clear",
+      cities: {
+        you: sanitizeWeatherCity(rw.cities?.you),
+        her: sanitizeWeatherCity(rw.cities?.her),
+      },
+      cache: {
+        you: sanitizeWeatherCacheObj(rw.cache?.you),
+        her: sanitizeWeatherCacheObj(rw.cache?.her),
+      },
+    },
+    mail: Array.from(mailById.values()).slice(0, 30),
+    loft: {
+      bedMadeDate: sanitizeString(rl.bedMadeDate, 16),
+      sleeping: {
+        you: Boolean(rl.sleeping?.you),
+        her: Boolean(rl.sleeping?.her),
+      },
+      tuckedBy: {
+        you: sanitizeString(rl.tuckedBy?.you, 24),
+        her: sanitizeString(rl.tuckedBy?.her, 24),
+      },
+      wakeupNotes: {
+        you: sanitizeString(rl.wakeupNotes?.you, 160),
+        her: sanitizeString(rl.wakeupNotes?.her, 160),
+      },
+      wishes,
+    },
+    kitchen: {
+      pantry,
+      marketRestockDate: sanitizeString(rk.marketRestockDate, 16),
+      tablePlates: {
+        dishId: sanitizeString(rtp.dishId, 48),
+        label: sanitizeString(rtp.label, 64),
+        servingsLeft: Math.min(12, safeNonNegInt(rtp.servingsLeft, 0)),
+        platedAt: safeNonNegInt(rtp.platedAt, 0),
+      },
+    },
+    bakery: {
+      carriedDrink: {
+        you: sanitizeCarriedDrinkObj(rb.carriedDrink?.you),
+        her: sanitizeCarriedDrinkObj(rb.carriedDrink?.her),
+      },
+      morningToastDate: sanitizeString(rb.morningToastDate, 16),
+    },
+    pets: {
+      bowlFood: clampPct(rp.bowlFood, 100),
+      bowlWater: clampPct(rp.bowlWater, 100),
+      bowlUpdatedAt: safeNonNegInt(rp.bowlUpdatedAt, 0),
+    },
+    office: {
+      canvasPixels: typeof ro.canvasPixels === "string"
+        ? ro.canvasPixels.replace(/[^0-9a-fA-F.]/g, "").slice(0, 256)
+        : "",
+    },
+    polaroids: {
+      pinnedIds: Array.isArray(rpol.pinnedIds)
+        ? Array.from(new Set(rpol.pinnedIds.map((id) => sanitizeString(id, 64)).filter(Boolean))).slice(0, 3)
+        : [],
+    },
+    rituals: {
+      lastPlantMistDate: sanitizeString(rrit.lastPlantMistDate, 16),
+      lastLaundryFoldDate: sanitizeString(rrit.lastLaundryFoldDate, 16),
+      ritualsDoneTotal: safeNonNegInt(rrit.ritualsDoneTotal, 0),
+    },
+  };
+}
+
+function maxDateStr(a, b) {
+  const sa = typeof a === "string" ? a : "";
+  const sb = typeof b === "string" ? b : "";
+  return sb > sa ? sb : sa;
+}
+
+function mergeLivingHomeState(prevRaw, nextRaw, options = {}) {
+  const prev = sanitizeLivingHomeState(prevRaw);
+  if (!isPlainObject(nextRaw)) return prev;
+  const next = sanitizeLivingHomeState(nextRaw);
+  const isStaleRev = Boolean(options.isStaleRev);
+
+  const hasW = isPlainObject(nextRaw.weather);
+  const pickCache = (role) => {
+    const pc = prev.weather.cache[role];
+    const nc = next.weather.cache[role];
+    if (!pc && !nc) return null;
+    if (!nc) return pc;
+    if (!pc) return nc;
+    return nc.fetchedAt >= pc.fetchedAt ? nc : pc;
+  };
+  const weather = {
+    enabled: hasW && typeof nextRaw.weather.enabled === "boolean" ? next.weather.enabled : prev.weather.enabled,
+    mode: hasW && typeof nextRaw.weather.mode === "string" ? next.weather.mode : prev.weather.mode,
+    manual: hasW && VALID_WEATHER_CONDITIONS.has(nextRaw.weather.manual) ? next.weather.manual : prev.weather.manual,
+    cities: {
+      you: hasW && isPlainObject(nextRaw.weather.cities) && Object.prototype.hasOwnProperty.call(nextRaw.weather.cities, "you")
+        ? next.weather.cities.you
+        : prev.weather.cities.you,
+      her: hasW && isPlainObject(nextRaw.weather.cities) && Object.prototype.hasOwnProperty.call(nextRaw.weather.cities, "her")
+        ? next.weather.cities.her
+        : prev.weather.cities.her,
+    },
+    cache: {
+      you: pickCache("you"),
+      her: pickCache("her"),
+    },
+  };
+
+  const mailById = new Map();
+  const ingestMail = (list) => {
+    for (const item of list) {
+      const existingItem = mailById.get(item.id);
+      if (!existingItem) {
+        mailById.set(item.id, { ...item });
+      } else {
+        mailById.set(item.id, {
+          ...existingItem,
+          ...item,
+          openedAt: Math.max(existingItem.openedAt || 0, item.openedAt || 0),
+        });
+      }
+    }
+  };
+  ingestMail(prev.mail);
+  if (Array.isArray(nextRaw.mail)) {
+    ingestMail(next.mail);
+  }
+  const mail = Array.from(mailById.values())
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .slice(0, 30);
+
+  const hasL = isPlainObject(nextRaw.loft);
+  const wishMap = new Map();
+  const ingestWishes = (list) => {
+    for (const w of list) {
+      const key = typeof w === "string"
+        ? `s:${w}`
+        : (isPlainObject(w) && typeof w.id === "string" && w.id ? `o:${w.id}` : `j:${JSON.stringify(w)}`);
+      wishMap.set(key, typeof w === "string" ? w : { ...w });
+    }
+  };
+  ingestWishes(prev.loft.wishes);
+  if (hasL && Array.isArray(nextRaw.loft.wishes)) {
+    ingestWishes(next.loft.wishes);
+  }
+  const loft = {
+    bedMadeDate: maxDateStr(prev.loft.bedMadeDate, hasL ? next.loft.bedMadeDate : ""),
+    sleeping: {
+      you: hasL && isPlainObject(nextRaw.loft.sleeping) && typeof nextRaw.loft.sleeping.you === "boolean"
+        ? next.loft.sleeping.you
+        : prev.loft.sleeping.you,
+      her: hasL && isPlainObject(nextRaw.loft.sleeping) && typeof nextRaw.loft.sleeping.her === "boolean"
+        ? next.loft.sleeping.her
+        : prev.loft.sleeping.her,
+    },
+    tuckedBy: {
+      you: hasL && isPlainObject(nextRaw.loft.tuckedBy) && Object.prototype.hasOwnProperty.call(nextRaw.loft.tuckedBy, "you")
+        ? next.loft.tuckedBy.you
+        : prev.loft.tuckedBy.you,
+      her: hasL && isPlainObject(nextRaw.loft.tuckedBy) && Object.prototype.hasOwnProperty.call(nextRaw.loft.tuckedBy, "her")
+        ? next.loft.tuckedBy.her
+        : prev.loft.tuckedBy.her,
+    },
+    wakeupNotes: {
+      you: hasL && isPlainObject(nextRaw.loft.wakeupNotes) && Object.prototype.hasOwnProperty.call(nextRaw.loft.wakeupNotes, "you")
+        ? next.loft.wakeupNotes.you
+        : prev.loft.wakeupNotes.you,
+      her: hasL && isPlainObject(nextRaw.loft.wakeupNotes) && Object.prototype.hasOwnProperty.call(nextRaw.loft.wakeupNotes, "her")
+        ? next.loft.wakeupNotes.her
+        : prev.loft.wakeupNotes.her,
+    },
+    wishes: Array.from(wishMap.values()).slice(0, 30),
+  };
+
+  const hasK = isPlainObject(nextRaw.kitchen);
+  const nextPantry = {};
+  for (const key of Object.keys(DEFAULT_LIVING_PANTRY)) {
+    if (hasK && isPlainObject(nextRaw.kitchen.pantry) && Object.prototype.hasOwnProperty.call(nextRaw.kitchen.pantry, key)) {
+      nextPantry[key] = isStaleRev
+        ? Math.max(prev.kitchen.pantry[key], next.kitchen.pantry[key])
+        : next.kitchen.pantry[key];
+    } else {
+      nextPantry[key] = prev.kitchen.pantry[key];
+    }
+  }
+  const prevTp = prev.kitchen.tablePlates;
+  const nextTp = next.kitchen.tablePlates;
+  let mergedPlates = prevTp;
+  if (hasK && isPlainObject(nextRaw.kitchen.tablePlates)) {
+    if (nextTp.platedAt > prevTp.platedAt) {
+      mergedPlates = nextTp;
+    } else if (nextTp.platedAt === prevTp.platedAt) {
+      mergedPlates = nextTp.dishId === prevTp.dishId
+        ? { ...nextTp, servingsLeft: Math.min(prevTp.servingsLeft, nextTp.servingsLeft) }
+        : nextTp;
+    } else if (nextTp.platedAt === 0 && !nextTp.dishId && !isStaleRev) {
+      mergedPlates = nextTp;
+    }
+  }
+  const kitchen = {
+    pantry: nextPantry,
+    marketRestockDate: maxDateStr(prev.kitchen.marketRestockDate, hasK ? next.kitchen.marketRestockDate : ""),
+    tablePlates: { ...mergedPlates },
+  };
+
+  const hasB = isPlainObject(nextRaw.bakery);
+  const bakery = {
+    carriedDrink: {
+      you: hasB && isPlainObject(nextRaw.bakery.carriedDrink) && Object.prototype.hasOwnProperty.call(nextRaw.bakery.carriedDrink, "you")
+        ? next.bakery.carriedDrink.you
+        : prev.bakery.carriedDrink.you,
+      her: hasB && isPlainObject(nextRaw.bakery.carriedDrink) && Object.prototype.hasOwnProperty.call(nextRaw.bakery.carriedDrink, "her")
+        ? next.bakery.carriedDrink.her
+        : prev.bakery.carriedDrink.her,
+    },
+    morningToastDate: maxDateStr(prev.bakery.morningToastDate, hasB ? next.bakery.morningToastDate : ""),
+  };
+
+  const hasP = isPlainObject(nextRaw.pets);
+  let pets = { ...prev.pets };
+  if (hasP) {
+    if (next.pets.bowlUpdatedAt > prev.pets.bowlUpdatedAt) {
+      pets = { ...next.pets };
+    } else if (next.pets.bowlUpdatedAt === prev.pets.bowlUpdatedAt) {
+      pets = {
+        bowlFood: Math.max(prev.pets.bowlFood, next.pets.bowlFood),
+        bowlWater: Math.max(prev.pets.bowlWater, next.pets.bowlWater),
+        bowlUpdatedAt: prev.pets.bowlUpdatedAt,
+      };
+    }
+  }
+
+  const hasO = isPlainObject(nextRaw.office);
+  const office = {
+    canvasPixels: hasO && typeof nextRaw.office.canvasPixels === "string" && (!isStaleRev || next.office.canvasPixels)
+      ? next.office.canvasPixels
+      : prev.office.canvasPixels,
+  };
+
+  const hasPol = isPlainObject(nextRaw.polaroids);
+  const polaroids = {
+    pinnedIds: hasPol && Array.isArray(nextRaw.polaroids.pinnedIds) && !isStaleRev
+      ? [...next.polaroids.pinnedIds]
+      : [...prev.polaroids.pinnedIds],
+  };
+
+  const hasR = isPlainObject(nextRaw.rituals);
+  const rituals = {
+    lastPlantMistDate: maxDateStr(prev.rituals.lastPlantMistDate, hasR ? next.rituals.lastPlantMistDate : ""),
+    lastLaundryFoldDate: maxDateStr(prev.rituals.lastLaundryFoldDate, hasR ? next.rituals.lastLaundryFoldDate : ""),
+    ritualsDoneTotal: Math.max(prev.rituals.ritualsDoneTotal, hasR ? next.rituals.ritualsDoneTotal : 0),
+  };
+
+  return {
+    weather,
+    mail,
+    loft,
+    kitchen,
+    bakery,
+    pets,
+    office,
+    polaroids,
+    rituals,
+  };
+}
+
 function mergeRoomState(existing, incoming, options = {}) {
   const cleanIncoming = stripSecretKeys(copySafeEntries({}, incoming));
   delete cleanIncoming.ui;
@@ -1691,6 +2287,22 @@ function mergeRoomState(existing, incoming, options = {}) {
     if (isPlainObject(fresh.house)) {
       fresh.house = mergeHouseState(null, fresh.house);
     }
+    if ("lighting" in fresh && !VALID_LIGHTING_MODES.has(fresh.lighting)) {
+      fresh.lighting = "day";
+    }
+    fresh.autoLighting = typeof fresh.autoLighting === "boolean" ? fresh.autoLighting : true;
+    if ("roomDim" in fresh) {
+      fresh.roomDim = Boolean(fresh.roomDim);
+    }
+    if (isPlainObject(fresh.roomFx)) {
+      fresh.roomFx = sanitizeRoomFxMap(fresh.roomFx);
+    }
+    if (isPlainObject(fresh.livingHome)) {
+      fresh.livingHome = sanitizeLivingHomeState(fresh.livingHome);
+    }
+    if ("activeRoomId" in fresh && !VALID_HOUSE_ROOM_IDS.has(fresh.activeRoomId)) {
+      delete fresh.activeRoomId;
+    }
     return fresh;
   }
 
@@ -1702,6 +2314,31 @@ function mergeRoomState(existing, incoming, options = {}) {
 
   const merged = copySafeEntries(copySafeEntries({}, existing), cleanIncoming);
   delete merged.ui;
+
+  // Never let a partner's sync unfairly clobber an existing room choice (stay backwards compatible if omitted)
+  if (typeof existing.activeRoomId === "string" && VALID_HOUSE_ROOM_IDS.has(existing.activeRoomId)) {
+    merged.activeRoomId = existing.activeRoomId;
+  } else if (typeof cleanIncoming.activeRoomId === "string" && VALID_HOUSE_ROOM_IDS.has(cleanIncoming.activeRoomId)) {
+    merged.activeRoomId = cleanIncoming.activeRoomId;
+  } else {
+    delete merged.activeRoomId;
+  }
+
+  if (VALID_LIGHTING_MODES.has(cleanIncoming.lighting)) {
+    merged.lighting = cleanIncoming.lighting;
+  } else if (VALID_LIGHTING_MODES.has(existing.lighting)) {
+    merged.lighting = existing.lighting;
+  }
+
+  merged.autoLighting = typeof cleanIncoming.autoLighting === "boolean"
+    ? cleanIncoming.autoLighting
+    : (typeof existing.autoLighting === "boolean" ? existing.autoLighting : true);
+
+  if (typeof cleanIncoming.roomDim === "boolean") {
+    merged.roomDim = cleanIncoming.roomDim;
+  } else if (typeof existing.roomDim === "boolean") {
+    merged.roomDim = existing.roomDim;
+  }
 
   // Validate finite non-negative coins and protect against stale-rev overwrites
   const prevCoins = safeNonNegInt(existing.coins, 0);
@@ -2012,6 +2649,14 @@ function mergeRoomState(existing, incoming, options = {}) {
     merged.house = mergeHouseState(existing.house, cleanIncoming.house, { isStaleRev });
   }
 
+  if (isPlainObject(existing.roomFx) || isPlainObject(cleanIncoming.roomFx)) {
+    merged.roomFx = mergeRoomFxMap(existing.roomFx, cleanIncoming.roomFx);
+  }
+
+  if (isPlainObject(existing.livingHome) || isPlainObject(cleanIncoming.livingHome)) {
+    merged.livingHome = mergeLivingHomeState(existing.livingHome, cleanIncoming.livingHome, { isStaleRev });
+  }
+
   const shallowNestedKeys = [
     "partnerTrace",
     "pet",
@@ -2089,7 +2734,7 @@ export default {
         {
           ok: true,
           mode: "pwa",
-          version: "5.12.0",
+          version: "5.13.0",
           minIosVersion: "16.0",
           bundleId,
           appStoreUrl: "",
@@ -2202,6 +2847,16 @@ export default {
         );
       }
       return handleYouTubeSearchRequest(url, ctx);
+    }
+
+    if (url.pathname === "/api/weather") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return Response.json(
+          { ok: false, error: "Method Not Allowed" },
+          { status: 405, headers: CORS_NO_STORE_HEADERS }
+        );
+      }
+      return handleWeatherRequest(url);
     }
 
     const identityMatch = url.pathname.match(ROOM_IDENTITY_ROUTE_RE);
@@ -2358,6 +3013,7 @@ export class CoupleRoomDO extends DurableObject {
     this.pendingHouseFlushTimer = null;
     this.pendingHouseDirty = false;
     this.lastGameSeqByMatch = new Map();
+    this.pendingHelloPromises = new WeakMap();
     this.roomCode = "";
     this.lastPet = null;
     this.lastPetDoubleAt = undefined;
@@ -4117,9 +4773,19 @@ export class CoupleRoomDO extends DurableObject {
     const inboundTs =
       typeof msg.ts === "number" && Number.isFinite(msg.ts) ? msg.ts : now;
 
-    // Enforce read-only gate while Host verification is pending
+    // Wait for any in-flight hello auth verification on this socket before enforcing read-only gate
     if (session.pendingAuth && msg.type !== "ping" && msg.type !== "hello") {
-      return;
+      const inflightHello = this.pendingHelloPromises.get(ws);
+      if (inflightHello) {
+        try {
+          await inflightHello;
+        } catch {
+          // Enforce pendingAuth check below
+        }
+      }
+      if (session.pendingAuth) {
+        return;
+      }
     }
 
     switch (msg.type) {
@@ -4132,7 +4798,15 @@ export class CoupleRoomDO extends DurableObject {
       }
 
       case "hello": {
-        await this.handleHello(ws, session, data, inboundMsgId, now);
+        const helloPromise = this.handleHello(ws, session, data, inboundMsgId, now);
+        this.pendingHelloPromises.set(ws, helloPromise);
+        try {
+          await helloPromise;
+        } finally {
+          if (this.pendingHelloPromises.get(ws) === helloPromise) {
+            this.pendingHelloPromises.delete(ws);
+          }
+        }
         return;
       }
 
@@ -4416,14 +5090,18 @@ export class CoupleRoomDO extends DurableObject {
       case "face_react":
       case "mood_update":
       case "spinner_spin":
-      case "room_interact": {
+      case "room_interact":
+      case "living_home_sync": {
+        const safeRelay = msg.type === "living_home_sync"
+          ? stripSecretKeys(copySafeEntries({}, data))
+          : data;
         this.broadcastToPeers(
           ws,
           this.makeEnvelope(
             msg.type,
             session.clientId,
             session.role,
-            { ...data, role: session.role, clientId: session.clientId },
+            { ...safeRelay, role: session.role, clientId: session.clientId },
             { ts: inboundTs, msgId: inboundMsgId }
           )
         );

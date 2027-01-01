@@ -19,9 +19,7 @@ const WALK_GRID_CELL = 8;
 export const ROOM_LAYOUTS = {
   living: {
     id: 'living',
-    // Legacy v23 backdrop kept until every compositor reads `shell`.
     backdrop: {
-      href: './assets/rooms/bg-living.webp',
       x: -320,
       y: -126,
       w: 1040,
@@ -34,7 +32,6 @@ export const ROOM_LAYOUTS = {
       defaultWallId: 'wall_cottage_brick',
       defaultFloorId: 'floor_warm_oak',
       defaultSkyId: 'sky_meadow',
-      shellHref: './assets/rooms/shell-living.webp',
       floorFill: '#CFA06E',
       isOutdoor: false,
       windowCutouts: [
@@ -44,6 +41,7 @@ export const ROOM_LAYOUTS = {
     // IMMUTABLE: TV portal iframe aligns to this rect via getScreenCTM().
     tvScreenRect: { x: 84, y: 32, w: 232, h: 135 },
     walkBounds: { minX: 36, maxX: 364, minY: 262, maxY: 432 },
+    wideWalkBounds: { minX: -175, maxX: 575, minY: 262, maxY: 432 },
     wallSpots: [
       {
         id: 'living_tv',
@@ -108,7 +106,6 @@ export const ROOM_LAYOUTS = {
         part: 'base',
         spotId: 'living_sofa',
         renderMode: 'svg',
-        sprite: './assets/furniture/living-sofa-base.webp',
         x: 114,
         y: 336,
         w: 172,
@@ -155,7 +152,6 @@ export const ROOM_LAYOUTS = {
         part: 'back',
         spotId: 'living_sofa',
         renderMode: 'svg',
-        sprite: './assets/furniture/living-sofa-back.webp',
         x: 114,
         y: 348,
         w: 172,
@@ -174,7 +170,6 @@ export const ROOM_LAYOUTS = {
         layer: 'depth',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/living-hifi-jukebox.webp',
         x: 16,
         y: 314,
         w: 62,
@@ -192,7 +187,6 @@ export const ROOM_LAYOUTS = {
         layer: 'depth',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/living-chess-table.webp',
         x: 314,
         y: 336,
         w: 72,
@@ -212,7 +206,6 @@ export const ROOM_LAYOUTS = {
         layer: 'depth',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/living-pet-pouf.webp',
         x: 28,
         y: 384,
         w: 50,
@@ -242,13 +235,24 @@ export const ROOM_LAYOUTS = {
           { x: 226, y: 388, facing: -1 },
         ],
       },
+      seat_living_armchair: {
+        id: 'seat_living_armchair',
+        label: 'Caramel Wingback Armchair',
+        roomId: 'living',
+        depthY: 368,
+        scale: 0.62,
+        activityPose: 'sit',
+        approach: { x: -76, y: 392 },
+        slots: [
+          { x: -116, y: 356, facing: 1 },
+        ],
+      },
     },
   },
 
   bakery: {
     id: 'bakery',
     backdrop: {
-      href: './assets/rooms/bg-bakery.webp',
       x: -280,
       y: -76,
       w: 960,
@@ -261,7 +265,6 @@ export const ROOM_LAYOUTS = {
       defaultWallId: 'wall_honey_plaster',
       defaultFloorId: 'floor_warm_oak',
       defaultSkyId: 'sky_meadow',
-      shellHref: './assets/rooms/shell-bakery.webp',
       floorFill: '#D4A16A',
       isOutdoor: false,
       windowCutouts: [
@@ -278,6 +281,7 @@ export const ROOM_LAYOUTS = {
       ],
     },
     walkBounds: { minX: 38, maxX: 364, minY: 262, maxY: 426 },
+    wideWalkBounds: { minX: -175, maxX: 575, minY: 262, maxY: 426 },
     wallSpots: [
       {
         id: 'spot_window',
@@ -350,7 +354,6 @@ export const ROOM_LAYOUTS = {
         kind: 'spot',
         spotId: 'spot_counter',
         renderMode: 'svg',
-        sprite: './assets/furniture/bakery-counter.webp',
         x: 18,
         y: 256,
         w: 142,
@@ -371,7 +374,6 @@ export const ROOM_LAYOUTS = {
         kind: 'spot',
         spotId: 'spot_lounge',
         renderMode: 'svg',
-        sprite: './assets/furniture/bakery-lounge.webp',
         x: 196,
         y: 312,
         w: 124,
@@ -390,7 +392,6 @@ export const ROOM_LAYOUTS = {
         layer: 'depth',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/bakery-jukebox.webp',
         x: 20,
         y: 334,
         w: 54,
@@ -408,7 +409,6 @@ export const ROOM_LAYOUTS = {
         layer: 'depth',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/bakery-chess-bistro.webp',
         x: 322,
         y: 334,
         w: 62,
@@ -437,13 +437,25 @@ export const ROOM_LAYOUTS = {
           { x: 286, y: 350, facing: -1 },
         ],
       },
+      seat_bakery_window: {
+        id: 'seat_bakery_window',
+        label: 'Bay Window Daybed',
+        roomId: 'bakery',
+        depthY: 274,
+        scale: 0.58,
+        activityPose: 'sit',
+        approach: { x: 200, y: 282 },
+        slots: [
+          { x: 176, y: 256, facing: 1 },
+          { x: 224, y: 256, facing: -1 },
+        ],
+      },
     },
   },
 
   kitchen: {
     id: 'kitchen',
     backdrop: {
-      href: './assets/rooms/bg-kitchen.webp',
       x: -280,
       y: -88,
       w: 960,
@@ -456,7 +468,6 @@ export const ROOM_LAYOUTS = {
       defaultWallId: 'wall_butter_gingham',
       defaultFloorId: 'floor_terracotta_check',
       defaultSkyId: 'sky_meadow',
-      shellHref: './assets/rooms/shell-kitchen.webp',
       floorFill: '#E5CCB0',
       isOutdoor: false,
       windowCutouts: [
@@ -464,6 +475,7 @@ export const ROOM_LAYOUTS = {
       ],
     },
     walkBounds: { minX: 38, maxX: 364, minY: 262, maxY: 426 },
+    wideWalkBounds: { minX: -175, maxX: 575, minY: 262, maxY: 426 },
     wallSpots: [
       {
         id: 'kitchen_fridge',
@@ -524,7 +536,6 @@ export const ROOM_LAYOUTS = {
         kind: 'spot',
         spotId: 'kitchen_island',
         renderMode: 'svg',
-        sprite: './assets/furniture/kitchen-island.webp',
         x: 68,
         y: 304,
         w: 148,
@@ -544,7 +555,6 @@ export const ROOM_LAYOUTS = {
         layer: 'depth',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/kitchen-breakfast-table.webp',
         x: 258,
         y: 324,
         w: 116,
@@ -590,7 +600,6 @@ export const ROOM_LAYOUTS = {
   office: {
     id: 'office',
     backdrop: {
-      href: './assets/rooms/bg-office.webp',
       x: -320,
       y: -126,
       w: 1040,
@@ -603,7 +612,6 @@ export const ROOM_LAYOUTS = {
       defaultWallId: 'wall_sage_botanical',
       defaultFloorId: 'floor_white_birch',
       defaultSkyId: 'sky_rainy',
-      shellHref: './assets/rooms/shell-office.webp',
       floorFill: '#E6CFAF',
       isOutdoor: false,
       windowCutouts: [
@@ -611,6 +619,7 @@ export const ROOM_LAYOUTS = {
       ],
     },
     walkBounds: { minX: 38, maxX: 364, minY: 270, maxY: 426 },
+    wideWalkBounds: { minX: -175, maxX: 575, minY: 270, maxY: 426 },
     wallSpots: [
       {
         id: 'office_window',
@@ -651,7 +660,6 @@ export const ROOM_LAYOUTS = {
         layer: 'base',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/office-desks.webp',
         x: 46,
         y: 188,
         w: 308,
@@ -670,7 +678,6 @@ export const ROOM_LAYOUTS = {
         kind: 'spot',
         spotId: 'office_bookcase',
         renderMode: 'svg',
-        sprite: './assets/furniture/office-bookcase.webp',
         x: 16,
         y: 298,
         w: 68,
@@ -691,7 +698,6 @@ export const ROOM_LAYOUTS = {
         kind: 'spot',
         spotId: 'office_nook',
         renderMode: 'svg',
-        sprite: './assets/furniture/office-reading-nook.webp',
         x: 238,
         y: 328,
         w: 142,
@@ -739,7 +745,6 @@ export const ROOM_LAYOUTS = {
   garden: {
     id: 'garden',
     backdrop: {
-      href: './assets/rooms/bg-garden.webp',
       x: -320,
       y: -124,
       w: 1040,
@@ -752,7 +757,6 @@ export const ROOM_LAYOUTS = {
       defaultWallId: 'wall_sage_botanical',
       defaultFloorId: 'floor_mossy_cobble',
       defaultSkyId: 'sky_sakura',
-      shellHref: './assets/rooms/shell-garden.webp',
       floorFill: '#DFC7A0',
       isOutdoor: true,
       parapetTopY: 216,
@@ -760,6 +764,7 @@ export const ROOM_LAYOUTS = {
       windowCutouts: [],
     },
     walkBounds: { minX: 38, maxX: 364, minY: 264, maxY: 426 },
+    wideWalkBounds: { minX: -175, maxX: 575, minY: 264, maxY: 426 },
     wallSpots: [
       {
         id: 'patio_pergola',
@@ -811,7 +816,6 @@ export const ROOM_LAYOUTS = {
         kind: 'spot',
         spotId: 'patio_swing',
         renderMode: 'svg',
-        sprite: './assets/furniture/garden-swing.webp',
         x: 42,
         y: 182,
         w: 124,
@@ -830,7 +834,6 @@ export const ROOM_LAYOUTS = {
         layer: 'depth',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/garden-gramophone.webp',
         x: 16,
         y: 314,
         w: 48,
@@ -849,7 +852,6 @@ export const ROOM_LAYOUTS = {
         kind: 'spot',
         spotId: 'patio_picnic',
         renderMode: 'svg',
-        sprite: './assets/furniture/garden-picnic-table.webp',
         x: 74,
         y: 348,
         w: 160,
@@ -869,7 +871,6 @@ export const ROOM_LAYOUTS = {
         layer: 'base',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/garden-nursery-frame.webp',
         x: 264,
         y: 348,
         w: 116,
@@ -914,7 +915,6 @@ export const ROOM_LAYOUTS = {
   loft: {
     id: 'loft',
     backdrop: {
-      href: './assets/rooms/bg-loft.webp',
       x: -320,
       y: -132,
       w: 1040,
@@ -927,7 +927,6 @@ export const ROOM_LAYOUTS = {
       defaultWallId: 'wall_starry_midnight',
       defaultFloorId: 'floor_white_birch',
       defaultSkyId: 'sky_rainy',
-      shellHref: './assets/rooms/shell-loft.webp',
       floorFill: '#D4B48E',
       isOutdoor: false,
       windowCutouts: [
@@ -935,6 +934,7 @@ export const ROOM_LAYOUTS = {
       ],
     },
     walkBounds: { minX: 38, maxX: 364, minY: 264, maxY: 426 },
+    wideWalkBounds: { minX: -175, maxX: 575, minY: 264, maxY: 426 },
     wallSpots: [
       {
         id: 'loft_skylight',
@@ -1005,7 +1005,6 @@ export const ROOM_LAYOUTS = {
         kind: 'spot',
         spotId: 'loft_vinyl',
         renderMode: 'svg',
-        sprite: './assets/furniture/loft-vinyl-console.webp',
         x: 290,
         y: 182,
         w: 86,
@@ -1023,7 +1022,6 @@ export const ROOM_LAYOUTS = {
         kind: 'spot',
         spotId: 'loft_bed',
         renderMode: 'svg',
-        sprite: './assets/furniture/loft-cloud-bed.webp',
         x: 132,
         y: 330,
         w: 196,
@@ -1070,7 +1068,6 @@ export const ROOM_LAYOUTS = {
   bath: {
     id: 'bath',
     backdrop: {
-      href: './assets/rooms/bg-bath.webp',
       x: -280,
       y: -88,
       w: 960,
@@ -1083,7 +1080,6 @@ export const ROOM_LAYOUTS = {
       defaultWallId: 'wall_honey_plaster',
       defaultFloorId: 'floor_white_birch',
       defaultSkyId: 'sky_sakura',
-      shellHref: './assets/rooms/shell-bath.webp',
       floorFill: '#E6D8C2',
       isOutdoor: false,
       windowCutouts: [
@@ -1091,6 +1087,7 @@ export const ROOM_LAYOUTS = {
       ],
     },
     walkBounds: { minX: 38, maxX: 364, minY: 264, maxY: 426 },
+    wideWalkBounds: { minX: -175, maxX: 575, minY: 264, maxY: 426 },
     wallSpots: [
       {
         id: 'bath_vanity',
@@ -1154,7 +1151,6 @@ export const ROOM_LAYOUTS = {
         part: 'back',
         spotId: 'bath_tub',
         renderMode: 'svg',
-        sprite: './assets/furniture/bath-tub.webp',
         x: 166,
         y: 292,
         w: 168,
@@ -1169,7 +1165,6 @@ export const ROOM_LAYOUTS = {
         part: 'front',
         spotId: 'bath_tub',
         renderMode: 'svg',
-        sprite: './assets/furniture/bath-tub.webp',
         x: 166,
         y: 292,
         w: 168,
@@ -1191,7 +1186,6 @@ export const ROOM_LAYOUTS = {
         layer: 'depth',
         kind: 'accent',
         renderMode: 'svg',
-        sprite: './assets/furniture/bath-towel-ladder.webp',
         x: 22,
         y: 298,
         w: 50,
@@ -1231,6 +1225,19 @@ export const ROOM_LAYOUTS = {
         slots: [
           { x: 246, y: 248, facing: 1 },
           { x: 302, y: 248, facing: -1 },
+        ],
+      },
+      seat_bath_vanity: {
+        id: 'seat_bath_vanity',
+        label: 'Twin Vanity Routine',
+        roomId: 'bath',
+        depthY: 270,
+        scale: 0.60,
+        activityPose: 'vanity_brush',
+        approach: { x: 93, y: 284 },
+        slots: [
+          { x: 68, y: 266, facing: 1 },
+          { x: 118, y: 266, facing: -1 },
         ],
       },
     },
@@ -1327,6 +1334,11 @@ export function getRoomLayout(roomId) {
 export function getRoomWalkBounds(roomId) {
   const layout = ROOM_LAYOUTS[roomId];
   return layout?.walkBounds ? { ...layout.walkBounds } : null;
+}
+
+export function getRoomWideWalkBounds(roomId) {
+  const layout = ROOM_LAYOUTS[roomId];
+  return layout?.wideWalkBounds ? { ...layout.wideWalkBounds } : getRoomWalkBounds(roomId);
 }
 
 export function getRoomShell(roomId) {
@@ -1580,9 +1592,11 @@ export function validateRoomLayouts() {
         issues.push(`${roomId}: shell.horizonY must be ${expectedHorizon}`);
       }
       if (shell.ceilingY !== 24) issues.push(`${roomId}: shell.ceilingY must be 24`);
-      for (const key of ['defaultWallId', 'defaultFloorId', 'defaultSkyId', 'shellHref']) {
+      for (const key of ['defaultWallId', 'defaultFloorId', 'defaultSkyId']) {
         if (typeof shell[key] !== 'string' || !shell[key]) issues.push(`${roomId}: shell.${key} missing`);
       }
+      if (shell.shellHref) issues.push(`${roomId}: stale shell.shellHref should not be present in v26`);
+      if (layout.backdrop?.href) issues.push(`${roomId}: stale backdrop.href should not be present in v26`);
       if (!Array.isArray(shell.windowCutouts)) {
         issues.push(`${roomId}: shell.windowCutouts must be an array`);
       } else {
@@ -1623,7 +1637,7 @@ export function validateRoomLayouts() {
       }
     }
 
-    // ---- Walk bounds ----
+    // ---- Walk bounds & wide walk bounds ----
     const bounds = layout.walkBounds;
     if (
       !bounds ||
@@ -1640,6 +1654,17 @@ export function validateRoomLayouts() {
     if (shell && bounds.minY <= shell.horizonY) {
       issues.push(`${roomId}: walkBounds.minY must sit below the floor horizon`);
     }
+    const wideBounds = layout.wideWalkBounds;
+    if (
+      !wideBounds ||
+      wideBounds.minX !== -175 ||
+      wideBounds.maxX !== 575 ||
+      wideBounds.minY !== bounds.minY ||
+      wideBounds.maxY !== bounds.maxY
+    ) {
+      issues.push(`${roomId}: invalid wideWalkBounds`);
+    }
+    const effectiveSeatBounds = wideBounds || bounds;
 
     // ---- Wall spots (Layer 2) ----
     const wallSpots = Array.isArray(layout.wallSpots) ? layout.wallSpots : [];
@@ -1669,6 +1694,7 @@ export function validateRoomLayouts() {
       propsById.set(prop.id, prop);
       if (!isFiniteRect(prop)) issues.push(`${roomId}.${prop.id}: prop rect invalid`);
       if (prop.renderMode !== 'svg') issues.push(`${roomId}.${prop.id}: prop renderMode must be svg`);
+      if (prop.sprite) issues.push(`${roomId}.${prop.id}: stale prop.sprite should not be present in v26`);
       if (prop.layer !== 'base' && prop.layer !== 'depth') issues.push(`${roomId}.${prop.id}: invalid layer`);
       if (prop.layer === 'depth' && !Number.isFinite(prop.depthY)) {
         issues.push(`${roomId}.${prop.id}: depth prop missing numeric depthY`);
@@ -1706,16 +1732,28 @@ export function validateRoomLayouts() {
         issues.push(`${roomId}.${seatId}: missing approach point`);
         continue;
       }
-      if (app.x < bounds.minX || app.x > bounds.maxX || app.y < bounds.minY || app.y > bounds.maxY) {
-        issues.push(`${roomId}.${seatId}: approach (${app.x}, ${app.y}) outside walkBounds`);
+      if (
+        app.x < effectiveSeatBounds.minX ||
+        app.x > effectiveSeatBounds.maxX ||
+        app.y < effectiveSeatBounds.minY ||
+        app.y > effectiveSeatBounds.maxY
+      ) {
+        issues.push(`${roomId}.${seatId}: approach (${app.x}, ${app.y}) outside wideWalkBounds`);
       }
-      if (!Array.isArray(seat.slots) || seat.slots.length < 2) {
-        issues.push(`${roomId}.${seatId}: must define at least 2 seat slots`);
+      if (!Array.isArray(seat.slots) || seat.slots.length < 1) {
+        issues.push(`${roomId}.${seatId}: must define at least 1 seat slot`);
       } else {
-        const s0 = seat.slots[0];
-        const s1 = seat.slots[1];
-        if (Math.hypot(s1.x - s0.x, s1.y - s0.y) < 24) {
-          issues.push(`${roomId}.${seatId}: seat slots are too close together`);
+        for (const slot of seat.slots) {
+          if (!slot || !Number.isFinite(slot.x) || !Number.isFinite(slot.y)) {
+            issues.push(`${roomId}.${seatId}: invalid seat slot coordinates`);
+          }
+        }
+        if (seat.slots.length >= 2) {
+          const s0 = seat.slots[0];
+          const s1 = seat.slots[1];
+          if (Math.hypot(s1.x - s0.x, s1.y - s0.y) < 24) {
+            issues.push(`${roomId}.${seatId}: seat slots are too close together`);
+          }
         }
       }
     }
@@ -1746,10 +1784,21 @@ export function validateRoomLayouts() {
         }
       }
       if (approaches.length > 0) {
-        const reachable = computeReachable(bounds, obstacles, approaches[0].app);
+        const reachableWide = computeReachable(effectiveSeatBounds, obstacles, approaches[0].app);
         for (const { seatId, app } of approaches.slice(1)) {
-          if (!reachable(app.x, app.y)) {
+          if (!reachableWide(app.x, app.y)) {
             issues.push(`${roomId}.${seatId} [${tierLabel}]: approach unreachable from ${approaches[0].seatId}`);
+          }
+        }
+        const coreApproaches = approaches.filter(
+          ({ app }) => app.x >= bounds.minX && app.x <= bounds.maxX && app.y >= bounds.minY && app.y <= bounds.maxY,
+        );
+        if (coreApproaches.length > 1) {
+          const reachableCore = computeReachable(bounds, obstacles, coreApproaches[0].app);
+          for (const { seatId, app } of coreApproaches.slice(1)) {
+            if (!reachableCore(app.x, app.y)) {
+              issues.push(`${roomId}.${seatId} [${tierLabel}]: core approach unreachable within walkBounds`);
+            }
           }
         }
       }

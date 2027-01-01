@@ -6,18 +6,27 @@
 // ZERO shadow filters, 100% GPU-composited animations (transform/opacity only), #3B2820 comic style.
 
 import * as Catalog from './catalog.js';
+import {
+  WEATHER_MODES,
+  BAKERY_DRINK_MENU,
+  KITCHEN_PANTRY_ITEMS,
+} from './catalog.js';
 import { ICONS, renderIcon as rawRenderIcon } from './icons.js';
 import { renderChibiAvatar } from './art-avatars.js';
 import { renderFlowerSvg, renderLivingBouquetSvg } from './art-house-rooms.js';
+import { SHARED_EASEL_PALETTE } from './art-room-rich.js';
 import { getLivingTvScreenRectFromLayout } from './room-layout.js';
 import { sound as defaultSound } from './audio.js';
 import {
   ALL_HOUSE_ROOM_IDS,
+  LIGHTING_CYCLE,
+  resolveAutoLighting,
   HOUSE_BLANKET_COLORS,
   HOUSE_NOTE_COLORS,
   HOUSE_DUCK_COLORS,
   OFFICE_DESK_SLOTS,
   ensureHouseState,
+  ensureLivingHomeState,
   computeGardenStage,
   getEffectivePlotGrowth,
   getActiveHouseBuffs,
@@ -260,6 +269,102 @@ const DUCK_SWATCHES = {
   lavender: { label: 'Lavender', hex: '#CBB8F2', wing: '#A38CD6' },
 };
 
+const LIGHTING_META = {
+  day:    { id: 'day',    label: 'Day',    icon: 'sun',    bg: '#FEF5D8' },
+  golden: { id: 'golden', label: 'Golden', icon: 'sunset', bg: '#FDE7CE' },
+  dusk:   { id: 'dusk',   label: 'Dusk',   icon: 'sparkle', bg: '#EDE4FA' },
+  night:  { id: 'night',  label: 'Night',  icon: 'moon',   bg: '#DDE6F8' },
+};
+
+const WEATHER_ICON_MAP = {
+  clear:  'sun',
+  rain:   'wateringCan',
+  autumn: 'flowerBloom',
+  snow:   'sparkle',
+  breeze: 'windowView',
+};
+
+const MAIL_SEAL_SWATCHES = [
+  { id: 'rose',     label: 'Blush',    hex: '#E85A72', bg: '#FDE8ED' },
+  { id: 'gold',     label: 'Butter',   hex: '#E8B23C', bg: '#FEF5D8' },
+  { id: 'sage',     label: 'Sage',     hex: '#66AE78', bg: '#EAF4E2' },
+  { id: 'lavender', label: 'Lavender', hex: '#9B7AE0', bg: '#F2ECFA' },
+];
+
+const MAIL_SEAL_LOOKUP = {
+  rose:     { label: 'Blush',    hex: '#E85A72', bg: '#FDE8ED' },
+  blush:    { label: 'Blush',    hex: '#E85A72', bg: '#FDE8ED' },
+  gold:     { label: 'Butter',   hex: '#E8B23C', bg: '#FEF5D8' },
+  butter:   { label: 'Butter',   hex: '#E8B23C', bg: '#FEF5D8' },
+  sage:     { label: 'Sage',     hex: '#66AE78', bg: '#EAF4E2' },
+  lavender: { label: 'Lavender', hex: '#9B7AE0', bg: '#F2ECFA' },
+  berry:    { label: 'Berry',    hex: '#C84E68', bg: '#FADAE2' },
+};
+
+const MAIL_TIMING_OPTIONS = [
+  { id: 'now',          label: 'Now' },
+  { id: 'next_visit',   label: 'Next Visit' },
+  { id: 'tomorrow_8am', label: 'Tomorrow 8 AM' },
+];
+
+const MAIL_GIFT_OPTIONS = [0, 10, 25];
+
+const EASEL_PALETTE_LABELS = [
+  'Cream Paper',
+  'Espresso Ink',
+  'Blush Rose',
+  'Honey Apricot',
+  'Buttercup Sun',
+  'Meadow Sage',
+  'Ghibli Sky',
+  'Twilight Lavender',
+];
+
+const POLAROID_FRAME_SLOTS = [
+  { idx: 0, place: 'Bakery Twine' },
+  { idx: 1, place: 'Living Wall' },
+  { idx: 2, place: 'Office Desk' },
+];
+
+const POLAROID_CARD_THEMES = {
+  bakery:  { sky: '#FCE0B6', hill: '#E89B5C', accent: '#E85A72' },
+  living:  { sky: '#FAD2BE', hill: '#C96E58', accent: '#FFE07A' },
+  kitchen: { sky: '#FFF2B8', hill: '#8BC284', accent: '#E86E7F' },
+  office:  { sky: '#CFE8FA', hill: '#7BB68A', accent: '#FFB464' },
+  garden:  { sky: '#BDE8FA', hill: '#6EBD72', accent: '#FF9EC2' },
+  loft:    { sky: '#38427C', hill: '#6E60A8', accent: '#FFE68A' },
+  bath:    { sky: '#FFDCE8', hill: '#A4D4BA', accent: '#FFFDF7' },
+};
+
+const FALLBACK_WEATHER_MODES = [
+  { id: 'clear', label: 'Clear' },
+  { id: 'rain', label: 'Rain' },
+  { id: 'autumn', label: 'Autumn' },
+  { id: 'snow', label: 'Snow' },
+  { id: 'breeze', label: 'Breeze' },
+];
+
+const FALLBACK_BAKERY_DRINKS = [
+  { id: 'honey_latte',  label: 'Honey Latte',  color: '#E8B872', accent: '#FFF3CC', pastry: 'croissant', coins: 0 },
+  { id: 'matcha_cloud', label: 'Matcha Cloud', color: '#9AC885', accent: '#F2FAEC', pastry: 'mochi',     coins: 0 },
+  { id: 'rose_cocoa',   label: 'Rose Cocoa',   color: '#D9899A', accent: '#FCE8EE', pastry: 'macaron',   coins: 0 },
+  { id: 'peach_tea',    label: 'Peach Tea',    color: '#F3B082', accent: '#FFF1E3', pastry: 'tart',      coins: 0 },
+];
+
+const FALLBACK_PANTRY_ITEMS = [
+  { id: 'berries', label: 'Berries', source: 'Garden',     color: '#E06C88' },
+  { id: 'honey',   label: 'Honey',   source: 'Apiary',     color: '#F2B84B' },
+  { id: 'matcha',  label: 'Matcha',  source: 'Tea Tin',    color: '#7BB661' },
+  { id: 'flour',   label: 'Flour',   source: 'Bakery',     color: '#F3E6CE' },
+  { id: 'herbs',   label: 'Herbs',   source: 'Window Box', color: '#6DA47D' },
+  { id: 'cream',   label: 'Cream',   source: 'Icebox',     color: '#FFF8EC' },
+];
+
+const MAX_LOFT_WISHES = 12;
+const BAKERY_CARRY_DURATION_MS = 10 * 60 * 1000;
+const WEATHER_FETCH_TIMEOUT_MS = 6000;
+const VALID_WEATHER_SET = new Set(['clear', 'rain', 'autumn', 'snow', 'breeze']);
+
 const ICON_FALLBACK_MAP = {
   roomLiving: 'home',
   roomKitchen: 'utensils',
@@ -307,6 +412,127 @@ function icon(name, size = 18, extraClass = '') {
       ? ICON_FALLBACK_MAP[name]
       : 'sparkle');
   return rawRenderIcon(key, size, extraClass);
+}
+
+function localTodayStr(ms = Date.now()) {
+  const d = new Date(Number.isFinite(Number(ms)) ? Number(ms) : Date.now());
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function cleanShortText(raw, maxLen = 80) {
+  return String(raw ?? '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function getWeatherModesList() {
+  return Array.isArray(WEATHER_MODES) && WEATHER_MODES.length > 0
+    ? WEATHER_MODES
+    : FALLBACK_WEATHER_MODES;
+}
+
+function getBakeryDrinkList() {
+  return Array.isArray(BAKERY_DRINK_MENU) && BAKERY_DRINK_MENU.length > 0
+    ? BAKERY_DRINK_MENU
+    : FALLBACK_BAKERY_DRINKS;
+}
+
+function getKitchenPantryList() {
+  return Array.isArray(KITCHEN_PANTRY_ITEMS) && KITCHEN_PANTRY_ITEMS.length > 0
+    ? KITCHEN_PANTRY_ITEMS
+    : FALLBACK_PANTRY_ITEMS;
+}
+
+function getEaselPalette() {
+  return Array.isArray(SHARED_EASEL_PALETTE) && SHARED_EASEL_PALETTE.length > 0
+    ? SHARED_EASEL_PALETTE
+    : ['#FFFDF5', '#3B2820', '#F27D92', '#FFB464', '#FFE272', '#7BC67E', '#7CC4F2', '#B89AF4'];
+}
+
+function normalizeEaselPixels(raw) {
+  const paletteLen = getEaselPalette().length;
+  const src = typeof raw === 'string' ? raw : '';
+  const out = new Array(256);
+  for (let i = 0; i < 256; i += 1) {
+    const ch = i < src.length ? src[i] : '0';
+    const parsed = ch === '.' ? 0 : parseInt(ch, 16);
+    const idx = Number.isFinite(parsed) && parsed >= 0 ? parsed % paletteLen : 0;
+    out[i] = idx.toString(16);
+  }
+  return out.join('');
+}
+
+function formatLetterTime(ts) {
+  const n = Number(ts || 0);
+  if (!Number.isFinite(n) || n <= 0) return 'Just now';
+  try {
+    const d = new Date(n);
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] || 'Day';
+    return `${mon} ${d.getDate()}`;
+  } catch {
+    return 'Today';
+  }
+}
+
+function computeMailDeliverAt(timing, now = Date.now()) {
+  if (timing === 'next_visit') {
+    return now + 15 * 60 * 1000;
+  }
+  if (timing === 'tomorrow_8am') {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    d.setHours(8, 0, 0, 0);
+    return d.getTime();
+  }
+  return 0;
+}
+
+function capitalizeWord(str) {
+  const s = String(str || '').trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+}
+
+function renderDrinkMugSvg(drink) {
+  const color = drink?.color || '#E8B872';
+  const accent = drink?.accent || '#FFF3CC';
+  return `
+    <svg width="52" height="46" viewBox="0 0 56 50" aria-hidden="true">
+      <g class="hf-steam-float">
+        <path d="M18 13 Q16 8 19 4 M27 11 Q25 6 28 2" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+      </g>
+      <rect x="10" y="18" width="24" height="22" rx="6" fill="${color}" stroke="${INK}" stroke-width="2.1"/>
+      <path d="M34 22 C40 22 40 34 34 34" fill="none" stroke="${INK}" stroke-width="2.1"/>
+      <ellipse cx="22" cy="19" rx="10" ry="3.2" fill="${accent}" stroke="${INK}" stroke-width="1.4"/>
+      <ellipse cx="44" cy="36" rx="9" ry="5" fill="#F4C47C" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="44" cy="34" r="2.2" fill="#E87A88"/>
+    </svg>
+  `;
+}
+
+function renderMiniPolaroidThumbSvg(entry) {
+  const roomId = entry?.roomId || 'bakery';
+  const lighting = entry?.lighting || 'day';
+  const theme = POLAROID_CARD_THEMES[roomId] || POLAROID_CARD_THEMES.bakery;
+  const isDark = lighting === 'night' || lighting === 'dusk' || roomId === 'loft';
+  const sky = isDark && roomId !== 'loft' ? '#3E4A84' : theme.sky;
+  const sun = isDark ? '#FFE892' : theme.accent;
+  return `
+    <svg width="58" height="62" viewBox="0 0 58 62" aria-hidden="true">
+      <rect x="2" y="2" width="54" height="58" rx="6" fill="#FFFDF7" stroke="${INK}" stroke-width="2.2"/>
+      <rect x="7" y="7" width="44" height="36" rx="3" fill="${sky}" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M7 33 Q22 22 36 31 L51 25 L51 43 L7 43 Z" fill="${theme.hill}"/>
+      <circle cx="38" cy="17" r="5" fill="${sun}"/>
+      <circle cx="19" cy="34" r="4" fill="#FFE6D4" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="29" cy="34" r="4" fill="#FFE6D4" stroke="${INK}" stroke-width="1.2"/>
+      <line x1="16" y1="51" x2="42" y2="51" stroke="#C8B49A" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  `;
 }
 
 function getRoomsList() {
@@ -1635,6 +1861,225 @@ export function ensureHouseFeaturesStyles() {
         justify-content: center;
       }
 
+      /* v26 Living-Home Cozy Ritual Modals */
+      .hf-ritual-section {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        padding: 11px 12px;
+        border-radius: 16px;
+        border: 2px solid #3B2820;
+        background: #FFF9EE;
+        box-shadow: 2px 3px 0 #3B2820;
+        contain: layout style;
+      }
+      .hf-ritual-section--sky { background: #F1F7FD; }
+      .hf-ritual-section--lavender { background: #F6F1FC; }
+      .hf-ritual-section--rose { background: #FFF2F5; }
+      .hf-ritual-section--matcha { background: #F2F9EC; }
+      .hf-ritual-section--cream { background: #FFFDF5; }
+
+      .hf-pill-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        align-items: center;
+      }
+      .hf-city-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .hf-wish-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 156px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+      .hf-wish-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: 12px;
+        border: 2px solid #3B2820;
+        background: #FFFDF7;
+        font-size: 12.5px;
+        font-weight: 700;
+      }
+      .hf-letter-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 210px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+      .hf-letter-card {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        padding: 11px 12px;
+        border-radius: 16px;
+        border: 2px solid #3B2820;
+        background: #FFFDF3;
+        box-shadow: 2px 3px 0 #3B2820;
+        contain: layout style;
+      }
+      .hf-letter-card.is-unread {
+        background: #FEF6E0;
+      }
+      .hf-letter-body {
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.42;
+        color: #4A3227;
+        word-break: break-word;
+      }
+      .hf-wax-seal {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2px solid #3B2820;
+        flex-shrink: 0;
+        box-shadow: 1px 1.5px 0 #3B2820;
+      }
+      .hf-textarea {
+        width: 100%;
+        min-width: 0;
+        min-height: 62px;
+        padding: 8px 11px;
+        border-radius: 12px;
+        border: 2px solid #3B2820;
+        background: #FFFDF7;
+        color: #3B2820;
+        font-family: var(--font-body, 'Nunito', sans-serif);
+        font-size: 14px;
+        font-weight: 700;
+        resize: vertical;
+      }
+      .hf-textarea:focus {
+        outline: 2.5px solid #E88765;
+        outline-offset: 1px;
+      }
+      .hf-drink-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+      }
+      .hf-drink-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 11px;
+        border-radius: 16px;
+        border: 2px solid #3B2820;
+        background: #FFFDF7;
+        box-shadow: 2px 3px 0 #3B2820;
+        contain: layout style;
+      }
+      .hf-drink-card.is-active {
+        background: #FEF5D8;
+        box-shadow: 2px 3px 0 #3B2820, 0 0 0 2.5px #E88765;
+      }
+      .hf-pantry-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .hf-pantry-card {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 9px 10px;
+        border-radius: 14px;
+        border: 2px solid #3B2820;
+        background: #FFFDF7;
+        box-shadow: 2px 2.5px 0 #3B2820;
+        contain: layout style;
+      }
+
+      /* Shared 16x16 Gouache Studio Easel */
+      .easel-grid {
+        display: grid;
+        grid-template-columns: repeat(16, 1fr);
+        width: min(304px, 100%);
+        aspect-ratio: 1 / 1;
+        margin: 0 auto;
+        border: 2.5px solid #3B2820;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 3px 4px 0 #3B2820;
+        background: #FFFDF5;
+        touch-action: none;
+        user-select: none;
+      }
+      .easel-cell {
+        appearance: none;
+        border: 0.5px solid rgba(59, 40, 32, 0.11);
+        padding: 0;
+        margin: 0;
+        cursor: crosshair;
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .easel-palette {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+      }
+      .easel-swatch {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 2px solid #3B2820;
+        box-shadow: 2px 2px 0 #3B2820;
+        cursor: pointer;
+        transition: transform 0.1s ease;
+      }
+      .easel-swatch.is-selected {
+        transform: scale(1.14);
+        box-shadow: 2px 2px 0 #3B2820, 0 0 0 3px #E88765;
+      }
+
+      /* Living Wall Polaroids Picker */
+      .hf-polaroid-slots {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .hf-polaroid-slot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        gap: 5px;
+        padding: 8px;
+        border-radius: 14px;
+        border: 2px dashed #8C6E58;
+        background: #FFF9EE;
+        text-align: center;
+        min-height: 92px;
+      }
+      .hf-polaroid-slot.is-filled {
+        border-style: solid;
+        border-color: #3B2820;
+        background: #FFFDF7;
+        box-shadow: 2px 2.5px 0 #3B2820;
+      }
+      .hf-polaroid-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+        gap: 9px;
+      }
+
       @media (max-width: 560px) {
         .hf-modal-card {
           padding: 12px;
@@ -1648,6 +2093,31 @@ export function ensureHouseFeaturesStyles() {
         }
         .hf-item-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .hf-city-grid {
+          grid-template-columns: 1fr;
+        }
+        .hf-pantry-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .hf-polaroid-slots {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 6px;
+        }
+      }
+      @media (max-height: 440px) {
+        .hf-overlay,
+        #role-picker-overlay,
+        #house-feature-overlay {
+          padding: 8px 10px;
+        }
+        .hf-modal-card {
+          padding: 10px 12px;
+          gap: 8px;
+          border-radius: 18px;
+        }
+        .easel-grid {
+          width: min(204px, 100%);
         }
       }
     `;
@@ -1807,6 +2277,942 @@ export function renderRoomIdentityCard(state, net, opts = {}) {
 }
 
 /* ============================================================================
+   5b. Standalone v26 Living-Home Cozy Ritual Modal Builders
+   ============================================================================ */
+
+export function renderSkyWeatherModalHtml(state, ui = {}) {
+  const safeState = state && typeof state === 'object' ? state : {};
+  const lh = ensureLivingHomeState(safeState);
+  const wx = lh.weather;
+  const myRole = ui.myRole === 'her' ? 'her' : (safeState.activePov === 'her' ? 'her' : 'you');
+  const partnerRole = myRole === 'her' ? 'you' : 'her';
+  const myName = getPartnerDisplayName(safeState, myRole) || (myRole === 'you' ? 'Host' : 'Partner');
+  const partnerName = getPartnerDisplayName(safeState, partnerRole) || (partnerRole === 'you' ? 'Host' : 'Partner');
+  const autoLighting = Boolean(safeState.autoLighting);
+  const activeLighting = LIGHTING_CYCLE.includes(safeState.lighting) ? safeState.lighting : 'day';
+  const weatherMode = wx.mode === 'manual' ? 'manual' : 'auto';
+  const manualWeather = VALID_WEATHER_SET.has(wx.manual) ? wx.manual : 'clear';
+  const weatherModes = getWeatherModesList();
+  const youCache = wx.cache?.you || null;
+  const herCache = wx.cache?.her || null;
+  const loading = Boolean(ui.weatherLoading);
+  const statusMsg = cleanShortText(ui.weatherStatus || '', 110);
+
+  let splitNoteHtml = '';
+  if (youCache && herCache && youCache.city && herCache.city) {
+    const splitText = `${youCache.label} in ${youCache.city}, ${herCache.label} in ${herCache.city}`;
+    splitNoteHtml = `
+      <div class="hf-banner hf-banner--sky" data-hf-weather-split="1">
+        <span style="display:inline-flex; align-items:center; gap:6px;">
+          ${icon('windowView', 16)}
+          <span>${esc(splitText)}</span>
+        </span>
+        <span class="hf-pill hf-pill--butter">${Number(youCache.tempC ?? 21)}C / ${Number(herCache.tempC ?? 21)}C</span>
+      </div>
+    `;
+  } else if (youCache && youCache.city) {
+    splitNoteHtml = `
+      <div class="hf-banner hf-banner--sky" data-hf-weather-split="1">
+        <span>${esc(youCache.label)} in ${esc(youCache.city)} (${Number(youCache.tempC ?? 21)}C)</span>
+      </div>
+    `;
+  } else if (herCache && herCache.city) {
+    splitNoteHtml = `
+      <div class="hf-banner hf-banner--sky" data-hf-weather-split="1">
+        <span>${esc(herCache.label)} in ${esc(herCache.city)} (${Number(herCache.tempC ?? 21)}C)</span>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="hf-modal-card hf-modal-card--wide">
+      <div class="hf-head hf-head--sky">
+        <div class="hf-head-title-wrap">
+          ${icon(LIGHTING_META[activeLighting]?.icon || 'sun', 22)}
+          <div>
+            <h2 id="hf-modal-heading" class="hf-title">Sky &amp; Weather Window</h2>
+            <p class="hf-sub">Set your room daylight, sync with your clock, or share skies across cities.</p>
+          </div>
+        </div>
+        <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Sky and Weather">${icon('close', 16)}</button>
+      </div>
+
+      ${splitNoteHtml}
+
+      <!-- Time of Day / Lighting Section -->
+      <div class="hf-ritual-section">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div>
+            <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px;">Room Lighting</strong>
+            <div style="font-size:11.5px; font-weight:700; color:#6E4F40;">
+              ${autoLighting ? `Following local clock (${esc(LIGHTING_META[activeLighting]?.label || 'Day')})` : 'Manual mood selected'}
+            </div>
+          </div>
+          <button
+            type="button"
+            class="hf-btn hf-btn--sm ${autoLighting ? 'hf-btn--matcha' : ''}"
+            data-hf-action="sky-toggle-auto-light"
+            aria-pressed="${autoLighting}"
+          >
+            ${icon('focusClock', 14)}
+            <span>Auto Local Time: ${autoLighting ? 'ON' : 'OFF'}</span>
+          </button>
+        </div>
+
+        <div class="hf-pill-row" role="group" aria-label="Room lighting modes">
+          ${LIGHTING_CYCLE.map((modeId) => {
+            const meta = LIGHTING_META[modeId] || { id: modeId, label: capitalizeWord(modeId), icon: 'sun', bg: '#FFF9EE' };
+            const active = activeLighting === modeId;
+            return `
+              <button
+                type="button"
+                class="hf-btn hf-btn--sm ${active ? 'hf-btn--butter' : ''}"
+                data-hf-action="sky-set-lighting"
+                data-lighting="${esc(modeId)}"
+                aria-pressed="${active}"
+              >
+                ${icon(meta.icon, 14)}
+                <span>${esc(meta.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- Weather Section -->
+      <div class="hf-ritual-section hf-ritual-section--sky">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px;">Window Weather</strong>
+          <div class="hf-pill-row" role="group" aria-label="Weather source">
+            <button
+              type="button"
+              class="hf-btn hf-btn--sm ${weatherMode === 'auto' ? 'hf-btn--sky' : ''}"
+              data-hf-action="sky-weather-mode"
+              data-mode="auto"
+              aria-pressed="${weatherMode === 'auto'}"
+            >Auto City</button>
+            <button
+              type="button"
+              class="hf-btn hf-btn--sm ${weatherMode === 'manual' ? 'hf-btn--butter' : ''}"
+              data-hf-action="sky-weather-mode"
+              data-mode="manual"
+              aria-pressed="${weatherMode === 'manual'}"
+            >Manual</button>
+          </div>
+        </div>
+
+        <div class="hf-pill-row" role="group" aria-label="Manual weather moods">
+          ${weatherModes.map((wm) => {
+            const active = weatherMode === 'manual' && manualWeather === wm.id;
+            const wmIcon = WEATHER_ICON_MAP[wm.id] || 'sparkle';
+            return `
+              <button
+                type="button"
+                class="hf-btn hf-btn--sm ${active ? 'hf-btn--primary' : ''}"
+                data-hf-action="sky-set-weather"
+                data-weather="${esc(wm.id)}"
+                aria-pressed="${active}"
+              >
+                ${icon(wmIcon, 14)}
+                <span>${esc(wm.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <form data-hf-form="sky-weather-cities" style="display:flex; flex-direction:column; gap:8px; margin-top:2px;">
+          <div class="hf-city-grid">
+            <div>
+              <label class="hf-label" for="hf-sky-your-city">Your City (${esc(myName)})</label>
+              <input
+                id="hf-sky-your-city"
+                name="yourCity"
+                class="hf-input"
+                type="text"
+                maxlength="48"
+                placeholder="e.g. Toronto"
+                value="${esc(wx.cities?.[myRole] || '')}"
+                autocomplete="off"
+              >
+            </div>
+            <div>
+              <label class="hf-label" for="hf-sky-partner-city">Partner City (${esc(partnerName)})</label>
+              <input
+                id="hf-sky-partner-city"
+                name="partnerCity"
+                class="hf-input"
+                type="text"
+                maxlength="48"
+                placeholder="e.g. Vancouver"
+                value="${esc(wx.cities?.[partnerRole] || '')}"
+                autocomplete="off"
+              >
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:11.5px; font-weight:700; color:#5C4134;">
+              ${statusMsg ? esc(statusMsg) : 'Optional cities sync your real skies together.'}
+            </span>
+            <button type="submit" class="hf-btn hf-btn--primary" ${loading ? 'disabled' : ''}>
+              ${icon('windowView', 15)}
+              <span>${loading ? 'Checking...' : 'Check Weather'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+}
+
+export function renderLoftSleepModalHtml(state, ui = {}) {
+  const safeState = state && typeof state === 'object' ? state : {};
+  const lh = ensureLivingHomeState(safeState);
+  const loft = lh.loft;
+  const now = Number.isFinite(Number(ui.now)) ? Number(ui.now) : Date.now();
+  const today = localTodayStr(now);
+  const myWho = ui.myRole === 'her' ? 'her' : (safeState.activePov === 'her' ? 'her' : 'you');
+  const partnerWho = myWho === 'her' ? 'you' : 'her';
+  const partnerName = getPartnerDisplayName(safeState, partnerWho) || (partnerWho === 'you' ? 'Host' : 'Partner');
+  const mode = ui.mode === 'wish' ? 'wish' : 'bed';
+
+  const mySleeping = Boolean(loft.sleeping?.[myWho]);
+  const partnerSleeping = Boolean(loft.sleeping?.[partnerWho]);
+  const bedMadeToday = loft.bedMadeDate === today;
+  const incomingNote = cleanShortText(loft.wakeupNotes?.[myWho] || '', 120);
+  const outgoingNote = cleanShortText(loft.wakeupNotes?.[partnerWho] || '', 80);
+  const wishes = Array.isArray(loft.wishes) ? loft.wishes.slice(0, MAX_LOFT_WISHES) : [];
+
+  return `
+    <div class="hf-modal-card hf-modal-card--wide">
+      <div class="hf-head hf-head--lavender">
+        <div class="hf-head-title-wrap">
+          ${icon('moon', 22)}
+          <div>
+            <h2 id="hf-modal-heading" class="hf-title">Bedroom Loft Rituals</h2>
+            <p class="hf-sub">Tuck in under the skylight, smooth the cloud quilt, or wish on a shooting star.</p>
+          </div>
+        </div>
+        <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Loft Rituals">${icon('close', 16)}</button>
+      </div>
+
+      ${incomingNote ? `
+        <div class="hf-banner hf-banner--rose">
+          <span style="display:inline-flex; align-items:center; gap:6px;">
+            ${icon('notes', 15)}
+            <span>Morning Note from ${esc(partnerName)}: &quot;${esc(incomingNote)}&quot;</span>
+          </span>
+        </div>
+      ` : ''}
+
+      ${partnerSleeping ? `
+        <div class="hf-banner hf-banner--lavender">
+          <span>${esc(partnerName)} is tucked in and sleeping softly on the cloud bed.</span>
+          <span class="hf-pill hf-pill--rose">${icon('heart', 12)}<span>Asleep</span></span>
+        </div>
+      ` : ''}
+
+      <!-- Bedtime & Morning Ritual Buttons -->
+      <div class="hf-ritual-section hf-ritual-section--lavender">
+        <div class="hf-pill-row">
+          <button
+            type="button"
+            class="hf-btn ${mySleeping ? 'hf-btn--lavender' : 'hf-btn--primary'}"
+            data-hf-action="loft-toggle-sleep"
+            aria-pressed="${mySleeping}"
+          >
+            ${icon(mySleeping ? 'sun' : 'moon', 15)}
+            <span>${mySleeping ? 'Wake Up Gently' : 'Toggle Sleep Mode'}</span>
+          </button>
+
+          <button
+            type="button"
+            class="hf-btn hf-btn--rose"
+            data-hf-action="loft-tuck-in"
+          >
+            ${icon('cheekKiss', 15)}
+            <span>Tuck In &amp; Kiss Forehead</span>
+          </button>
+
+          <button
+            type="button"
+            class="hf-btn ${bedMadeToday ? 'hf-btn--matcha' : 'hf-btn--butter'}"
+            data-hf-action="loft-make-bed"
+            ${bedMadeToday ? 'disabled' : ''}
+          >
+            ${icon(bedMadeToday ? 'check' : 'pillow', 15)}
+            <span>${bedMadeToday ? 'Bed Made Today' : 'Make Rumpled Bed (+5c)'}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Morning Wake-Up Note -->
+      <form class="hf-ritual-section" data-hf-form="loft-wakeup-note">
+        <label class="hf-label" for="hf-loft-wakeup-input">Morning Wake-Up Note for ${esc(partnerName)} (max 80 chars)</label>
+        <div style="display:flex; gap:7px; flex-wrap:wrap;">
+          <input
+            id="hf-loft-wakeup-input"
+            name="note"
+            class="hf-input"
+            style="flex:1; min-width:180px;"
+            type="text"
+            maxlength="80"
+            placeholder="Coffee is warm downstairs, sleepyhead!"
+            value="${esc(outgoingNote)}"
+            autocomplete="off"
+          >
+          <button type="submit" class="hf-btn hf-btn--butter">
+            ${icon('notes', 14)}
+            <span>Leave on Nightstand</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Skylight Shooting-Star Wish Jar -->
+      <div class="hf-ritual-section hf-ritual-section--sky" style="${mode === 'wish' ? 'box-shadow:2px 3px 0 #3B2820, 0 0 0 2.5px #9B7AE0;' : ''}">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px; display:inline-flex; align-items:center; gap:6px;">
+            ${icon('jarStar', 16)}
+            <span>Skylight Shooting-Star Wish Jar (${wishes.length}/${MAX_LOFT_WISHES})</span>
+          </strong>
+        </div>
+
+        <form data-hf-form="loft-wish-add" style="display:flex; gap:7px; flex-wrap:wrap;">
+          <input
+            id="hf-loft-wish-input"
+            name="wish"
+            class="hf-input"
+            style="flex:1; min-width:180px;"
+            type="text"
+            maxlength="100"
+            placeholder="Make a quiet skylight wish together..."
+            autocomplete="off"
+            ${mode === 'wish' ? 'autofocus' : ''}
+            required
+          >
+          <button type="submit" class="hf-btn hf-btn--lavender">
+            ${icon('sparkle', 14)}
+            <span>Drop Wish</span>
+          </button>
+        </form>
+
+        ${wishes.length > 0 ? `
+          <div class="hf-wish-list">
+            ${wishes.map((w) => {
+              const wText = typeof w === 'string' ? w : String(w?.text || '');
+              const wBy = typeof w === 'object' && w?.by ? getPartnerDisplayName(safeState, w.by) : 'Us';
+              if (!wText) return '';
+              return `
+                <div class="hf-wish-row">
+                  <span style="display:inline-flex; align-items:center; gap:6px; min-width:0;">
+                    ${icon('star', 13)}
+                    <span style="word-break:break-word;">${esc(wText)}</span>
+                  </span>
+                  <span class="hf-pill hf-pill--lavender">${esc(wBy)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div style="font-size:12px; font-weight:700; color:#6E4F40;">No wishes in the skylight jar yet. Add your first shooting-star wish above!</div>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+export function renderMailSlotModalHtml(state, ui = {}) {
+  const safeState = state && typeof state === 'object' ? state : {};
+  const lh = ensureLivingHomeState(safeState);
+  const now = Number.isFinite(Number(ui.now)) ? Number(ui.now) : Date.now();
+  const mailList = Array.isArray(lh.mail) ? lh.mail : [];
+  const arrived = mailList
+    .filter((m) => m && (!m.deliverAt || Number(m.deliverAt) <= now))
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  const pendingCount = mailList.filter((m) => m && Number(m.deliverAt || 0) > now).length;
+  const unreadCount = arrived.filter((m) => !m.openedAt).length;
+
+  const selectedSeal = MAIL_SEAL_SWATCHES.some((s) => s.id === ui.sealColor) ? ui.sealColor : 'rose';
+  const selectedTiming = MAIL_TIMING_OPTIONS.some((t) => t.id === ui.timing) ? ui.timing : 'now';
+  const selectedGift = MAIL_GIFT_OPTIONS.includes(Number(ui.giftCoins)) ? Number(ui.giftCoins) : 0;
+  const draftTitle = String(ui.draftTitle || '');
+  const draftBody = String(ui.draftBody || '');
+
+  return `
+    <div class="hf-modal-card hf-modal-card--wide">
+      <div class="hf-head hf-head--rose">
+        <div class="hf-head-title-wrap">
+          ${icon('send', 22)}
+          <div>
+            <h2 id="hf-modal-heading" class="hf-title">Brass Door Mail Slot</h2>
+            <p class="hf-sub">Warm wax-sealed letters tucked right through the Bakery Dutch door.</p>
+          </div>
+        </div>
+        <div class="hf-head-actions">
+          <span class="hf-pill hf-pill--butter">${icon('coin', 14)}<span>${Number(safeState.coins || 0)}</span></span>
+          <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Mail Slot">${icon('close', 16)}</button>
+        </div>
+      </div>
+
+      ${pendingCount > 0 ? `
+        <div class="hf-banner hf-banner--sky">
+          <span>${pendingCount} sealed ${pendingCount === 1 ? 'letter is' : 'letters are'} scheduled and on the way!</span>
+        </div>
+      ` : ''}
+
+      <!-- Arrived Letters -->
+      <div class="hf-ritual-section hf-ritual-section--cream">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px;">Arrived Stationery (${arrived.length})</strong>
+          ${unreadCount > 0 ? `<span class="hf-pill hf-pill--rose">${unreadCount} New</span>` : '<span class="hf-pill hf-pill--matcha">All Read</span>'}
+        </div>
+
+        ${arrived.length > 0 ? `
+          <div class="hf-letter-list">
+            ${arrived.slice(0, 12).map((m) => {
+              const seal = MAIL_SEAL_LOOKUP[m.sealColor] || MAIL_SEAL_LOOKUP.rose;
+              const senderName = getPartnerDisplayName(safeState, m.from || 'you');
+              const isOpened = Boolean(m.openedAt);
+              const gift = Math.max(0, Number(m.giftCoins || 0));
+              return `
+                <div class="hf-letter-card ${isOpened ? '' : 'is-unread'}">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                    <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+                      <span class="hf-wax-seal" style="background:${seal.hex};" aria-hidden="true"></span>
+                      <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px;">${esc(m.title || 'Cozy Letter')}</strong>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                      ${gift > 0 ? `<span class="hf-pill hf-pill--butter">${icon('coin', 12)}<span>${isOpened ? `${gift}c claimed` : `+${gift}c gift`}</span></span>` : ''}
+                      <span style="font-size:11px; font-weight:800; color:#6E4F40;">From ${esc(senderName)} &middot; ${esc(formatLetterTime(m.createdAt))}</span>
+                    </div>
+                  </div>
+                  ${isOpened ? `
+                    <div class="hf-letter-body">${esc(m.body)}</div>
+                  ` : `
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                      <span style="font-size:12px; font-weight:700; color:#6E4F40;">Sealed with ${esc(seal.label.toLowerCase())} wax. Tap to read!</span>
+                      <button type="button" class="hf-btn hf-btn--sm hf-btn--primary" data-hf-action="mail-open" data-mail-id="${esc(m.id)}">
+                        ${icon('heart', 13)}
+                        <span>${gift > 0 ? `Open Letter (+${gift}c)` : 'Open Letter'}</span>
+                      </button>
+                    </div>
+                  `}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div style="font-size:12px; font-weight:700; color:#6E4F40;">Your brass mail slot is waiting for its first letter. Write one below!</div>
+        `}
+      </div>
+
+      <!-- Compose Stationery Form -->
+      <form class="hf-ritual-section hf-ritual-section--rose" data-hf-form="mail-compose">
+        <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px;">Slip a New Letter Through the Door</strong>
+        <div>
+          <label class="hf-label" for="hf-mail-title">Letter Title (optional)</label>
+          <input
+            id="hf-mail-title"
+            name="title"
+            class="hf-input"
+            type="text"
+            maxlength="48"
+            placeholder="Thinking of you..."
+            value="${esc(draftTitle)}"
+            autocomplete="off"
+          >
+        </div>
+        <div>
+          <label class="hf-label" for="hf-mail-body">Message (max 140 chars)</label>
+          <textarea
+            id="hf-mail-body"
+            name="body"
+            class="hf-textarea"
+            maxlength="140"
+            placeholder="Saved you the warmest croissant and a hug!"
+            required
+          >${esc(draftBody)}</textarea>
+        </div>
+
+        <div class="hf-pill-row">
+          <span style="font-size:11.5px; font-weight:800; color:#5C4134;">Wax Seal:</span>
+          ${MAIL_SEAL_SWATCHES.map((sw) => {
+            const active = selectedSeal === sw.id;
+            return `
+              <button
+                type="button"
+                class="hf-btn hf-btn--sm"
+                style="background:${sw.bg}; ${active ? 'box-shadow:2px 2px 0 #3B2820, 0 0 0 2.5px #E88765;' : ''}"
+                data-hf-action="mail-pick-seal"
+                data-seal="${sw.id}"
+                aria-pressed="${active}"
+              >
+                <span class="hf-wax-seal" style="width:12px; height:12px; background:${sw.hex};" aria-hidden="true"></span>
+                <span>${esc(sw.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="hf-pill-row">
+          <span style="font-size:11.5px; font-weight:800; color:#5C4134;">Deliver:</span>
+          ${MAIL_TIMING_OPTIONS.map((opt) => {
+            const active = selectedTiming === opt.id;
+            return `
+              <button
+                type="button"
+                class="hf-btn hf-btn--sm ${active ? 'hf-btn--sky' : ''}"
+                data-hf-action="mail-pick-timing"
+                data-timing="${opt.id}"
+                aria-pressed="${active}"
+              >${esc(opt.label)}</button>
+            `;
+          }).join('')}
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div class="hf-pill-row">
+            <span style="font-size:11.5px; font-weight:800; color:#5C4134;">Coin Gift:</span>
+            ${MAIL_GIFT_OPTIONS.map((amt) => {
+              const active = selectedGift === amt;
+              return `
+                <button
+                  type="button"
+                  class="hf-btn hf-btn--sm ${active ? 'hf-btn--butter' : ''}"
+                  data-hf-action="mail-pick-gift"
+                  data-gift="${amt}"
+                  aria-pressed="${active}"
+                >${amt === 0 ? 'None' : `${amt}c`}</button>
+              `;
+            }).join('')}
+          </div>
+          <button type="submit" class="hf-btn hf-btn--primary">
+            ${icon('send', 15)}
+            <span>Seal &amp; Send</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+}
+
+export function renderBakeryBarModalHtml(state, ui = {}) {
+  const safeState = state && typeof state === 'object' ? state : {};
+  const lh = ensureLivingHomeState(safeState);
+  const now = Number.isFinite(Number(ui.now)) ? Number(ui.now) : Date.now();
+  const today = localTodayStr(now);
+  const drinks = getBakeryDrinkList();
+  const toastClaimed = lh.bakery.morningToastDate === today;
+  const activeYou = lh.bakery.carriedDrink?.you;
+  const activeKind = activeYou && Number(activeYou.expiresAt || 0) > now ? activeYou.kind : '';
+  const activeLabel = activeYou && Number(activeYou.expiresAt || 0) > now ? activeYou.label : '';
+
+  return `
+    <div class="hf-modal-card hf-modal-card--wide">
+      <div class="hf-head hf-head--peach">
+        <div class="hf-head-title-wrap">
+          ${icon('matcha', 22)}
+          <div>
+            <h2 id="hf-modal-heading" class="hf-title">Bakery Espresso &amp; Pastry Bar</h2>
+            <p class="hf-sub">Free cozy ritual! Pour two steaming mugs and carry them around the house.</p>
+          </div>
+        </div>
+        <div class="hf-head-actions">
+          <span class="hf-pill ${toastClaimed ? 'hf-pill--matcha' : 'hf-pill--butter'}">
+            ${icon(toastClaimed ? 'check' : 'coin', 13)}
+            <span>${toastClaimed ? 'First Sip Claimed' : 'First Sip +5c'}</span>
+          </span>
+          <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Bakery Bar">${icon('close', 16)}</button>
+        </div>
+      </div>
+
+      ${activeLabel ? `
+        <div class="hf-banner hf-banner--matcha">
+          <span>Both avatars are carrying steaming mugs of ${esc(activeLabel)}!</span>
+          <span class="hf-pill hf-pill--butter">${formatRemainingMins(Number(activeYou.expiresAt) - now)}</span>
+        </div>
+      ` : ''}
+
+      <div class="hf-drink-grid">
+        ${drinks.map((dr) => {
+          const isActive = activeKind === dr.id;
+          const pastryLabel = capitalizeWord(dr.pastry || 'pastry');
+          return `
+            <div class="hf-drink-card ${isActive ? 'is-active' : ''}">
+              <div style="display:flex; align-items:center; gap:9px;">
+                ${renderDrinkMugSvg(dr)}
+                <div style="min-width:0;">
+                  <div style="font-family:var(--font-display,sans-serif); font-size:13.5px; font-weight:700; line-height:1.2;">${esc(dr.label)}</div>
+                  <div style="font-size:11.5px; font-weight:700; color:#6E4F40;">Paired with warm ${esc(pastryLabel)}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="hf-btn hf-btn--sm ${isActive ? 'hf-btn--matcha' : 'hf-btn--butter'}"
+                data-hf-action="bakery-pour-drink"
+                data-drink-id="${esc(dr.id)}"
+              >
+                ${icon('matcha', 14)}
+                <span>${isActive ? 'Pour Fresh Refill (Free)' : 'Pour Two Mugs (Free)'}</span>
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+export function renderKitchenFridgeModalHtml(state, ui = {}) {
+  const safeState = state && typeof state === 'object' ? state : {};
+  const house = ensureHouseState(safeState);
+  const lh = ensureLivingHomeState(safeState);
+  const now = Number.isFinite(Number(ui.now)) ? Number(ui.now) : Date.now();
+  const today = localTodayStr(now);
+  const notes = house.kitchen.fridgeNotes || [];
+  const selectedColor = HOUSE_NOTE_COLORS.includes(ui.noteColor) ? ui.noteColor : 'butter';
+  const activeTab = ui.tab === 'pantry' ? 'pantry' : 'notes';
+  const pantryItems = getKitchenPantryList();
+  const pantry = lh.kitchen.pantry || {};
+  const totalPantry = pantryItems.reduce((sum, item) => sum + Math.max(0, Number(pantry[item.id] || 0)), 0);
+  const marketDoneToday = lh.kitchen.marketRestockDate === today;
+
+  return `
+    <div class="hf-modal-card hf-modal-card--wide">
+      <div class="hf-head hf-head--sky">
+        <div class="hf-head-title-wrap">
+          ${icon('fridgeNote', 22)}
+          <div>
+            <h2 id="hf-modal-heading" class="hf-title">Couple's Fridge &amp; Pantry</h2>
+            <p class="hf-sub">Pin sweet magnet notes or unpack your daily Morning Market Basket.</p>
+          </div>
+        </div>
+        <div class="hf-head-actions">
+          <button type="button" class="hf-btn hf-btn--sm hf-btn--peach" data-hf-action="open-cooking-from-fridge">
+            ${icon('stovePot', 14)}
+            <span>Cookbook</span>
+          </button>
+          <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Fridge Board">${icon('close', 16)}</button>
+        </div>
+      </div>
+
+      <div class="hf-tabs" role="tablist" aria-label="Fridge sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected="${activeTab === 'notes'}"
+          class="hf-tab ${activeTab === 'notes' ? 'is-active' : ''}"
+          data-hf-action="fridge-switch-tab"
+          data-tab="notes"
+        >Sticky Notes (${notes.length}/12)</button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="${activeTab === 'pantry'}"
+          class="hf-tab ${activeTab === 'pantry' ? 'is-active' : ''}"
+          data-hf-action="fridge-switch-tab"
+          data-tab="pantry"
+        >Pantry (${totalPantry})</button>
+      </div>
+
+      ${activeTab === 'pantry' ? `
+        <div class="hf-ritual-section hf-ritual-section--matcha">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div>
+              <strong style="font-family:var(--font-display,sans-serif); font-size:13.5px;">Morning Market Basket</strong>
+              <div style="font-size:11.5px; font-weight:700; color:#5C4134;">Restock +2 of every fresh kitchen staple once per day.</div>
+            </div>
+            <button
+              type="button"
+              class="hf-btn hf-btn--sm ${marketDoneToday ? 'hf-btn--matcha' : 'hf-btn--butter'}"
+              data-hf-action="pantry-restock"
+              ${marketDoneToday ? 'disabled' : ''}
+            >
+              ${icon(marketDoneToday ? 'check' : 'berries', 14)}
+              <span>${marketDoneToday ? 'Market Basket Unpacked Today' : 'Morning Market Basket (+2 each)'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hf-pantry-grid">
+          ${pantryItems.map((item) => {
+            const count = Math.max(0, Number(pantry[item.id] ?? 0));
+            return `
+              <div class="hf-pantry-card">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                  <span class="hf-swatch" style="background:${esc(item.color || '#FFF8EC')};" aria-hidden="true"></span>
+                  <span class="hf-pill hf-pill--butter">x${count}</span>
+                </div>
+                <div style="font-family:var(--font-display,sans-serif); font-size:13px; font-weight:700;">${esc(item.label)}</div>
+                <div style="font-size:11px; font-weight:700; color:#6E4F40;">From ${esc(item.source || 'Market')}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : `
+        <!-- Add Note Form -->
+        <form data-hf-form="fridge-add" style="display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:16px; border:2px solid #3B2820; background:#FFF9EE;">
+          <label class="hf-label" for="hf-fridge-note-input">Pin a New Pastel Sticky Note</label>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <input
+              id="hf-fridge-note-input"
+              name="text"
+              class="hf-input"
+              style="flex:1; min-width:180px;"
+              type="text"
+              maxlength="72"
+              placeholder="Strawberries for Sunday pancakes..."
+              autocomplete="off"
+              required
+            >
+            <button type="submit" class="hf-btn hf-btn--primary">Pin Note</button>
+          </div>
+          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+            <span style="font-size:11.5px; font-weight:800; color:#6E4F40;">Paper Color:</span>
+            ${HOUSE_NOTE_COLORS.map((c) => {
+              const sw = NOTE_SWATCHES[c] || NOTE_SWATCHES.butter;
+              return `
+                <button
+                  type="button"
+                  class="hf-btn hf-btn--sm"
+                  style="background:${sw.bg}; ${selectedColor === c ? 'box-shadow:2px 2px 0 #3B2820, 0 0 0 2.5px #E88765;' : ''}"
+                  data-hf-action="fridge-pick-color"
+                  data-color="${c}"
+                  aria-pressed="${selectedColor === c}"
+                >${esc(sw.label)}</button>
+              `;
+            }).join('')}
+          </div>
+        </form>
+
+        <!-- Sticky Notes Grid -->
+        ${notes.length > 0 ? `
+          <div class="hf-notes-grid">
+            ${notes.map((n) => {
+              const sw = NOTE_SWATCHES[n.color] || NOTE_SWATCHES.butter;
+              const authorName = getPartnerDisplayName(safeState, n.author || 'you');
+              return `
+                <div class="hf-sticky-note ${n.done ? 'is-done' : ''}" style="background:${sw.bg};">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                    <span style="font-size:11px; font-weight:800; color:#5C4134;">From ${esc(authorName)}</span>
+                    <button type="button" class="hf-btn hf-btn--sm" style="min-height:24px; padding:2px 6px;" data-hf-action="fridge-delete" data-note-id="${esc(n.id)}" aria-label="Delete sticky note">
+                      ${icon('close', 11)}
+                    </button>
+                  </div>
+                  <div class="hf-sticky-text">${esc(n.text)}</div>
+                  <div>
+                    <button
+                      type="button"
+                      class="hf-btn hf-btn--sm ${n.done ? 'hf-btn--matcha' : ''}"
+                      data-hf-action="fridge-toggle"
+                      data-note-id="${esc(n.id)}"
+                      aria-pressed="${Boolean(n.done)}"
+                    >${n.done ? 'Checked Off' : 'Check Off'}</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="hf-banner" style="justify-content:center;">No sticky notes on the fridge yet. Pin your first sweet reminder above!</div>
+        `}
+      `}
+    </div>
+  `;
+}
+
+export function renderSharedEaselModalHtml(state, ui = {}) {
+  const safeState = state && typeof state === 'object' ? state : {};
+  const lh = ensureLivingHomeState(safeState);
+  const palette = getEaselPalette();
+  const pixels = normalizeEaselPixels(
+    typeof ui.draftPixels === 'string' && ui.draftPixels.length > 0
+      ? ui.draftPixels
+      : lh.office.canvasPixels,
+  );
+  const selRaw = Number.isFinite(Number(ui.selectedColor)) ? Math.floor(Number(ui.selectedColor)) : 2;
+  const selectedColor = Math.max(0, Math.min(palette.length - 1, selRaw));
+
+  const cellsHtml = [];
+  for (let i = 0; i < 256; i += 1) {
+    const cIdx = parseInt(pixels[i], 16) % palette.length;
+    const row = Math.floor(i / 16) + 1;
+    const col = (i % 16) + 1;
+    cellsHtml.push(
+      `<button type="button" class="easel-cell" data-easel-idx="${i}" data-color-idx="${cIdx}" style="background:${palette[cIdx]};" aria-label="Row ${row} column ${col}"></button>`,
+    );
+  }
+
+  return `
+    <div class="hf-modal-card">
+      <div class="hf-head hf-head--matcha">
+        <div class="hf-head-title-wrap">
+          ${icon('brush', 22)}
+          <div>
+            <h2 id="hf-modal-heading" class="hf-title">Shared 16x16 Gouache Easel</h2>
+            <p class="hf-sub">Tap or drag to paint together. Saved art hangs right on your Studio easel!</p>
+          </div>
+        </div>
+        <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Shared Easel">${icon('close', 16)}</button>
+      </div>
+
+      <div class="easel-grid" data-easel-grid="1" role="grid" aria-label="16 by 16 shared gouache canvas">
+        ${cellsHtml.join('')}
+      </div>
+
+      <div class="easel-palette" role="radiogroup" aria-label="Gouache palette colors">
+        ${palette.map((hex, idx) => {
+          const active = idx === selectedColor;
+          const label = EASEL_PALETTE_LABELS[idx] || `Color ${idx + 1}`;
+          return `
+            <button
+              type="button"
+              class="easel-swatch ${active ? 'is-selected' : ''}"
+              style="background:${esc(hex)};"
+              data-hf-action="easel-pick-color"
+              data-color-idx="${idx}"
+              aria-label="${esc(label)}"
+              aria-pressed="${active}"
+              title="${esc(label)}"
+            ></button>
+          `;
+        }).join('')}
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="hf-btn hf-btn--sm" data-hf-action="easel-clear">
+          ${icon('undo', 14)}
+          <span>Clear Canvas</span>
+        </button>
+        <button type="button" class="hf-btn hf-btn--primary" data-hf-action="easel-save">
+          ${icon('check', 15)}
+          <span>Save &amp; Sync</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+export function renderWallPolaroidsModalHtml(state, ui = {}) {
+  const safeState = state && typeof state === 'object' ? state : {};
+  const lh = ensureLivingHomeState(safeState);
+  const pinnedIds = Array.isArray(lh.polaroids?.pinnedIds) ? lh.polaroids.pinnedIds.slice(0, 3) : [];
+  const scrapbook = Array.isArray(safeState.scrapbook) ? safeState.scrapbook.slice().reverse() : [];
+  const byId = new Map();
+  for (const item of scrapbook) {
+    if (item && item.id) byId.set(String(item.id), item);
+  }
+  const canSnap = Boolean(ui.canSnap);
+
+  return `
+    <div class="hf-modal-card hf-modal-card--wide">
+      <div class="hf-head hf-head--rose">
+        <div class="hf-head-title-wrap">
+          ${icon('camera', 22)}
+          <div>
+            <h2 id="hf-modal-heading" class="hf-title">Living Wall Polaroids</h2>
+            <p class="hf-sub">Pin up to 3 favorites onto the Bakery twine, Living wall frame, and Office desk.</p>
+          </div>
+        </div>
+        <div class="hf-head-actions">
+          <button type="button" class="hf-btn hf-btn--sm hf-btn--butter" data-hf-action="polaroid-snap">
+            ${icon('camera', 14)}
+            <span>Snap This Room</span>
+          </button>
+          <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Wall Polaroids">${icon('close', 16)}</button>
+        </div>
+      </div>
+
+      <!-- 3 Pinned Frame Slots -->
+      <div class="hf-polaroid-slots">
+        ${POLAROID_FRAME_SLOTS.map((slot) => {
+          const pid = pinnedIds[slot.idx] || '';
+          const entry = pid ? byId.get(pid) : null;
+          return `
+            <div class="hf-polaroid-slot ${entry ? 'is-filled' : ''}">
+              <span style="font-family:var(--font-display,sans-serif); font-size:11px; font-weight:700; color:#5C4134;">${esc(slot.place)}</span>
+              ${entry ? `
+                ${renderMiniPolaroidThumbSvg(entry)}
+                <div style="font-size:11px; font-weight:700; line-height:1.2;">${esc(entry.title || 'Cozy Memory')}</div>
+                <button type="button" class="hf-btn hf-btn--sm" data-hf-action="polaroid-toggle-pin" data-polaroid-id="${esc(entry.id)}">Unpin</button>
+              ` : `
+                <div style="font-size:11.5px; font-weight:700; color:#8C6E58; margin:auto 0;">Empty Frame</div>
+              `}
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <!-- Scrapbook Gallery -->
+      ${scrapbook.length > 0 ? `
+        <div class="hf-polaroid-grid">
+          ${scrapbook.slice(0, 18).map((entry) => {
+            const id = String(entry.id || '');
+            const isPinned = pinnedIds.includes(id);
+            const roomMeta = getRoomMeta(entry.roomId || 'bakery');
+            return `
+              <div class="hf-item-card ${isPinned ? 'is-equipped' : ''}">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  ${renderMiniPolaroidThumbSvg(entry)}
+                  <div style="min-width:0;">
+                    <div style="font-family:var(--font-display,sans-serif); font-size:12.5px; font-weight:700; line-height:1.2;">${esc(entry.title || 'Cozy Memory')}</div>
+                    <div style="font-size:11px; font-weight:700; color:#6E4F40;">${esc(roomMeta.shortLabel)}${entry.dateLabel ? ` &middot; ${esc(entry.dateLabel)}` : ''}</div>
+                  </div>
+                </div>
+                ${entry.caption ? `<div style="font-size:11px; font-weight:600; color:#5C4134;">${esc(entry.caption)}</div>` : ''}
+                <button
+                  type="button"
+                  class="hf-btn hf-btn--sm ${isPinned ? 'hf-btn--matcha' : 'hf-btn--rose'}"
+                  data-hf-action="polaroid-toggle-pin"
+                  data-polaroid-id="${esc(id)}"
+                  aria-pressed="${isPinned}"
+                >
+                  ${icon(isPinned ? 'check' : 'pin', 13)}
+                  <span>${isPinned ? 'Pinned to Wall' : 'Pin to Frame'}</span>
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : `
+        <div class="hf-banner" style="justify-content:center;">
+          <span>No scrapbook snapshots yet. Tap Snap This Room above to capture your first Polaroid!</span>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+let activeHouseFeaturesController = null;
+
+export function openSkyWeatherModal(...args) {
+  return activeHouseFeaturesController?.openSkyWeatherModal?.(...args);
+}
+
+export function openLoftSleepModal(...args) {
+  return activeHouseFeaturesController?.openLoftSleepModal?.(...args);
+}
+
+export function openMailSlotModal(...args) {
+  return activeHouseFeaturesController?.openMailSlotModal?.(...args);
+}
+
+export function openBakeryBarModal(...args) {
+  return activeHouseFeaturesController?.openBakeryBarModal?.(...args);
+}
+
+export function openKitchenFridge(...args) {
+  return activeHouseFeaturesController?.openKitchenFridge?.(...args);
+}
+
+export function openSharedEaselModal(...args) {
+  return activeHouseFeaturesController?.openSharedEaselModal?.(...args);
+}
+
+export function openWallPolaroidsModal(...args) {
+  return activeHouseFeaturesController?.openWallPolaroidsModal?.(...args);
+}
+
+/* ============================================================================
    6. Main Controller Factory: createHouseFeaturesController(ctx)
    ============================================================================ */
 
@@ -1814,10 +3220,10 @@ export function createHouseFeaturesController(ctx = {}) {
   ensureHouseFeaturesStyles();
 
   const getState = typeof ctx.getState === 'function' ? ctx.getState : () => ({});
-  const getNet = typeof ctx.getNet === 'function' ? ctx.getNet : () => null;
+  const getNet = typeof ctx.getNet === 'function' ? ctx.getNet : () => (ctx.net || null);
   const getCoop = typeof ctx.getCoop === 'function' ? ctx.getCoop : () => null;
   const getPetCtrl = typeof ctx.getPetCtrl === 'function' ? ctx.getPetCtrl : () => null;
-  const getSound = typeof ctx.getSound === 'function' ? ctx.getSound : () => defaultSound;
+  const getSound = typeof ctx.getSound === 'function' ? ctx.getSound : () => (ctx.audio || defaultSound);
   const persist = typeof ctx.persist === 'function' ? ctx.persist : () => {};
   const renderAll = typeof ctx.renderAll === 'function' ? ctx.renderAll : () => {};
   const renderRoom = typeof ctx.renderRoom === 'function' ? ctx.renderRoom : () => renderAll();
@@ -1828,6 +3234,10 @@ export function createHouseFeaturesController(ctx = {}) {
   const sendChatMessage = typeof ctx.sendChatMessage === 'function' ? ctx.sendChatMessage : () => {};
   const onRoleClaimed = typeof ctx.onRoleClaimed === 'function' ? ctx.onRoleClaimed : () => {};
   const onModalStateChange = typeof ctx.onModalStateChange === 'function' ? ctx.onModalStateChange : () => {};
+  const onLivingHomeChange = typeof ctx.onLivingHomeChange === 'function' ? ctx.onLivingHomeChange : () => {};
+  const onLightingChange = typeof ctx.onLightingChange === 'function' ? ctx.onLightingChange : () => {};
+  const onCarryDrink = typeof ctx.onCarryDrink === 'function' ? ctx.onCarryDrink : () => {};
+  const onSnapPolaroid = typeof ctx.onSnapPolaroid === 'function' ? ctx.onSnapPolaroid : null;
   const externalFocusTick = Boolean(ctx.externalFocusTick);
   const onFocusStateChange = typeof ctx.onFocusStateChange === 'function' ? ctx.onFocusStateChange : null;
 
@@ -1842,6 +3252,8 @@ export function createHouseFeaturesController(ctx = {}) {
   let previousFocusEl = null;
   let pointerDownOutsideFeature = false;
   let pointerDownOutsideRole = false;
+  let easelPainting = false;
+  let lastEaselStrokeSfxAt = 0;
 
   // Identity card UI state (pin reveal / inline edit)
   const idCardUi = {
@@ -1927,16 +3339,33 @@ export function createHouseFeaturesController(ctx = {}) {
     return r === 'her' ? 'her' : 'you';
   }
 
-  function playSfx(methodName, fallbackName = 'pop') {
+  function playSfx(methodName, ...fallbacks) {
     const snd = getSound();
     if (!snd) return;
-    if (typeof snd[methodName] === 'function') {
-      try { snd[methodName](); } catch { /* ignore */ }
+    const candidates = [methodName, ...(fallbacks.length > 0 ? fallbacks : ['pop'])];
+    for (const name of candidates) {
+      if (name && typeof snd[name] === 'function') {
+        try { snd[name](); } catch { /* ignore */ }
+        return;
+      }
+    }
+  }
+
+  function broadcastLivingHome(kind, extra = {}) {
+    const state = getState();
+    const lh = ensureLivingHomeState(state);
+    const net = getNet();
+    const payload = {
+      kind,
+      livingHome: lh,
+      ...extra,
+      updatedAt: Date.now(),
+    };
+    if (net && typeof net.sendLivingHomeSync === 'function') {
+      try { net.sendLivingHomeSync(payload); } catch { /* ignore */ }
       return;
     }
-    if (fallbackName && typeof snd[fallbackName] === 'function') {
-      try { snd[fallbackName](); } catch { /* ignore */ }
-    }
+    sendHouseEvent('living_home_sync', payload);
   }
 
   function setTvAudioDuck(active) {
@@ -2014,7 +3443,9 @@ export function createHouseFeaturesController(ctx = {}) {
     featureOverlayEl.addEventListener('submit', onFeatureOverlaySubmit);
     featureOverlayEl.addEventListener('keydown', onFeatureOverlayKeydown);
     featureOverlayEl.addEventListener('pointerdown', onFeaturePointerDown);
+    featureOverlayEl.addEventListener('pointermove', onFeaturePointerMove);
     featureOverlayEl.addEventListener('pointerup', onFeaturePointerUp);
+    featureOverlayEl.addEventListener('pointercancel', onFeaturePointerCancel);
     featureOverlayEl.addEventListener('error', onThumbImageError, true);
     featureOverlayEl.addEventListener('load', onThumbImageLoad, true);
     return featureOverlayEl;
@@ -2100,13 +3531,51 @@ export function createHouseFeaturesController(ctx = {}) {
     window.addEventListener('secondhome:layout-change', onLayoutChange);
   }
 
+  function paintEaselCellEl(cell) {
+    if (!cell || !activeModal || activeModal.kind !== 'shared_easel') return;
+    const idx = Number(cell.dataset.easelIdx);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= 256) return;
+    const palette = getEaselPalette();
+    const colorIdx = Math.max(0, Math.min(palette.length - 1, Number(activeModal.selectedColor ?? 2)));
+    const cur = normalizeEaselPixels(activeModal.draftPixels || ensureLivingHomeState(getState()).office.canvasPixels);
+    const hexDigit = colorIdx.toString(16);
+    if (cur[idx] === hexDigit) return;
+    activeModal.draftPixels = cur.slice(0, idx) + hexDigit + cur.slice(idx + 1);
+    cell.dataset.colorIdx = String(colorIdx);
+    cell.style.background = palette[colorIdx];
+    const now = Date.now();
+    if (now - lastEaselStrokeSfxAt >= 120) {
+      lastEaselStrokeSfxAt = now;
+      playSfx('playBrushStroke', 'pop');
+    }
+  }
+
   function onFeaturePointerDown(e) {
+    const easelCell = activeModal?.kind === 'shared_easel' ? e.target.closest?.('.easel-cell') : null;
+    if (easelCell) {
+      pointerDownOutsideFeature = false;
+      easelPainting = true;
+      paintEaselCellEl(easelCell);
+      return;
+    }
     pointerDownOutsideFeature = Boolean(featureOverlayEl && e.target === featureOverlayEl);
   }
+  function onFeaturePointerMove(e) {
+    if (!easelPainting || activeModal?.kind !== 'shared_easel') return;
+    if (typeof document === 'undefined' || typeof document.elementFromPoint !== 'function') return;
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    const cell = hit?.closest?.('.easel-cell');
+    if (cell) paintEaselCellEl(cell);
+  }
   function onFeaturePointerUp(e) {
+    easelPainting = false;
     if (pointerDownOutsideFeature && featureOverlayEl && e.target === featureOverlayEl) {
       closeFeatureModal();
     }
+    pointerDownOutsideFeature = false;
+  }
+  function onFeaturePointerCancel() {
+    easelPainting = false;
     pointerDownOutsideFeature = false;
   }
   function onRolePointerDown(e) {
@@ -2127,6 +3596,7 @@ export function createHouseFeaturesController(ctx = {}) {
 
   function closeFeatureModal() {
     if (!activeModal) return;
+    easelPainting = false;
     const prevKind = activeModal.kind;
     activeModal = null;
     tvEmbedErrorCode = 0;
@@ -4272,10 +5742,13 @@ export function createHouseFeaturesController(ctx = {}) {
   function renderCookingModalHtml() {
     const state = getState();
     const house = ensureHouseState(state);
+    const lh = ensureLivingHomeState(state);
     const now = Date.now();
     const buffs = getActiveHouseBuffs(state, now);
     const dish = house.kitchen.counterDish;
     const dishRecipe = dish ? findRecipe(dish.recipeId) : null;
+    const tablePlates = lh.kitchen.tablePlates;
+    const justCooked = activeModal?.justCooked || null;
     const myRole = getMyRole();
     const otherRole = myRole === 'her' ? 'you' : 'her';
     const cookedSet = new Set(house.kitchen.cookedRecipes || []);
@@ -4295,7 +5768,7 @@ export function createHouseFeaturesController(ctx = {}) {
             ${icon('stovePot', 22)}
             <div>
               <h2 id="hf-modal-heading" class="hf-title">Home Kitchen Stove &amp; Cookbook</h2>
-              <p class="hf-sub">Cook 4-serving dishes for the island &amp; share for Well-Fed +15% coins!</p>
+              <p class="hf-sub">Cook 4-serving dishes &amp; set 2 steaming plates on the breakfast table!</p>
             </div>
           </div>
           <div class="hf-head-actions">
@@ -4307,6 +5780,29 @@ export function createHouseFeaturesController(ctx = {}) {
             <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Cookbook">${icon('close', 16)}</button>
           </div>
         </div>
+
+        ${justCooked ? `
+          <div class="hf-banner ${justCooked.boosted ? 'hf-banner--matcha' : 'hf-banner--rose'}">
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              ${icon('heart', 16)}
+              <span>${justCooked.boosted ? `Made With Extra Love! 2 steaming plates of ${esc(justCooked.label)} are on the table.` : `Fresh off the stove! Tap heart to finish ${esc(justCooked.label)} with Extra Love!`}</span>
+            </span>
+            ${justCooked.boosted ? `
+              <span class="hf-pill hf-pill--rose">${icon('heart', 12)}<span>Extra Love!</span></span>
+            ` : `
+              <button type="button" class="hf-btn hf-btn--sm hf-btn--rose" data-hf-action="kitchen-extra-love">
+                ${icon('heart', 14)}
+                <span>Made With Extra Love!</span>
+              </button>
+            `}
+          </div>
+        ` : ''}
+
+        ${tablePlates && Number(tablePlates.servingsLeft || 0) > 0 && !justCooked ? `
+          <div class="hf-banner hf-banner--butter">
+            <span>Breakfast Table: ${esc(tablePlates.label || 'Warm Meal')} (${Number(tablePlates.servingsLeft)} steaming ${Number(tablePlates.servingsLeft) === 1 ? 'plate' : 'plates'} ready!)</span>
+          </div>
+        ` : ''}
 
         ${buffs.wellFedActive ? `
           <div class="hf-banner hf-banner--matcha">
@@ -4359,98 +5855,11 @@ export function createHouseFeaturesController(ctx = {}) {
   }
 
   function renderFridgeModalHtml() {
-    const state = getState();
-    const house = ensureHouseState(state);
-    const notes = house.kitchen.fridgeNotes || [];
-    const selectedColor = HOUSE_NOTE_COLORS.includes(activeModal?.noteColor) ? activeModal.noteColor : 'butter';
-
-    return `
-      <div class="hf-modal-card hf-modal-card--wide">
-        <div class="hf-head hf-head--sky">
-          <div class="hf-head-title-wrap">
-            ${icon('fridgeNote', 22)}
-            <div>
-              <h2 id="hf-modal-heading" class="hf-title">Couple's Fridge Magnet Board</h2>
-              <p class="hf-sub">Pin grocery reminders, dinner wishes &amp; sweet morning notes (${notes.length}/12)</p>
-            </div>
-          </div>
-          <div class="hf-head-actions">
-            <button type="button" class="hf-btn hf-btn--sm hf-btn--peach" data-hf-action="open-cooking-from-fridge">
-              ${icon('stovePot', 14)}
-              <span>Cookbook</span>
-            </button>
-            <button type="button" class="hf-btn hf-btn--icon" data-hf-action="close-modal" aria-label="Close Fridge Board">${icon('close', 16)}</button>
-          </div>
-        </div>
-
-        <!-- Add Note Form -->
-        <form data-hf-form="fridge-add" style="display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:16px; border:2px solid #3B2820; background:#FFF9EE;">
-          <label class="hf-label" for="hf-fridge-note-input">Pin a New Pastel Sticky Note</label>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <input
-              id="hf-fridge-note-input"
-              name="text"
-              class="hf-input"
-              style="flex:1; min-width:180px;"
-              type="text"
-              maxlength="72"
-              placeholder="Strawberries for Sunday pancakes..."
-              autocomplete="off"
-              required
-            >
-            <button type="submit" class="hf-btn hf-btn--primary">Pin Note</button>
-          </div>
-          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-            <span style="font-size:11.5px; font-weight:800; color:#6E4F40;">Paper Color:</span>
-            ${HOUSE_NOTE_COLORS.map((c) => {
-              const sw = NOTE_SWATCHES[c] || NOTE_SWATCHES.butter;
-              return `
-                <button
-                  type="button"
-                  class="hf-btn hf-btn--sm"
-                  style="background:${sw.bg}; ${selectedColor === c ? 'box-shadow:2px 2px 0 #3B2820, 0 0 0 2.5px #E88765;' : ''}"
-                  data-hf-action="fridge-pick-color"
-                  data-color="${c}"
-                  aria-pressed="${selectedColor === c}"
-                >${esc(sw.label)}</button>
-              `;
-            }).join('')}
-          </div>
-        </form>
-
-        <!-- Sticky Notes Grid -->
-        ${notes.length > 0 ? `
-          <div class="hf-notes-grid">
-            ${notes.map((n) => {
-              const sw = NOTE_SWATCHES[n.color] || NOTE_SWATCHES.butter;
-              const authorName = getPartnerDisplayName(state, n.author || 'you');
-              return `
-                <div class="hf-sticky-note ${n.done ? 'is-done' : ''}" style="background:${sw.bg};">
-                  <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                    <span style="font-size:11px; font-weight:800; color:#5C4134;">From ${esc(authorName)}</span>
-                    <button type="button" class="hf-btn hf-btn--sm" style="min-height:24px; padding:2px 6px;" data-hf-action="fridge-delete" data-note-id="${esc(n.id)}" aria-label="Delete sticky note">
-                      ${icon('close', 11)}
-                    </button>
-                  </div>
-                  <div class="hf-sticky-text">${esc(n.text)}</div>
-                  <div>
-                    <button
-                      type="button"
-                      class="hf-btn hf-btn--sm ${n.done ? 'hf-btn--matcha' : ''}"
-                      data-hf-action="fridge-toggle"
-                      data-note-id="${esc(n.id)}"
-                      aria-pressed="${Boolean(n.done)}"
-                    >${n.done ? 'Checked Off' : 'Check Off'}</button>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        ` : `
-          <div class="hf-banner" style="justify-content:center;">No sticky notes on the fridge yet. Pin your first sweet reminder above!</div>
-        `}
-      </div>
-    `;
+    return renderKitchenFridgeModalHtml(getState(), {
+      noteColor: activeModal?.noteColor || 'butter',
+      tab: activeModal?.tab || 'notes',
+      now: Date.now(),
+    });
   }
 
   function renderSpaTubModalHtml() {
@@ -4658,6 +6067,44 @@ export function createHouseFeaturesController(ctx = {}) {
         break;
       case 'room_identity':
         html = renderRoomIdentityModalHtml();
+        break;
+      case 'sky_weather':
+        html = renderSkyWeatherModalHtml(getState(), {
+          myRole: getMyRole(),
+          weatherLoading: Boolean(activeModal.weatherLoading),
+          weatherStatus: activeModal.weatherStatus || '',
+        });
+        break;
+      case 'loft_sleep':
+        html = renderLoftSleepModalHtml(getState(), {
+          myRole: getMyRole(),
+          mode: activeModal.mode || 'bed',
+          now: Date.now(),
+        });
+        break;
+      case 'mail_slot':
+        html = renderMailSlotModalHtml(getState(), {
+          sealColor: activeModal.sealColor || 'rose',
+          timing: activeModal.timing || 'now',
+          giftCoins: activeModal.giftCoins || 0,
+          draftTitle: activeModal.draftTitle || '',
+          draftBody: activeModal.draftBody || '',
+          now: Date.now(),
+        });
+        break;
+      case 'bakery_bar':
+        html = renderBakeryBarModalHtml(getState(), { now: Date.now() });
+        break;
+      case 'shared_easel':
+        html = renderSharedEaselModalHtml(getState(), {
+          draftPixels: activeModal.draftPixels,
+          selectedColor: activeModal.selectedColor ?? 2,
+        });
+        break;
+      case 'wall_polaroids':
+        html = renderWallPolaroidsModalHtml(getState(), {
+          canSnap: Boolean(onSnapPolaroid),
+        });
         break;
       default:
         return;
@@ -5433,6 +6880,15 @@ export function createHouseFeaturesController(ctx = {}) {
       return;
     }
 
+    // 3b. Keyboard click on 16x16 Shared Easel cell (pointer clicks already paint on pointerdown)
+    if (e.detail === 0 && activeModal?.kind === 'shared_easel') {
+      const kCell = e.target.closest('.easel-cell');
+      if (kCell) {
+        paintEaselCellEl(kCell);
+        return;
+      }
+    }
+
     const btn = e.target.closest('[data-hf-action]');
     if (!btn) return;
     const act = btn.dataset.hfAction;
@@ -5954,6 +7410,20 @@ export function createHouseFeaturesController(ctx = {}) {
           }
           break;
         }
+        const lh = ensureLivingHomeState(state);
+        lh.kitchen.tablePlates = {
+          dishId: res.recipe.id,
+          label: res.recipe.name,
+          servingsLeft: 2,
+          platedAt: now,
+        };
+        if (activeModal && activeModal.kind === 'cooking') {
+          activeModal.justCooked = {
+            dishId: res.recipe.id,
+            label: res.recipe.name,
+            boosted: false,
+          };
+        }
         playSfx('chime', 'pop');
         popWord('COOKED!', { tone: 'butter' });
         sendHouseEvent('house_fx', {
@@ -5965,15 +7435,39 @@ export function createHouseFeaturesController(ctx = {}) {
             updatedAt: state.house.kitchen.updatedAt,
           },
         });
+        onLivingHomeChange();
+        broadcastLivingHome('kitchen_cook', { tablePlates: lh.kitchen.tablePlates });
         persist({ sync: true });
         renderRoom();
         renderHud();
         renderActiveFeatureModal();
-        showToast(`Cooked ${res.recipe.name} (4 servings) onto the island!`, {
+        showToast(`Cooked ${res.recipe.name}! 2 steaming plates set on the breakfast table.`, {
           icon: 'stovePot',
           tone: 'butter',
-          duration: 2400,
+          duration: 2600,
         });
+        break;
+      }
+      case 'kitchen-extra-love': {
+        const lh = ensureLivingHomeState(state);
+        if (activeModal?.justCooked && !activeModal.justCooked.boosted) {
+          activeModal.justCooked.boosted = true;
+          lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+          playSfx('chime', 'pop');
+          popWord('EXTRA LOVE!', { tone: 'rose' });
+          const coop = getCoop();
+          try { coop?.spawnFxAt?.(256, 352, 'hearts'); } catch { /* ignore */ }
+          onLivingHomeChange();
+          broadcastLivingHome('kitchen_extra_love');
+          persist({ sync: true });
+          renderHud();
+          renderActiveFeatureModal();
+          showToast('Made With Extra Love! Two steaming plates are waiting on the breakfast table.', {
+            icon: 'heart',
+            tone: 'rose',
+            duration: 2400,
+          });
+        }
         break;
       }
       case 'kitchen-eat-dish':
@@ -5981,12 +7475,48 @@ export function createHouseFeaturesController(ctx = {}) {
         break;
       case 'open-fridge-from-cooking':
         playSfx('woodClick', 'pop');
-        openFridgeModal();
+        openFridgeModal('notes');
         break;
       case 'open-cooking-from-fridge':
         playSfx('woodClick', 'pop');
         openCookingModal();
         break;
+      case 'fridge-switch-tab': {
+        const nextTab = btn.dataset.tab === 'pantry' ? 'pantry' : 'notes';
+        if (activeModal && activeModal.kind === 'fridge') {
+          activeModal.tab = nextTab;
+          playSfx('woodClick', 'pop');
+          renderActiveFeatureModal();
+        }
+        break;
+      }
+      case 'pantry-restock': {
+        const lh = ensureLivingHomeState(state);
+        const today = localTodayStr(now);
+        if (lh.kitchen.marketRestockDate === today) {
+          showToast('Morning Market Basket already unpacked today!', { icon: 'berries', tone: 'matcha' });
+          break;
+        }
+        for (const item of getKitchenPantryList()) {
+          const cur = Math.max(0, Number(lh.kitchen.pantry[item.id] || 0));
+          lh.kitchen.pantry[item.id] = Math.min(99, cur + 2);
+        }
+        lh.kitchen.marketRestockDate = today;
+        lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+        playSfx('playDoorBell', 'chime', 'pop');
+        popWord('FRESH!', { tone: 'matcha' });
+        onLivingHomeChange();
+        broadcastLivingHome('pantry_restock');
+        persist({ sync: true });
+        renderHud();
+        renderActiveFeatureModal();
+        showToast('Unpacked the Morning Market Basket! +2 to every pantry staple.', {
+          icon: 'berries',
+          tone: 'matcha',
+          duration: 2400,
+        });
+        break;
+      }
       case 'fridge-pick-color': {
         const color = btn.dataset.color;
         if (activeModal && HOUSE_NOTE_COLORS.includes(color)) {
@@ -6113,8 +7643,420 @@ export function createHouseFeaturesController(ctx = {}) {
         break;
       }
 
+      /* ----- v26 Sky & Weather Window ----- */
+      case 'sky-toggle-auto-light': {
+        state.autoLighting = !Boolean(state.autoLighting);
+        if (state.autoLighting) {
+          state.lighting = resolveAutoLighting(new Date(now));
+        }
+        playSfx('woodClick', 'pop');
+        onLightingChange(state.lighting);
+        onLivingHomeChange();
+        broadcastLivingHome('sky_lighting', {
+          lighting: state.lighting,
+          autoLighting: state.autoLighting,
+        });
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        showToast(
+          state.autoLighting
+            ? `Auto Local Time ON (${LIGHTING_META[state.lighting]?.label || 'Day'})`
+            : 'Auto Local Time OFF',
+          { icon: LIGHTING_META[state.lighting]?.icon || 'sun', tone: 'sky', duration: 1800 },
+        );
+        break;
+      }
+      case 'sky-set-lighting': {
+        const nextMode = String(btn.dataset.lighting || '').trim();
+        if (!LIGHTING_CYCLE.includes(nextMode)) break;
+        state.autoLighting = false;
+        state.lighting = nextMode;
+        playSfx('woodClick', 'pop');
+        onLightingChange(nextMode);
+        onLivingHomeChange();
+        broadcastLivingHome('sky_lighting', {
+          lighting: state.lighting,
+          autoLighting: false,
+        });
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        break;
+      }
+      case 'sky-weather-mode': {
+        const lh = ensureLivingHomeState(state);
+        const nextMode = btn.dataset.mode === 'manual' ? 'manual' : 'auto';
+        lh.weather.mode = nextMode;
+        lh.weather.enabled = true;
+        playSfx('woodClick', 'pop');
+        onLivingHomeChange();
+        broadcastLivingHome('weather_mode');
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        break;
+      }
+      case 'sky-set-weather': {
+        const lh = ensureLivingHomeState(state);
+        const wxId = String(btn.dataset.weather || '').trim();
+        if (!VALID_WEATHER_SET.has(wxId)) break;
+        lh.weather.enabled = true;
+        lh.weather.mode = 'manual';
+        lh.weather.manual = wxId;
+        playSfx('pop');
+        onLivingHomeChange();
+        broadcastLivingHome('weather_manual');
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        break;
+      }
+
+      /* ----- v26 Loft Sleep, Tuck-In, Bed Make & Wish Jar ----- */
+      case 'loft-toggle-sleep': {
+        const lh = ensureLivingHomeState(state);
+        const myWho = getMyRole();
+        const partnerWho = myWho === 'her' ? 'you' : 'her';
+        const nextSleep = !Boolean(lh.loft.sleeping[myWho]);
+        lh.loft.sleeping[myWho] = nextSleep;
+        if (nextSleep) {
+          state.roomDim = true;
+          const coop = getCoop();
+          if (state.activeRoomId === 'loft') {
+            try { coop?.sitOnSeat?.('seat_loft_bed', { silent: true }); } catch { /* ignore */ }
+          }
+          try { coop?.triggerCoupleActivityPose?.('sleep_tucked', { who: myWho, persistent: true }); } catch { /* ignore */ }
+        } else {
+          if (!lh.loft.sleeping[partnerWho]) {
+            state.roomDim = false;
+          }
+          const coop = getCoop();
+          try { coop?.standUp?.(); } catch { /* ignore */ }
+        }
+        playSfx('playFabricRustle', 'paper', 'pop');
+        syncCinemaDimVeil();
+        onLivingHomeChange();
+        broadcastLivingHome('loft_sleep');
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        showToast(nextSleep ? 'Tucked into the cloud bed! Sweet dreams.' : 'Good morning! Stretched out of bed.', {
+          icon: nextSleep ? 'moon' : 'sun',
+          tone: 'lavender',
+          duration: 2100,
+        });
+        break;
+      }
+      case 'loft-tuck-in': {
+        const lh = ensureLivingHomeState(state);
+        const myWho = getMyRole();
+        const partnerWho = myWho === 'her' ? 'you' : 'her';
+        const partnerName = getPartnerDisplayName(state, partnerWho) || 'Partner';
+        lh.loft.tuckedBy[partnerWho] = myWho;
+        lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+        playSfx('chime', 'bell', 'pop');
+        popWord('TUCKED!', { tone: 'rose' });
+        const coop = getCoop();
+        try { coop?.spawnFxAt?.(230, 352, 'hearts'); } catch { /* ignore */ }
+        onLivingHomeChange();
+        broadcastLivingHome('loft_tuck');
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        showToast(
+          lh.loft.sleeping[partnerWho]
+            ? `Tucked ${partnerName} in and kissed their forehead!`
+            : `Sent a gentle forehead kiss & tuck-in to ${partnerName}!`,
+          { icon: 'cheekKiss', tone: 'rose', duration: 2400 },
+        );
+        break;
+      }
+      case 'loft-make-bed': {
+        const lh = ensureLivingHomeState(state);
+        const today = localTodayStr(now);
+        if (lh.loft.bedMadeDate === today) {
+          showToast('Cloud quilt is already neatly made today!', { icon: 'check', tone: 'matcha' });
+          break;
+        }
+        lh.loft.bedMadeDate = today;
+        state.coins = Math.max(0, Number(state.coins || 0) + 5);
+        lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+        playSfx('playFabricRustle', 'paper', 'pop');
+        popWord('+5c', { tone: 'butter' });
+        onLivingHomeChange();
+        broadcastLivingHome('loft_bed_made');
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        showToast('Smoothed the rumpled cloud quilt! +5 Honey Coins', {
+          icon: 'pillow',
+          tone: 'butter',
+          duration: 2300,
+        });
+        break;
+      }
+
+      /* ----- v26 Brass Door Mail Slot ----- */
+      case 'mail-open': {
+        const mailId = String(btn.dataset.mailId || '');
+        const lh = ensureLivingHomeState(state);
+        const letter = lh.mail.find((m) => m && m.id === mailId);
+        if (!letter) break;
+        const wasOpened = Boolean(letter.openedAt);
+        if (!wasOpened) {
+          letter.openedAt = now;
+          const gift = Math.max(0, Number(letter.giftCoins || 0));
+          if (gift > 0) {
+            state.coins = Math.max(0, Number(state.coins || 0) + gift);
+            popWord(`+${gift}c!`, { tone: 'butter' });
+          }
+          playSfx('paper', 'chime', 'pop');
+          onLivingHomeChange();
+          broadcastLivingHome('mail_open', { mailId });
+          persist({ sync: true });
+          renderRoom();
+          renderHud();
+          renderActiveFeatureModal();
+          showToast(
+            gift > 0 ? `Opened letter & received +${gift} Honey Coins!` : 'Broke the wax seal and opened your letter!',
+            { icon: 'heart', tone: 'rose', duration: 2400 },
+          );
+        }
+        break;
+      }
+      case 'mail-pick-seal': {
+        if (!activeModal || activeModal.kind !== 'mail_slot') break;
+        syncMailDraftFromDom();
+        const nextSeal = String(btn.dataset.seal || 'rose');
+        if (MAIL_SEAL_SWATCHES.some((s) => s.id === nextSeal)) {
+          activeModal.sealColor = nextSeal;
+          playSfx('woodClick', 'pop');
+          renderActiveFeatureModal();
+        }
+        break;
+      }
+      case 'mail-pick-timing': {
+        if (!activeModal || activeModal.kind !== 'mail_slot') break;
+        syncMailDraftFromDom();
+        const nextTiming = String(btn.dataset.timing || 'now');
+        if (MAIL_TIMING_OPTIONS.some((t) => t.id === nextTiming)) {
+          activeModal.timing = nextTiming;
+          playSfx('woodClick', 'pop');
+          renderActiveFeatureModal();
+        }
+        break;
+      }
+      case 'mail-pick-gift': {
+        if (!activeModal || activeModal.kind !== 'mail_slot') break;
+        syncMailDraftFromDom();
+        const amt = Number(btn.dataset.gift || 0);
+        if (MAIL_GIFT_OPTIONS.includes(amt)) {
+          activeModal.giftCoins = amt;
+          playSfx('woodClick', 'pop');
+          renderActiveFeatureModal();
+        }
+        break;
+      }
+
+      /* ----- v26 Bakery Espresso & Pastry Bar ----- */
+      case 'bakery-pour-drink': {
+        const drinkId = String(btn.dataset.drinkId || '');
+        const menu = getBakeryDrinkList();
+        const drink = menu.find((d) => d.id === drinkId) || menu[0];
+        if (!drink) break;
+        const lh = ensureLivingHomeState(state);
+        const expiresAt = now + BAKERY_CARRY_DURATION_MS;
+        const carried = { kind: drink.id, label: drink.label, expiresAt };
+        lh.bakery.carriedDrink.you = { ...carried };
+        lh.bakery.carriedDrink.her = { ...carried };
+
+        const today = localTodayStr(now);
+        const firstSipToday = lh.bakery.morningToastDate !== today;
+        if (firstSipToday) {
+          lh.bakery.morningToastDate = today;
+          state.coins = Math.max(0, Number(state.coins || 0) + 5);
+          lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+          popWord('+5c SIP!', { tone: 'butter' });
+        } else {
+          popWord('POURED!', { tone: 'matcha' });
+        }
+
+        playSfx('playDoorBell', 'bell', 'pop');
+        addTimer(() => playSfx('playTeaPour', 'pourTick', 'playPop', 'pop'), 110);
+        try {
+          onCarryDrink({
+            kind: drink.id,
+            label: drink.label,
+            pastry: drink.pastry,
+            expiresAt,
+            by: getMyRole(),
+          });
+        } catch { /* ignore */ }
+        onLivingHomeChange();
+        broadcastLivingHome('bakery_bar', { drinkId: drink.id });
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        showToast(
+          firstSipToday
+            ? `Poured two steaming mugs of ${drink.label}! +5c First Sip Together.`
+            : `Poured two fresh steaming mugs of ${drink.label}!`,
+          { icon: 'matcha', tone: 'matcha', duration: 2400 },
+        );
+        break;
+      }
+
+      /* ----- v26 Shared 16x16 Gouache Studio Easel ----- */
+      case 'easel-pick-color': {
+        if (!activeModal || activeModal.kind !== 'shared_easel') break;
+        const palette = getEaselPalette();
+        const idx = Math.max(0, Math.min(palette.length - 1, Math.floor(Number(btn.dataset.colorIdx || 0))));
+        activeModal.selectedColor = idx;
+        playSfx('woodClick', 'pop');
+        renderActiveFeatureModal();
+        break;
+      }
+      case 'easel-clear': {
+        if (!activeModal || activeModal.kind !== 'shared_easel') break;
+        activeModal.draftPixels = '0'.repeat(256);
+        playSfx('woodClick', 'pop');
+        renderActiveFeatureModal();
+        break;
+      }
+      case 'easel-save': {
+        if (!activeModal || activeModal.kind !== 'shared_easel') break;
+        const lh = ensureLivingHomeState(state);
+        const normalized = normalizeEaselPixels(activeModal.draftPixels || lh.office.canvasPixels);
+        const isBlank = /^0+$/.test(normalized);
+        lh.office.canvasPixels = isBlank ? '' : normalized;
+        lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+        playSfx('playBrushStroke', 'chime', 'pop');
+        popWord('ART SAVED!', { tone: 'matcha' });
+        onLivingHomeChange();
+        broadcastLivingHome('shared_easel', { canvasPixels: lh.office.canvasPixels });
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        showToast('Saved your 16x16 gouache painting onto the Studio easel!', {
+          icon: 'brush',
+          tone: 'matcha',
+          duration: 2400,
+        });
+        break;
+      }
+
+      /* ----- v26 Living Wall Polaroids Picker ----- */
+      case 'polaroid-snap': {
+        playSfx('shutter', 'pop');
+        if (typeof onSnapPolaroid === 'function') {
+          try {
+            const res = onSnapPolaroid();
+            if (res && typeof res.then === 'function') {
+              res.then(() => {
+                if (!destroyed && activeModal?.kind === 'wall_polaroids') {
+                  renderActiveFeatureModal();
+                }
+              }).catch(() => {});
+            }
+          } catch { /* ignore */ }
+        } else {
+          const snapId = `pol_${now}_${Math.random().toString(36).slice(2, 6)}`;
+          const activeRoom = state.activeRoomId || 'bakery';
+          const rm = getRoomMeta(activeRoom);
+          if (!Array.isArray(state.scrapbook)) state.scrapbook = [];
+          state.scrapbook.push({
+            id: snapId,
+            roomId: activeRoom,
+            title: `${rm.shortLabel} Moment`,
+            caption: `Cozy snapshot in ${rm.name}`,
+            dateLabel: formatLetterTime(now),
+            lighting: state.lighting || 'day',
+          });
+          if (state.scrapbook.length > 36) state.scrapbook = state.scrapbook.slice(-36);
+          persist({ sync: true });
+        }
+        renderActiveFeatureModal();
+        break;
+      }
+      case 'polaroid-toggle-pin': {
+        const pid = String(btn.dataset.polaroidId || '').trim();
+        if (!pid) break;
+        const lh = ensureLivingHomeState(state);
+        const cur = Array.isArray(lh.polaroids.pinnedIds) ? lh.polaroids.pinnedIds.slice() : [];
+        const existingIdx = cur.indexOf(pid);
+        if (existingIdx >= 0) {
+          cur.splice(existingIdx, 1);
+          playSfx('woodClick', 'pop');
+          showToast('Removed Polaroid from wall frame.', { icon: 'camera', tone: 'butter', duration: 1700 });
+        } else if (cur.length >= 3) {
+          playSfx('woodClick', 'pop');
+          showToast('All 3 wall frames are filled! Unpin one above to swap.', { icon: 'pin', tone: 'butter', duration: 2200 });
+          break;
+        } else {
+          cur.push(pid);
+          playSfx('pop', 'chime');
+          showToast('Pinned Polaroid onto your living home walls!', { icon: 'pin', tone: 'rose', duration: 2000 });
+        }
+        lh.polaroids.pinnedIds = cur.slice(0, 3);
+        onLivingHomeChange();
+        broadcastLivingHome('wall_polaroids', { pinnedIds: lh.polaroids.pinnedIds });
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        break;
+      }
+
       default:
         break;
+    }
+  }
+
+  function syncMailDraftFromDom() {
+    if (!featureOverlayEl || !activeModal || activeModal.kind !== 'mail_slot') return;
+    const titleEl = featureOverlayEl.querySelector('#hf-mail-title');
+    const bodyEl = featureOverlayEl.querySelector('#hf-mail-body');
+    if (titleEl) activeModal.draftTitle = String(titleEl.value || '');
+    if (bodyEl) activeModal.draftBody = String(bodyEl.value || '');
+  }
+
+  async function fetchCityWeatherSafe(city) {
+    const cleanCity = cleanShortText(city, 48);
+    if (!cleanCity || typeof fetch !== 'function') return null;
+    const base = getApiBaseUrl(getNet());
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), WEATHER_FETCH_TIMEOUT_MS) : null;
+    try {
+      const resp = await fetch(`${base}/api/weather?city=${encodeURIComponent(cleanCity)}`, {
+        headers: { Accept: 'application/json' },
+        signal: controller ? controller.signal : undefined,
+      });
+      if (!resp.ok) return null;
+      const json = await resp.json();
+      if (!json || typeof json !== 'object') return null;
+      const condition = VALID_WEATHER_SET.has(json.condition) ? json.condition : 'clear';
+      const tempRaw = Number(json.tempC);
+      return {
+        condition,
+        label: cleanShortText(json.label || capitalizeWord(condition), 48) || 'Clear Skies',
+        tempC: Number.isFinite(tempRaw) ? Math.max(-60, Math.min(60, Math.round(tempRaw))) : 21,
+        city: cleanShortText(json.city || cleanCity, 48) || cleanCity,
+        fetchedAt: Date.now(),
+        fallback: Boolean(json.fallback),
+      };
+    } catch {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -6192,6 +8134,207 @@ export function createHouseFeaturesController(ctx = {}) {
       persist({ sync: true });
       renderRoom();
       renderActiveFeatureModal();
+    } else if (kind === 'sky-weather-cities') {
+      const lh = ensureLivingHomeState(state);
+      const myRole = getMyRole();
+      const partnerRole = myRole === 'her' ? 'you' : 'her';
+      const yourCity = cleanShortText(form.querySelector('input[name="yourCity"]')?.value || '', 48);
+      const partnerCity = cleanShortText(form.querySelector('input[name="partnerCity"]')?.value || '', 48);
+      lh.weather.cities[myRole] = yourCity;
+      lh.weather.cities[partnerRole] = partnerCity;
+      if (!yourCity) lh.weather.cache[myRole] = null;
+      if (!partnerCity) lh.weather.cache[partnerRole] = null;
+      lh.weather.enabled = true;
+      lh.weather.mode = 'auto';
+
+      if (!yourCity && !partnerCity) {
+        if (activeModal?.kind === 'sky_weather') {
+          activeModal.weatherStatus = 'Cleared city skies. Pick a manual mood or type a city!';
+        }
+        onLivingHomeChange();
+        broadcastLivingHome('weather_cities');
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        renderActiveFeatureModal();
+        return;
+      }
+
+      if (activeModal?.kind === 'sky_weather') {
+        activeModal.weatherLoading = true;
+        activeModal.weatherStatus = 'Checking skies...';
+        renderActiveFeatureModal();
+      }
+
+      Promise.all([
+        yourCity ? fetchCityWeatherSafe(yourCity) : Promise.resolve(null),
+        partnerCity ? fetchCityWeatherSafe(partnerCity) : Promise.resolve(null),
+      ]).then(([mine, theirs]) => {
+        if (destroyed) return;
+        const latestState = getState();
+        const latestLh = ensureLivingHomeState(latestState);
+        let offlineUsed = false;
+
+        if (yourCity) {
+          if (mine) {
+            latestLh.weather.cache[myRole] = {
+              condition: mine.condition,
+              label: mine.label,
+              tempC: mine.tempC,
+              city: mine.city,
+              fetchedAt: mine.fetchedAt,
+            };
+          } else {
+            offlineUsed = true;
+            if (!latestLh.weather.cache[myRole]) {
+              latestLh.weather.cache[myRole] = {
+                condition: latestLh.weather.manual || 'clear',
+                label: 'Clear Skies',
+                tempC: 21,
+                city: yourCity,
+                fetchedAt: Date.now(),
+              };
+            }
+          }
+        }
+        if (partnerCity) {
+          if (theirs) {
+            latestLh.weather.cache[partnerRole] = {
+              condition: theirs.condition,
+              label: theirs.label,
+              tempC: theirs.tempC,
+              city: theirs.city,
+              fetchedAt: theirs.fetchedAt,
+            };
+          } else {
+            offlineUsed = true;
+            if (!latestLh.weather.cache[partnerRole]) {
+              latestLh.weather.cache[partnerRole] = {
+                condition: latestLh.weather.manual || 'clear',
+                label: 'Clear Skies',
+                tempC: 21,
+                city: partnerCity,
+                fetchedAt: Date.now(),
+              };
+            }
+          }
+        }
+
+        if (activeModal?.kind === 'sky_weather') {
+          activeModal.weatherLoading = false;
+          activeModal.weatherStatus = offlineUsed
+            ? 'Offline fallback active - you can also pick Manual weather anytime.'
+            : 'Updated live skies for your cities!';
+        }
+        playSfx('chime', 'pop');
+        onLivingHomeChange();
+        broadcastLivingHome('weather_cities');
+        persist({ sync: true });
+        renderRoom();
+        renderHud();
+        if (activeModal?.kind === 'sky_weather') renderActiveFeatureModal();
+      });
+    } else if (kind === 'loft-wakeup-note') {
+      const lh = ensureLivingHomeState(state);
+      const myWho = getMyRole();
+      const partnerWho = myWho === 'her' ? 'you' : 'her';
+      const noteText = cleanShortText(form.querySelector('input[name="note"]')?.value || '', 80);
+      lh.loft.wakeupNotes[partnerWho] = noteText;
+      playSfx('paper', 'pop');
+      onLivingHomeChange();
+      broadcastLivingHome('loft_wakeup_note');
+      persist({ sync: true });
+      renderRoom();
+      renderActiveFeatureModal();
+      showToast(
+        noteText ? 'Folded your morning wake-up note onto the nightstand!' : 'Cleared the nightstand note.',
+        { icon: 'notes', tone: 'butter', duration: 2100 },
+      );
+    } else if (kind === 'loft-wish-add') {
+      const input = form.querySelector('input[name="wish"]');
+      const text = cleanShortText(input?.value || '', 100);
+      if (!text) return;
+      const lh = ensureLivingHomeState(state);
+      const myWho = getMyRole();
+      lh.loft.wishes.unshift({
+        id: `wish_${now}_${Math.random().toString(36).slice(2, 6)}`,
+        text,
+        by: myWho,
+        createdAt: now,
+      });
+      lh.loft.wishes = lh.loft.wishes.slice(0, MAX_LOFT_WISHES);
+      lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+      if (input) input.value = '';
+      playSfx('chime', 'pop');
+      popWord('WISH!', { tone: 'lavender' });
+      onLivingHomeChange();
+      broadcastLivingHome('loft_wish');
+      persist({ sync: true });
+      renderHud();
+      renderActiveFeatureModal();
+      showToast('Dropped your shooting-star wish into the skylight jar!', {
+        icon: 'jarStar',
+        tone: 'lavender',
+        duration: 2200,
+      });
+    } else if (kind === 'mail-compose') {
+      const titleInput = form.querySelector('input[name="title"]');
+      const bodyInput = form.querySelector('textarea[name="body"]');
+      const title = cleanShortText(titleInput?.value || '', 48) || 'Cozy Letter';
+      const body = cleanShortText(bodyInput?.value || '', 140);
+      if (!body) return;
+      const sealColor = MAIL_SEAL_SWATCHES.some((s) => s.id === activeModal?.sealColor) ? activeModal.sealColor : 'rose';
+      const timing = MAIL_TIMING_OPTIONS.some((t) => t.id === activeModal?.timing) ? activeModal.timing : 'now';
+      const giftCoins = MAIL_GIFT_OPTIONS.includes(Number(activeModal?.giftCoins)) ? Number(activeModal.giftCoins) : 0;
+
+      if (giftCoins > 0 && Number(state.coins || 0) < giftCoins) {
+        showToast(`Need ${giftCoins - Number(state.coins || 0)} more Honey Coins to tuck that gift inside!`, {
+          icon: 'coin',
+          tone: 'butter',
+        });
+        return;
+      }
+      if (giftCoins > 0) {
+        state.coins = Math.max(0, Number(state.coins || 0) - giftCoins);
+      }
+
+      const lh = ensureLivingHomeState(state);
+      const myWho = getMyRole();
+      const partnerWho = myWho === 'her' ? 'you' : 'her';
+      const deliverAt = computeMailDeliverAt(timing, now);
+      lh.mail.unshift({
+        id: `mail_${now}_${Math.random().toString(36).slice(2, 6)}`,
+        from: myWho,
+        to: partnerWho,
+        title,
+        body,
+        sealColor,
+        giftCoins,
+        deliverAt,
+        createdAt: now,
+        openedAt: 0,
+      });
+      lh.mail = lh.mail.slice(0, 30);
+      lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+
+      if (activeModal && activeModal.kind === 'mail_slot') {
+        activeModal.draftTitle = '';
+        activeModal.draftBody = '';
+        activeModal.giftCoins = 0;
+        activeModal.timing = 'now';
+      }
+      playSfx('paper', 'playDoorBell', 'chime', 'pop');
+      popWord('MAILED!', { tone: 'rose' });
+      onLivingHomeChange();
+      broadcastLivingHome('mail_send');
+      persist({ sync: true });
+      renderRoom();
+      renderHud();
+      renderActiveFeatureModal();
+      showToast(
+        deliverAt > now ? 'Wax-sealed letter scheduled for delivery!' : 'Slipped your wax-sealed letter through the mail slot!',
+        { icon: 'send', tone: 'rose', duration: 2400 },
+      );
     }
   }
 
@@ -6397,6 +8540,83 @@ export function createHouseFeaturesController(ctx = {}) {
         return false;
       }
 
+      case 'living_home_sync': {
+        const incLh = data.livingHome && typeof data.livingHome === 'object' ? data.livingHome : null;
+        if (incLh) {
+          const cur = ensureLivingHomeState(state);
+          if (incLh.weather && typeof incLh.weather === 'object') {
+            cur.weather = {
+              ...cur.weather,
+              ...incLh.weather,
+              cities: { ...cur.weather.cities, ...(incLh.weather.cities || {}) },
+              cache: { ...cur.weather.cache, ...(incLh.weather.cache || {}) },
+            };
+          }
+          if (Array.isArray(incLh.mail)) {
+            const byId = new Map(cur.mail.map((m) => [m.id, { ...m }]));
+            for (const m of incLh.mail) {
+              if (!m || !m.id) continue;
+              const prev = byId.get(m.id);
+              byId.set(m.id, prev ? { ...prev, ...m, openedAt: Math.max(prev.openedAt || 0, m.openedAt || 0) } : { ...m });
+            }
+            cur.mail = [...byId.values()].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 30);
+          }
+          if (incLh.loft && typeof incLh.loft === 'object') {
+            cur.loft = {
+              ...cur.loft,
+              ...incLh.loft,
+              sleeping: { ...cur.loft.sleeping, ...(incLh.loft.sleeping || {}) },
+              tuckedBy: { ...cur.loft.tuckedBy, ...(incLh.loft.tuckedBy || {}) },
+              wakeupNotes: { ...cur.loft.wakeupNotes, ...(incLh.loft.wakeupNotes || {}) },
+              wishes: Array.isArray(incLh.loft.wishes) ? incLh.loft.wishes.slice(0, MAX_LOFT_WISHES) : cur.loft.wishes,
+            };
+          }
+          if (incLh.kitchen && typeof incLh.kitchen === 'object') {
+            cur.kitchen = {
+              ...cur.kitchen,
+              ...incLh.kitchen,
+              pantry: { ...cur.kitchen.pantry, ...(incLh.kitchen.pantry || {}) },
+              tablePlates: incLh.kitchen.tablePlates ? { ...cur.kitchen.tablePlates } : cur.kitchen.tablePlates,
+            };
+          }
+          if (incLh.bakery && typeof incLh.bakery === 'object') {
+            cur.bakery = {
+              ...cur.bakery,
+              ...incLh.bakery,
+              carriedDrink: { ...cur.bakery.carriedDrink, ...(incLh.bakery.carriedDrink || {}) },
+            };
+          }
+          if (incLh.pets && typeof incLh.pets === 'object') {
+            cur.pets = { ...cur.pets, ...incLh.pets };
+          }
+          if (incLh.office && typeof incLh.office === 'object') {
+            cur.office = { ...cur.office, ...incLh.office };
+          }
+          if (incLh.polaroids && typeof incLh.polaroids === 'object' && Array.isArray(incLh.polaroids.pinnedIds)) {
+            cur.polaroids = { pinnedIds: incLh.polaroids.pinnedIds.slice(0, 3) };
+          }
+          if (incLh.rituals && typeof incLh.rituals === 'object') {
+            cur.rituals = {
+              ...cur.rituals,
+              ...incLh.rituals,
+              ritualsDoneTotal: Math.max(Number(cur.rituals.ritualsDoneTotal || 0), Number(incLh.rituals.ritualsDoneTotal || 0)),
+            };
+          }
+          ensureLivingHomeState(state);
+        }
+        if (typeof data.lighting === 'string' && LIGHTING_CYCLE.includes(data.lighting)) {
+          state.lighting = data.lighting;
+          if (typeof data.autoLighting === 'boolean') state.autoLighting = data.autoLighting;
+          onLightingChange(state.lighting);
+        }
+        onLivingHomeChange();
+        persist({ sync: false });
+        renderRoom();
+        renderHud();
+        refreshIfOpen();
+        return true;
+      }
+
       default:
         return false;
     }
@@ -6444,12 +8664,59 @@ export function createHouseFeaturesController(ctx = {}) {
 
   function openCookingModal() {
     playSfx('woodClick', 'pop');
-    openFeatureModal('cooking');
+    openFeatureModal('cooking', { justCooked: null });
   }
 
-  function openFridgeModal() {
+  function openFridgeModal(tab = 'notes') {
     playSfx('woodClick', 'pop');
-    openFeatureModal('fridge', { noteColor: 'butter' });
+    openFeatureModal('fridge', {
+      noteColor: 'butter',
+      tab: tab === 'pantry' ? 'pantry' : 'notes',
+    });
+  }
+
+  function openKitchenFridge(tab = 'notes') {
+    return openFridgeModal(tab);
+  }
+
+  function openSkyWeatherModal() {
+    playSfx('woodClick', 'pop');
+    openFeatureModal('sky_weather', { weatherLoading: false, weatherStatus: '' });
+  }
+
+  function openLoftSleepModal(mode = 'bed') {
+    playSfx('playFabricRustle', 'woodClick', 'pop');
+    openFeatureModal('loft_sleep', { mode: mode === 'wish' ? 'wish' : 'bed' });
+  }
+
+  function openMailSlotModal() {
+    playSfx('paper', 'woodClick', 'pop');
+    openFeatureModal('mail_slot', {
+      sealColor: 'rose',
+      timing: 'now',
+      giftCoins: 0,
+      draftTitle: '',
+      draftBody: '',
+    });
+  }
+
+  function openBakeryBarModal() {
+    playSfx('playDoorBell', 'woodClick', 'pop');
+    openFeatureModal('bakery_bar');
+  }
+
+  function openSharedEaselModal() {
+    const lh = ensureLivingHomeState(getState());
+    playSfx('woodClick', 'pop');
+    openFeatureModal('shared_easel', {
+      draftPixels: normalizeEaselPixels(lh.office.canvasPixels),
+      selectedColor: 2,
+    });
+  }
+
+  function openWallPolaroidsModal() {
+    playSfx('woodClick', 'pop');
+    openFeatureModal('wall_polaroids');
   }
 
   function openSpaTubModal() {
@@ -6505,7 +8772,25 @@ export function createHouseFeaturesController(ctx = {}) {
         handleEatCounterDish();
         return true;
       case 'open-fridge':
-        openFridgeModal();
+        openFridgeModal(dataset?.tab || targetEl?.dataset?.tab || 'notes');
+        return true;
+      case 'open-sky-weather':
+        openSkyWeatherModal();
+        return true;
+      case 'open-loft-sleep':
+        openLoftSleepModal(dataset?.loftMode || targetEl?.dataset?.loftMode || 'bed');
+        return true;
+      case 'open-mail-slot':
+        openMailSlotModal();
+        return true;
+      case 'open-bakery-bar':
+        openBakeryBarModal();
+        return true;
+      case 'open-shared-easel':
+        openSharedEaselModal();
+        return true;
+      case 'open-wall-polaroids':
+        openWallPolaroidsModal();
         return true;
       case 'open-spa-tub':
         openSpaTubModal();
@@ -6613,7 +8898,9 @@ export function createHouseFeaturesController(ctx = {}) {
       featureOverlayEl.removeEventListener('submit', onFeatureOverlaySubmit);
       featureOverlayEl.removeEventListener('keydown', onFeatureOverlayKeydown);
       featureOverlayEl.removeEventListener('pointerdown', onFeaturePointerDown);
+      featureOverlayEl.removeEventListener('pointermove', onFeaturePointerMove);
       featureOverlayEl.removeEventListener('pointerup', onFeaturePointerUp);
+      featureOverlayEl.removeEventListener('pointercancel', onFeaturePointerCancel);
       featureOverlayEl.removeEventListener('error', onThumbImageError, true);
       featureOverlayEl.removeEventListener('load', onThumbImageLoad, true);
       featureOverlayEl.replaceChildren();
@@ -6640,10 +8927,14 @@ export function createHouseFeaturesController(ctx = {}) {
     activeModal = null;
     rolePickerState = null;
     previousFocusEl = null;
+    easelPainting = false;
     completedFocusTokens.clear();
+    if (activeHouseFeaturesController === api) {
+      activeHouseFeaturesController = null;
+    }
   }
 
-  return {
+  const api = {
     // Identity & Role Picker
     openRolePicker,
     closeRolePicker,
@@ -6670,9 +8961,18 @@ export function createHouseFeaturesController(ctx = {}) {
     openCookingModal,
     eatCounterDish: handleEatCounterDish,
     openFridgeModal,
+    openKitchenFridge,
     openSpaTubModal,
     toggleBathCandles: toggleBathCandlesAction,
     openHouseMapModal,
+
+    // v26 Living-Home Cozy Ritual Modals
+    openSkyWeatherModal,
+    openLoftSleepModal,
+    openMailSlotModal,
+    openBakeryBarModal,
+    openSharedEaselModal,
+    openWallPolaroidsModal,
 
     // Unified Action & Lifecycle API
     handleAction,
@@ -6684,4 +8984,7 @@ export function createHouseFeaturesController(ctx = {}) {
     getActiveModalKind,
     destroy,
   };
+
+  activeHouseFeaturesController = api;
+  return api;
 }

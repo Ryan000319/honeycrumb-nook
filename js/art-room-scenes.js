@@ -17,6 +17,8 @@ import {
 } from './room-layout.js';
 import {
   ensureRoomDynamicStyles,
+  normalizeRoomWeather,
+  normalizeLocalHour,
   renderCachedSkyAndShell,
   renderVolumetricLightLayer,
   renderRoomAtmosphereGrade,
@@ -215,6 +217,32 @@ export function resolveEffectiveRoomFx(state, roomId) {
   return merged;
 }
 
+export function resolveEffectiveRoomWeather(state) {
+  const prev = state?.ui?.preview;
+  if (prev && prev.type === 'weather' && (prev.condition || prev.itemId)) {
+    return normalizeRoomWeather(prev.condition || prev.itemId);
+  }
+  const w = state?.livingHome?.weather;
+  if (w && typeof w === 'object') {
+    if (w.mode === 'manual') {
+      return normalizeRoomWeather(w.manual || 'clear');
+    }
+    const cached = w.cache?.you?.condition || w.cache?.her?.condition;
+    if (cached) return normalizeRoomWeather(cached);
+    if (w.manual) return normalizeRoomWeather(w.manual);
+  }
+  return normalizeRoomWeather(state?.weather || 'clear');
+}
+
+export function resolveEffectiveLocalHour(state) {
+  const raw = state?.ui?.localHour;
+  if (raw !== null && raw !== undefined && raw !== '' && typeof raw !== 'boolean') {
+    const n = Number(raw);
+    if (Number.isFinite(n)) return normalizeLocalHour(n);
+  }
+  return normalizeLocalHour(new Date().getHours());
+}
+
 export function getRoomFxAttrs(roomFx = {}) {
   if (!roomFx || typeof roomFx !== 'object') return '';
   return Object.entries(roomFx)
@@ -346,66 +374,8 @@ function embedCounterGiftParcel(gift, x, y, scale = 0.42, depthY = null) {
 }
 
 // ============================================================================
-// 0. STUDIO GHIBLI LAYOUT BACKDROP & SPRITE PROP HELPERS (Shared by All 7 Rooms)
+// 0. STUDIO GHIBLI LAYOUT HITBOX & SPRITE PROP HELPERS (Shared by All 7 Rooms)
 // ============================================================================
-
-const ROOM_PASTEL_TOP_FILLS = {
-  living: '#EAD7BE',
-  bakery: '#EDD8B8',
-  kitchen: '#F7E9C6',
-  office: '#D2E0CC',
-  garden: '#7FC9F6',
-  loft: '#4C4176',
-  bath: '#F3EAE0',
-};
-
-export function renderGhibliBackdropLayer(roomId, uid = 'hcr') {
-  const layout = getRoomLayout(roomId);
-  const b = layout?.backdrop || {
-    href: `./assets/rooms/bg-${roomId}.webp`,
-    x: -280,
-    y: -88,
-    w: 960,
-    h: 540,
-    floorFill: '#D4A16A',
-  };
-  const topFill = ROOM_PASTEL_TOP_FILLS[roomId] || '#F5E6CE';
-  const midFill = mixHex(topFill, b.floorFill || '#D4A16A', 0.45);
-  const gradId = `${uid}-${roomId}-bg-fb`;
-  const patId = `${uid}-${roomId}-flr-pat`;
-  const seamCol = mixHex(b.floorFill || '#D4A16A', '#3B2820', 0.16);
-  const hiCol = mixHex(b.floorFill || '#D4A16A', '#FFFDF7', 0.18);
-  const isTile = roomId === 'kitchen' || roomId === 'bath' || roomId === 'garden';
-  const floorPatternMarkup = isTile
-    ? `<pattern id="${patId}" width="64" height="64" patternUnits="userSpaceOnUse">
-        <rect width="64" height="64" fill="${b.floorFill}"/>
-        <rect x="0" y="0" width="32" height="32" fill="${hiCol}" fill-opacity="0.42"/>
-        <rect x="32" y="32" width="32" height="32" fill="${hiCol}" fill-opacity="0.42"/>
-        <path d="M0 32 L64 32 M32 0 L32 64 M0 0 L64 0 M0 0 L0 64" stroke="${seamCol}" stroke-width="1" stroke-opacity="0.28"/>
-      </pattern>`
-    : `<pattern id="${patId}" width="84" height="44" patternUnits="userSpaceOnUse">
-        <rect width="84" height="44" fill="${b.floorFill}"/>
-        <rect x="0" y="0" width="84" height="22" fill="${hiCol}" fill-opacity="0.22"/>
-        <path d="M0 22 L84 22 M0 44 L84 44 M28 0 L28 22 M64 22 L64 44" stroke="${seamCol}" stroke-width="1.1" stroke-opacity="0.32"/>
-      </pattern>`;
-
-  return `
-    <defs>
-      <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${topFill}"/>
-        <stop offset="46%" stop-color="${midFill}"/>
-        <stop offset="68%" stop-color="${b.floorFill}"/>
-        <stop offset="100%" stop-color="${b.floorFill}"/>
-      </linearGradient>
-      ${floorPatternMarkup}
-    </defs>
-    <g class="room-ghibli-backdrop" pointer-events="none">
-      <rect x="${WORLD_BLEED.x}" y="${WORLD_BLEED.topY}" width="${WORLD_BLEED.w}" height="${BLEED_H}" fill="url(#${gradId})" pointer-events="none"/>
-      <rect x="${WORLD_BLEED.x}" y="420" width="${WORLD_BLEED.w}" height="420" fill="url(#${patId})" pointer-events="none"/>
-      <image href="${b.href}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" preserveAspectRatio="xMidYMid slice" pointer-events="none"/>
-    </g>
-  `;
-}
 
 export function renderLayoutHitBoxRect(hb, actionObj = null, extraClass = '') {
   if (!hb || !(Number(hb.w) > 0) || !(Number(hb.h) > 0)) return '';
@@ -444,7 +414,9 @@ export function renderLayoutPropSprite(prop, opts = {}) {
           (opts.state?.ui?.preview?.type === 'decor' &&
             opts.state.ui.preview.spotId === prop.spotId)))
   );
-  const useSvg = prop.renderMode === 'svg';
+  const href = prop.sprite || prop.href;
+  const isLegacyWebp = typeof href === 'string' && /\.webp(?:$|\?)/i.test(href);
+  const useSvg = prop.renderMode === 'svg' || !href || isLegacyWebp;
 
   let imageMarkup = '';
   let hoistedFxHits = '';
@@ -1254,6 +1226,10 @@ export function renderGardenDioramaBody({
   lighting,
   uid = 'hcg',
   roomStyle = null,
+  weather = null,
+  localHour = null,
+  livingHome = null,
+  scrapbook = null,
   avatarStageMarkup = '',
   petStageMarkup = '',
   chalkAnchorsMarkup = '',
@@ -1270,6 +1246,11 @@ export function renderGardenDioramaBody({
 
   const layout = getRoomLayout('garden');
   const effStyle = resolveEffectiveRoomStyle(state, 'garden', roomStyle);
+  const effWeather = weather != null ? normalizeRoomWeather(weather) : resolveEffectiveRoomWeather(state);
+  const effLocalHour = localHour != null ? normalizeLocalHour(localHour) : resolveEffectiveLocalHour(state);
+  const shellStyle = { ...effStyle, weather: effWeather, localHour: effLocalHour };
+  const effLivingHome = livingHome ?? state?.livingHome ?? null;
+  const effScrapbook = Array.isArray(scrapbook) ? scrapbook : (Array.isArray(state?.scrapbook) ? state.scrapbook : []);
   const spotTiers = buildSpotTiersMap(state);
   const roomFx = resolveEffectiveRoomFx(state, 'garden');
   const wallSpots = getWallSpotsForRoom('garden');
@@ -1366,13 +1347,32 @@ export function renderGardenDioramaBody({
     };
   });
 
-  const skyAndShellMarkup = renderCachedSkyAndShell('garden', effStyle, mode, uid, layout, spotTiers);
-  const richCtx = { lighting: mode, uid, roomStyle: effStyle, roomFx, showInteractive, decorMode };
+  const skyAndShellMarkup = renderCachedSkyAndShell('garden', shellStyle, mode, uid, layout, spotTiers);
+  const richCtx = {
+    lighting: mode,
+    uid,
+    roomStyle: shellStyle,
+    roomFx,
+    showInteractive,
+    decorMode,
+    livingHome: effLivingHome,
+    scrapbook: effScrapbook,
+    weather: effWeather,
+    localHour: effLocalHour,
+  };
   const richWallMarkup = renderRoomRichWallAndWings('garden', { ...richCtx, skipWallHits: true });
-  const richRugsMarkup = renderRoomRichFloorRugs('garden', { lighting: mode, uid });
+  const richRugsMarkup = renderRoomRichFloorRugs('garden', richCtx);
   const richDepthProps = getRoomRichDepthProps('garden', richCtx);
-  const lightLayerMarkup = renderVolumetricLightLayer('garden', mode, uid, layout, { spotTiers, roomFx });
-  const atmoGradeMarkup = renderRoomAtmosphereGrade('garden', mode, uid);
+  const lightLayerMarkup = renderVolumetricLightLayer('garden', mode, uid, layout, {
+    spotTiers,
+    roomFx,
+    weather: effWeather,
+    localHour: effLocalHour,
+  });
+  const atmoGradeMarkup = renderRoomAtmosphereGrade('garden', mode, uid, {
+    weather: effWeather,
+    localHour: effLocalHour,
+  });
   const richHitsMarkup = showInteractive ? renderRoomRichInteractiveHits('garden', richCtx) : '';
 
   return `
@@ -1460,6 +1460,10 @@ export function renderLoftDioramaBody({
   lighting,
   uid = 'hcl',
   roomStyle = null,
+  weather = null,
+  localHour = null,
+  livingHome = null,
+  scrapbook = null,
   avatarStageMarkup = '',
   petStageMarkup = '',
   chalkAnchorsMarkup = '',
@@ -1476,6 +1480,11 @@ export function renderLoftDioramaBody({
 
   const layout = getRoomLayout('loft');
   const effStyle = resolveEffectiveRoomStyle(state, 'loft', roomStyle);
+  const effWeather = weather != null ? normalizeRoomWeather(weather) : resolveEffectiveRoomWeather(state);
+  const effLocalHour = localHour != null ? normalizeLocalHour(localHour) : resolveEffectiveLocalHour(state);
+  const shellStyle = { ...effStyle, weather: effWeather, localHour: effLocalHour };
+  const effLivingHome = livingHome ?? state?.livingHome ?? null;
+  const effScrapbook = Array.isArray(scrapbook) ? scrapbook : (Array.isArray(state?.scrapbook) ? state.scrapbook : []);
   const spotTiers = buildSpotTiersMap(state);
   const roomFx = resolveEffectiveRoomFx(state, 'loft');
   const wallSpots = getWallSpotsForRoom('loft');
@@ -1560,13 +1569,32 @@ export function renderLoftDioramaBody({
     };
   });
 
-  const skyAndShellMarkup = renderCachedSkyAndShell('loft', effStyle, mode, uid, layout, spotTiers);
-  const richCtx = { lighting: mode, uid, roomStyle: effStyle, roomFx, showInteractive, decorMode };
+  const skyAndShellMarkup = renderCachedSkyAndShell('loft', shellStyle, mode, uid, layout, spotTiers);
+  const richCtx = {
+    lighting: mode,
+    uid,
+    roomStyle: shellStyle,
+    roomFx,
+    showInteractive,
+    decorMode,
+    livingHome: effLivingHome,
+    scrapbook: effScrapbook,
+    weather: effWeather,
+    localHour: effLocalHour,
+  };
   const richWallMarkup = renderRoomRichWallAndWings('loft', { ...richCtx, skipWallHits: true });
-  const richRugsMarkup = renderRoomRichFloorRugs('loft', { lighting: mode, uid });
+  const richRugsMarkup = renderRoomRichFloorRugs('loft', richCtx);
   const richDepthProps = getRoomRichDepthProps('loft', richCtx);
-  const lightLayerMarkup = renderVolumetricLightLayer('loft', mode, uid, layout, { spotTiers, roomFx });
-  const atmoGradeMarkup = renderRoomAtmosphereGrade('loft', mode, uid);
+  const lightLayerMarkup = renderVolumetricLightLayer('loft', mode, uid, layout, {
+    spotTiers,
+    roomFx,
+    weather: effWeather,
+    localHour: effLocalHour,
+  });
+  const atmoGradeMarkup = renderRoomAtmosphereGrade('loft', mode, uid, {
+    weather: effWeather,
+    localHour: effLocalHour,
+  });
   const richHitsMarkup = showInteractive ? renderRoomRichInteractiveHits('loft', richCtx) : '';
 
   return `

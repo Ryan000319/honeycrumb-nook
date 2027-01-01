@@ -13,8 +13,22 @@ const DEFAULT_ICE_SERVERS = [
 ];
 
 const ICE_CACHE_TTL_MS = 10 * 60 * 1000;
+const SPATIAL_SAME_ROOM_FREQ_HZ = 18000;
+const SPATIAL_DIFF_ROOM_FREQ_HZ = 1350;
+const SPATIAL_SAME_ROOM_GAIN = 1.0;
+const SPATIAL_DIFF_ROOM_GAIN = 0.78;
+const SPATIAL_RAMP_SEC = 0.25;
+
 let cachedIceServers = null;
 let cachedIceAt = 0;
+let activeVoiceControllerRef = null;
+
+export function setSpatialContext(opts = {}) {
+  return activeVoiceControllerRef?.setSpatialContext?.(opts) ?? {
+    sameRoom: opts?.sameRoom !== undefined ? Boolean(opts.sameRoom) : true,
+    partnerRoomId: typeof opts?.partnerRoomId === 'string' ? opts.partnerRoomId.trim() : '',
+  };
+}
 
 async function resolveIceServers() {
   const now = Date.now();
@@ -83,6 +97,8 @@ export function createRoomVoiceController({
     partnerSpeaking: false,
     remoteTrackActive: false,
     remoteAudioBlocked: false,
+    sameRoom: true,
+    partnerRoomId: '',
     roomCode: '',
     errorMsg: '',
   };
@@ -92,6 +108,17 @@ export function createRoomVoiceController({
   let remoteStream = null;
   let remoteAudioEl = null;
   let audioCtx = null;
+  let spatialState = {
+    sameRoom: true,
+    partnerRoomId: '',
+  };
+  let spatialAudioCtx = null;
+  let spatialOwnsCtx = false;
+  let spatialStateChangeHandler = null;
+  let spatialSource = null;
+  let spatialFilter = null;
+  let spatialGain = null;
+  let spatialRoutingActive = false;
   let localAnalyser = null;
   let localData = null;
   let analyserSource = null;
@@ -146,11 +173,305 @@ export function createRoomVoiceController({
     } else {
       el.autoplay = true;
       el.playsInline = true;
-      el.muted = false;
-      el.volume = 1.0;
     }
     remoteAudioEl = el;
     return el;
+  }
+
+  function getSpatialTargetValues() {
+    return {
+      freq: spatialState.sameRoom ? SPATIAL_SAME_ROOM_FREQ_HZ : SPATIAL_DIFF_ROOM_FREQ_HZ,
+      gain: spatialState.sameRoom ? SPATIAL_SAME_ROOM_GAIN : SPATIAL_DIFF_ROOM_GAIN,
+    };
+  }
+
+  function disconnectSpatialNodesOnly() {
+    try {
+      spatialSource?.disconnect?.();
+    } catch {
+      // Ignore disconnect errors
+    }
+    try {
+      spatialFilter?.disconnect?.();
+    } catch {
+      // Ignore disconnect errors
+    }
+    try {
+      spatialGain?.disconnect?.();
+    } catch {
+      // Ignore disconnect errors
+    }
+    spatialSource = null;
+    spatialFilter = null;
+    spatialGain = null;
+    spatialRoutingActive = false;
+  }
+
+  function detachSpatialCtxListener() {
+    if (spatialAudioCtx && spatialStateChangeHandler) {
+      try {
+        if (typeof spatialAudioCtx.removeEventListener === 'function') {
+          spatialAudioCtx.removeEventListener('statechange', spatialStateChangeHandler);
+        } else if (spatialAudioCtx.onstatechange === spatialStateChangeHandler) {
+          spatialAudioCtx.onstatechange = null;
+        }
+      } catch {
+        // Ignore listener removal errors
+      }
+    }
+    spatialStateChangeHandler = null;
+  }
+
+  function teardownRemoteSpatialGraph() {
+    disconnectSpatialNodesOnly();
+    detachSpatialCtxListener();
+    if (spatialOwnsCtx && spatialAudioCtx) {
+      try {
+        spatialAudioCtx.close?.();
+      } catch {
+        // Ignore close errors
+      }
+    }
+    spatialAudioCtx = null;
+    spatialOwnsCtx = false;
+  }
+
+  function applyPlainAudioFallback(audio = remoteAudioEl) {
+    const el = audio || ensureRemoteAudioEl();
+    if (!el) return;
+    const { gain } = getSpatialTargetValues();
+    try {
+      el.muted = false;
+    } catch {
+      // Ignore read-only errors
+    }
+    try {
+      el.volume = gain;
+    } catch {
+      // Ignore iOS read-only volume errors
+    }
+  }
+
+  function applySpatialTargets({ animate = true } = {}) {
+    const { freq, gain } = getSpatialTargetValues();
+    if (
+      spatialRoutingActive &&
+      spatialAudioCtx &&
+      spatialAudioCtx.state === 'running' &&
+      spatialFilter &&
+      spatialGain
+    ) {
+      try {
+        const now = Number(spatialAudioCtx.currentTime) || 0;
+        const endAt = now + SPATIAL_RAMP_SEC;
+
+        if (spatialFilter.frequency) {
+          spatialFilter.frequency.cancelScheduledValues?.(now);
+          if (animate) {
+            const curFreq = Math.max(
+              100,
+              Number(spatialFilter.frequency.value) ||
+                (spatialState.sameRoom ? SPATIAL_DIFF_ROOM_FREQ_HZ : SPATIAL_SAME_ROOM_FREQ_HZ),
+            );
+            spatialFilter.frequency.setValueAtTime?.(curFreq, now);
+            if (typeof spatialFilter.frequency.exponentialRampToValueAtTime === 'function') {
+              spatialFilter.frequency.exponentialRampToValueAtTime(freq, endAt);
+            } else if (typeof spatialFilter.frequency.linearRampToValueAtTime === 'function') {
+              spatialFilter.frequency.linearRampToValueAtTime(freq, endAt);
+            } else {
+              spatialFilter.frequency.value = freq;
+            }
+          } else if (typeof spatialFilter.frequency.setValueAtTime === 'function') {
+            spatialFilter.frequency.setValueAtTime(freq, now);
+          } else {
+            spatialFilter.frequency.value = freq;
+          }
+        }
+
+        if (spatialGain.gain) {
+          spatialGain.gain.cancelScheduledValues?.(now);
+          if (animate) {
+            const curGain = Math.max(
+              0.0001,
+              Number(spatialGain.gain.value) ||
+                (spatialState.sameRoom ? SPATIAL_DIFF_ROOM_GAIN : SPATIAL_SAME_ROOM_GAIN),
+            );
+            spatialGain.gain.setValueAtTime?.(curGain, now);
+            if (typeof spatialGain.gain.linearRampToValueAtTime === 'function') {
+              spatialGain.gain.linearRampToValueAtTime(gain, endAt);
+            } else {
+              spatialGain.gain.value = gain;
+            }
+          } else if (typeof spatialGain.gain.setValueAtTime === 'function') {
+            spatialGain.gain.setValueAtTime(gain, now);
+          } else {
+            spatialGain.gain.value = gain;
+          }
+        }
+
+        if (remoteAudioEl) {
+          try {
+            remoteAudioEl.muted = true;
+          } catch {
+            // Ignore
+          }
+        }
+        return;
+      } catch (err) {
+        console.warn('[voice] spatial ramp fallback to plain audio', err?.name || err);
+        disconnectSpatialNodesOnly();
+      }
+    }
+
+    if (spatialRoutingActive && (!spatialAudioCtx || spatialAudioCtx.state !== 'running')) {
+      disconnectSpatialNodesOnly();
+    }
+    if (remoteAudioEl || remoteStream) {
+      applyPlainAudioFallback();
+    }
+  }
+
+  function tryAttachWebAudioSpatialNodes(ctxRef, stream, audio) {
+    if (!ctxRef || ctxRef.state !== 'running' || !stream) return false;
+    if (typeof ctxRef.createMediaStreamSource !== 'function') return false;
+    disconnectSpatialNodesOnly();
+    try {
+      const { freq, gain } = getSpatialTargetValues();
+      const now = Number(ctxRef.currentTime) || 0;
+
+      const src = ctxRef.createMediaStreamSource(stream);
+      const filter = ctxRef.createBiquadFilter();
+      filter.type = 'lowpass';
+      if (filter.frequency?.setValueAtTime) {
+        filter.frequency.setValueAtTime(freq, now);
+      } else if (filter.frequency) {
+        filter.frequency.value = freq;
+      }
+      if (filter.Q?.setValueAtTime) {
+        filter.Q.setValueAtTime(0.707, now);
+      }
+
+      const gainNode = ctxRef.createGain();
+      if (gainNode.gain?.setValueAtTime) {
+        gainNode.gain.setValueAtTime(gain, now);
+      } else if (gainNode.gain) {
+        gainNode.gain.value = gain;
+      }
+
+      src.connect(filter);
+      filter.connect(gainNode);
+      gainNode.connect(ctxRef.destination);
+
+      spatialSource = src;
+      spatialFilter = filter;
+      spatialGain = gainNode;
+      spatialRoutingActive = true;
+
+      if (audio) {
+        try {
+          audio.muted = true;
+        } catch {
+          // Ignore
+        }
+      }
+      return true;
+    } catch (err) {
+      console.warn('[voice] Web Audio spatial graph unavailable, using audio element volume', err?.name || err);
+      disconnectSpatialNodesOnly();
+      applyPlainAudioFallback(audio);
+      return false;
+    }
+  }
+
+  function setupRemoteSpatialGraph(stream, audio) {
+    teardownRemoteSpatialGraph();
+    if (!stream) {
+      applyPlainAudioFallback(audio);
+      return;
+    }
+
+    try {
+      let ctxRef = audioCtx && audioCtx.state !== 'closed' ? audioCtx : null;
+      let owns = false;
+      if (!ctxRef) {
+        const AC =
+          (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) ||
+          globalThis.AudioContext ||
+          globalThis.webkitAudioContext ||
+          null;
+        if (typeof AC === 'function') {
+          try {
+            ctxRef = new AC({ latencyHint: 'interactive' });
+          } catch {
+            ctxRef = new AC();
+          }
+          owns = true;
+        }
+      }
+
+      if (!ctxRef) {
+        applyPlainAudioFallback(audio);
+        return;
+      }
+
+      spatialAudioCtx = ctxRef;
+      spatialOwnsCtx = owns;
+
+      const onCtxStateChange = () => {
+        if (destroyed || spatialAudioCtx !== ctxRef || remoteStream !== stream) return;
+        if (ctxRef.state === 'running') {
+          if (!spatialRoutingActive) {
+            tryAttachWebAudioSpatialNodes(ctxRef, stream, remoteAudioEl || audio);
+          }
+        } else {
+          // iOS Safari suspended or interrupted AudioContext: immediately unmute plain <audio> fallback!
+          disconnectSpatialNodesOnly();
+          applyPlainAudioFallback(remoteAudioEl || audio);
+        }
+      };
+      spatialStateChangeHandler = onCtxStateChange;
+      if (typeof ctxRef.addEventListener === 'function') {
+        ctxRef.addEventListener('statechange', onCtxStateChange);
+      } else if (!ctxRef.onstatechange) {
+        ctxRef.onstatechange = onCtxStateChange;
+      }
+
+      if (ctxRef.state !== 'running' && typeof ctxRef.resume === 'function') {
+        Promise.resolve(ctxRef.resume())
+          .then(() => onCtxStateChange())
+          .catch(() => {});
+      }
+
+      if (ctxRef.state === 'running') {
+        tryAttachWebAudioSpatialNodes(ctxRef, stream, audio);
+      } else {
+        applyPlainAudioFallback(audio);
+      }
+    } catch (err) {
+      console.warn('[voice] spatial setup fallback to plain audio', err?.name || err);
+      teardownRemoteSpatialGraph();
+      applyPlainAudioFallback(audio);
+    }
+  }
+
+  function setSpatialContext(opts = {}) {
+    const safeOpts = opts && typeof opts === 'object' ? opts : {};
+    const nextSameRoom = safeOpts.sameRoom !== undefined ? Boolean(safeOpts.sameRoom) : true;
+    const nextPartnerRoomId =
+      typeof safeOpts.partnerRoomId === 'string' ? safeOpts.partnerRoomId.trim() : '';
+    const changed =
+      spatialState.sameRoom !== nextSameRoom || spatialState.partnerRoomId !== nextPartnerRoomId;
+    spatialState = {
+      sameRoom: nextSameRoom,
+      partnerRoomId: nextPartnerRoomId,
+    };
+    voiceState.sameRoom = nextSameRoom;
+    voiceState.partnerRoomId = nextPartnerRoomId;
+    applySpatialTargets({ animate: true });
+    if (changed) {
+      emit();
+    }
+    return { ...spatialState };
   }
 
   function detachAudioUnlockListener() {
@@ -163,8 +484,20 @@ export function createRoomVoiceController({
     detachAudioUnlockListener();
     const audio = ensureRemoteAudioEl();
     if (!audio || !remoteStream) return;
-    audio.muted = false;
-    audio.volume = 1.0;
+    if (spatialAudioCtx && spatialAudioCtx.state !== 'running' && typeof spatialAudioCtx.resume === 'function') {
+      Promise.resolve(spatialAudioCtx.resume())
+        .then(() => {
+          if (!destroyed && remoteStream) {
+            if (!spatialRoutingActive) {
+              tryAttachWebAudioSpatialNodes(spatialAudioCtx, remoteStream, audio);
+            } else {
+              applySpatialTargets({ animate: false });
+            }
+          }
+        })
+        .catch(() => {});
+    }
+    applySpatialTargets({ animate: false });
     if (audio.srcObject !== remoteStream) {
       audio.srcObject = remoteStream;
     }
@@ -189,12 +522,14 @@ export function createRoomVoiceController({
     if (!stream) return;
     remoteStream = stream;
     const audio = ensureRemoteAudioEl();
-    if (!audio) return;
-    audio.muted = false;
-    audio.volume = 1.0;
+    if (!audio) {
+      setupRemoteSpatialGraph(stream, null);
+      return;
+    }
     if (audio.srcObject !== stream) {
       audio.srcObject = stream;
     }
+    setupRemoteSpatialGraph(stream, audio);
     const p = audio.play?.();
     if (p && typeof p.then === 'function') {
       p.then(() => {
@@ -595,6 +930,9 @@ export function createRoomVoiceController({
       // Ignore disconnect errors
     }
     analyserSource = null;
+    if (spatialAudioCtx && spatialAudioCtx === audioCtx && !spatialOwnsCtx) {
+      teardownRemoteSpatialGraph();
+    }
     if (audioCtx) {
       try {
         audioCtx.onstatechange = null;
@@ -623,6 +961,7 @@ export function createRoomVoiceController({
     voiceState.remoteTrackActive = false;
     voiceState.remoteAudioBlocked = false;
     detachAudioUnlockListener();
+    teardownRemoteSpatialGraph();
     if (pc) {
       try {
         pc.onicecandidate = null;
@@ -639,6 +978,8 @@ export function createRoomVoiceController({
     if (remoteAudioEl) {
       try {
         remoteAudioEl.srcObject = null;
+        remoteAudioEl.muted = false;
+        remoteAudioEl.volume = 1.0;
       } catch {
         // Ignore audio reset errors
       }
@@ -897,9 +1238,12 @@ export function createRoomVoiceController({
 
       sendSig('join', { muted: false });
 
-      if (voiceState.partnerInVoice && !isPolite()) {
+      if (voiceState.partnerInVoice) {
         const conn = createPeerConnection(activeIceServers);
-        await startOfferIfNeeded(conn);
+        if (!isPolite()) {
+          await startOfferIfNeeded(conn);
+        }
+        scheduleConnectWatchdog(conn);
       }
 
       syncSpeakingMeterSchedule();
@@ -1225,8 +1569,10 @@ export function createRoomVoiceController({
     document.addEventListener('visibilitychange', handleVisibilityChange);
   }
 
-  return {
+  const controller = {
     getState: () => ({ ...voiceState }),
+    getSpatialContext: () => ({ ...spatialState }),
+    setSpatialContext,
     join,
     leave,
     toggleMute,
@@ -1238,7 +1584,11 @@ export function createRoomVoiceController({
       destroyed = true;
       joinToken += 1;
       leave({ silent: true });
+      teardownRemoteSpatialGraph();
       detachAudioUnlockListener();
+      if (activeVoiceControllerRef === controller) {
+        activeVoiceControllerRef = null;
+      }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
@@ -1256,4 +1606,7 @@ export function createRoomVoiceController({
       }
     },
   };
+
+  activeVoiceControllerRef = controller;
+  return controller;
 }

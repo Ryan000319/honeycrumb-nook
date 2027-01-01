@@ -1,5 +1,5 @@
-// Honeycrumb Nook v25: Rich Semi-Realistic Cel-Vector Furnishings, Side-Wing Architectural
-// Extensions, Ceiling Chandeliers, Heirloom Woven Rugs & Interactive Storytelling Props (All 7 Rooms).
+// Honeycrumb Nook v26: Rich Semi-Realistic Cel-Vector Furnishings, Side-Wing Architectural
+// Extensions, Ceiling Chandeliers, Heirloom Woven Rugs & Living-Home Storytelling Props (All 7 Rooms).
 // Strict Rules: Pure printable ASCII only (ZERO em-dashes, ZERO en-dashes, ZERO raw Unicode emojis).
 // Thermal Rule: 100% static SVG gradients + GPU opacity/transform only (zero blur/raster churn).
 // GPU Rule: Never animate CSS transform on an SVG <g> that has an inline transform="..." attribute.
@@ -13,6 +13,26 @@ const SW_IN = '1.1';
 const SW_FINE = '0.85';
 
 const VALID_ROOMS = new Set(['bakery', 'living', 'kitchen', 'office', 'garden', 'loft', 'bath']);
+
+// 8-color cozy pastel/ink gouache palette for the 16x16 shared Office easel (indices '0'..'7').
+export const SHARED_EASEL_PALETTE = [
+  '#FFFDF5', // 0: Warm Cream Gouache Paper
+  '#3B2820', // 1: Warm Espresso Ink
+  '#F27D92', // 2: Blush Rose Petal
+  '#FFB464', // 3: Honey Apricot
+  '#FFE272', // 4: Buttercup Sun
+  '#7BC67E', // 5: Meadow Sage Green
+  '#7CC4F2', // 6: Ghibli Sky Blue
+  '#B89AF4', // 7: Twilight Lavender
+];
+
+const MAIL_SEAL_COLORS = {
+  rose: '#E85A72',
+  gold: '#E8B23C',
+  sage: '#66AE78',
+  lavender: '#9B7AE0',
+  berry: '#C84E68',
+};
 
 const RICH_DEFAULT_FX = {
   bakery: { ceilingOn: true, kettleSteam: true, lampOn: true },
@@ -39,6 +59,21 @@ function escAttr(val) {
     .replace(/>/g, '&gt;');
 }
 
+function escText(val) {
+  return String(val == null ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function localTodayStr(ms = Date.now()) {
+  const d = new Date(ms);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 function resolveRichCtx(roomId, ctx = {}) {
   const safeRoom = VALID_ROOMS.has(roomId) ? roomId : 'bakery';
   const decorMode = Boolean(ctx?.decorMode ?? (ctx?.state?.ui?.activeDrawer === 'decor'));
@@ -52,7 +87,7 @@ function resolveRichCtx(roomId, ctx = {}) {
   const skipWallHits = Boolean(ctx?.skipWallHits);
 
   const fx = { ...(RICH_DEFAULT_FX[safeRoom] || {}) };
-  const stored = ctx?.state?.ui?.roomFx?.[safeRoom];
+  const stored = ctx?.state?.roomFx?.[safeRoom] || ctx?.state?.ui?.roomFx?.[safeRoom];
   if (stored && typeof stored === 'object') {
     for (const [k, v] of Object.entries(stored)) {
       if (typeof v === 'boolean') fx[k] = v;
@@ -67,12 +102,44 @@ function resolveRichCtx(roomId, ctx = {}) {
     if (typeof ctx?.[k] === 'boolean') fx[k] = ctx[k];
   }
 
+  const livingHome =
+    ctx?.livingHome && typeof ctx.livingHome === 'object'
+      ? ctx.livingHome
+      : ctx?.state?.livingHome && typeof ctx.state.livingHome === 'object'
+        ? ctx.state.livingHome
+        : null;
+  const scrapbook = Array.isArray(ctx?.scrapbook)
+    ? ctx.scrapbook
+    : Array.isArray(ctx?.state?.scrapbook)
+      ? ctx.state.scrapbook
+      : [];
+  const lighting =
+    typeof ctx?.lighting === 'string' && ctx.lighting
+      ? ctx.lighting
+      : typeof ctx?.state?.lighting === 'string' && ctx.state.lighting
+        ? ctx.state.lighting
+        : 'day';
+  const isDuskOrNight = lighting === 'dusk' || lighting === 'night';
+  const swingOccupied = Boolean(ctx?.swingOccupied ?? ctx?.state?.ui?.swingOccupied);
+  const nowMs = Number.isFinite(Number(ctx?.nowMs)) ? Number(ctx.nowMs) : Date.now();
+  const todayStr =
+    typeof ctx?.todayStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ctx.todayStr)
+      ? ctx.todayStr
+      : localTodayStr(nowMs);
+
   return {
     roomId: safeRoom,
     decorMode,
     showInteractive,
     skipWallHits,
     fx,
+    livingHome,
+    scrapbook,
+    lighting,
+    isDuskOrNight,
+    swingOccupied,
+    nowMs,
+    todayStr,
     p: `rw-${safeRoom}`,
     rp: `rr-${safeRoom}`,
   };
@@ -88,15 +155,29 @@ const ROOM_RICH_STYLE_CSS = `
     cursor: pointer;
     transition: stroke-opacity 0.16s ease, fill-opacity 0.16s ease;
   }
-  .room-diorama-svg .fx-rich-hit:hover {
+  /* Gentle one-time entry discovery shimmer for touch/mobile & desktop discoverability (1 run -> 0 idle cost) */
+  .room-diorama-svg .fx-discover-glint {
+    stroke: #FFF6C8;
+    stroke-width: 1.1px;
+    stroke-opacity: 0;
+    animation: hcr-discover-glint 1.05s ease-out 0.15s 1 forwards;
+  }
+  .room-diorama-svg .fx-rich-hit:hover,
+  .room-diorama-svg .fx-discover-glint:hover {
     stroke: #FFF7D6;
     stroke-width: 1.5px;
-    stroke-opacity: 0.46;
+    stroke-opacity: 0.48;
   }
-  .room-diorama-svg .fx-rich-hit:focus-visible {
+  .room-diorama-svg .fx-rich-hit:focus-visible,
+  .room-diorama-svg .fx-discover-glint:focus-visible {
     stroke: #FFE27A;
     stroke-width: 2.2px;
     stroke-opacity: 0.94;
+  }
+  @keyframes hcr-discover-glint {
+    0%   { stroke-opacity: 0; fill-opacity: 0; }
+    36%  { stroke-opacity: 0.40; fill: #FFF8D8; fill-opacity: 0.07; }
+    100% { stroke-opacity: 0; fill-opacity: 0; }
   }
 
   /* Celebratory bounce for room-prop click targets (always inner <g> with zero inline transform) */
@@ -341,26 +422,77 @@ const ROOM_RICH_STYLE_CSS = `
     100% { transform: translate3d(2.5px, -16px, 0) scale3d(1.22, 1.25, 1); opacity: 0; }
   }
 
+  /* 8. Living-Home v26 GPU Accents: Mail/Bed Sparkle, Hinoki Tub Ripples & Occupied Garden Swing */
+  .room-diorama-svg .rich-mail-sparkle,
+  .room-diorama-svg .rich-bed-made-sparkle {
+    transform-box: fill-box;
+    transform-origin: center center;
+    animation: hcr-rich-sparkle-pulse 2.2s ease-in-out infinite alternate;
+  }
+  @keyframes hcr-rich-sparkle-pulse {
+    0%   { transform: scale3d(0.84, 0.84, 1); opacity: 0.52; }
+    100% { transform: scale3d(1.16, 1.16, 1); opacity: 1; }
+  }
+
+  .room-diorama-svg .rich-water-ripple-a {
+    transform-box: fill-box;
+    transform-origin: center center;
+    animation: hcr-rich-water-ripple 3.8s ease-out infinite;
+  }
+  .room-diorama-svg .rich-water-ripple-b {
+    transform-box: fill-box;
+    transform-origin: center center;
+    animation: hcr-rich-water-ripple 3.8s ease-out 1.9s infinite;
+  }
+  @keyframes hcr-rich-water-ripple {
+    0%   { transform: scale3d(0.72, 0.72, 1); opacity: 0; }
+    24%  { opacity: 0.58; }
+    100% { transform: scale3d(1.18, 1.18, 1); opacity: 0; }
+  }
+
+  .room-diorama-svg .rich-swing-pendulum-rock,
+  .room-diorama-svg .prop-garden_swing.is-swing-occupied,
+  svg[data-swing-occupied="true"] .prop-garden_swing,
+  .room-diorama-svg:has(.rich-swing-occupied-anchor) .prop-garden_swing {
+    transform-box: fill-box;
+    transform-origin: center top;
+    animation: hcr-rich-swing-rock 3.6s ease-in-out infinite alternate;
+  }
+  @keyframes hcr-rich-swing-rock {
+    0%   { transform: rotate(-1.6deg); }
+    100% { transform: rotate(1.6deg); }
+  }
+
   /* Thermal, Power Saver, Scene Pause & Reduced Motion Respect */
   #game-screen[data-scene-paused="true"] .room-layer-rich-wall *,
   #game-screen[data-scene-paused="true"] .room-layer-rich-rugs *,
+  #game-screen[data-scene-paused="true"] .room-layer-rich-hits *,
   #game-screen[data-scene-paused="true"] .rich-depth-prop *,
+  #game-screen[data-scene-paused="true"] .prop-garden_swing,
   html[data-power-mode="saver"] .room-layer-rich-wall *,
   html[data-power-mode="saver"] .room-layer-rich-rugs *,
+  html[data-power-mode="saver"] .room-layer-rich-hits *,
   html[data-power-mode="saver"] .rich-depth-prop *,
+  html[data-power-mode="saver"] .prop-garden_swing,
   html[data-power-mode="cool"] .room-layer-rich-wall *,
   html[data-power-mode="cool"] .room-layer-rich-rugs *,
+  html[data-power-mode="cool"] .room-layer-rich-hits *,
   html[data-power-mode="cool"] .rich-depth-prop *,
+  html[data-power-mode="cool"] .prop-garden_swing,
   html[data-idle-cool="true"] .room-layer-rich-wall *,
   html[data-idle-cool="true"] .room-layer-rich-rugs *,
-  html[data-idle-cool="true"] .rich-depth-prop * {
+  html[data-idle-cool="true"] .room-layer-rich-hits *,
+  html[data-idle-cool="true"] .rich-depth-prop *,
+  html[data-idle-cool="true"] .prop-garden_swing {
     animation-play-state: paused !important;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .room-layer-rich-wall *,
     .room-layer-rich-rugs *,
-    .rich-depth-prop * {
+    .room-layer-rich-hits *,
+    .rich-depth-prop *,
+    .prop-garden_swing {
       animation: none !important;
       transition: none !important;
     }
@@ -503,11 +635,161 @@ function richFxHit({
   const tOn = toastOn ? ` data-fx-toast-on="${escAttr(toastOn)}"` : '';
   const tOff = toastOff ? ` data-fx-toast-off="${escAttr(toastOff)}"` : '';
   const bAttr = burst ? ` data-fx-burst="${escAttr(burst)}"` : '';
-  return `<rect class="room-hitbox-rect fx-rich-hit" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(rx)}" fill="transparent" data-action="toggle-room-fx" data-fx-room="${escAttr(roomId)}" data-fx-key="${escAttr(fxKey)}" data-fx-sound="${escAttr(sound)}"${bAttr}${tOn}${tOff} role="button" tabindex="0" aria-pressed="${isOpen ? 'true' : 'false'}" aria-label="${escAttr(label)}" style="cursor:pointer"/>`;
+  return `<rect class="room-hitbox-rect fx-rich-hit fx-discover-glint" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(rx)}" fill="transparent" data-action="toggle-room-fx" data-fx-room="${escAttr(roomId)}" data-fx-key="${escAttr(fxKey)}" data-fx-sound="${escAttr(sound)}"${bAttr}${tOn}${tOff} role="button" tabindex="0" aria-pressed="${isOpen ? 'true' : 'false'}" aria-label="${escAttr(label)}" style="cursor:pointer"><title>${escText(label)}</title></rect>`;
 }
 
 function richPropHit({ x, y, w, h, rx = 7, propId, label }) {
-  return `<rect class="room-hitbox-rect fx-rich-hit" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(rx)}" fill="transparent" data-action="room-prop" data-prop-id="${escAttr(propId)}" role="button" tabindex="0" aria-label="${escAttr(label)}" style="cursor:pointer"/>`;
+  return `<rect class="room-hitbox-rect fx-rich-hit fx-discover-glint" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(rx)}" fill="transparent" data-action="room-prop" data-prop-id="${escAttr(propId)}" role="button" tabindex="0" aria-label="${escAttr(label)}" style="cursor:pointer"><title>${escText(label)}</title></rect>`;
+}
+
+function richActionHit({ x, y, w, h, rx = 7, action, label, extraAttrs = '' }) {
+  const extra = extraAttrs ? ` ${extraAttrs}` : '';
+  return `<rect class="room-hitbox-rect fx-rich-hit fx-discover-glint" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(rx)}" fill="transparent" data-action="${escAttr(action)}"${extra} role="button" tabindex="0" aria-label="${escAttr(label)}" style="cursor:pointer"><title>${escText(label)}</title></rect>`;
+}
+
+const POLAROID_ROOM_THEMES = {
+  bakery:  { sky: '#FCE0B6', hill: '#E89B5C', accent: '#E85A72' },
+  living:  { sky: '#FAD2BE', hill: '#C96E58', accent: '#FFE07A' },
+  kitchen: { sky: '#FFF2B8', hill: '#8BC284', accent: '#E86E7F' },
+  office:  { sky: '#CFE8FA', hill: '#7BB68A', accent: '#FFB464' },
+  garden:  { sky: '#BDE8FA', hill: '#6EBD72', accent: '#FF9EC2' },
+  loft:    { sky: '#38427C', hill: '#6E60A8', accent: '#FFE68A' },
+  bath:    { sky: '#FFDCE8', hill: '#A4D4BA', accent: '#FFFDF7' },
+};
+
+const FALLBACK_MINI_POLAROIDS = [
+  { id: '', roomId: 'bakery', lighting: 'golden', pinned: false },
+  { id: '', roomId: 'garden', lighting: 'day', pinned: false },
+  { id: '', roomId: 'loft', lighting: 'night', pinned: false },
+];
+
+function resolvePinnedPolaroidCards(rc) {
+  const pinnedIds = Array.isArray(rc?.livingHome?.polaroids?.pinnedIds)
+    ? rc.livingHome.polaroids.pinnedIds
+    : [];
+  const scrapbook = Array.isArray(rc?.scrapbook) ? rc.scrapbook : [];
+  const cards = [];
+  for (const rawId of pinnedIds) {
+    if (!rawId || cards.length >= 3) continue;
+    const found = scrapbook.find((entry) => entry && entry.id === rawId);
+    if (found) {
+      cards.push({
+        id: String(found.id),
+        roomId: VALID_ROOMS.has(found.roomId) ? found.roomId : 'bakery',
+        lighting: typeof found.lighting === 'string' ? found.lighting : 'day',
+        title: typeof found.title === 'string' ? found.title : '',
+        pinned: true,
+      });
+    }
+  }
+  let fbIdx = 0;
+  while (cards.length < 3) {
+    cards.push(FALLBACK_MINI_POLAROIDS[fbIdx % FALLBACK_MINI_POLAROIDS.length]);
+    fbIdx += 1;
+  }
+  return cards;
+}
+
+function renderMiniPolaroidCard(cx, cy, rotDeg, scale, card, pinKind = 'clip') {
+  const theme = POLAROID_ROOM_THEMES[card.roomId] || POLAROID_ROOM_THEMES.bakery;
+  const isNightCard = card.lighting === 'night' || card.lighting === 'dusk' || card.roomId === 'loft';
+  const skyFill = isNightCard && card.roomId !== 'loft' ? '#3E4A84' : theme.sky;
+  const sunFill = isNightCard ? '#FFE892' : theme.accent;
+  const dataId = card.pinned && card.id ? ` data-polaroid-id="${escAttr(card.id)}"` : '';
+  const cls = card.pinned ? 'rich-mini-polaroid is-pinned-polaroid' : 'rich-mini-polaroid is-fallback-polaroid';
+  const pinMarkup =
+    pinKind === 'clip'
+      ? `<rect x="-1.1" y="-10.8" width="2.2" height="3.6" rx="0.7" fill="#D89E60" stroke="${INK}" stroke-width="0.75"/>`
+      : `<circle cx="0" cy="-7.6" r="1.35" fill="${card.pinned ? '#E85A72' : '#E8B858'}" stroke="${INK}" stroke-width="0.65"/>`;
+
+  return (
+    `<g class="${cls}"${dataId} transform="translate(${f1(cx)}, ${f1(cy)}) rotate(${f1(rotDeg)}) scale(${f1(scale)})" pointer-events="none">` +
+    `<rect x="-7.5" y="-8.5" width="15" height="17.5" rx="1.4" fill="${CREAM_HI}" stroke="${INK}" stroke-width="0.95"/>` +
+    `<rect x="-5.8" y="-6.6" width="11.6" height="10.2" rx="0.7" fill="${skyFill}" stroke="${INK}" stroke-width="0.7"/>` +
+    `<path d="M-5.6 1.2 Q-1.5 -1.8 2.2 0.8 L5.6 -0.8 L5.6 3.5 L-5.6 3.5 Z" fill="${theme.hill}"/>` +
+    `<circle cx="2.5" cy="-3.4" r="1.8" fill="${sunFill}"/>` +
+    (card.pinned
+      ? `<path d="M0 7.2 C-1.8 5.9 -2.2 4.7 -1.1 4.4 C-0.5 4.2 0 4.7 0 5.1 C0 4.7 0.5 4.2 1.1 4.4 C2.2 4.7 1.8 5.9 0 7.2 Z" fill="#E85A72"/>`
+      : `<line x1="-3.6" y1="6" x2="3.6" y2="6" stroke="#C8B49A" stroke-width="0.9" stroke-linecap="round"/>`) +
+    pinMarkup +
+    `</g>`
+  );
+}
+
+function renderPinnedWallPolaroids(rc, variant) {
+  const cards = resolvePinnedPolaroidCards(rc);
+  const { p } = rc;
+  if (variant === 'bakery') {
+    // Twine line across Bakery spot_wall memory zone (x:24..108, y:106..128)
+    return (
+      `<g class="rich-wall-polaroids rich-wall-polaroids-bakery" pointer-events="none">` +
+      `<circle cx="26" cy="109" r="1.9" fill="url(#${p}-brass)" stroke="${INK}" stroke-width="0.85"/>` +
+      `<circle cx="106" cy="109" r="1.9" fill="url(#${p}-brass)" stroke="${INK}" stroke-width="0.85"/>` +
+      `<path d="M26 109 Q66 116 106 109" fill="none" stroke="#8C6444" stroke-width="1.15" stroke-linecap="round"/>` +
+      renderMiniPolaroidCard(41, 118, -5, 0.88, cards[0], 'clip') +
+      renderMiniPolaroidCard(66, 120, 3, 0.88, cards[1], 'clip') +
+      renderMiniPolaroidCard(91, 118, -4, 0.88, cards[2], 'clip') +
+      `</g>`
+    );
+  }
+  if (variant === 'living') {
+    // Walnut & brass 3-Polaroid gallery frame on Living left wall (x:20..76, y:175..210; 0.0px overlap with TV x:82..318, y:28..172!)
+    return (
+      `<g class="rich-wall-polaroids rich-wall-polaroids-living" pointer-events="none">` +
+      woodBox(20, 175, 56, 35, `url(#${p}-walnut)`, '#3E2313', 3) +
+      `<rect x="23" y="178" width="50" height="29" rx="1.8" fill="#F6EBDC" stroke="${INK}" stroke-width="0.85"/>` +
+      renderMiniPolaroidCard(32, 193, -4, 0.82, cards[0], 'pin') +
+      renderMiniPolaroidCard(48, 192.5, 2, 0.82, cards[1], 'pin') +
+      renderMiniPolaroidCard(64, 193, -3, 0.82, cards[2], 'pin') +
+      `</g>`
+    );
+  }
+  // Office shared desk corner hinged birch triptych Polaroid frame (x:176..224, y:203..227)
+  return (
+    `<g class="rich-wall-polaroids rich-wall-polaroids-office" pointer-events="none">` +
+    `<ellipse cx="200" cy="227" rx="23" ry="3.2" fill="#2A1812" fill-opacity="0.16"/>` +
+    woodBox(176, 203, 48, 23.5, `url(#${p}-birch)`, '#9E7E58', 2.6) +
+    `<rect x="178.5" y="205.5" width="43" height="18.5" rx="1.4" fill="#FAF2E4" stroke="${INK}" stroke-width="0.8"/>` +
+    renderMiniPolaroidCard(186, 215, -3, 0.72, cards[0], 'pin') +
+    renderMiniPolaroidCard(200, 214.5, 0, 0.74, cards[1], 'pin') +
+    renderMiniPolaroidCard(214, 215, 3, 0.72, cards[2], 'pin') +
+    `</g>`
+  );
+}
+
+function renderSharedEaselCanvasMarkup(canvasPixels) {
+  if (typeof canvasPixels !== 'string' || canvasPixels.length === 0) return '';
+  const rects = [];
+  for (let r = 0; r < 16; r += 1) {
+    let c = 0;
+    while (c < 16) {
+      const idx = r * 16 + c;
+      const ch = idx < canvasPixels.length ? canvasPixels[idx] : '0';
+      const parsed = ch === '.' ? 0 : parseInt(ch, 16);
+      const palIdx = Number.isFinite(parsed) && parsed >= 0 ? parsed % SHARED_EASEL_PALETTE.length : 0;
+      let end = c + 1;
+      while (end < 16) {
+        const nextIdx = r * 16 + end;
+        const nextCh = nextIdx < canvasPixels.length ? canvasPixels[nextIdx] : '0';
+        const nextParsed = nextCh === '.' ? 0 : parseInt(nextCh, 16);
+        const nextPalIdx = Number.isFinite(nextParsed) && nextParsed >= 0 ? nextParsed % SHARED_EASEL_PALETTE.length : 0;
+        if (nextPalIdx !== palIdx) break;
+        end += 1;
+      }
+      if (palIdx !== 0) {
+        const runW = end - c + (end < 16 ? 0.05 : 0);
+        const runH = r < 15 ? 1.05 : 1;
+        rects.push(`<rect x="${c}" y="${r}" width="${f1(runW)}" height="${f1(runH)}" fill="${SHARED_EASEL_PALETTE[palIdx]}"/>`);
+      }
+      c = end;
+    }
+  }
+  return (
+    `<g class="rich-shared-easel-canvas" pointer-events="none">` +
+    `<rect x="-132" y="288" width="48" height="36" fill="${SHARED_EASEL_PALETTE[0]}"/>` +
+    `<g transform="translate(-132, 288) scale(3, 2.25)">${rects.join('')}</g>` +
+    `</g>`
+  );
 }
 
 function woodBox(x, y, w, h, fillUrl, shadeHex, rx = 3, sw = SW_OUT) {
@@ -651,6 +933,13 @@ function renderBakeryWallAndWings(rc) {
   const { p, fx, showInteractive, skipWallHits } = rc;
   const ceilCls = fx.ceilingOn ? ' is-fx-open' : '';
   const ketCls = fx.kettleSteam ? ' is-fx-open' : '';
+  const mailList = Array.isArray(rc.livingHome?.mail) ? rc.livingHome.mail : [];
+  const unopenedArrivedMail = mailList.filter(
+    (m) => m && !m.openedAt && (Number(m.deliverAt) || 0) <= rc.nowMs
+  );
+  const hasNewMail = unopenedArrivedMail.length > 0;
+  const sealHex =
+    MAIL_SEAL_COLORS[unopenedArrivedMail[0]?.sealColor] || MAIL_SEAL_COLORS.rose;
 
   const ceilingMarkup = `
     <!-- Center 3-Globe Milk-Glass & Brass Patisserie Chandelier (cx=200, y=14..46, clears bay y=52) -->
@@ -690,9 +979,10 @@ function renderBakeryWallAndWings(rc) {
       <g class="fx-part rich-kettle-vis${ketCls}" data-fx-target="kettleSteam">
         <rect x="26" y="197" width="80" height="28" fill="#FFD484" fill-opacity="0.26"/>
       </g>
-      <!-- Upper Ceramic Flour/Sugar Canisters & Sourdough Loaf -->
-      ${ceramicJar(37, 195, 11, 13, `url(#${p}-ceramic)`, `url(#${p}-oak)`)}
-      ${ceramicJar(52, 195, 10, 12, `url(#${p}-ceramic)`, `url(#${p}-oak)`)}
+      <!-- Upper Ceramic Flour/Sugar Canisters, Espresso Mugs & Sourdough Pastry Bar -->
+      ${ceramicJar(35, 195, 10, 13, `url(#${p}-ceramic)`, `url(#${p}-oak)`)}
+      <rect x="46" y="189" width="6.5" height="6" rx="1.5" fill="#FAD2DC" stroke="${INK}" stroke-width="0.9"/>
+      <rect x="54.5" y="189" width="6.5" height="6" rx="1.5" fill="#CBE6C4" stroke="${INK}" stroke-width="0.9"/>
       <ellipse cx="74" cy="192" rx="11" ry="4.5" fill="#DF9B52" stroke="${INK}" stroke-width="1.1"/>
       <path d="M68 190 Q74 188 80 190" fill="none" stroke="#FFF2D6" stroke-width="1" stroke-linecap="round"/>
       ${ceramicJar(96, 195, 10, 13, '#DCEAD6', `url(#${p}-brass)`)}
@@ -752,6 +1042,24 @@ function renderBakeryWallAndWings(rc) {
       <path d="M-32 58 L-27 58 L-25 65 L-31 65 Z" fill="url(#${p}-brass)" stroke="${INK}" stroke-width="1"/>
       ${bevelSlab(-78, 146, 58, 3, 4, '#F5CB94', `url(#${p}-oak)`)}
       <rect x="-68" y="158" width="38" height="76" rx="2.5" fill="#C98A4E" stroke="${INK}" stroke-width="1.1"/>
+      <!-- Dutch Half-Door Brass Mail Slot & Peeking Wax-Sealed Envelope -->
+      <rect x="-63" y="172" width="28" height="9.5" rx="2" fill="url(#${p}-brass)" stroke="${INK}" stroke-width="1.05"/>
+      <rect x="-59.5" y="175.2" width="21" height="3.2" rx="1" fill="#3B2318"/>
+      ${
+        hasNewMail
+          ? `<g class="rich-mail-slot-envelope">
+               <polygon points="-58,177 -40,177 -38,191 -56,192" fill="#FFFDF5" stroke="${INK}" stroke-width="1.05" stroke-linejoin="round"/>
+               <polyline points="-58,177 -48,185 -40,177" fill="none" stroke="#C8AE8E" stroke-width="0.9" stroke-linejoin="round"/>
+               <circle cx="-48" cy="185" r="2.4" fill="${sealHex}" stroke="${INK}" stroke-width="0.75"/>
+               <g transform="translate(-35, 173)">
+                 <g class="rich-mail-sparkle">
+                   <circle cx="0" cy="0" r="3.4" fill="#FFE680" fill-opacity="0.45"/>
+                   <circle cx="0" cy="0" r="1.7" fill="#FFFDF4" stroke="#E8A234" stroke-width="0.7"/>
+                 </g>
+               </g>
+             </g>`
+          : ''
+      }
       <circle cx="-32" cy="140" r="2.4" fill="url(#${p}-brass)" stroke="${INK}" stroke-width="0.9"/>
       <!-- Mullioned French Patisserie Display Window (x:-196..-84, y:52..214) -->
       ${woodBox(-196, 52, 112, 198, `url(#${p}-oak)`, '#8A5629', 4)}
@@ -837,6 +1145,10 @@ function renderBakeryWallAndWings(rc) {
 
 function renderBakeryWallHits(rc) {
   const { fx } = rc;
+  const mailList = Array.isArray(rc.livingHome?.mail) ? rc.livingHome.mail : [];
+  const hasNewMail = mailList.some(
+    (m) => m && !m.openedAt && (Number(m.deliverAt) || 0) <= rc.nowMs
+  );
   return [
     richFxHit({
       x: 164,
@@ -865,6 +1177,35 @@ function renderBakeryWallHits(rc) {
       toastOff: 'Patisserie chandelier dimmed softly.',
       label: 'Toggle Copper Counter Pendant',
       isOpen: fx.ceilingOn,
+    }),
+    richActionHit({
+      x: -72,
+      y: 164,
+      w: 46,
+      h: 34,
+      rx: 7,
+      action: 'open-mail-slot',
+      label: hasNewMail
+        ? 'Open Brass Mail Slot (New Wax-Sealed Letter Waiting)'
+        : 'Check Dutch Door Brass Mail Slot',
+    }),
+    richActionHit({
+      x: 24,
+      y: 105,
+      w: 84,
+      h: 24,
+      rx: 6,
+      action: 'open-wall-polaroids',
+      label: 'View Pinned Memory Wall Polaroids',
+    }),
+    richActionHit({
+      x: 22,
+      y: 173,
+      w: 88,
+      h: 24,
+      rx: 6,
+      action: 'open-bakery-bar',
+      label: 'Espresso and Pastry Bar: Pour Two Warm Mugs',
     }),
     richFxHit({
       x: 26,
@@ -1020,6 +1361,8 @@ function renderLivingWallAndWings(rc) {
     </g>
   `;
 
+  const corePolaroidsMarkup = renderPinnedWallPolaroids(rc, 'living');
+
   const hits =
     showInteractive && !skipWallHits ? renderLivingWallHits(rc) : '';
 
@@ -1027,6 +1370,7 @@ function renderLivingWallAndWings(rc) {
     wingPilasters(p, `url(#${p}-walnut)`, '#4A2B18', 250) +
     leftWingMarkup +
     rightWingMarkup +
+    corePolaroidsMarkup +
     ceilingMarkup +
     hits
   );
@@ -1035,6 +1379,15 @@ function renderLivingWallAndWings(rc) {
 function renderLivingWallHits(rc) {
   const { fx } = rc;
   return [
+    richActionHit({
+      x: 18,
+      y: 174,
+      w: 58,
+      h: 37,
+      rx: 6,
+      action: 'open-wall-polaroids',
+      label: 'View Framed Living Room Polaroids',
+    }),
     richFxHit({
       x: 324,
       y: 14,
@@ -1491,6 +1844,15 @@ function renderOfficeWallHits(rc) {
       label: 'Toggle Woven Rattan Drum Pendant',
       isOpen: fx.ceilingOn,
     }),
+    richActionHit({
+      x: 175,
+      y: 201,
+      w: 50,
+      h: 29,
+      rx: 6,
+      action: 'open-wall-polaroids',
+      label: 'View Studio Desk Polaroid Frame',
+    }),
   ].join('\n');
 }
 
@@ -1828,8 +2190,8 @@ function renderLoftWallAndWings(rc) {
 }
 
 function renderLoftWallHits(rc) {
-  const { fx } = rc;
-  return [
+  const { fx, isDuskOrNight } = rc;
+  const hits = [
     richFxHit({
       x: 170,
       y: 14,
@@ -1858,7 +2220,22 @@ function renderLoftWallHits(rc) {
       label: 'Sway Crystal Moon Suncatcher Mobile',
       isOpen: fx.dreamCatcherSway,
     }),
-  ].join('\n');
+  ];
+  if (isDuskOrNight) {
+    hits.push(
+      richActionHit({
+        x: 240,
+        y: 72,
+        w: 35,
+        h: 96,
+        rx: 7,
+        action: 'open-loft-sleep',
+        extraAttrs: 'data-loft-mode="wish"',
+        label: 'Make a Bedtime Wish on the Starry Skylight',
+      })
+    );
+  }
+  return hits.join('\n');
 }
 
 function renderBathWallAndWings(rc) {
@@ -2017,6 +2394,15 @@ function renderBathWallHits(rc) {
       toastOff: 'Spa lanterns dimmed to candlelit calm.',
       label: 'Toggle Frosted Ryokan Wall Sconce',
       isOpen: fx.ceilingOn,
+    }),
+    richActionHit({
+      x: 38,
+      y: 120,
+      w: 110,
+      h: 78,
+      rx: 7,
+      action: 'start-bath-vanity',
+      label: 'Start Twin Vanity Couple Spa Routine',
     }),
     richPropHit({
       x: 166,
@@ -2234,8 +2620,40 @@ function wrapDepthProp(id, depthY, innerSvg) {
 }
 
 function getBakeryDepthProps(rc) {
-  const { p } = rc;
+  const { p, showInteractive } = rc;
+  const rawFood = rc.livingHome?.pets?.bowlFood;
+  const rawWater = rc.livingHome?.pets?.bowlWater;
+  const bowlFood = Number.isFinite(Number(rawFood))
+    ? Math.max(0, Math.min(100, Number(rawFood)))
+    : 100;
+  const bowlWater = Number.isFinite(Number(rawWater))
+    ? Math.max(0, Math.min(100, Number(rawWater)))
+    : 100;
+
+  const kibbleMarkup =
+    bowlFood >= 55
+      ? `<ellipse cx="348" cy="313" rx="6.6" ry="2.6" fill="#B86B35" stroke="${INK}" stroke-width="0.75"/>` +
+        `<circle cx="345.5" cy="312" r="1.4" fill="#D58548"/>` +
+        `<circle cx="348.2" cy="311.5" r="1.5" fill="#C9783D"/>` +
+        `<circle cx="350.8" cy="312.1" r="1.4" fill="#DDA05E"/>` +
+        `<circle cx="347" cy="313.2" r="1.3" fill="#A65E2E"/>`
+      : bowlFood >= 15
+        ? `<circle cx="346.8" cy="314.2" r="1.15" fill="#B86B35"/>` +
+          `<circle cx="349.5" cy="314.4" r="1.1" fill="#C9783D"/>`
+        : '';
+
+  const waterMarkup =
+    bowlWater >= 55
+      ? `<ellipse cx="367" cy="313.2" rx="6.6" ry="2.5" fill="#78D4FA" stroke="#4DA6D4" stroke-width="0.7"/>` +
+        `<path d="M362.5 312.6 Q367 311.2 371.2 312.6" fill="none" stroke="${CREAM_HI}" stroke-width="0.95" stroke-linecap="round"/>` +
+        `<circle cx="369.5" cy="313.5" r="0.9" fill="${CREAM_HI}"/>`
+      : bowlWater >= 15
+        ? `<ellipse cx="367" cy="314.4" rx="4.2" ry="1.4" fill="#8CD8F8"/>`
+        : '';
+
   return [
+    // 0. Pinned Memory Wall Mini Polaroids over spot_wall twine area (depthY:248 so it layers above wallSpots & behind all actors)
+    wrapDepthProp('bakery_wall_polaroids', 248, renderPinnedWallPolaroids(rc, 'bakery')),
     // 1. Terracotta Hearthstone Mat & Woven Baguette/Birch Basket (x:356, y:252, w:38, h:36; outside maxX:364)
     wrapDepthProp(
       'bakery_baguette_basket',
@@ -2249,6 +2667,40 @@ function getBakeryDepthProps(rc) {
          <line x1="378" y1="255" x2="381" y2="258" stroke="#FFF3D6" stroke-width="1" stroke-linecap="round"/>
          ${wovenBasket(361, 263, 28, 21)}
        </g>`
+    ),
+    // 1b. Ceramic Pet Food & Water Bowls on Oak Corner Mat (x:356, y:314)
+    wrapDepthProp(
+      'bakery_pet_bowls',
+      325,
+      `${shadowGrounded(357.5, 321, 22, 5.5)}
+       <g class="rich-pet-bowl-station" data-food-level="${f1(bowlFood)}" data-water-level="${f1(bowlWater)}" pointer-events="none">
+         <!-- Rounded Honey-Oak Placemat -->
+         <ellipse cx="357.5" cy="317.5" rx="21.5" ry="6.4" fill="url(#${p}-oak)" stroke="${INK}" stroke-width="1.15"/>
+         <!-- Left Ceramic Kibble Bowl (cx=348, cy=314) -->
+         <path d="M340 313.5 L356 313.5 L354.5 319.5 C351 321 345 321 341.5 319.5 Z" fill="#FAD4DC" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>
+         <ellipse cx="348" cy="313.5" rx="8" ry="3.1" fill="#F2E4D4" stroke="${INK}" stroke-width="1"/>
+         ${kibbleMarkup}
+         <!-- Right Ceramic Water Bowl (cx=367, cy=314) -->
+         <path d="M359 313.5 L375 313.5 L373.5 319.5 C370 321 364 321 360.5 319.5 Z" fill="#CBE8FA" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>
+         <ellipse cx="367" cy="313.5" rx="8" ry="3.1" fill="#E8E2D8" stroke="${INK}" stroke-width="1"/>
+         ${waterMarkup}
+       </g>
+       ${
+         showInteractive
+           ? richActionHit({
+               x: 335,
+               y: 303,
+               w: 45,
+               h: 22,
+               rx: 7,
+               action: 'refill-pet-bowl',
+               label:
+                 bowlFood < 40 || bowlWater < 40
+                   ? 'Refill Ceramic Pet Food and Water Bowls (Low)'
+                   : 'Refill Ceramic Pet Food and Water Bowls',
+             })
+           : ''
+       }`
     ),
     // 2. Glazed Cream Planter with Olive Topiary (x:368, y:392, w:28, h:42; outside maxX:364)
     wrapDepthProp('bakery_olive_topiary', 432, lushPottedTree(382, 431, 0.72, p, 'fig')),
@@ -2453,10 +2905,10 @@ function getLivingDepthProps(rc) {
     ),
     // 4. Core-Edge Collectible Vinyl Record Crate (x:2, y:352, w:26, h:28; outside minX:36)
     wrapDepthProp('living_core_vinyl_crate', 380, renderVinylCrate(2, 352, 26, 28, { x: 2, y: 352, w: 26, h: 28 })),
-    // 5. Left Wing: Caramel Velvet Wingback Reading Armchair & Brass Side Table (x:-164, y:292, w:96, h:94)
+    // 5. Left Wing: Caramel Velvet Wingback Reading Armchair & Brass Side Table (x:-164, y:292, w:96, h:94; depthY:362 < seat_living_armchair 368)
     wrapDepthProp(
       'living_wing_armchair',
-      386,
+      362,
       `${shadowGrounded(-124, 382, 38, 11)}
        ${shadowGrounded(-76, 380, 15, 5)}
        <g pointer-events="none">
@@ -2474,7 +2926,21 @@ function getLivingDepthProps(rc) {
          <line x1="-76" y1="348" x2="-76" y2="379" stroke="url(#${p}-brass)" stroke-width="2.4"/>
          <ellipse cx="-76" cy="347" rx="16" ry="5.5" fill="url(#${p}-brass)" stroke="${INK}" stroke-width="1.2"/>
          <rect x="-83" y="343" width="13" height="5" rx="1" fill="#FFFDF8" stroke="${INK}" stroke-width="0.9"/>
-       </g>`
+       </g>
+       ${
+         showInteractive
+           ? richActionHit({
+               x: -162,
+               y: 292,
+               w: 76,
+               h: 90,
+               rx: 8,
+               action: 'sit-seat',
+               extraAttrs: 'data-seat-id="seat_living_armchair"',
+               label: 'Relax in Caramel Velvet Wingback Armchair',
+             })
+           : ''
+       }`
     ),
     // 6. Left Wing: Collectible Vinyl LP Crate (x:-58, y:342, w:46, h:44)
     wrapDepthProp('living_wing_vinyl_crate', 386, renderVinylCrate(-58, 342, 46, 44, { x: -58, y: 342, w: 46, h: 44 })),
@@ -2500,8 +2966,15 @@ function getLivingDepthProps(rc) {
 }
 
 function getKitchenDepthProps(rc) {
-  const { p } = rc;
-  return [
+  const { p, showInteractive } = rc;
+  const tablePlates = rc.livingHome?.kitchen?.tablePlates;
+  const servingsLeft = Number(tablePlates?.servingsLeft) || 0;
+  const dishLabel =
+    typeof tablePlates?.label === 'string' && tablePlates.label.trim()
+      ? tablePlates.label.trim()
+      : 'Homemade Plated Meal';
+
+  const props = [
     // 1. Potted Calamondin Citrus Tree (x:6, y:368, w:28, h:56; outside minX:38)
     wrapDepthProp('kitchen_citrus_tree', 424, lushPottedTree(20, 422, 0.82, p, 'citrus')),
     // 2. Left Wing: Rolling Butcher-Block Baker's Cart with Pastel Stand Mixer (x:-158, y:298, w:114, h:86)
@@ -2552,14 +3025,59 @@ function getKitchenDepthProps(rc) {
     // 4. Right Wing: Potted Meyer Lemon Tree (x:548, y:214, w:48, h:180)
     wrapDepthProp('kitchen_wing_lemon_tree', 394, lushPottedTree(572, 392, 1.12, p, 'lemon')),
   ];
+
+  if (servingsLeft > 0) {
+    // 5. Two Steaming Plated Ceramic Dishes on kitchen_breakfast_table (depthY:399 between table 398 & seated avatars 400)
+    props.push(
+      wrapDepthProp(
+        'kitchen_plated_meal',
+        399,
+        `<g class="rich-kitchen-table-plates" data-servings="${f1(servingsLeft)}" pointer-events="none">
+           <!-- Left Plated Ceramic Dish (cx=306, cy=345) -->
+           <ellipse cx="306" cy="346" rx="10" ry="3.8" fill="#FFFDF8" stroke="${INK}" stroke-width="1.05"/>
+           <ellipse cx="306" cy="345.6" rx="7.4" ry="2.6" fill="#F8EAD4" stroke="#D5BC98" stroke-width="0.7"/>
+           <ellipse cx="306" cy="344.2" rx="5.4" ry="2.2" fill="#EFA856" stroke="${INK}" stroke-width="0.85"/>
+           <circle cx="304.8" cy="343.3" r="1.2" fill="#E85A6E"/>
+           <circle cx="307.4" cy="343.6" r="1.1" fill="#72BC68"/>
+           <!-- Right Plated Ceramic Dish (cx=334, cy=345) -->
+           <ellipse cx="334" cy="346" rx="10" ry="3.8" fill="#FFFDF8" stroke="${INK}" stroke-width="1.05"/>
+           <ellipse cx="334" cy="345.6" rx="7.4" ry="2.6" fill="#F8EAD4" stroke="#D5BC98" stroke-width="0.7"/>
+           <ellipse cx="334" cy="344.2" rx="5.4" ry="2.2" fill="#EFA856" stroke="${INK}" stroke-width="0.85"/>
+           <circle cx="332.8" cy="343.3" r="1.2" fill="#E85A6E"/>
+           <circle cx="335.4" cy="343.6" r="1.1" fill="#72BC68"/>
+           <!-- GPU Rising Steam Wisps -->
+           <g transform="translate(306, 338)"><g class="rich-steam-a"><path d="M0 3 C-2.5 -1 2.5 -4 0 -8" fill="none" stroke="${CREAM_HI}" stroke-width="1.45" stroke-linecap="round"/></g></g>
+           <g transform="translate(334, 338)"><g class="rich-steam-b"><path d="M0 3 C2.5 -1 -2.5 -4 0 -8" fill="none" stroke="${CREAM_HI}" stroke-width="1.45" stroke-linecap="round"/></g></g>
+         </g>
+         ${
+           showInteractive
+             ? richActionHit({
+                 x: 292,
+                 y: 332,
+                 w: 56,
+                 h: 22,
+                 rx: 7,
+                 action: 'eat-plated-meal',
+                 label: `Enjoy ${dishLabel} Together (${servingsLeft} Left)`,
+               })
+             : ''
+         }`
+      )
+    );
+  }
+
+  return props;
 }
 
 function getOfficeDepthProps(rc) {
   const { p, fx, showInteractive } = rc;
   const easCls = fx.easelCanvasCycle ? ' is-fx-open' : '';
   const ceilCls = fx.ceilingOn ? ' is-fx-open' : '';
+  const sharedEaselMarkup = renderSharedEaselCanvasMarkup(rc.livingHome?.office?.canvasPixels || '');
 
   return [
+    // 0. Desk Corner Hinged Triptych Polaroid Frame on Shared Studio Bridge (depthY:258 above base office_desks & behind seated avatars 272)
+    wrapDepthProp('office_desk_polaroids', 258, renderPinnedWallPolaroids(rc, 'office')),
     // 1. Vintage Brass Travel Globe & Rubber-Leaf Ficus (x:360, y:218, w:34, h:56; outside maxX:364)
     wrapDepthProp(
       'office_brass_globe',
@@ -2680,23 +3198,28 @@ function getOfficeDepthProps(rc) {
          <line x1="-108" y1="272" x2="-134" y2="383" stroke="url(#${p}-oak)" stroke-width="2" stroke-linecap="round"/>
          <line x1="-108" y1="272" x2="-82" y2="383" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/>
          <line x1="-108" y1="272" x2="-82" y2="383" stroke="url(#${p}-oak)" stroke-width="2" stroke-linecap="round"/>
-         <!-- Framed Ghibli Landscape Canvas (Default: Sunlit Windmill Meadow) -->
+         <!-- Framed Ghibli Landscape Canvas or Live 16x16 Shared Gouache Canvas -->
          <rect x="-136" y="284" width="56" height="44" rx="2.5" fill="#FFFDF8" stroke="${INK}" stroke-width="${SW_OUT}"/>
-         <rect x="-132" y="288" width="48" height="36" fill="#94D2F6"/>
-         <circle cx="-98" cy="297" r="6" fill="#FFF4B8"/>
-         <path d="M-132 314 Q-116 302 -102 312 Q-92 306 -84 313 L-84 324 L-132 324 Z" fill="#7AC476"/>
-         <rect x="-118" y="302" width="5" height="11" fill="#FFF9EE" stroke="${INK}" stroke-width="0.8"/>
-         <line x1="-119" y1="300" x2="-112" y2="307" stroke="${INK}" stroke-width="0.9"/>
-         <line x1="-112" y1="300" x2="-119" y2="307" stroke="${INK}" stroke-width="0.9"/>
-         <!-- Alternate Painting when easelCanvasCycle is active: Starry Twilight Harbor -->
-         <g class="fx-part rich-easel-alt${easCls}" data-fx-target="easelCanvasCycle" data-fx-vis="easel-cycle">
-           <rect x="-132" y="288" width="48" height="36" fill="#2F3B78"/>
-           <path d="M-95 301 A5 5 0 1 1 -94 292 A3.8 3.8 0 1 0 -95 301 Z" fill="#FFE898"/>
-           <circle cx="-122" cy="295" r="1.2" fill="#FFFDF6"/>
-           <circle cx="-110" cy="293" r="1.4" fill="#FFE488"/>
-           <rect x="-132" y="313" width="48" height="11" fill="#3B6E9C"/>
-           <line x1="-102" y1="316" x2="-92" y2="316" stroke="#FFE898" stroke-width="1.3" stroke-linecap="round"/>
-         </g>
+         ${
+           sharedEaselMarkup
+             ? sharedEaselMarkup
+             : `<rect x="-132" y="288" width="48" height="36" fill="#94D2F6"/>
+                <circle cx="-98" cy="297" r="6" fill="#FFF4B8"/>
+                <path d="M-132 314 Q-116 302 -102 312 Q-92 306 -84 313 L-84 324 L-132 324 Z" fill="#7AC476"/>
+                <rect x="-118" y="302" width="5" height="11" fill="#FFF9EE" stroke="${INK}" stroke-width="0.8"/>
+                <line x1="-119" y1="300" x2="-112" y2="307" stroke="${INK}" stroke-width="0.9"/>
+                <line x1="-112" y1="300" x2="-119" y2="307" stroke="${INK}" stroke-width="0.9"/>
+                <!-- Alternate Painting when easelCanvasCycle is active: Starry Twilight Harbor -->
+                <g class="fx-part rich-easel-alt${easCls}" data-fx-target="easelCanvasCycle" data-fx-vis="easel-cycle">
+                  <rect x="-132" y="288" width="48" height="36" fill="#2F3B78"/>
+                  <path d="M-95 301 A5 5 0 1 1 -94 292 A3.8 3.8 0 1 0 -95 301 Z" fill="#FFE898"/>
+                  <circle cx="-122" cy="295" r="1.2" fill="#FFFDF6"/>
+                  <circle cx="-110" cy="293" r="1.4" fill="#FFE488"/>
+                  <rect x="-132" y="313" width="48" height="11" fill="#3B6E9C"/>
+                  <line x1="-102" y1="316" x2="-92" y2="316" stroke="#FFE898" stroke-width="1.3" stroke-linecap="round"/>
+                </g>`
+         }
+         <rect x="-132" y="288" width="48" height="36" fill="none" stroke="${INK}" stroke-width="0.8"/>
          ${bevelSlab(-140, 328, 64, 3, 4, '#F6CE98', `url(#${p}-oak)`)}
          <!-- Side Palette Stool & Wooden Thumb-Hole Palette -->
          <ellipse cx="-54" cy="350" rx="16" ry="5.5" fill="url(#${p}-birch)" stroke="${INK}" stroke-width="1.15"/>
@@ -2709,19 +3232,14 @@ function getOfficeDepthProps(rc) {
        </g>
        ${
          showInteractive
-           ? richFxHit({
+           ? richActionHit({
                x: -144,
                y: 272,
                w: 74,
                h: 96,
-               roomId: 'office',
-               fxKey: 'easelCanvasCycle',
-               sound: 'paper',
-               burst: 'hearts',
-               toastOn: 'Added a fresh brushstroke to our studio painting!',
-               toastOff: 'Flipped back to our sunny meadow painting!',
-               label: 'Paint on Beechwood Studio Easel',
-               isOpen: fx.easelCanvasCycle,
+               rx: 7,
+               action: 'open-shared-easel',
+               label: 'Paint Together on Shared 16x16 Gouache Studio Easel',
              })
            : ''
        }`
@@ -2745,8 +3263,8 @@ function getOfficeDepthProps(rc) {
 }
 
 function getGardenDepthProps(rc) {
-  const { p, showInteractive } = rc;
-  return [
+  const { p, showInteractive, swingOccupied } = rc;
+  const props = [
     // 1. Carved Stone Birdbath & Perched Sparrow (x:4, y:234, w:30, h:44; outside minX:38)
     wrapDepthProp(
       'garden_stone_birdbath',
@@ -2897,7 +3415,20 @@ function getGardenDepthProps(rc) {
          <ellipse cx="524" cy="325" rx="20" ry="6" fill="#F6CE98" stroke="${INK}" stroke-width="1.2"/>
          <ellipse cx="524" cy="324" rx="9" ry="3.2" fill="#FFFDF8" stroke="${INK}" stroke-width="0.9"/>
          <ellipse cx="524" cy="323.5" rx="6" ry="2" fill="#E6A358"/>
-       </g>`
+       </g>
+       ${
+         showInteractive
+           ? richActionHit({
+               x: 416,
+               y: 256,
+               w: 86,
+               h: 104,
+               rx: 8,
+               action: 'garden-pizza-bake',
+               label: 'Bake Wood-Fired Pizza in Brick Artisan Garden Oven',
+             })
+           : ''
+       }`
     ),
     // 7. Right Wing: Mossy Stone Tanuki Statue & Blue Hydrangea Bush (x:546, y:312, w:54, h:94)
     wrapDepthProp(
@@ -2926,14 +3457,70 @@ function getGardenDepthProps(rc) {
        </g>`
     ),
   ];
+
+  if (swingOccupied) {
+    props.push(
+      wrapDepthProp(
+        'seat_garden_swing_rock',
+        284,
+        `<g transform="translate(104, 184)" pointer-events="none">
+           <g class="seat_garden_swing rich-swing-pendulum-rock rich-swing-occupied-anchor">
+             <circle cx="-36" cy="14" r="3" fill="#FFB2C8" stroke="${INK}" stroke-width="0.8"/>
+             <circle cx="36" cy="14" r="3" fill="#FFB2C8" stroke="${INK}" stroke-width="0.8"/>
+           </g>
+         </g>`
+      )
+    );
+  }
+
+  return props;
 }
 
 function getLoftDepthProps(rc) {
-  const { p, fx, showInteractive } = rc;
+  const { p, fx, showInteractive, todayStr } = rc;
   const nsCls = fx.nightstandOn ? ' is-fx-open' : '';
+  const loftState = rc.livingHome?.loft || null;
+  const sleepingYou = Boolean(loftState?.sleeping?.you);
+  const sleepingHer = Boolean(loftState?.sleeping?.her);
+  const anySleeping = sleepingYou || sleepingHer;
+  const isBedMade = Boolean(loftState?.bedMadeDate && loftState.bedMadeDate === todayStr);
+  const hasWakeupNote = Boolean(
+    (typeof loftState?.wakeupNotes?.you === 'string' && loftState.wakeupNotes.you.trim()) ||
+      (typeof loftState?.wakeupNotes?.her === 'string' && loftState.wakeupNotes.her.trim())
+  );
+
+  const bedOverlayDepthY = anySleeping ? 406 : 403;
+  const bedOverlaySvg = anySleeping
+    ? `<g class="rich-loft-bed-quilt is-bed-sleeping" pointer-events="none">
+         <!-- Plush Tucked-In Bedtime Cloud Duvet over loft_cloud_bed (x:148..312, y:362..397) -->
+         <path d="M148 368 C162 362 298 362 312 368 L314 393 C296 398 164 398 146 393 Z" fill="#DDD2FA" stroke="${INK}" stroke-width="1.25" stroke-linejoin="round"/>
+         <path d="M150 368 C164 363 296 363 310 368 L308 374 C292 370 168 370 152 374 Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1"/>
+         <path d="M180 381 Q230 377 280 381" fill="none" stroke="#B7A4E6" stroke-width="1" stroke-dasharray="5 4"/>
+         <path d="M232 387 A4 4 0 1 1 233 379 A3.1 3.1 0 1 0 232 387 Z" fill="#FFE68E" stroke="${INK}" stroke-width="0.75"/>
+       </g>`
+    : isBedMade
+      ? `<g class="rich-loft-bed-quilt is-bed-made" pointer-events="none">
+           <!-- Crisp Plump Neatly Made Quilt + Turn-Down Collar + Heart Sparkle -->
+           <rect x="150" y="360" width="160" height="33" rx="9" fill="#EAE2FC" stroke="${INK}" stroke-width="1.15"/>
+           <rect x="154" y="357" width="152" height="8" rx="4" fill="#FFFDF8" stroke="${INK}" stroke-width="1"/>
+           <line x1="184" y1="367" x2="178" y2="390" stroke="#C7B6EC" stroke-width="0.95"/>
+           <line x1="230" y1="367" x2="230" y2="391" stroke="#C7B6EC" stroke-width="0.95"/>
+           <line x1="276" y1="367" x2="282" y2="390" stroke="#C7B6EC" stroke-width="0.95"/>
+           <g transform="translate(298, 353)">
+             <g class="rich-bed-made-sparkle">
+               <path d="M0 3.4 C-3.2 1.1 -3.8 -1.4 -1.8 -2 C-0.8 -2.3 0 -1.4 0 -0.7 C0 -1.4 0.8 -2.3 1.8 -2 C3.8 -1.4 3.2 1.1 0 3.4 Z" fill="#FF8AA4" stroke="${INK}" stroke-width="0.75"/>
+             </g>
+           </g>
+         </g>`
+      : `<g class="rich-loft-bed-quilt is-bed-rumpled" pointer-events="none">
+           <!-- Rumpled Morning Quilt Wrinkle Overlay -->
+           <path d="M150 366 C168 359 194 371 218 363 C244 356 278 369 308 362 L311 391 C282 397 244 389 216 394 C188 398 164 391 148 393 Z" fill="#E8DFFA" stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"/>
+           <path d="M156 367 C174 362 192 373 208 367 L196 376 C180 379 165 374 156 367 Z" fill="#FFFDF8" stroke="${INK}" stroke-width="0.95"/>
+           <path d="M174 379 Q198 373 220 382 M242 375 Q268 384 292 376" fill="none" stroke="#B5A2E2" stroke-width="1.1" stroke-linecap="round"/>
+         </g>`;
 
   return [
-    // 1. Carved Oak Bedside Nightstand, Mushroom Lamp & Dream Journal (x:94, y:334, w:36, h:50; flush left of loft_cloud_bed x=132)
+    // 1. Carved Oak Bedside Nightstand, Mushroom Lamp, Wake-Up Note & Dream Journal (x:94, y:334, w:36, h:50; flush left of loft_cloud_bed x=132)
     wrapDepthProp(
       'loft_bedside_nightstand',
       384,
@@ -2945,6 +3532,16 @@ function getLoftDepthProps(rc) {
          ${bevelSlab(94, 350, 36, 4.5, 3.5, '#F6CE98', `url(#${p}-oak)`)}
          <!-- Dream Journal with Ribbon Bookmark -->
          <rect x="97" y="343" width="12" height="5" rx="1" fill="#A68CD4" stroke="${INK}" stroke-width="0.95"/>
+         ${
+           hasWakeupNote
+             ? `<!-- Tiny Folded Cream Wake-Up Note Card on Nightstand -->
+                <g class="rich-loft-wakeup-note">
+                  <polygon points="97,345 106,338 111,345" fill="#FFFDF6" stroke="${INK}" stroke-width="0.9" stroke-linejoin="round"/>
+                  <polygon points="106,338 113,343 111,345" fill="#F2E4CE" stroke="${INK}" stroke-width="0.8" stroke-linejoin="round"/>
+                  <circle cx="105" cy="342.4" r="1.35" fill="#E85A72"/>
+                </g>`
+             : ''
+         }
          <!-- Pleated Mushroom Touch-Lamp (cx=116, cy=338) -->
          <g class="fx-part rich-fx-emissive rich-emissive-nightstand${nsCls}" data-fx-target="nightstandOn" data-fx-vis="nightstand-on">
            <circle cx="117" cy="336" r="18" fill="url(#${p}-halo)"/>
@@ -2956,19 +3553,55 @@ function getLoftDepthProps(rc) {
        </g>
        ${
          showInteractive
-           ? richFxHit({
-               x: 94,
-               y: 326,
-               w: 36,
-               h: 36,
-               roomId: 'loft',
-               fxKey: 'nightstandOn',
-               sound: 'pop',
-               burst: 'sparkles',
-               toastOn: 'Cozy bedtime lantern glow toggled!',
-               toastOff: 'Bedside mushroom lamp switched off.',
-               label: 'Toggle Pleated Mushroom Nightstand Lamp',
-               isOpen: fx.nightstandOn,
+           ? [
+               richFxHit({
+                 x: 105,
+                 y: 324,
+                 w: 25,
+                 h: 24,
+                 roomId: 'loft',
+                 fxKey: 'nightstandOn',
+                 sound: 'pop',
+                 burst: 'sparkles',
+                 toastOn: 'Cozy bedtime lantern glow toggled!',
+                 toastOff: 'Bedside mushroom lamp switched off.',
+                 label: 'Toggle Pleated Mushroom Nightstand Lamp',
+                 isOpen: fx.nightstandOn,
+               }),
+               richActionHit({
+                 x: 92,
+                 y: 348,
+                 w: 40,
+                 h: 36,
+                 rx: 6,
+                 action: 'open-loft-sleep',
+                 label: hasWakeupNote
+                   ? 'Read Morning Wake-Up Note and Bedtime Rituals'
+                   : 'Open Loft Bedtime, Wake-Up Note and Quilt Rituals',
+               }),
+             ].join('\n')
+           : ''
+       }`
+    ),
+    // 1b. Cloud Bed Morning/Made/Sleeping Quilt Overlay + Bedtime Action Corner
+    wrapDepthProp(
+      'loft_cloud_bed_quilt',
+      bedOverlayDepthY,
+      `${bedOverlaySvg}
+       ${
+         showInteractive
+           ? richActionHit({
+               x: 280,
+               y: 356,
+               w: 48,
+               h: 42,
+               rx: 7,
+               action: 'open-loft-sleep',
+               label: anySleeping
+                 ? 'Wake Up Gently or Leave a Bedside Note'
+                 : isBedMade
+                   ? 'Tuck In for Sleep on Cloud Bed'
+                   : 'Make Cloud Bed or Tuck In for Sleep',
              })
            : ''
        }`
@@ -3090,6 +3723,23 @@ function getBathDepthProps(rc) {
   const difCls = fx.diffuserOn ? ' is-fx-open' : '';
 
   return [
+    // 0. Subtle Concentric GPU Water Ripple Rings on Hinoki Soaking Tub (depthY:365 above bath_tub_back & behind bath_tub_front 384)
+    wrapDepthProp(
+      'bath_tub_water_ripples',
+      365,
+      `<g class="rich-bath-tub-ripples" pointer-events="none">
+         <g transform="translate(250, 332)">
+           <g class="rich-water-ripple-a"><ellipse cx="0" cy="0" rx="34" ry="6.2" fill="none" stroke="${CREAM_HI}" stroke-width="1.1"/></g>
+           <g class="rich-water-ripple-b"><ellipse cx="0" cy="0" rx="22" ry="4.1" fill="none" stroke="${CREAM_HI}" stroke-width="0.95"/></g>
+         </g>
+         <g transform="translate(218, 331)">
+           <g class="rich-water-ripple-b"><ellipse cx="0" cy="0" rx="14" ry="2.8" fill="none" stroke="${CREAM_HI}" stroke-width="0.85"/></g>
+         </g>
+         <g transform="translate(282, 332)">
+           <g class="rich-water-ripple-a"><ellipse cx="0" cy="0" rx="14" ry="2.8" fill="none" stroke="${CREAM_HI}" stroke-width="0.85"/></g>
+         </g>
+       </g>`
+    ),
     // 1. Hinoki Rolling Spa Cart with Ceramic Ultrasonic Diffuser & Rolled Eucalyptus Towels (x:342, y:312, w:46, h:70)
     wrapDepthProp(
       'bath_rolling_spa_cart',

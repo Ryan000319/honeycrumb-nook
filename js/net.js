@@ -21,6 +21,15 @@ const CLOUD_RETRY_BASE_MS = 15000;
 const CLOUD_RETRY_MAX_MS = 120000;
 const HEALTH_TIMEOUT_MS = 3000;
 const MAX_LAST_REMOTE_SEQ_ENTRIES = 64;
+const WS_OUTBOX_MAX_PACKETS = 24;
+const WS_OUTBOX_TYPES = new Set([
+  'chat',
+  'house_fx',
+  'tv_sync',
+  'room_interact',
+  'living_home_sync',
+  'state_sync',
+]);
 
 const BC_HEARTBEAT_INTERVAL_MS = 8000;
 const BC_MOBILE_IDLE_HEARTBEAT_MS = 30000;
@@ -230,6 +239,8 @@ function buildCrossTransportKey(type, role, raw, payload) {
       return `${type}|${role}|${String(payload.action ?? '')}|${String(payload.plotId ?? '')}|${String(payload.bouquetRoomId ?? '')}|${String(payload.plot?.updatedAt ?? raw.ts ?? '')}`;
     case 'house_fx':
       return `${type}|${role}|${String(payload.roomId ?? '')}|${String(payload.action ?? '')}|${msgId || String(raw.ts ?? '')}`;
+    case 'living_home_sync':
+      return `${type}|${role}|${String(payload.kind ?? payload.action ?? '')}|${String(payload.roomId ?? '')}|${msgId || String(payload.updatedAt ?? raw.ts ?? '')}`;
     case 'presence':
       return `${type}|${role}|${Boolean((payload.online ?? raw.online) !== false)}|${String(payload.status ?? raw.status ?? '')}`;
     case 'state_sync': {
@@ -710,6 +721,7 @@ export class RoomNet {
     this._gameSeq = 0;
     this._cursorSeq = 0;
     this._lastRemoteSeq = new Map();
+    this._wsOutbox = [];
     this._bcHeartbeatTimer = null;
     this._bcHeartbeatIntervalMs = 0;
 
@@ -1366,6 +1378,7 @@ export class RoomNet {
     this._lastRemoteSeq.clear();
     this._lastRemoteTs.clear();
     this._recentPetActions.clear();
+    this._wsOutbox = [];
     this._emitStatus();
   }
 
@@ -1448,6 +1461,7 @@ export class RoomNet {
     this._crossTransport.clear();
     this._lastRemoteTs.clear();
     this._lastRemoteSeq.clear();
+    this._wsOutbox = [];
     this._moveSeq = 0;
     this._gameSeq = 0;
     this._cursorSeq = 0;
@@ -2228,6 +2242,21 @@ export class RoomNet {
     return msg;
   }
 
+  sendLivingHomeSync(payload = {}) {
+    const data = isPlainObject(payload) ? { ...payload } : { kind: String(payload ?? '') };
+    const now = Date.now();
+    const msg = this._makeEnvelope(
+      'living_home_sync',
+      {
+        ...data,
+        updatedAt: Number.isFinite(Number(data.updatedAt)) ? Math.floor(Number(data.updatedAt)) : now,
+      },
+      now,
+    );
+    this._sendDual(msg);
+    return msg;
+  }
+
   /* ========================================================================
      Local pet_double Fallback (3500ms window when wsConnected === false)
      ======================================================================== */
@@ -2340,13 +2369,93 @@ export class RoomNet {
     }
   }
 
+  _enqueueWsOutbox(msg) {
+    if (!isPlainObject(msg) || !WS_OUTBOX_TYPES.has(msg.type)) return;
+    if (this._permanentlyLocalOnly) return;
+
+    const payload = isPlainObject(msg.payload) ? msg.payload : {};
+
+    // Coalesce stale duplicates cleanly before appending in FIFO order
+    if (msg.type === 'state_sync') {
+      for (let i = this._wsOutbox.length - 1; i >= 0; i -= 1) {
+        if (this._wsOutbox[i].type === 'state_sync') {
+          this._wsOutbox.splice(i, 1);
+        }
+      }
+    } else if (msg.type === 'room_interact' && payload.propId) {
+      for (let i = this._wsOutbox.length - 1; i >= 0; i -= 1) {
+        const q = this._wsOutbox[i];
+        const qp = isPlainObject(q.payload) ? q.payload : {};
+        if (q.type === 'room_interact' && qp.roomId === payload.roomId && qp.propId === payload.propId) {
+          this._wsOutbox.splice(i, 1);
+        }
+      }
+    } else if (msg.type === 'tv_sync' && payload.action) {
+      for (let i = this._wsOutbox.length - 1; i >= 0; i -= 1) {
+        const q = this._wsOutbox[i];
+        const qp = isPlainObject(q.payload) ? q.payload : {};
+        if (q.type === 'tv_sync' && qp.action === payload.action) {
+          this._wsOutbox.splice(i, 1);
+        }
+      }
+    } else if (msg.msgId) {
+      const dupIdx = this._wsOutbox.findIndex((q) => q.msgId && q.msgId === msg.msgId);
+      if (dupIdx >= 0) {
+        this._wsOutbox.splice(dupIdx, 1);
+      }
+    }
+
+    this._wsOutbox.push(msg);
+    while (this._wsOutbox.length > WS_OUTBOX_MAX_PACKETS) {
+      this._wsOutbox.shift();
+    }
+  }
+
+  _flushWsOutbox() {
+    const ws = this._ws;
+    const openState = typeof WebSocket !== 'undefined' && typeof WebSocket.OPEN === 'number' ? WebSocket.OPEN : 1;
+    if (!ws || ws.readyState !== openState || this._disconnected) return 0;
+    if (!Array.isArray(this._wsOutbox) || this._wsOutbox.length === 0) return 0;
+
+    const queued = this._wsOutbox.splice(0, this._wsOutbox.length);
+    let flushed = 0;
+    for (let i = 0; i < queued.length; i += 1) {
+      const item = queued[i];
+      if (!item || (item.roomCode && normalizeRoomCode(item.roomCode) !== this.roomCode)) {
+        continue;
+      }
+      if (this._ws !== ws || ws.readyState !== openState || this._disconnected) {
+        this._wsOutbox.unshift(...queued.slice(i));
+        break;
+      }
+      try {
+        ws.send(JSON.stringify(item));
+        flushed += 1;
+      } catch {
+        this._wsOutbox.unshift(...queued.slice(i));
+        break;
+      }
+    }
+    while (this._wsOutbox.length > WS_OUTBOX_MAX_PACKETS) {
+      this._wsOutbox.shift();
+    }
+    return flushed;
+  }
+
   _sendWsJson(msg) {
     const ws = this._ws;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const openState = typeof WebSocket !== 'undefined' && typeof WebSocket.OPEN === 'number' ? WebSocket.OPEN : 1;
+    if (!ws || ws.readyState !== openState) {
+      this._enqueueWsOutbox(msg);
+      return false;
+    }
     try {
       ws.send(JSON.stringify(msg));
+      return true;
     } catch {
-      // Socket write error will trigger onclose reconnect
+      // Socket write error will trigger onclose reconnect; preserve non-ephemeral mutation
+      this._enqueueWsOutbox(msg);
+      return false;
     }
   }
 
@@ -2421,6 +2530,7 @@ export class RoomNet {
       // Send WS hello with Host credentials (never sent over BroadcastChannel)
       const summary = this._resolveRoomStateSummary();
       this._sendWsJson(this._makeEnvelope('hello', this._buildHelloPayload(summary, { forWs: true })));
+      this._flushWsOutbox();
     };
 
     ws.onmessage = (event) => {
@@ -3317,6 +3427,7 @@ export class RoomNet {
       case 'desk_sync':
       case 'garden_sync':
       case 'house_fx':
+      case 'living_home_sync':
         this._emit(type, {
           ...payload,
           ...raw,

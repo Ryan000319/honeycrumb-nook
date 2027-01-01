@@ -75,6 +75,11 @@ const MAX_TRACK_LIVE_VOICES = 32;
 const MUTE_STORAGE_KEY = 'honeycrumb_nook_muted';
 const SFX_VOL_STORAGE_KEY = 'honeycrumb_nook_sfx_vol';
 const MUSIC_VOL_STORAGE_KEY = 'honeycrumb_nook_music_vol';
+const AMBIENCE_VOL_STORAGE_KEY = 'sh_ambience_vol';
+const DEFAULT_AMBIENCE_VOLUME = 0.36;
+const AMBIENCE_MIN_ACTIVE_VOLUME = 0.01;
+const AMBIENCE_FADE_SEC = 0.38;
+const MAX_AMBIENCE_ACCENT_VOICES = 6;
 
 // Balanced cozy audible track gains across all 10 tracks
 const JUKEBOX_TRACK_GAINS = {
@@ -134,6 +139,14 @@ const PLAYABLE_SFX_METHODS = new Set([
   'bubbleFizz',
   'focusBell',
   'tvClick',
+  'playDoorBell',
+  'doorBell',
+  'playFabricRustle',
+  'fabricRustle',
+  'playCrunch',
+  'crunch',
+  'playBrushStroke',
+  'brushStroke',
 ]);
 
 // Precomputed equal-temperament note lookup (C1..C8, sharps & flats) for zero-alloc sequencer charts
@@ -167,11 +180,13 @@ let masterGain = null;
 let masterFilter = null;
 let masterCompressor = null;
 let jukeboxMasterGain = null;
+let ambienceGain = null;
 let noiseBuffer = null;
 let loopNoiseBuffer = null;
 let muted = false;
 let sfxVolume = 1;
 let musicVolume = 1;
+let ambienceVolume = DEFAULT_AMBIENCE_VOLUME;
 let voiceDuckActive = false;
 let mediaDuckActive = false;
 let voiceSessionActive = false;
@@ -191,6 +206,27 @@ let activeJukeboxTrack = 'track_none';
 let currentTrackInstance = null;
 let jukeboxGeneration = 0;
 
+let ambienceSpec = {
+  roomId: '',
+  lighting: 'day',
+  weather: 'clear',
+  skyId: '',
+  roomFx: {},
+};
+const activeAmbienceLayers = new Map();
+const activeAmbienceTimers = new Map();
+let activeAmbienceAccents = 0;
+
+function getStorage() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+    if (typeof globalThis !== 'undefined' && globalThis.localStorage) return globalThis.localStorage;
+  } catch {
+    // Ignore sandboxed storage access
+  }
+  return null;
+}
+
 function clampVolume(v, fallback = 1) {
   const n = Number(v);
   if (!Number.isFinite(n)) return fallback;
@@ -200,6 +236,24 @@ function clampVolume(v, fallback = 1) {
 function getEffectiveMusicGain() {
   if (muted || mediaDuckActive) return 0;
   return musicVolume * (voiceDuckActive ? VOICE_DUCK_FACTOR : 1);
+}
+
+function getEffectiveAmbienceGain() {
+  if (muted || mediaDuckActive || isDocumentHidden() || ambienceVolume <= AMBIENCE_MIN_ACTIVE_VOLUME) {
+    return 0;
+  }
+  return ambienceVolume * (voiceDuckActive ? VOICE_DUCK_FACTOR : 1);
+}
+
+function isJukeboxKeepingContextAlive() {
+  return activeJukeboxTrack !== 'track_none' && !muted && !mediaDuckActive && !isDocumentHidden();
+}
+
+function isAmbienceKeepingContextAlive() {
+  if (muted || mediaDuckActive || isDocumentHidden() || ambienceVolume <= AMBIENCE_MIN_ACTIVE_VOLUME) {
+    return false;
+  }
+  return computeDesiredAmbience(ambienceSpec).hasAny;
 }
 
 function clearTestChimeTimer() {
@@ -218,7 +272,7 @@ function cancelIdleAudioSuspend() {
 
 function scheduleIdleAudioSuspend() {
   cancelIdleAudioSuspend();
-  if (activeJukeboxTrack !== 'track_none' && !muted && !mediaDuckActive) return;
+  if (isJukeboxKeepingContextAlive() || isAmbienceKeepingContextAlive()) return;
   idleSuspendTimer = setTimeout(() => {
     idleSuspendTimer = null;
     try {
@@ -226,7 +280,8 @@ function scheduleIdleAudioSuspend() {
         ctx &&
         ctx.state === 'running' &&
         activeSfxVoices === 0 &&
-        (activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) &&
+        !isJukeboxKeepingContextAlive() &&
+        !isAmbienceKeepingContextAlive() &&
         typeof ctx.suspend === 'function'
       ) {
         ctx.suspend().catch(() => {});
@@ -268,12 +323,15 @@ function reserveSfxVoice(maxMs = 2000) {
 }
 
 try {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    muted = window.localStorage.getItem(MUTE_STORAGE_KEY) === '1';
-    const savedSfx = window.localStorage.getItem(SFX_VOL_STORAGE_KEY);
+  const initStorage = getStorage();
+  if (initStorage) {
+    muted = initStorage.getItem(MUTE_STORAGE_KEY) === '1';
+    const savedSfx = initStorage.getItem(SFX_VOL_STORAGE_KEY);
     if (savedSfx !== null) sfxVolume = clampVolume(savedSfx, 1);
-    const savedMusic = window.localStorage.getItem(MUSIC_VOL_STORAGE_KEY);
+    const savedMusic = initStorage.getItem(MUSIC_VOL_STORAGE_KEY);
     if (savedMusic !== null) musicVolume = clampVolume(savedMusic, 1);
+    const savedAmbience = initStorage.getItem(AMBIENCE_VOL_STORAGE_KEY);
+    if (savedAmbience !== null) ambienceVolume = clampVolume(savedAmbience, DEFAULT_AMBIENCE_VOLUME);
   }
 } catch {
   muted = false;
@@ -293,8 +351,13 @@ function normalizeTrackId(trackId) {
 
 function getAudioContextClass() {
   try {
-    if (typeof window === 'undefined') return null;
-    return window.AudioContext || window.webkitAudioContext || null;
+    if (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) {
+      return window.AudioContext || window.webkitAudioContext;
+    }
+    if (typeof globalThis !== 'undefined' && (globalThis.AudioContext || globalThis.webkitAudioContext)) {
+      return globalThis.AudioContext || globalThis.webkitAudioContext;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -343,11 +406,17 @@ function resetClosedContext() {
   } catch {
     // Ignore
   }
+  try {
+    stopAmbienceEngine(0);
+  } catch {
+    // Ignore
+  }
   ctx = null;
   masterGain = null;
   masterFilter = null;
   masterCompressor = null;
   jukeboxMasterGain = null;
+  ambienceGain = null;
   noiseBuffer = null;
   loopNoiseBuffer = null;
   resumePromise = null;
@@ -376,8 +445,12 @@ function ensureContext() {
       jukeboxMasterGain = ctx.createGain();
       jukeboxMasterGain.gain.setValueAtTime(getEffectiveMusicGain(), ctx.currentTime);
 
+      ambienceGain = ctx.createGain();
+      ambienceGain.gain.setValueAtTime(getEffectiveAmbienceGain(), ctx.currentTime);
+
       masterGain.connect(masterFilter);
       jukeboxMasterGain.connect(masterFilter);
+      ambienceGain.connect(masterFilter);
 
       if (typeof ctx.createDynamicsCompressor === 'function') {
         try {
@@ -402,7 +475,8 @@ function ensureContext() {
           if (ctx && ctx.state === 'running') {
             lastPrimedState = 'running';
             syncJukeboxAfterUnlock();
-            if ((activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) && activeSfxVoices === 0) {
+            syncAmbienceEngine();
+            if (!isJukeboxKeepingContextAlive() && !isAmbienceKeepingContextAlive() && activeSfxVoices === 0) {
               scheduleIdleAudioSuspend();
             }
           } else if (ctx) {
@@ -424,7 +498,8 @@ function ensureContext() {
               if (ctx && ctx.state === 'running') {
                 lastPrimedState = 'running';
                 syncJukeboxAfterUnlock();
-                if ((activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) && activeSfxVoices === 0) {
+                syncAmbienceEngine();
+                if (!isJukeboxKeepingContextAlive() && !isAmbienceKeepingContextAlive() && activeSfxVoices === 0) {
                   scheduleIdleAudioSuspend();
                 }
               }
@@ -496,14 +571,15 @@ function hookLifecycleAndUnlock() {
 
     const unlock = () => {
       try {
-        if (muted && activeJukeboxTrack === 'track_none') return;
+        if (muted && activeJukeboxTrack === 'track_none' && !ambienceSpec.roomId) return;
         enablePlaybackAudioSession();
         const audioCtx = ensureContext();
         if (audioCtx) {
           primeIosAudioHardware(audioCtx);
           if (audioCtx.state === 'running') {
             syncJukeboxAfterUnlock();
-            if ((activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) && activeSfxVoices === 0) {
+            syncAmbienceEngine();
+            if (!isJukeboxKeepingContextAlive() && !isAmbienceKeepingContextAlive() && activeSfxVoices === 0) {
               scheduleIdleAudioSuspend();
             }
           }
@@ -528,6 +604,7 @@ function hookLifecycleAndUnlock() {
             clearTestChimeTimer();
             cancelIdleAudioSuspend();
             stopCurrentTrackInstance(0.18);
+            stopAmbienceEngine(0.16);
             if (suspendTimer) clearTimeout(suspendTimer);
             suspendTimer = setTimeout(() => {
               suspendTimer = null;
@@ -548,10 +625,12 @@ function hookLifecycleAndUnlock() {
               const audioCtx = ctx || ensureContext();
               if (audioCtx && audioCtx.state !== 'running' && typeof audioCtx.resume === 'function') {
                 ensureContext();
-              } else if (activeJukeboxTrack !== 'track_none' && audioCtx && audioCtx.state === 'running') {
+              } else if (audioCtx && audioCtx.state === 'running') {
                 syncJukeboxAfterUnlock();
-              } else if (activeSfxVoices === 0) {
-                scheduleIdleAudioSuspend();
+                syncAmbienceEngine();
+                if (!isJukeboxKeepingContextAlive() && !isAmbienceKeepingContextAlive() && activeSfxVoices === 0) {
+                  scheduleIdleAudioSuspend();
+                }
               }
             }
           }
@@ -2901,6 +2980,635 @@ function startTrackInstance(trackId) {
   }
 }
 
+/* ==========================================================================
+   Procedural Live Room Ambient Soundscapes Engine (Zero-Asset Pink Noise)
+   ========================================================================== */
+
+function computeDesiredAmbience(spec) {
+  const layers = Object.create(null);
+  const accents = Object.create(null);
+  if (!spec || !spec.roomId) {
+    return { layers, accents, hasAny: false };
+  }
+  const room = spec.roomId;
+  const lighting = spec.lighting || 'day';
+  const weather = spec.weather || 'clear';
+  const skyId = spec.skyId || '';
+  const fx = spec.roomFx || {};
+  const isNightish = lighting === 'dusk' || lighting === 'night';
+  const isDayish = !isNightish;
+  const isRaining = weather === 'rain' || skyId === 'sky_rainy';
+
+  if (room === 'living') {
+    if (fx.fireplaceOn !== false) {
+      layers.hearth = {
+        playbackRate: 0.78,
+        filterType: 'lowpass',
+        freq: 360,
+        q: 0.85,
+        gain: 0.24,
+        lfoRate: 0.32,
+        lfoDepth: 0.042,
+      };
+      accents.hearthCrackle = { minMs: 650, maxMs: 2100 };
+    }
+  } else if (room === 'bakery') {
+    layers.cafe = {
+      playbackRate: 0.72,
+      filterType: 'bandpass',
+      freq: 430,
+      q: 0.78,
+      postLowpass: 940,
+      gain: 0.13,
+      lfoRate: 0.18,
+      lfoDepth: 0.02,
+    };
+    if (fx.kettleSteam === true) {
+      layers.kettle = {
+        playbackRate: 1.15,
+        filterType: 'bandpass',
+        freq: 2150,
+        q: 2.35,
+        gain: 0.105,
+        lfoRate: 4.1,
+        lfoDepth: 0.018,
+      };
+    }
+  } else if (room === 'kitchen') {
+    if (fx.sinkTapOn === true) {
+      layers.tap = {
+        playbackRate: 1.08,
+        filterType: 'bandpass',
+        freq: 1380,
+        q: 1.15,
+        postLowpass: 2850,
+        gain: 0.19,
+        lfoRate: 3.1,
+        lfoDepth: 0.024,
+      };
+    }
+  } else if (room === 'garden') {
+    if (fx.spoutOn !== false) {
+      layers.pond = {
+        playbackRate: 1.04,
+        filterType: 'bandpass',
+        freq: 1120,
+        q: 1.65,
+        gain: 0.16,
+        lfoRate: 2.3,
+        lfoDepth: 0.03,
+      };
+      accents.pondDrop = { minMs: 2600, maxMs: 5400 };
+    }
+    if (isDayish) {
+      accents.birdsong = { minMs: 2800, maxMs: 6200 };
+    } else {
+      accents.crickets = { minMs: 1900, maxMs: 4200 };
+    }
+    if (fx.firepitOn === true) {
+      layers.firepit = {
+        playbackRate: 0.82,
+        filterType: 'lowpass',
+        freq: 410,
+        q: 0.9,
+        gain: 0.21,
+        lfoRate: 0.36,
+        lfoDepth: 0.038,
+      };
+      accents.firepitCrackle = { minMs: 700, maxMs: 2200 };
+    }
+  } else if (room === 'bath') {
+    layers.onsen = {
+      playbackRate: 0.68,
+      filterType: 'bandpass',
+      freq: 480,
+      q: 1.25,
+      postLowpass: 1050,
+      gain: 0.15,
+      lfoRate: 0.26,
+      lfoDepth: 0.052,
+    };
+    if (fx.diffuserOn === true) {
+      layers.diffuser = {
+        playbackRate: 1.26,
+        filterType: 'bandpass',
+        freq: 2620,
+        q: 1.9,
+        gain: 0.078,
+        lfoRate: 0.45,
+        lfoDepth: 0.015,
+      };
+    }
+  } else if (room === 'loft') {
+    if (isNightish) {
+      layers.breeze = {
+        playbackRate: 0.64,
+        filterType: 'bandpass',
+        freq: 360,
+        q: 1.1,
+        gain: 0.12,
+        lfoRate: 0.15,
+        lfoDepth: 0.042,
+      };
+      accents.windChime = { minMs: 5500, maxMs: 11500 };
+    }
+  }
+
+  if (isRaining) {
+    const windowOpen = fx.windowOpen === true;
+    layers.rain = {
+      playbackRate: 0.96,
+      preHighpass: 220,
+      filterType: 'lowpass',
+      freq: windowOpen ? 2600 : 950,
+      q: windowOpen ? 0.72 : 0.68,
+      gain: windowOpen ? 0.24 : 0.16,
+      lfoRate: 0.21,
+      lfoDepth: windowOpen ? 0.024 : 0.016,
+    };
+  }
+
+  const hasAny = Object.keys(layers).length > 0 || Object.keys(accents).length > 0;
+  return { layers, accents, hasAny };
+}
+
+function disposeAmbienceLayerImmediately(entry) {
+  if (!entry || entry.disposed) return;
+  entry.disposed = true;
+  if (entry.cleanupTimer !== null) {
+    clearTimeout(entry.cleanupTimer);
+    entry.cleanupTimer = null;
+  }
+  for (const node of entry.stopNodes) {
+    try {
+      if (typeof node.stop === 'function') node.stop();
+    } catch {
+      // Already stopped
+    }
+    try {
+      node.disconnect();
+    } catch {
+      // Ignore
+    }
+  }
+  entry.stopNodes.length = 0;
+  for (const node of entry.disposables) {
+    try {
+      node.disconnect();
+    } catch {
+      // Ignore
+    }
+  }
+  entry.disposables.length = 0;
+}
+
+function stopAmbienceLayer(entry, fadeSeconds = AMBIENCE_FADE_SEC) {
+  if (!entry || entry.stopping) return;
+  entry.stopping = true;
+  if (fadeSeconds <= 0.02 || !entry.ctx || entry.ctx.state !== 'running') {
+    disposeAmbienceLayerImmediately(entry);
+    return;
+  }
+  try {
+    const now = entry.ctx.currentTime;
+    const safeFade = Math.max(0.04, fadeSeconds);
+    if (entry.bedGain && entry.bedGain.gain) {
+      entry.bedGain.gain.cancelScheduledValues?.(now);
+      const cur = Math.max(0.0001, Number(entry.bedGain.gain.value) || entry.currentGain || 0.05);
+      entry.bedGain.gain.setValueAtTime(cur, now);
+      entry.bedGain.gain.linearRampToValueAtTime(0.0001, now + safeFade);
+    }
+    entry.cleanupTimer = setTimeout(() => {
+      entry.cleanupTimer = null;
+      disposeAmbienceLayerImmediately(entry);
+    }, Math.round(safeFade * 1000) + 50);
+  } catch {
+    disposeAmbienceLayerImmediately(entry);
+  }
+}
+
+function clearAllAmbienceTimers() {
+  for (const timerId of activeAmbienceTimers.values()) {
+    clearTimeout(timerId);
+  }
+  activeAmbienceTimers.clear();
+}
+
+function stopAmbienceEngine(fadeSeconds = 0.16) {
+  clearAllAmbienceTimers();
+  for (const entry of activeAmbienceLayers.values()) {
+    stopAmbienceLayer(entry, fadeSeconds);
+  }
+  activeAmbienceLayers.clear();
+  if (!isJukeboxKeepingContextAlive() && !isAmbienceKeepingContextAlive() && activeSfxVoices === 0) {
+    scheduleIdleAudioSuspend();
+  }
+}
+
+function createAmbienceLayer(audioCtx, layerId, cfg) {
+  if (!audioCtx || !ambienceGain) return null;
+  const buf = getLoopNoiseBuffer(audioCtx);
+  if (!buf) return null;
+
+  const now = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  if (cfg.playbackRate && cfg.playbackRate !== 1 && src.playbackRate) {
+    src.playbackRate.setValueAtTime(cfg.playbackRate, now);
+  }
+
+  const disposables = [];
+  const stopNodes = [src];
+  let tail = src;
+
+  if (cfg.preHighpass) {
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(cfg.preHighpass, now);
+    hp.Q.setValueAtTime(0.6, now);
+    tail.connect(hp);
+    tail = hp;
+    disposables.push(hp);
+  }
+
+  const mainFilter = audioCtx.createBiquadFilter();
+  mainFilter.type = cfg.filterType || 'lowpass';
+  mainFilter.frequency.setValueAtTime(Math.min(cfg.freq, LOWPASS_CUTOFF), now);
+  mainFilter.Q.setValueAtTime(cfg.q ?? 0.8, now);
+  tail.connect(mainFilter);
+  tail = mainFilter;
+  disposables.push(mainFilter);
+
+  if (cfg.postLowpass) {
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(Math.min(cfg.postLowpass, LOWPASS_CUTOFF), now);
+    lp.Q.setValueAtTime(0.65, now);
+    tail.connect(lp);
+    tail = lp;
+    disposables.push(lp);
+  }
+
+  const bedGain = audioCtx.createGain();
+  bedGain.gain.setValueAtTime(0.0001, now);
+  bedGain.gain.linearRampToValueAtTime(Math.max(0.0002, cfg.gain), now + AMBIENCE_FADE_SEC);
+  tail.connect(bedGain);
+  bedGain.connect(ambienceGain);
+  disposables.push(bedGain);
+
+  let lfoDepthNode = null;
+  if (cfg.lfoRate > 0 && cfg.lfoDepth > 0) {
+    const lfo = audioCtx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(cfg.lfoRate, now);
+    lfoDepthNode = audioCtx.createGain();
+    lfoDepthNode.gain.setValueAtTime(cfg.lfoDepth, now);
+    lfo.connect(lfoDepthNode);
+    lfoDepthNode.connect(bedGain.gain);
+    lfo.start(now);
+    stopNodes.push(lfo);
+    disposables.push(lfoDepthNode);
+  }
+
+  src.start(now);
+
+  return {
+    id: layerId,
+    ctx: audioCtx,
+    src,
+    mainFilter,
+    bedGain,
+    lfoDepthNode,
+    stopNodes,
+    disposables,
+    currentFreq: cfg.freq,
+    currentGain: cfg.gain,
+    stopping: false,
+    disposed: false,
+    cleanupTimer: null,
+  };
+}
+
+function updateAmbienceLayerParams(entry, cfg) {
+  if (!entry || entry.stopping || !entry.ctx) return;
+  try {
+    const now = entry.ctx.currentTime;
+    const safeFreq = Math.min(cfg.freq, LOWPASS_CUTOFF);
+    if (entry.mainFilter && entry.mainFilter.frequency) {
+      entry.mainFilter.frequency.cancelScheduledValues?.(now);
+      if (typeof entry.mainFilter.frequency.setTargetAtTime === 'function') {
+        entry.mainFilter.frequency.setTargetAtTime(safeFreq, now, 0.16);
+      } else {
+        entry.mainFilter.frequency.setValueAtTime(safeFreq, now);
+      }
+    }
+    if (entry.mainFilter && entry.mainFilter.Q && Number.isFinite(cfg.q)) {
+      entry.mainFilter.Q.cancelScheduledValues?.(now);
+      if (typeof entry.mainFilter.Q.setTargetAtTime === 'function') {
+        entry.mainFilter.Q.setTargetAtTime(cfg.q, now, 0.16);
+      }
+    }
+    if (entry.bedGain && entry.bedGain.gain) {
+      entry.bedGain.gain.cancelScheduledValues?.(now);
+      if (typeof entry.bedGain.gain.setTargetAtTime === 'function') {
+        entry.bedGain.gain.setTargetAtTime(cfg.gain, now, 0.18);
+      } else {
+        entry.bedGain.gain.setValueAtTime(cfg.gain, now);
+      }
+    }
+    if (entry.lfoDepthNode && entry.lfoDepthNode.gain && Number.isFinite(cfg.lfoDepth)) {
+      entry.lfoDepthNode.gain.cancelScheduledValues?.(now);
+      if (typeof entry.lfoDepthNode.gain.setTargetAtTime === 'function') {
+        entry.lfoDepthNode.gain.setTargetAtTime(cfg.lfoDepth, now, 0.18);
+      }
+    }
+    entry.currentFreq = cfg.freq;
+    entry.currentGain = cfg.gain;
+  } catch {
+    // Ignore smooth parameter update errors
+  }
+}
+
+function playAmbienceNoiseTick(audioCtx, { delay = 0, duration = 0.022, bandFreq = 1900, bandQ = 2.2, peakGain = 0.065 }) {
+  if (!audioCtx || !ambienceGain || activeAmbienceAccents >= MAX_AMBIENCE_ACCENT_VOICES) return;
+  const buf = getNoiseBuffer(audioCtx);
+  if (!buf) return;
+  activeAmbienceAccents += 1;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    if (activeAmbienceAccents > 0) activeAmbienceAccents -= 1;
+  };
+  try {
+    const now = audioCtx.currentTime + Math.max(0, delay);
+    const attack = 0.004;
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(Math.min(bandFreq, LOWPASS_CUTOFF), now);
+    bp.Q.setValueAtTime(bandQ, now);
+    const env = audioCtx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, peakGain), now + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + attack + duration);
+    src.connect(bp);
+    bp.connect(env);
+    env.connect(ambienceGain);
+    src.start(now);
+    src.stop(now + attack + duration + 0.015);
+    src.onended = () => {
+      release();
+      try {
+        src.disconnect();
+        bp.disconnect();
+        env.disconnect();
+      } catch {
+        // Ignore
+      }
+    };
+  } catch {
+    release();
+  }
+}
+
+function playAmbienceToneAccent(audioCtx, {
+  delay = 0,
+  startFreq = 880,
+  endFreq = null,
+  attack = 0.01,
+  decay = 0.14,
+  peakGain = 0.055,
+  harmonicGain = 0,
+}) {
+  if (!audioCtx || !ambienceGain || activeAmbienceAccents >= MAX_AMBIENCE_ACCENT_VOICES) return;
+  activeAmbienceAccents += 1;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    if (activeAmbienceAccents > 0) activeAmbienceAccents -= 1;
+  };
+  try {
+    const now = audioCtx.currentTime + Math.max(0, delay);
+    const stopAt = now + attack + decay + 0.02;
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(Math.min(startFreq, LOWPASS_CUTOFF), now);
+    if (endFreq && endFreq > 0) {
+      osc.frequency.exponentialRampToValueAtTime(Math.min(endFreq, LOWPASS_CUTOFF), now + attack + decay * 0.72);
+    }
+    const env = audioCtx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(Math.max(0.0002, peakGain), now + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
+    osc.connect(env);
+
+    let harmOsc = null;
+    let harmNode = null;
+    if (harmonicGain > 0) {
+      harmOsc = audioCtx.createOscillator();
+      harmOsc.type = 'triangle';
+      harmOsc.frequency.setValueAtTime(Math.min(startFreq * 2, LOWPASS_CUTOFF), now);
+      harmNode = audioCtx.createGain();
+      harmNode.gain.setValueAtTime(harmonicGain, now);
+      harmOsc.connect(harmNode);
+      harmNode.connect(env);
+    }
+
+    env.connect(ambienceGain);
+    osc.start(now);
+    osc.stop(stopAt);
+    if (harmOsc) {
+      harmOsc.start(now);
+      harmOsc.stop(stopAt);
+    }
+    osc.onended = () => {
+      release();
+      try {
+        osc.disconnect();
+        if (harmOsc) harmOsc.disconnect();
+        if (harmNode) harmNode.disconnect();
+        env.disconnect();
+      } catch {
+        // Ignore
+      }
+    };
+  } catch {
+    release();
+  }
+}
+
+function triggerAmbienceAccent(accentId) {
+  if (!ctx || ctx.state !== 'running' || !isAmbienceKeepingContextAlive()) return;
+  if (accentId === 'hearthCrackle' || accentId === 'firepitCrackle') {
+    const baseFreq = 1550 + Math.random() * 880;
+    const gain = 0.042 + Math.random() * 0.038;
+    playAmbienceNoiseTick(ctx, { duration: 0.018 + Math.random() * 0.01, bandFreq: baseFreq, bandQ: 2.3, peakGain: gain });
+    if (Math.random() < 0.36) {
+      playAmbienceNoiseTick(ctx, {
+        delay: 0.045 + Math.random() * 0.05,
+        duration: 0.015,
+        bandFreq: baseFreq * 1.18,
+        bandQ: 2.5,
+        peakGain: gain * 0.72,
+      });
+    }
+  } else if (accentId === 'pondDrop') {
+    const f0 = 430 + Math.random() * 140;
+    playAmbienceToneAccent(ctx, {
+      startFreq: f0,
+      endFreq: f0 * 1.65,
+      attack: 0.008,
+      decay: 0.11,
+      peakGain: 0.042,
+    });
+  } else if (accentId === 'birdsong') {
+    const count = 2 + (Math.random() < 0.45 ? 1 : 0);
+    const root = 1620 + Math.random() * 520;
+    for (let i = 0; i < count; i += 1) {
+      const fStart = root * (1 + i * 0.09);
+      const fEnd = fStart * (i % 2 === 0 ? 1.22 : 0.88);
+      playAmbienceToneAccent(ctx, {
+        delay: i * 0.105,
+        startFreq: fStart,
+        endFreq: fEnd,
+        attack: 0.012,
+        decay: 0.075,
+        peakGain: 0.048,
+      });
+    }
+  } else if (accentId === 'crickets') {
+    const pulses = 3 + (Math.random() < 0.5 ? 1 : 0);
+    const chirpHz = 3160 + Math.random() * 190;
+    for (let i = 0; i < pulses; i += 1) {
+      playAmbienceToneAccent(ctx, {
+        delay: i * 0.044,
+        startFreq: chirpHz,
+        endFreq: chirpHz * 0.985,
+        attack: 0.008,
+        decay: 0.026,
+        peakGain: 0.036,
+      });
+    }
+  } else if (accentId === 'windChime') {
+    const chimeNotes = [1046.5, 1174.66, 1318.5, 1567.98, 1760.0];
+    const n1 = chimeNotes[Math.floor(Math.random() * chimeNotes.length)];
+    playAmbienceToneAccent(ctx, {
+      startFreq: n1,
+      attack: 0.012,
+      decay: 0.95,
+      peakGain: 0.054,
+      harmonicGain: 0.09,
+    });
+    if (Math.random() < 0.55) {
+      const n2 = chimeNotes[Math.floor(Math.random() * chimeNotes.length)];
+      playAmbienceToneAccent(ctx, {
+        delay: 0.18 + Math.random() * 0.16,
+        startFreq: n2,
+        attack: 0.012,
+        decay: 1.05,
+        peakGain: 0.046,
+        harmonicGain: 0.08,
+      });
+    }
+  }
+}
+
+function scheduleAmbienceAccentLoop(accentId, rangeCfg) {
+  if (activeAmbienceTimers.has(accentId)) return;
+  const step = () => {
+    activeAmbienceTimers.delete(accentId);
+    const desired = computeDesiredAmbience(ambienceSpec);
+    const nextCfg = desired.accents[accentId];
+    if (!nextCfg || !isAmbienceKeepingContextAlive() || !ctx || ctx.state !== 'running') {
+      return;
+    }
+    triggerAmbienceAccent(accentId);
+    const span = Math.max(200, nextCfg.maxMs - nextCfg.minMs);
+    const waitMs = Math.round(nextCfg.minMs + Math.random() * span);
+    const id = setTimeout(step, waitMs);
+    activeAmbienceTimers.set(accentId, id);
+  };
+  const initSpan = Math.max(200, rangeCfg.maxMs - rangeCfg.minMs);
+  const firstWait = Math.round(rangeCfg.minMs * 0.6 + Math.random() * initSpan * 0.6);
+  const timerId = setTimeout(step, firstWait);
+  activeAmbienceTimers.set(accentId, timerId);
+}
+
+function syncAmbienceEngine() {
+  try {
+    const desired = computeDesiredAmbience(ambienceSpec);
+    const shouldRun =
+      !muted &&
+      !mediaDuckActive &&
+      !isDocumentHidden() &&
+      ambienceVolume > AMBIENCE_MIN_ACTIVE_VOLUME &&
+      desired.hasAny;
+
+    if (!shouldRun) {
+      stopAmbienceEngine(ambienceVolume <= AMBIENCE_MIN_ACTIVE_VOLUME ? 0 : 0.18);
+      return;
+    }
+
+    const audioCtx = ensureContext();
+    if (!audioCtx || !ambienceGain) return;
+
+    const now = audioCtx.currentTime;
+    ambienceGain.gain.cancelScheduledValues?.(now);
+    if (typeof ambienceGain.gain.setTargetAtTime === 'function') {
+      ambienceGain.gain.setTargetAtTime(getEffectiveAmbienceGain(), now, 0.06);
+    } else {
+      ambienceGain.gain.setValueAtTime(getEffectiveAmbienceGain(), now);
+    }
+
+    if (audioCtx.state !== 'running') {
+      return;
+    }
+
+    cancelIdleAudioSuspend();
+
+    for (const [layerId, entry] of activeAmbienceLayers.entries()) {
+      if (!desired.layers[layerId]) {
+        stopAmbienceLayer(entry, AMBIENCE_FADE_SEC);
+        activeAmbienceLayers.delete(layerId);
+      }
+    }
+
+    for (const [layerId, cfg] of Object.entries(desired.layers)) {
+      const existing = activeAmbienceLayers.get(layerId);
+      if (existing && !existing.stopping && existing.ctx === audioCtx) {
+        updateAmbienceLayerParams(existing, cfg);
+      } else {
+        if (existing) {
+          stopAmbienceLayer(existing, 0.08);
+          activeAmbienceLayers.delete(layerId);
+        }
+        const created = createAmbienceLayer(audioCtx, layerId, cfg);
+        if (created) {
+          activeAmbienceLayers.set(layerId, created);
+        }
+      }
+    }
+
+    for (const [accentId, timerId] of activeAmbienceTimers.entries()) {
+      if (!desired.accents[accentId]) {
+        clearTimeout(timerId);
+        activeAmbienceTimers.delete(accentId);
+      }
+    }
+    for (const [accentId, rangeCfg] of Object.entries(desired.accents)) {
+      if (!activeAmbienceTimers.has(accentId)) {
+        scheduleAmbienceAccentLoop(accentId, rangeCfg);
+      }
+    }
+  } catch {
+    // Ignore ambience sync errors
+  }
+}
+
 function syncMasterMute() {
   try {
     if (masterGain && ctx) {
@@ -2913,6 +3621,11 @@ function syncMasterMute() {
       jukeboxMasterGain.gain.cancelScheduledValues(now);
       jukeboxMasterGain.gain.setTargetAtTime(getEffectiveMusicGain(), now, 0.03);
     }
+    if (ambienceGain && ctx) {
+      const now = ctx.currentTime;
+      ambienceGain.gain.cancelScheduledValues(now);
+      ambienceGain.gain.setTargetAtTime(getEffectiveAmbienceGain(), now, 0.04);
+    }
   } catch {
     // Ignore audio errors
   }
@@ -2921,19 +3634,24 @@ function syncMasterMute() {
     if (muted) {
       clearTestChimeTimer();
       stopCurrentTrackInstance(0.18);
-    } else if (activeJukeboxTrack !== 'track_none' && !mediaDuckActive && !isDocumentHidden()) {
-      const audioCtx = ensureContext();
-      if (audioCtx && audioCtx.state === 'running') {
-        startTrackInstance(activeJukeboxTrack);
+      stopAmbienceEngine(0.16);
+    } else {
+      if (activeJukeboxTrack !== 'track_none' && !mediaDuckActive && !isDocumentHidden()) {
+        const audioCtx = ensureContext();
+        if (audioCtx && audioCtx.state === 'running') {
+          startTrackInstance(activeJukeboxTrack);
+        }
       }
+      syncAmbienceEngine();
     }
   } catch {
     // Ignore jukebox mute sync errors
   }
 
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
+    const storage = getStorage();
+    if (storage) {
+      storage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
     }
   } catch {
     // Ignore storage errors
@@ -3025,6 +3743,11 @@ export const sound = {
         jukeboxMasterGain.gain.cancelScheduledValues(now);
         jukeboxMasterGain.gain.setTargetAtTime(getEffectiveMusicGain(), now, 0.08);
       }
+      if (ambienceGain && ctx) {
+        const now = ctx.currentTime;
+        ambienceGain.gain.cancelScheduledValues(now);
+        ambienceGain.gain.setTargetAtTime(getEffectiveAmbienceGain(), now, 0.08);
+      }
     } catch {
       // Safe no-op
     }
@@ -3044,7 +3767,17 @@ export const sound = {
           mediaDuckActive ? 0.12 : 0.18
         );
       }
+      if (ambienceGain && ctx) {
+        const now = ctx.currentTime;
+        ambienceGain.gain.cancelScheduledValues(now);
+        ambienceGain.gain.setTargetAtTime(
+          getEffectiveAmbienceGain(),
+          now,
+          mediaDuckActive ? 0.12 : 0.18
+        );
+      }
       if (mediaDuckActive) {
+        stopAmbienceEngine(0.16);
         if (currentTrackInstance && !currentTrackInstance.stopped) {
           if (currentTrackInstance.schedulerId !== null) {
             clearInterval(currentTrackInstance.schedulerId);
@@ -3054,12 +3787,15 @@ export const sound = {
         } else if (activeSfxVoices === 0) {
           scheduleIdleAudioSuspend();
         }
-      } else if (activeJukeboxTrack !== 'track_none' && !muted && !isDocumentHidden()) {
-        cancelIdleAudioSuspend();
-        const audioCtx = ensureContext();
-        if (audioCtx && audioCtx.state === 'running') {
-          startTrackInstance(activeJukeboxTrack);
+      } else {
+        if (activeJukeboxTrack !== 'track_none' && !muted && !isDocumentHidden()) {
+          cancelIdleAudioSuspend();
+          const audioCtx = ensureContext();
+          if (audioCtx && audioCtx.state === 'running') {
+            startTrackInstance(activeJukeboxTrack);
+          }
         }
+        syncAmbienceEngine();
       }
     } catch {
       // Safe no-op
@@ -3099,6 +3835,79 @@ export const sound = {
 
   getMusicVolume() {
     return musicVolume;
+  },
+
+  setAmbienceVolume(v) {
+    try {
+      ambienceVolume = clampVolume(v, ambienceVolume);
+      const storage = getStorage();
+      if (storage) {
+        storage.setItem(AMBIENCE_VOL_STORAGE_KEY, String(ambienceVolume));
+      }
+      if (ambienceGain && ctx) {
+        const now = ctx.currentTime;
+        ambienceGain.gain.cancelScheduledValues?.(now);
+        if (typeof ambienceGain.gain.setTargetAtTime === 'function') {
+          ambienceGain.gain.setTargetAtTime(getEffectiveAmbienceGain(), now, 0.03);
+        } else {
+          ambienceGain.gain.setValueAtTime(getEffectiveAmbienceGain(), now);
+        }
+      }
+      if (ambienceVolume <= AMBIENCE_MIN_ACTIVE_VOLUME) {
+        stopAmbienceEngine(0);
+      } else {
+        syncAmbienceEngine();
+      }
+    } catch {
+      // Safe no-op
+    }
+    return ambienceVolume;
+  },
+
+  getAmbienceVolume() {
+    return ambienceVolume;
+  },
+
+  setRoomAmbience(opts = {}) {
+    try {
+      const safe = opts && typeof opts === 'object' ? opts : {};
+      const nextRoomId =
+        safe.roomId !== undefined ? String(safe.roomId || '').trim().toLowerCase() : ambienceSpec.roomId;
+      const roomChanged = nextRoomId !== ambienceSpec.roomId;
+      ambienceSpec = {
+        roomId: nextRoomId,
+        lighting:
+          safe.lighting !== undefined
+            ? String(safe.lighting || 'day').trim().toLowerCase()
+            : ambienceSpec.lighting,
+        weather:
+          safe.weather !== undefined
+            ? String(safe.weather || 'clear').trim().toLowerCase()
+            : ambienceSpec.weather,
+        skyId:
+          safe.skyId !== undefined
+            ? String(safe.skyId || '').trim().toLowerCase()
+            : roomChanged || safe.weather !== undefined
+              ? ''
+              : ambienceSpec.skyId,
+        roomFx:
+          safe.roomFx !== undefined
+            ? safe.roomFx && typeof safe.roomFx === 'object'
+              ? { ...safe.roomFx }
+              : {}
+            : roomChanged
+              ? {}
+              : { ...ambienceSpec.roomFx },
+      };
+      syncAmbienceEngine();
+    } catch {
+      // Safe no-op
+    }
+    return { ...ambienceSpec, roomFx: { ...ambienceSpec.roomFx } };
+  },
+
+  getRoomAmbience() {
+    return { ...ambienceSpec, roomFx: { ...ambienceSpec.roomFx } };
   },
 
   // Procedural Cozy Jukebox controls
@@ -3144,7 +3953,7 @@ export const sound = {
 
   unlock() {
     try {
-      if (muted && activeJukeboxTrack === 'track_none') {
+      if (muted && activeJukeboxTrack === 'track_none' && !ambienceSpec.roomId) {
         return ctx ? ctx.state : 'suspended';
       }
       enablePlaybackAudioSession();
@@ -3153,7 +3962,8 @@ export const sound = {
         primeIosAudioHardware(audioCtx);
         if (audioCtx.state === 'running') {
           syncJukeboxAfterUnlock();
-          if ((activeJukeboxTrack === 'track_none' || muted || mediaDuckActive) && activeSfxVoices === 0) {
+          syncAmbienceEngine();
+          if (!isJukeboxKeepingContextAlive() && !isAmbienceKeepingContextAlive() && activeSfxVoices === 0) {
             scheduleIdleAudioSuspend();
           }
         }
@@ -3161,6 +3971,39 @@ export const sound = {
       return audioCtx ? audioCtx.state : 'uninitialized';
     } catch {
       return 'error';
+    }
+  },
+
+  playSoundCue(cue, ...args) {
+    try {
+      const key = String(cue || '').trim();
+      switch (key) {
+        case 'doorBell':
+        case 'playDoorBell':
+        case 'door_bell':
+          return sound.playDoorBell(...args);
+        case 'fabricRustle':
+        case 'playFabricRustle':
+        case 'fabric_rustle':
+        case 'blanket':
+          return sound.playFabricRustle(...args);
+        case 'crunch':
+        case 'playCrunch':
+        case 'popcorn':
+          return sound.playCrunch(...args);
+        case 'brushStroke':
+        case 'playBrushStroke':
+        case 'brush_stroke':
+        case 'brush':
+          return sound.playBrushStroke(...args);
+        default:
+          if (PLAYABLE_SFX_METHODS.has(key) && typeof sound[key] === 'function') {
+            return sound[key](...args);
+          }
+          return sound.play(key, ...args);
+      }
+    } catch {
+      return undefined;
     }
   },
 
@@ -3199,19 +4042,27 @@ export const sound = {
   },
 
   getDiagnostics() {
+    const rainEntry = activeAmbienceLayers.get('rain');
     return {
       state: ctx ? ctx.state : 'uninitialized',
       muted,
       sfxVolume,
       musicVolume,
+      ambienceVolume,
       voiceDuckActive,
       mediaDuckActive,
       activeJukeboxTrack,
       isTrackRunning: Boolean(currentTrackInstance && !currentTrackInstance.stopped),
       trackLiveVoices: currentTrackInstance ? currentTrackInstance.liveVoices : 0,
       activeSfxVoices,
+      ambienceRoomId: ambienceSpec.roomId,
+      isAmbienceRunning: activeAmbienceLayers.size > 0 || activeAmbienceTimers.size > 0,
+      ambienceLayers: Array.from(activeAmbienceLayers.keys()),
+      ambienceTimers: Array.from(activeAmbienceTimers.keys()),
+      rainCutoffHz: rainEntry ? rainEntry.currentFreq : null,
       masterGain: masterGain ? Number(masterGain.gain.value.toFixed(4)) : null,
       jukeboxMasterGain: jukeboxMasterGain ? Number(jukeboxMasterGain.gain.value.toFixed(4)) : null,
+      ambienceGain: ambienceGain ? Number(ambienceGain.gain.value.toFixed(4)) : null,
       trackGain: currentTrackInstance?.trackGain ? Number(currentTrackInstance.trackGain.gain.value.toFixed(4)) : null,
     };
   },
@@ -5014,7 +5865,199 @@ export const sound = {
       // Safe no-op
     }
   },
+
+  // Warm welcoming two-tone cottage entry doorbell (E5 -> C5)
+  playDoorBell() {
+    fireHaptic('light');
+    try {
+      playSoftVoice({
+        freq: 659.25,
+        type: 'sine',
+        harmonicType: 'triangle',
+        harmonicRatio: 2.0,
+        harmonicGain: 0.16,
+        startDelay: 0,
+        attack: SMOOTH_ATTACK,
+        decay: 0.68,
+        peakGain: 0.24,
+        localCutoff: 3500,
+      });
+      playSoftVoice({
+        freq: 523.25,
+        type: 'sine',
+        harmonicType: 'triangle',
+        harmonicRatio: 2.0,
+        harmonicGain: 0.14,
+        startDelay: 0.165,
+        attack: SMOOTH_ATTACK,
+        decay: 0.86,
+        peakGain: 0.26,
+        localCutoff: 3400,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  doorBell() {
+    return sound.playDoorBell();
+  },
+
+  // Soft cozy knit throw blanket / pillow fabric rustle
+  playFabricRustle() {
+    fireHaptic('soft');
+    try {
+      playFilteredNoise({
+        startDelay: 0,
+        duration: 0.12,
+        attack: 0.022,
+        peakGain: 0.095,
+        bandFreq: 780,
+        bandQ: 0.9,
+        playbackRate: 0.92,
+      });
+      playFilteredNoise({
+        startDelay: 0.045,
+        duration: 0.115,
+        attack: 0.024,
+        peakGain: 0.075,
+        bandFreq: 1340,
+        bandQ: 1.15,
+        playbackRate: 1.08,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  fabricRustle() {
+    return sound.playFabricRustle();
+  },
+
+  // Playful crisp buttered popcorn / pastry bite crunch
+  playCrunch() {
+    fireHaptic('light');
+    try {
+      const steps = [
+        [0, 1880, 420, 190, 0.11],
+        [0.036, 2320, 510, 235, 0.095],
+        [0.074, 2060, 460, 210, 0.08],
+      ];
+      steps.forEach(([delay, bandHz, f0, f1, noiseGain]) => {
+        playFilteredNoise({
+          startDelay: delay,
+          duration: 0.032,
+          attack: SMOOTH_ATTACK,
+          peakGain: noiseGain,
+          bandFreq: bandHz,
+          bandQ: 1.45,
+          playbackRate: 1.22,
+        });
+        playSoftVoice({
+          freq: f0,
+          endFreq: f1,
+          glideTime: 0.022,
+          type: 'triangle',
+          harmonicGain: 0.08,
+          startDelay: delay,
+          attack: SMOOTH_ATTACK,
+          decay: 0.038,
+          peakGain: 0.13,
+          localCutoff: 2100,
+        });
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  crunch() {
+    return sound.playCrunch();
+  },
+
+  // Gentle rhythmic bristle sweep for vanity brushing & studio brush strokes
+  playBrushStroke() {
+    fireHaptic('soft');
+    try {
+      playFilteredNoise({
+        startDelay: 0,
+        duration: 0.088,
+        attack: 0.018,
+        peakGain: 0.082,
+        bandFreq: 1960,
+        bandQ: 1.3,
+        playbackRate: 1.15,
+      });
+      playFilteredNoise({
+        startDelay: 0.11,
+        duration: 0.082,
+        attack: 0.018,
+        peakGain: 0.072,
+        bandFreq: 2360,
+        bandQ: 1.45,
+        playbackRate: 1.25,
+      });
+      playSoftVoice({
+        freq: 880.0,
+        endFreq: 1046.5,
+        glideTime: 0.06,
+        type: 'sine',
+        harmonicGain: 0,
+        startDelay: 0.04,
+        attack: SMOOTH_ATTACK,
+        decay: 0.095,
+        peakGain: 0.052,
+        localCutoff: 2800,
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  brushStroke() {
+    return sound.playBrushStroke();
+  },
 };
+
+export function setAmbienceVolume(v) {
+  return sound.setAmbienceVolume(v);
+}
+
+export function getAmbienceVolume() {
+  return sound.getAmbienceVolume();
+}
+
+export function setRoomAmbience(opts) {
+  return sound.setRoomAmbience(opts);
+}
+
+export function getRoomAmbience() {
+  return sound.getRoomAmbience();
+}
+
+export function playDoorBell(...args) {
+  return sound.playDoorBell(...args);
+}
+
+export function playFabricRustle(...args) {
+  return sound.playFabricRustle(...args);
+}
+
+export function playCrunch(...args) {
+  return sound.playCrunch(...args);
+}
+
+export function playBrushStroke(...args) {
+  return sound.playBrushStroke(...args);
+}
+
+export function playSoundCue(cue, ...args) {
+  return sound.playSoundCue(cue, ...args);
+}
 
 try {
   if (typeof window !== 'undefined') {

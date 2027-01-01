@@ -45,6 +45,8 @@ import {
   renderWallCalendarProp,
   buildSortedDepthStage,
   extractDepthActors,
+  resolveEffectiveRoomWeather,
+  resolveEffectiveLocalHour,
 } from './art-room-scenes.js';
 
 const INK = '#3B2820';
@@ -202,6 +204,7 @@ function renderHouseForegroundProp(prop, ctx = {}) {
     beforeHitMarkup = '',
     overlayMarkup = '',
     skipDefaultHitBoxes = false,
+    omitHitBoxIds = null,
     skipDecorHitBox = false,
   } = ctx;
 
@@ -250,7 +253,16 @@ function renderHouseForegroundProp(prop, ctx = {}) {
     });
   } else if (showInteractive && !skipDefaultHitBoxes) {
     if (Array.isArray(prop.hitBoxes) && prop.hitBoxes.length > 0) {
-      hitMarkup = prop.hitBoxes.map((hb) => renderLayoutHitBoxRect(hb)).join('\n');
+      const omitSet =
+        omitHitBoxIds instanceof Set
+          ? omitHitBoxIds
+          : Array.isArray(omitHitBoxIds) && omitHitBoxIds.length > 0
+            ? new Set(omitHitBoxIds)
+            : null;
+      hitMarkup = prop.hitBoxes
+        .filter((hb) => !(omitSet && hb?.id && omitSet.has(hb.id)))
+        .map((hb) => renderLayoutHitBoxRect(hb))
+        .join('\n');
     } else if (prop.hitBox && prop.action) {
       hitMarkup = renderLayoutHitBoxRect(prop.hitBox, prop.action);
     }
@@ -265,8 +277,18 @@ function renderHouseForegroundProp(prop, ctx = {}) {
     : `base-furniture-prop prop-${prop.id}${spotClasses}`;
   const depthAttr = isDepth ? ` data-depth-y="${f1(prop.depthY)}"` : '';
   const spotAttr = isSpot ? ` data-spot-id="${prop.spotId}"` : '';
+  const rawTitle =
+    prop.action?.label ||
+    (isSpot ? HOUSE_SPOT_ANCHORS[prop.spotId]?.shortLabel : '') ||
+    (Array.isArray(prop.hitBoxes) && prop.hitBoxes[0]?.label) ||
+    '';
+  const titleMarkup =
+    rawTitle && !(typeof artMarkup === 'string' && artMarkup.includes('<title>'))
+      ? `<title>${escSvgText(rawTitle, 64)}</title>`
+      : '';
 
   return `<g class="${outerClass}"${depthAttr}${spotAttr}>
+    ${titleMarkup}
     ${artMarkup}
     ${beforeHitMarkup}
     ${hitMarkup}
@@ -772,7 +794,7 @@ function renderWallSpotsLayer(roomId, wallSpots, wallCtx, state, extraWallMarkup
       });
     })
     .join('\n');
-  return `<g id="room-layer-wall-spots" class="room-layer room-layer-wall-spots">
+  return `<g id="room-layer-wall-spots" class="room-layer room-layer-wall-spots" aria-label="${escSvgText(`${roomId} wall decor`, 40)}">
     ${fixedWindows}
     ${spotsMarkup}
     ${extraWallMarkup}
@@ -787,6 +809,10 @@ function renderLivingRoomBody({
   roomStyle,
   spotTiers,
   roomFx,
+  weather,
+  localHour,
+  livingHome,
+  scrapbook,
   avatarStageMarkup,
   petStageMarkup,
 }) {
@@ -830,6 +856,7 @@ function renderLivingRoomBody({
         decorMode,
         justUpgradedSpot,
         blanketColor: blanketKey,
+        omitHitBoxIds: prop.id === 'living_sofa_base' ? ['living_popcorn', 'living_wordle'] : null,
       })
     )
     .join('\n');
@@ -898,23 +925,37 @@ function renderLivingRoomBody({
     ${renderLivingBouquetSvg(bouquetFlowerId, 368, 141, { roomId: 'living', interactive: showInteractive, scale: 0.72 })}
   `;
 
-  const richCtx = { lighting, uid, roomStyle, roomFx, showInteractive, decorMode };
+  const effWeather = weather ?? resolveEffectiveRoomWeather(state);
+  const effLocalHour = localHour ?? resolveEffectiveLocalHour(state);
+  const shellStyle = { ...roomStyle, weather: effWeather, localHour: effLocalHour };
+  const richCtx = {
+    lighting,
+    uid,
+    roomStyle: shellStyle,
+    roomFx,
+    showInteractive,
+    decorMode,
+    livingHome: livingHome ?? state?.livingHome ?? null,
+    scrapbook: Array.isArray(scrapbook) ? scrapbook : (Array.isArray(state?.scrapbook) ? state.scrapbook : []),
+    weather: effWeather,
+    localHour: effLocalHour,
+  };
   return `
-    ${renderCachedSkyAndShell('living', roomStyle, lighting, uid, layout, spotTiers)}
+    ${renderCachedSkyAndShell('living', shellStyle, lighting, uid, layout, spotTiers)}
     ${renderRoomRichWallAndWings('living', { ...richCtx, skipWallHits: true })}
     ${renderWallSpotsLayer('living', wallSpots, wallCtx, state, extraWallMarkup)}
 
     ${petStageShell}
 
     <g id="room-furniture-stage" class="room-furniture-stage">
-      ${renderRoomRichFloorRugs('living', { lighting, uid })}
+      ${renderRoomRichFloorRugs('living', richCtx)}
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 142, 396, 0.38)}
     </g>
     ${buildSortedDepthStage([...actors, ...depthItems, ...getRoomRichDepthProps('living', richCtx)])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
-    ${renderVolumetricLightLayer('living', lighting, uid, layout, { spotTiers, roomFx })}
-    ${renderRoomAtmosphereGrade('living', lighting, uid)}
+    ${renderVolumetricLightLayer('living', lighting, uid, layout, { spotTiers, roomFx, weather: effWeather, localHour: effLocalHour })}
+    ${renderRoomAtmosphereGrade('living', lighting, uid, { weather: effWeather, localHour: effLocalHour })}
   `;
 }
 
@@ -1069,6 +1110,10 @@ function renderKitchenRoomBody({
   roomStyle,
   spotTiers,
   roomFx,
+  weather,
+  localHour,
+  livingHome,
+  scrapbook,
   avatarStageMarkup,
   petStageMarkup,
 }) {
@@ -1165,23 +1210,37 @@ function renderKitchenRoomBody({
     </g>
   `;
 
-  const richCtx = { lighting, uid, roomStyle, roomFx, showInteractive, decorMode };
+  const effWeather = weather ?? resolveEffectiveRoomWeather(state);
+  const effLocalHour = localHour ?? resolveEffectiveLocalHour(state);
+  const shellStyle = { ...roomStyle, weather: effWeather, localHour: effLocalHour };
+  const richCtx = {
+    lighting,
+    uid,
+    roomStyle: shellStyle,
+    roomFx,
+    showInteractive,
+    decorMode,
+    livingHome: livingHome ?? state?.livingHome ?? null,
+    scrapbook: Array.isArray(scrapbook) ? scrapbook : (Array.isArray(state?.scrapbook) ? state.scrapbook : []),
+    weather: effWeather,
+    localHour: effLocalHour,
+  };
   return `
-    ${renderCachedSkyAndShell('kitchen', roomStyle, lighting, uid, layout, spotTiers)}
+    ${renderCachedSkyAndShell('kitchen', shellStyle, lighting, uid, layout, spotTiers)}
     ${renderRoomRichWallAndWings('kitchen', { ...richCtx, skipWallHits: true })}
     ${renderWallSpotsLayer('kitchen', wallSpots, wallCtx, state, extraWallMarkup)}
 
     ${petStageShell}
 
     <g id="room-furniture-stage" class="room-furniture-stage">
-      ${renderRoomRichFloorRugs('kitchen', { lighting, uid })}
+      ${renderRoomRichFloorRugs('kitchen', richCtx)}
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 222, 356, 0.36)}
     </g>
     ${buildSortedDepthStage([...actors, ...depthItems, ...getRoomRichDepthProps('kitchen', richCtx)])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
-    ${renderVolumetricLightLayer('kitchen', lighting, uid, layout, { spotTiers, roomFx })}
-    ${renderRoomAtmosphereGrade('kitchen', lighting, uid)}
+    ${renderVolumetricLightLayer('kitchen', lighting, uid, layout, { spotTiers, roomFx, weather: effWeather, localHour: effLocalHour })}
+    ${renderRoomAtmosphereGrade('kitchen', lighting, uid, { weather: effWeather, localHour: effLocalHour })}
   `;
 }
 
@@ -1508,6 +1567,10 @@ function renderOfficeRoomBody({
   roomStyle,
   spotTiers,
   roomFx,
+  weather,
+  localHour,
+  livingHome,
+  scrapbook,
   avatarStageMarkup,
   petStageMarkup,
 }) {
@@ -1610,23 +1673,37 @@ function renderOfficeRoomBody({
     ${renderOfficeFocusClockProp(houseOffice.focusTimer, showInteractive, focusClock.cx, focusClock.cy)}
   `;
 
-  const richCtx = { lighting, uid, roomStyle, roomFx, showInteractive, decorMode };
+  const effWeather = weather ?? resolveEffectiveRoomWeather(state);
+  const effLocalHour = localHour ?? resolveEffectiveLocalHour(state);
+  const shellStyle = { ...roomStyle, weather: effWeather, localHour: effLocalHour };
+  const richCtx = {
+    lighting,
+    uid,
+    roomStyle: shellStyle,
+    roomFx,
+    showInteractive,
+    decorMode,
+    livingHome: livingHome ?? state?.livingHome ?? null,
+    scrapbook: Array.isArray(scrapbook) ? scrapbook : (Array.isArray(state?.scrapbook) ? state.scrapbook : []),
+    weather: effWeather,
+    localHour: effLocalHour,
+  };
   return `
-    ${renderCachedSkyAndShell('office', roomStyle, lighting, uid, layout, spotTiers)}
+    ${renderCachedSkyAndShell('office', shellStyle, lighting, uid, layout, spotTiers)}
     ${renderRoomRichWallAndWings('office', { ...richCtx, skipWallHits: true })}
     ${renderWallSpotsLayer('office', wallSpots, wallCtx, state, extraWallMarkup)}
 
     ${petStageShell}
 
     <g id="room-furniture-stage" class="room-furniture-stage">
-      ${renderRoomRichFloorRugs('office', { lighting, uid })}
+      ${renderRoomRichFloorRugs('office', richCtx)}
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 184, 348, 0.38)}
     </g>
     ${buildSortedDepthStage([...actors, ...depthItems, ...getRoomRichDepthProps('office', richCtx)])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
-    ${renderVolumetricLightLayer('office', lighting, uid, layout, { spotTiers, roomFx })}
-    ${renderRoomAtmosphereGrade('office', lighting, uid)}
+    ${renderVolumetricLightLayer('office', lighting, uid, layout, { spotTiers, roomFx, weather: effWeather, localHour: effLocalHour })}
+    ${renderRoomAtmosphereGrade('office', lighting, uid, { weather: effWeather, localHour: effLocalHour })}
   `;
 }
 
@@ -1687,6 +1764,10 @@ function renderBathRoomBody({
   roomStyle,
   spotTiers,
   roomFx,
+  weather,
+  localHour,
+  livingHome,
+  scrapbook,
   avatarStageMarkup,
   petStageMarkup,
 }) {
@@ -1784,23 +1865,37 @@ function renderBathRoomBody({
     ${renderWallCalendarProp(state, 370, 70, { scale: 0.72 })}
   `;
 
-  const richCtx = { lighting, uid, roomStyle, roomFx, showInteractive, decorMode };
+  const effWeather = weather ?? resolveEffectiveRoomWeather(state);
+  const effLocalHour = localHour ?? resolveEffectiveLocalHour(state);
+  const shellStyle = { ...roomStyle, weather: effWeather, localHour: effLocalHour };
+  const richCtx = {
+    lighting,
+    uid,
+    roomStyle: shellStyle,
+    roomFx,
+    showInteractive,
+    decorMode,
+    livingHome: livingHome ?? state?.livingHome ?? null,
+    scrapbook: Array.isArray(scrapbook) ? scrapbook : (Array.isArray(state?.scrapbook) ? state.scrapbook : []),
+    weather: effWeather,
+    localHour: effLocalHour,
+  };
   return `
-    ${renderCachedSkyAndShell('bath', roomStyle, lighting, uid, layout, spotTiers)}
+    ${renderCachedSkyAndShell('bath', shellStyle, lighting, uid, layout, spotTiers)}
     ${renderRoomRichWallAndWings('bath', { ...richCtx, skipWallHits: true })}
     ${renderWallSpotsLayer('bath', wallSpots, wallCtx, state, extraWallMarkup)}
 
     ${petStageShell}
 
     <g id="room-furniture-stage" class="room-furniture-stage">
-      ${renderRoomRichFloorRugs('bath', { lighting, uid })}
+      ${renderRoomRichFloorRugs('bath', richCtx)}
       ${prePropsMarkup}
       ${embedHouseGiftParcel(state?.counterGift, 102, 356, 0.38)}
     </g>
     ${buildSortedDepthStage([...actors, ...depthItems, ...getRoomRichDepthProps('bath', richCtx)])}
     ${leftoverMarkup ? `<g class="room-stage-fx">${leftoverMarkup}</g>` : ''}
-    ${renderVolumetricLightLayer('bath', lighting, uid, layout, { spotTiers, roomFx })}
-    ${renderRoomAtmosphereGrade('bath', lighting, uid)}
+    ${renderVolumetricLightLayer('bath', lighting, uid, layout, { spotTiers, roomFx, weather: effWeather, localHour: effLocalHour })}
+    ${renderRoomAtmosphereGrade('bath', lighting, uid, { weather: effWeather, localHour: effLocalHour })}
   `;
 }
 
@@ -1891,7 +1986,14 @@ export function renderHouseRoomDiorama(state, opts = {}, maybePetMarkup = '') {
   const lighting = normLighting(normalizedOpts.lighting || state?.lighting || 'day');
   const uid = normalizedOpts.uid || 'hcr';
   const layout = getRoomLayout(roomId);
-  const roomStyle = normalizedOpts.roomStyle || resolveHouseRoomStyle(state, roomId);
+  const weather = normalizedOpts.weather ?? resolveEffectiveRoomWeather(state);
+  const localHour = normalizedOpts.localHour ?? resolveEffectiveLocalHour(state);
+  const baseRoomStyle = normalizedOpts.roomStyle || resolveHouseRoomStyle(state, roomId);
+  const roomStyle = { ...baseRoomStyle, weather, localHour };
+  const livingHome = normalizedOpts.livingHome ?? state?.livingHome ?? null;
+  const scrapbook = Array.isArray(normalizedOpts.scrapbook)
+    ? normalizedOpts.scrapbook
+    : (Array.isArray(state?.scrapbook) ? state.scrapbook : []);
   const spotTiers = normalizedOpts.spotTiers || buildSpotTiersMap(state);
   const roomFx = normalizedOpts.roomFx || resolveRoomFxState(state, roomId, layout);
   const fxAttrs = buildRootFxAttrs(roomId, state, roomFx);
@@ -1922,6 +2024,10 @@ export function renderHouseRoomDiorama(state, opts = {}, maybePetMarkup = '') {
     roomStyle,
     spotTiers,
     roomFx,
+    weather,
+    localHour,
+    livingHome,
+    scrapbook,
     avatarStageMarkup,
     petStageMarkup,
   };
@@ -1941,10 +2047,21 @@ export function renderHouseRoomDiorama(state, opts = {}, maybePetMarkup = '') {
   const decorMode = activeDrawer === 'decor';
   const showInteractive = !decorMode;
   const richHitsMarkup = showInteractive
-    ? renderRoomRichInteractiveHits(roomId, { lighting, uid, roomStyle, roomFx, showInteractive })
+    ? renderRoomRichInteractiveHits(roomId, {
+        lighting,
+        uid,
+        roomStyle,
+        roomFx,
+        showInteractive,
+        decorMode,
+        livingHome,
+        scrapbook,
+        weather,
+        localHour,
+      })
     : '';
 
-  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-room="${roomId}" data-floor-fill="${shell?.floorFill || '#CFA06E'}"${fxAttrs ? ` ${fxAttrs}` : ''}>
+  return `<svg class="room-diorama-svg" viewBox="0 0 400 440" preserveAspectRatio="xMidYMid meet" overflow="visible" data-lighting="${lighting}" data-weather="${weather}" data-room="${roomId}" data-floor-fill="${shell?.floorFill || '#CFA06E'}"${fxAttrs ? ` ${fxAttrs}` : ''}>
     ${bodyMarkup}
     ${chalkAnchorsMarkup}
     ${justUpgradedSpot ? renderHouseUpgradeSparkles(justUpgradedSpot, roomId) : ''}

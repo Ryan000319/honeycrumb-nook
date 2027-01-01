@@ -1,45 +1,27 @@
-// Second Home v25 Service Worker: lightweight shell & runtime asset cache.
+// Second Home v26 Service Worker: lightweight shell & runtime asset cache.
 // Always bypasses /api/*, /.well-known/*, /ios/altstore.json, and WebSocket upgrades.
 
-const CACHE_NAME = 'second-home-v25';
-const ASSETS_CACHE = 'second-home-assets-v25';
+const CACHE_NAME = 'second-home-v26';
+const ASSETS_CACHE = 'second-home-assets-v26';
 const SHELL_FETCH_TIMEOUT_MS = 3500;
 
 const SHELL_URLS = [
   './',
   './index.html',
   './ios-download.html',
-  './styles.css?v=25',
-  './js/app.js?v=25',
+  './styles.css?v=26',
+  './js/app.js?v=26',
   './js/room-layout.js',
-  './js/art-room-rich.js?v=25',
+  './js/art-room-rich.js',
   './js/art-room-dynamic.js',
   './js/art-spots-wall.js',
   './js/art-spots-fg.js',
   './js/art-spots-tiers.js',
-  './assets/rooms/bg-living.webp',
-  './assets/rooms/bg-bakery.webp',
-  './assets/furniture/living-sofa-back.webp',
-  './assets/furniture/living-chess-table.webp',
+  './js/art-room.js',
+  './js/art-room-scenes.js',
   './js/art-travel.js',
   './js/art-house-rooms.js',
   './js/house-features.js',
-  './js/minigames-arcade.js',
-  './js/minigames-arcade-b.js',
-  './js/minigames-chess.js',
-  './js/minigames-brain.js',
-  './assets/chess/wK.svg',
-  './assets/chess/wQ.svg',
-  './assets/chess/wR.svg',
-  './assets/chess/wB.svg',
-  './assets/chess/wN.svg',
-  './assets/chess/wP.svg',
-  './assets/chess/bK.svg',
-  './assets/chess/bQ.svg',
-  './assets/chess/bR.svg',
-  './assets/chess/bB.svg',
-  './assets/chess/bN.svg',
-  './assets/chess/bP.svg',
   './js/voice.js',
   './manifest.webmanifest',
   './assets/pets/pet-cat.webp',
@@ -74,7 +56,10 @@ function isNonHtmlAssetPath(pathname) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)).catch(() => undefined)
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => Promise.allSettled(SHELL_URLS.map((url) => cache.add(url))))
+      .catch(() => undefined)
   );
   self.skipWaiting();
 });

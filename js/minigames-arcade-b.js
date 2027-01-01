@@ -5,8 +5,372 @@
 import {
   INK,
   CREAM,
-  createArcadeRunner,
+  createArcadeRunner as juiceCreateArcadeRunner,
 } from './minigames-juice.js';
+
+const COOP_CURSOR_THROTTLE_MS = 80;
+const COOP_CURSOR_FADE_START_MS = 2000;
+const COOP_CURSOR_MAX_AGE_MS = 3000;
+const COOP_ASSIST_WINDOW_MS = 2000;
+const COOP_ASSIST_COOLDOWN_MS = 3500;
+const COOP_ASSIST_BONUS_PTS = 15;
+const COOP_ASSIST_BANNER_SEC = 1.65;
+
+function drawHeartCursorShape(ctx, cx, cy, size) {
+  const s = size;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + s * 0.65);
+  ctx.bezierCurveTo(cx - s * 1.15, cy + s * 0.05, cx - s * 1.05, cy - s * 0.95, cx, cy - s * 0.35);
+  ctx.bezierCurveTo(cx + s * 1.05, cy - s * 0.95, cx + s * 1.15, cy + s * 0.05, cx, cy + s * 0.65);
+  ctx.closePath();
+}
+
+function drawUpgradedPartnerCursor(ctx, state, w, h) {
+  if (!ctx || !state.active || state.targetX < 0) return;
+  const age = Date.now() - state.at;
+  if (age >= COOP_CURSOR_MAX_AGE_MS) {
+    state.active = false;
+    return;
+  }
+  if (state.x < 0) {
+    state.x = state.targetX;
+    state.y = state.targetY;
+  } else {
+    state.x += (state.targetX - state.x) * 0.32;
+    state.y += (state.targetY - state.y) * 0.32;
+  }
+  const px = clamp(state.x * w, 10, w - 10);
+  const py = clamp(state.y * h, 10, h - 10);
+  const alpha = age > COOP_CURSOR_FADE_START_MS
+    ? Math.max(0, 1 - (age - COOP_CURSOR_FADE_START_MS) / (COOP_CURSOR_MAX_AGE_MS - COOP_CURSOR_FADE_START_MS))
+    : 0.95;
+  if (alpha <= 0.02) return;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(px, py);
+
+  // Drop shadow heart
+  drawHeartCursorShape(ctx, 1.3, 1.8, 9.2);
+  ctx.fillStyle = INK;
+  ctx.fill();
+
+  // Pastel heart body
+  drawHeartCursorShape(ctx, 0, 0, 9.2);
+  ctx.fillStyle = state.accentColor || ROSE;
+  ctx.fill();
+  ctx.lineWidth = 1.9;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+
+  // Cute glossy highlight dot
+  ctx.beginPath();
+  ctx.arc(-3.2, -3.1, 1.9, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 253, 247, 0.85)';
+  ctx.fill();
+
+  // Small pill name label
+  const label = String(state.name || 'Partner').trim().slice(0, 10) || 'Partner';
+  ctx.font = `800 8.5px ${FONT}`;
+  const tw = Math.max(28, Math.ceil(ctx.measureText(label).width + 10));
+  const pillY = 9;
+  const pillH = 13.5;
+  drawComicRect(ctx, -tw / 2, pillY, tw, pillH, 6.75, CREAM_WARM, INK, 1.5, 1.1);
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 0, pillY + pillH * 0.5 + 0.3);
+
+  ctx.restore();
+}
+
+function drawCoopAssistBurstBanner(ctx, timer, totalBonus, w) {
+  if (!ctx || timer <= 0) return;
+  const progress = 1 - timer / COOP_ASSIST_BANNER_SEC;
+  const alpha = progress > 0.72 ? Math.max(0, 1 - (progress - 0.72) / 0.28) : 1;
+  const scale = progress < 0.16 ? 0.65 + 0.45 * easeOutBack(progress / 0.16) : 1.0 + Math.sin(progress * Math.PI * 4) * 0.03;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(w * 0.5, 76);
+  ctx.scale(scale, scale);
+
+  // Subtle golden starburst rays behind the pill
+  const rayCount = 8;
+  for (let i = 0; i < rayCount; i += 1) {
+    const a = (Math.PI * 2 * i) / rayCount + progress * 0.8;
+    const rx = Math.cos(a) * 68;
+    const ry = Math.sin(a) * 20;
+    drawFourPointStar(ctx, rx, ry, i % 2 === 0 ? 6.5 : 4.5, BUTTER, INK, 1.2);
+  }
+
+  const text = `+${COOP_ASSIST_BONUS_PTS} Co-Op Assist`;
+  ctx.font = `800 12px ${FONT}`;
+  const tw = Math.ceil(ctx.measureText(text).width + 26);
+  const th = 26;
+  drawComicRect(ctx, -tw / 2, -th / 2, tw, th, th / 2, BUTTER, INK, 2.2, 2.4);
+
+  // Gloss strip
+  roundRectPath(ctx, -tw / 2 + 6, -th / 2 + 3, tw - 12, 5, 2.5);
+  ctx.fillStyle = 'rgba(255, 253, 247, 0.78)';
+  ctx.fill();
+
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 0, 0.8);
+
+  if (totalBonus > COOP_ASSIST_BONUS_PTS) {
+    ctx.font = `800 8px ${FONT}`;
+    ctx.fillStyle = INK_SOFT;
+    ctx.fillText(`Team Bonus +${totalBonus}`, 0, th / 2 + 9);
+  }
+
+  ctx.restore();
+}
+
+export function createArcadeRunner(canvas, callbacks = {}, config = {}, coopOpts = null) {
+  const opts = coopOpts && typeof coopOpts === 'object' ? coopOpts : null;
+  const cb = callbacks && typeof callbacks === 'object' ? callbacks : {};
+  const cfg = config && typeof config === 'object' ? config : {};
+  const logicalW = Math.max(120, Number(cfg.width ?? cfg.w) || W);
+  const logicalH = Math.max(120, Number(cfg.height ?? cfg.h) || H);
+
+  const partnerCursor = {
+    x: -1,
+    y: -1,
+    targetX: -1,
+    targetY: -1,
+    at: 0,
+    active: false,
+    name: String(opts?.partnerName || cb.partnerName || 'Partner').trim().slice(0, 14) || 'Partner',
+    accentColor: opts?.accentColor || ROSE,
+  };
+
+  let lastCursorEmitAt = 0;
+  let lastLocalScoreAt = 0;
+  let lastPartnerScoreAt = 0;
+  let lastAssistAt = 0;
+  let lastSeenScore = 0;
+  let assistBannerTimer = 0;
+  let assistBonusTotal = 0;
+  let runnerApiRef = null;
+  let localPointerCleanup = null;
+
+  function setPartnerCursor(x, y, name) {
+    const nx = Number(x);
+    const ny = Number(y);
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
+    partnerCursor.targetX = clamp(nx, 0, 1);
+    partnerCursor.targetY = clamp(ny, 0, 1);
+    partnerCursor.at = Date.now();
+    partnerCursor.active = true;
+    if (name && typeof name === 'string') {
+      partnerCursor.name = name.trim().slice(0, 14) || partnerCursor.name;
+    }
+  }
+
+  function maybeTriggerAssist() {
+    if (lastLocalScoreAt <= 0 || lastPartnerScoreAt <= 0) return false;
+    const now = Date.now();
+    if (Math.abs(lastLocalScoreAt - lastPartnerScoreAt) > COOP_ASSIST_WINDOW_MS) return false;
+    if (now - lastAssistAt < COOP_ASSIST_COOLDOWN_MS) return false;
+    lastAssistAt = now;
+    assistBonusTotal += COOP_ASSIST_BONUS_PTS;
+    assistBannerTimer = COOP_ASSIST_BANNER_SEC;
+    try {
+      runnerApiRef?.burst?.(logicalW * 0.5, 76, 10, [BUTTER, HONEY, ROSE, CREAM_WARM], {
+        shapes: ['star', 'heart'],
+        speed: 68,
+        size: 3.4,
+        life: 0.65,
+      });
+      runnerApiRef?.sfx?.('chime', 5);
+    } catch {
+      // Ignore visual/audio errors
+    }
+    try {
+      opts?.onCoopAssist?.({
+        kind: 'assist',
+        bonus: COOP_ASSIST_BONUS_PTS,
+        label: `+${COOP_ASSIST_BONUS_PTS} Co-Op Assist`,
+        totalBonus: assistBonusTotal,
+        ts: now,
+      });
+    } catch {
+      // Ignore callback errors
+    }
+    return true;
+  }
+
+  function handleLocalScoreDelta(pts) {
+    const delta = Number(pts);
+    if (!Number.isFinite(delta) || delta <= 0) return;
+    const ts = Date.now();
+    lastLocalScoreAt = ts;
+    if (opts && typeof opts.sendAssist === 'function') {
+      try {
+        opts.sendAssist({ kind: 'score', ts, pts: Math.round(delta) });
+      } catch {
+        // Ignore send errors
+      }
+    } else if (runnerApiRef?.coop?.enabled && typeof runnerApiRef.sendCoopAction === 'function') {
+      runnerApiRef.sendCoopAction('score', { ts, pts: Math.round(delta) });
+    }
+    maybeTriggerAssist();
+  }
+
+  function triggerPartnerAssist(pts = 1, ts = Date.now()) {
+    const parsedTs = Number(ts);
+    lastPartnerScoreAt = Number.isFinite(parsedTs) ? parsedTs : Date.now();
+    if (pts > 0) {
+      maybeTriggerAssist();
+    }
+  }
+
+  const wrappedCallbacks = {
+    ...cb,
+    onComplete(payload) {
+      let finalPayload = payload;
+      if (assistBonusTotal > 0 && finalPayload && typeof finalPayload === 'object') {
+        const baseScore = Number.isFinite(Number(finalPayload.score)) ? Number(finalPayload.score) : 0;
+        finalPayload = {
+          ...finalPayload,
+          score: Math.round(baseScore + assistBonusTotal),
+          coopAssistBonus: assistBonusTotal,
+        };
+      }
+      cb.onComplete?.(finalPayload);
+    },
+  };
+
+  let wrappedCoopOpts = opts;
+  if (opts && (typeof opts.onEvent === 'function' || opts.enabled)) {
+    const origOnEvent = typeof opts.onEvent === 'function' ? opts.onEvent.bind(opts) : null;
+    wrappedCoopOpts = {
+      ...opts,
+      onEvent: origOnEvent
+        ? (handler) => origOnEvent((pkt) => {
+            if (pkt && typeof pkt === 'object') {
+              if (pkt.type === 'arcade_cursor') {
+                const cx = Number(pkt.nx ?? pkt.x);
+                const cy = Number(pkt.ny ?? pkt.y);
+                const pName = pkt.name || opts.partnerName || cb.partnerName || 'Partner';
+                setPartnerCursor(cx, cy, pName);
+                try {
+                  opts.onPartnerCursor?.({ x: clamp(cx, 0, 1), y: clamp(cy, 0, 1), name: pName, ts: Date.now() });
+                } catch {
+                  // Ignore listener errors
+                }
+              } else if (pkt.type === 'arcade_assist' && (pkt.kind === 'score' || pkt.kind === 'assist' || !pkt.kind)) {
+                const pTs = Number(pkt.payload?.ts ?? pkt.ts);
+                const pPts = Number(pkt.payload?.pts ?? pkt.pts ?? 1);
+                triggerPartnerAssist(pPts, Number.isFinite(pTs) ? pTs : Date.now());
+              }
+            }
+            handler?.(pkt);
+          })
+        : undefined,
+    };
+  }
+
+  const origOnInit = cfg.onInit;
+  const origOnDraw = cfg.onDraw;
+  const origOnDestroy = cfg.onDestroy;
+
+  const wrappedCfg = {
+    ...cfg,
+    onInit(api) {
+      runnerApiRef = api;
+      // Suppress legacy dot cursor so only the upgraded pastel heart cursor draws
+      if (api && typeof api.drawPartnerCursor === 'function') {
+        api.drawPartnerCursor = () => {};
+      }
+      if (api && !api._v26CoopPatched) {
+        api._v26CoopPatched = true;
+        if (typeof api.emitProgress === 'function') {
+          const origEmit = api.emitProgress.bind(api);
+          api.emitProgress = (info) => {
+            if (info && typeof info === 'object' && Number.isFinite(Number(info.score))) {
+              const nextScore = Number(info.score);
+              if (nextScore > lastSeenScore) {
+                const delta = nextScore - lastSeenScore;
+                lastSeenScore = nextScore;
+                handleLocalScoreDelta(delta);
+              }
+            }
+            return origEmit(info);
+          };
+        }
+        if (typeof api.reportScore === 'function') {
+          const origReport = api.reportScore.bind(api);
+          api.reportScore = (score, combo) => {
+            if (Number.isFinite(Number(score))) {
+              const nextScore = Number(score);
+              if (nextScore > lastSeenScore) {
+                const delta = nextScore - lastSeenScore;
+                lastSeenScore = nextScore;
+                handleLocalScoreDelta(delta);
+              }
+            }
+            return origReport(score, combo);
+          };
+        }
+      }
+      if (canvas && typeof canvas.addEventListener === 'function' && opts && typeof opts.sendCursor === 'function') {
+        const handleMove = (evt) => {
+          const now = Date.now();
+          if (now - lastCursorEmitAt < COOP_CURSOR_THROTTLE_MS) return;
+          lastCursorEmitAt = now;
+          const rect = canvas.getBoundingClientRect?.();
+          if (!rect || rect.width <= 0 || rect.height <= 0) return;
+          const nx = clamp((evt.clientX - rect.left) / rect.width, 0, 1);
+          const ny = clamp((evt.clientY - rect.top) / rect.height, 0, 1);
+          try {
+            opts.sendCursor({
+              x: Math.round(nx * 1000) / 1000,
+              y: Math.round(ny * 1000) / 1000,
+              ts: now,
+            });
+          } catch {
+            // Ignore send errors
+          }
+        };
+        canvas.addEventListener('pointermove', handleMove, { passive: true });
+        localPointerCleanup = () => {
+          try { canvas.removeEventListener('pointermove', handleMove); } catch { /* ignore */ }
+        };
+      }
+      return origOnInit?.(api);
+    },
+    onDraw(ctx, dt, api) {
+      const res = origOnDraw?.(ctx, dt, api);
+      if (assistBannerTimer > 0) {
+        assistBannerTimer = Math.max(0, assistBannerTimer - Math.max(0, Number(dt) || 0.016));
+      }
+      drawUpgradedPartnerCursor(ctx, partnerCursor, logicalW, logicalH);
+      if (assistBannerTimer > 0) {
+        drawCoopAssistBurstBanner(ctx, assistBannerTimer, assistBonusTotal, logicalW);
+      }
+      return res;
+    },
+    onDestroy(api) {
+      if (localPointerCleanup) {
+        localPointerCleanup();
+        localPointerCleanup = null;
+      }
+      return origOnDestroy?.(api);
+    },
+  };
+
+  const runner = juiceCreateArcadeRunner(canvas, wrappedCallbacks, wrappedCfg, wrappedCoopOpts);
+  if (runner && typeof runner === 'object') {
+    runner.setPartnerCursor = setPartnerCursor;
+    runner.triggerPartnerAssist = triggerPartnerAssist;
+    runner.getCoopAssistBonus = () => assistBonusTotal;
+  }
+  return runner;
+}
 
 const W = 340;
 const H = 400;

@@ -494,8 +494,8 @@ const TOUR_STEPS = [
     body: 'Tap House Map or the top tabs to roam your Bakery, Cinema Living Room, Kitchen, Dual-Desk Office, Garden Nursery, Loft, and Hinoki Spa Bath!',
   },
   {
-    title: 'Watch, Cook, Grow & Play 22 Games',
-    body: 'Tap the Cinema TV, Stove, Flower Plots, Desks, or Spa Tub to hang out together, or tap furniture to jump right into 22 cozy mini-games!',
+    title: 'Watch, Cook, Grow & Play 27 Games',
+    body: 'Tap the Cinema TV, Stove, Flower Plots, Desks, or Spa Tub to hang out together, or tap furniture to jump right into 27 cozy mini-games!',
   },
   {
     title: '10 Painted Getaways & Souvenirs',
@@ -503,7 +503,7 @@ const TOUR_STEPS = [
   },
   {
     title: 'Funny Faces, Room Voice & Guide',
-    body: 'Tap the pink Smile Stamp for Emotes & Funny Faces, use Room Voice to chat live, or tap the Book icon anytime for tips!',
+    body: 'Tap the pink Smile Stamp for Emotes & Funny Faces, use Room Voice to chat live, or open Settings -> Guidebook anytime for tips!',
   },
 ];
 

@@ -33,6 +33,10 @@ import {
   getDestinationConfig,
   isDestinationId,
   getDestinationExclusives,
+  WEATHER_MODES,
+  BAKERY_DRINK_MENU,
+  KITCHEN_PANTRY_ITEMS,
+  COOP_LIVE_GAME_IDS,
 } from './catalog.js';
 import { renderDestinationPostcardVisual } from './art-travel.js';
 import { createRoomVoiceController } from './voice.js';
@@ -51,6 +55,7 @@ import {
   createPetController,
 } from './art-pets.js';
 import * as artRoom from './art-room.js';
+import { resolveEffectiveRoomWeather } from './art-room-scenes.js';
 import {
   renderChibiAvatar,
   renderAvatarFaceInner,
@@ -59,44 +64,6 @@ import {
   renderPolaroidSVG,
 } from './art-avatars.js';
 import { sound } from './audio.js';
-import {
-  startDurianGame,
-  startTileMatchGame,
-  startPantrySortGame,
-  startPancakeGame,
-} from './minigames.js';
-import {
-  startTeaMergeGame,
-  startPlushieClawGame,
-  renderPlushieShelfItemSVG,
-} from './minigames-extra.js';
-import {
-  startBlockBakeGame,
-  startBobaPopGame,
-  startBentoPackGame,
-  startKayaToastGame,
-  startMatchaPourGame,
-  startLanternFishGame,
-} from './minigames-new.js';
-import {
-  startCandySwapGame,
-  startPaperGlideGame,
-  startAcornSlingGame,
-  startCitrusSliceGame,
-  startCloudHopGame,
-  startMouseBoopGame,
-  startMemoryPairGame,
-  startCreekHopGame,
-  startPegDropGame,
-  startTeacupChimeGame,
-} from './minigames-arcade.js';
-import { startCozyChessGame } from './minigames-chess.js';
-import {
-  startCozyWordleGame,
-  startWordLinksGame,
-  startHoneyHiveGame,
-  startCodeBrewGame,
-} from './minigames-brain.js';
 import { renderHowToOverlayHtml } from './minigames-juice.js';
 import {
   WHEEL_PRESETS,
@@ -175,6 +142,7 @@ import {
   LIGHTING_CYCLE,
   FORMAT_MODES,
   MATERIAL_META,
+  resolveAutoLighting,
   loadState,
   saveState,
   flushRoomBackup,
@@ -188,6 +156,7 @@ import {
   importSavePayload,
   ensureHouseState,
   ensureRoomFxState,
+  ensureLivingHomeState,
   getActiveHouseBuffs,
   getMinigameRecord,
   updateMinigameRecord,
@@ -220,6 +189,7 @@ import {
   getCitySetStatus,
   claimCitySetReward,
   getCoupleRankInfo,
+  computeHouseCozyLevel,
   addCoupleXp,
   claimCoupleRankReward,
 } from './state.js';
@@ -505,6 +475,89 @@ const MINIGAME_DETAILS = {
 
 let activePlayFilter = 'all';
 
+const COOP_LIVE_GAME_SET = new Set(
+  Array.isArray(COOP_LIVE_GAME_IDS) && COOP_LIVE_GAME_IDS.length > 0
+    ? COOP_LIVE_GAME_IDS
+    : MINIGAME_ORDER
+);
+
+const ARCADE_COOP_CURSOR_GAMES = new Set([
+  'candySwap',
+  'paperGlide',
+  'acornSling',
+  'citrusSlice',
+  'cloudHop',
+  'mouseBoop',
+  'memoryPair',
+  'creekHop',
+  'pegDrop',
+  'teacupChime',
+]);
+
+const MINIGAME_CHUNK_BY_ID = {
+  durian:      { key: 'core',    exportName: 'startDurianGame' },
+  tiles:       { key: 'core',    exportName: 'startTileMatchGame' },
+  pantry:      { key: 'core',    exportName: 'startPantrySortGame' },
+  pancake:     { key: 'core',    exportName: 'startPancakeGame' },
+  teaMerge:    { key: 'extra',   exportName: 'startTeaMergeGame' },
+  plushieClaw: { key: 'extra',   exportName: 'startPlushieClawGame' },
+  blockBake:   { key: 'new',     exportName: 'startBlockBakeGame' },
+  bobaPop:     { key: 'new',     exportName: 'startBobaPopGame' },
+  bentoPack:   { key: 'new',     exportName: 'startBentoPackGame' },
+  kayaToast:   { key: 'new',     exportName: 'startKayaToastGame' },
+  matchaPour:  { key: 'new',     exportName: 'startMatchaPourGame' },
+  lanternFish: { key: 'new',     exportName: 'startLanternFishGame' },
+  candySwap:   { key: 'arcade',  exportName: 'startCandySwapGame' },
+  paperGlide:  { key: 'arcade',  exportName: 'startPaperGlideGame' },
+  acornSling:  { key: 'arcade',  exportName: 'startAcornSlingGame' },
+  citrusSlice: { key: 'arcade',  exportName: 'startCitrusSliceGame' },
+  cloudHop:    { key: 'arcade',  exportName: 'startCloudHopGame' },
+  mouseBoop:   { key: 'arcadeB', exportName: 'startMouseBoopGame' },
+  memoryPair:  { key: 'arcadeB', exportName: 'startMemoryPairGame' },
+  creekHop:    { key: 'arcadeB', exportName: 'startCreekHopGame' },
+  pegDrop:     { key: 'arcadeB', exportName: 'startPegDropGame' },
+  teacupChime: { key: 'arcadeB', exportName: 'startTeacupChimeGame' },
+  cozyChess:   { key: 'chess',   exportName: 'startCozyChessGame' },
+  cozyWordle:  { key: 'brain',   exportName: 'startCozyWordleGame' },
+  wordLinks:   { key: 'brain',   exportName: 'startWordLinksGame' },
+  honeyHive:   { key: 'brain',   exportName: 'startHoneyHiveGame' },
+  codeBrew:    { key: 'brain',   exportName: 'startCodeBrewGame' },
+};
+
+const minigameModuleCache = new Map();
+const minigameModulePending = new Map();
+let minigameLaunchToken = 0;
+let minigameLoadingGameId = null;
+
+async function loadMinigameModule(key) {
+  if (minigameModuleCache.has(key)) {
+    return minigameModuleCache.get(key);
+  }
+  if (minigameModulePending.has(key)) {
+    return minigameModulePending.get(key);
+  }
+  const loader = (() => {
+    switch (key) {
+      case 'core':    return import('./minigames.js');
+      case 'extra':   return import('./minigames-extra.js');
+      case 'new':     return import('./minigames-new.js');
+      case 'arcade':  return import('./minigames-arcade.js');
+      case 'arcadeB': return import('./minigames-arcade-b.js');
+      case 'chess':   return import('./minigames-chess.js');
+      case 'brain':   return import('./minigames-brain.js');
+      default:        return Promise.reject(new Error(`Unknown minigame module: ${key}`));
+    }
+  })();
+  minigameModulePending.set(key, loader);
+  try {
+    const mod = await loader;
+    minigameModuleCache.set(key, mod);
+    return mod;
+  } finally {
+    minigameModulePending.delete(key);
+  }
+}
+
 const FORMAT_PREVIEW_SIZES = {
   desktop: { w: 1240, h: 760 },
   ipad:    { w: 1024, h: 768 },
@@ -522,9 +575,14 @@ ensureRewardsStyles();
 ensureCoupleQolState(state);
 ensureCoupleQolStyles();
 ensureRoomFxState(state);
+ensureLivingHomeState(state);
 
 let activeGameHandle = null;
 let activeGameNetUnsub = null;
+let autoClockTimer = null;
+let bathVanityMode = 'vanity_mask';
+let lastPetBowlRewardAt = 0;
+let latestRoomPresence = { sameRoom: true, partnerRoomId: '' };
 let toastTimer = null;
 let upgradeSparkleTimer = null;
 let syncDebounceTimer = null;
@@ -642,10 +700,95 @@ function syncDemandDrivenTickTimer() {
   }
 }
 
+function stopAutoClockTimer() {
+  if (autoClockTimer) {
+    clearInterval(autoClockTimer);
+    autoClockTimer = null;
+  }
+}
+
+function countUnreadArrivedMail(s = state) {
+  const mail = Array.isArray(s?.livingHome?.mail) ? s.livingHome.mail : [];
+  const now = Date.now();
+  let count = 0;
+  for (const item of mail) {
+    if (!item || item.openedAt) continue;
+    const deliverAt = Number(item.deliverAt || 0);
+    if (!deliverAt || deliverAt <= now) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function syncRoomAmbience() {
+  try {
+    const activeDest = getActiveDestination(state);
+    const roomId = activeDest ? 'garden' : (state.activeRoomId || 'bakery');
+    const rs = getEffectiveRoomStyle(state, state.activeRoomId || 'bakery');
+    const activeWeather = resolveEffectiveRoomWeather(state);
+    const baseFx = ensureRoomFxState(state, state.activeRoomId || 'bakery');
+    sound.setRoomAmbience?.({
+      roomId,
+      lighting: state.lighting || 'day',
+      weather: activeWeather,
+      skyId: rs?.skyId || 'sky_morning',
+      roomFx: {
+        ...baseFx,
+        fireplaceOn: state.house?.living?.fireplaceOn !== false,
+      },
+    });
+  } catch {
+    // Ignore ambience errors before audio unlock
+  }
+}
+
+function syncAutoClockLighting({ skipRender = false } = {}) {
+  const now = new Date();
+  const prevHour = state.ui.localHour;
+  const nextHour = now.getHours();
+  state.ui.localHour = nextHour;
+  let changed = prevHour !== undefined && Math.floor(Number(prevHour) / 2) !== Math.floor(nextHour / 2);
+
+  if (state.autoLighting === true) {
+    const autoMode = resolveAutoLighting(now);
+    if (autoMode && autoMode !== state.lighting) {
+      state.lighting = autoMode;
+      changed = true;
+    }
+  }
+
+  if (changed && !skipRender) {
+    updateScreenAttributes();
+    renderTopAwning();
+    renderRoom();
+    syncRoomAmbience();
+    if (state.ui.settingsOpen) renderSettingsPopover();
+  }
+  return changed;
+}
+
+function startAutoClockTimer() {
+  if (typeof document !== 'undefined' && document.hidden) {
+    stopAutoClockTimer();
+    return;
+  }
+  if (!autoClockTimer) {
+    autoClockTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        stopAutoClockTimer();
+        return;
+      }
+      syncAutoClockLighting({ skipRender: false });
+    }, 60000);
+  }
+}
+
 function clearAllAppTimers() {
   clearWheelTimers();
   clearWaitingInviteTimer();
   stopDemandDrivenTickTimer();
+  stopAutoClockTimer();
   if (toastTimer) {
     clearTimeout(toastTimer);
     toastTimer = null;
@@ -732,9 +875,13 @@ function bindSaveFlushLifecycle() {
       if (document.hidden) {
         flushPendingSave();
         stopDemandDrivenTickTimer();
+        stopAutoClockTimer();
       } else {
         syncDemandDrivenTickTimer();
         if (travelTickTimer) runDemandDrivenTick();
+        syncAutoClockLighting({ skipRender: false });
+        startAutoClockTimer();
+        syncRoomAmbience();
       }
     });
   }
@@ -1009,9 +1156,43 @@ function getRoomRenderSignature(renderState) {
       houseSig = `rm:${bouquet}`;
     }
   }
+  const activeWeather = resolveEffectiveRoomWeather(s);
+  const rawHour = Number.isFinite(Number(s?.ui?.localHour)) ? Number(s.ui.localHour) : (new Date()).getHours();
+  const hourBucket = Math.floor((((rawHour % 24) + 24) % 24) / 2);
+  const lh = s?.livingHome || {};
+  const nowTs = Date.now();
+  const unreadMailCount = countUnreadArrivedMail(s);
+  const loftBedMadeDate = lh.loft?.bedMadeDate || '';
+  const loftSleepSig = `${Boolean(lh.loft?.sleeping?.you)}:${Boolean(lh.loft?.sleeping?.her)}`;
+  const loftWakeupSig = `${Boolean(String(lh.loft?.wakeupNotes?.you || '').trim())}:${Boolean(String(lh.loft?.wakeupNotes?.her || '').trim())}`;
+  const rawCanvas = typeof lh.office?.canvasPixels === 'string' ? lh.office.canvasPixels : '';
+  let canvasHash = 0;
+  if (roomId === 'office' && rawCanvas) {
+    for (let ci = 0; ci < rawCanvas.length; ci += 1) {
+      canvasHash = ((canvasHash << 5) - canvasHash + rawCanvas.charCodeAt(ci)) | 0;
+    }
+  }
+  const canvasSig = roomId === 'office' ? `${rawCanvas.length}:${canvasHash}` : '';
+  const plates = lh.kitchen?.tablePlates || {};
+  const platesSig = roomId === 'kitchen'
+    ? `${plates.dishId || ''}:${Math.max(0, Number(plates.servingsLeft || 0))}`
+    : '';
+  const bowlFoodTier = Math.round(Math.max(0, Math.min(100, Number(lh.pets?.bowlFood ?? 100))) / 25);
+  const bowlWaterTier = Math.round(Math.max(0, Math.min(100, Number(lh.pets?.bowlWater ?? 100))) / 25);
+  const bowlSig = roomId === 'bakery' ? `${bowlFoodTier}:${bowlWaterTier}` : '';
+  const pinnedSig = Array.isArray(lh.polaroids?.pinnedIds) ? lh.polaroids.pinnedIds.join(',') : '';
+  const activeDrinkKind = (who) => {
+    const d = lh.bakery?.carriedDrink?.[who];
+    if (!d || !d.kind) return '';
+    return Number(d.expiresAt || 0) > nowTs ? String(d.kind) : '';
+  };
+  const carriedDrinkSig = `${activeDrinkKind('you')}:${activeDrinkKind('her')}`;
+
   return JSON.stringify([
     roomId,
     s?.lighting,
+    activeWeather,
+    hourBucket,
     dest?.id || '',
     Boolean(dest),
     rs?.wallId,
@@ -1042,6 +1223,15 @@ function getRoomRenderSignature(renderState) {
     s?.calendar?.startDate || '',
     s?.calendar?.anniversaryDate || '',
     houseSig,
+    unreadMailCount,
+    loftBedMadeDate,
+    loftSleepSig,
+    loftWakeupSig,
+    canvasSig,
+    platesSig,
+    bowlSig,
+    pinnedSig,
+    carriedDrinkSig,
   ]);
 }
 
@@ -1077,6 +1267,8 @@ function switchRoom(roomId, { skipEarlyReturnGuard = false, silent = false } = {
   coopCtrl?.invalidateProjection?.();
   persist({ sync: true, immediate: true });
   syncDemandDrivenTickTimer();
+  syncRoomAmbience();
+  voiceCtrl?.setSpatialContext?.(latestRoomPresence);
   renderAll();
   if (!silent) {
     showToast(`Entered ${getRoomConfig(roomId).name}`, { icon: getRoomConfig(roomId).icon, tone: 'matcha', duration: 1900 });
@@ -1100,6 +1292,7 @@ function syncMirroredStateFields() {
     state.petAccessories = { ...state.pets.accessories };
   }
   ensureHouseState(state);
+  ensureLivingHomeState(state);
   ensureRewardsState(state);
   state.activeTrackId = state.jukebox.activeTrackId;
   state.ownedTracks = [...state.jukebox.unlockedTracks];
@@ -1242,6 +1435,7 @@ function triggerSelfiePolaroid(roomId, title = 'Couple Selfie!', { openModal = f
   } else {
     showToast('Saved a Couple Selfie to your Scrapbook!', { icon: 'selfie', tone: 'rose', duration: 2600 });
   }
+  return polaroid;
 }
 
 function playFlightBoardingTransition(dest) {
@@ -1300,6 +1494,8 @@ function renderBarcodeSvg(code = 'SH204') {
 }
 
 function destroyActiveGame() {
+  minigameLaunchToken += 1;
+  minigameLoadingGameId = null;
   if (activeGameNetUnsub) {
     try {
       activeGameNetUnsub();
@@ -1322,7 +1518,7 @@ function destroyActiveGame() {
 }
 
 function isPlayingMinigameNow() {
-  return state.ui.activeDrawer === 'play' && state.ui.playPhase === 'playing' && Boolean(activeGameHandle);
+  return state.ui.activeDrawer === 'play' && state.ui.playPhase === 'playing' && (Boolean(activeGameHandle) || Boolean(minigameLoadingGameId));
 }
 
 /* ==========================================================================
@@ -1803,6 +1999,24 @@ function renderAwningScallops() {
   `;
 }
 
+function renderSkyWeatherPillIcon(weather, lighting) {
+  if (weather === 'rain') {
+    return `<svg class="cozy-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.5 14.5 H17.2 A3.6 3.6 0 0 0 17.5 7.4 A5 5 0 0 0 8 6.4 A3.8 3.8 0 0 0 7.5 14.5 Z" fill="#D5ECFB" stroke="#3B2820" stroke-width="2" stroke-linejoin="round"/><path d="M8.8 17.2 L7.8 20.2 M12.8 17.2 L11.8 20.2 M16.6 17.2 L15.6 20.2" stroke="#4D9AD0" stroke-width="2" stroke-linecap="round"/></svg>`;
+  }
+  if (weather === 'snow') {
+    return `<svg class="cozy-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.6 V20.4 M4.8 7.8 L19.2 16.2 M19.2 7.8 L4.8 16.2" stroke="#5A9DD0" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.3" fill="#FFFDF7" stroke="#3B2820" stroke-width="1.8"/></svg>`;
+  }
+  if (weather === 'autumn') {
+    return `<svg class="cozy-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.8 C16.8 6.6 18.8 11.4 17.4 15.8 C15.2 17.4 13.4 17.8 12 17.8 C10.6 17.8 8.8 17.4 6.6 15.8 C5.2 11.4 7.2 6.6 12 3.8 Z" fill="#F09458" stroke="#3B2820" stroke-width="2" stroke-linejoin="round"/><path d="M12 8.4 V20.2" stroke="#3B2820" stroke-width="1.9" stroke-linecap="round"/></svg>`;
+  }
+  if (weather === 'breeze') {
+    return `<svg class="cozy-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.2 9.4 H15.2 C17 9.4 18.2 8.2 18.2 6.8 C18.2 5.4 17 4.4 15.6 4.4 C14.5 4.4 13.7 5 13.4 5.8" stroke="#4D9A7E" stroke-width="2" stroke-linecap="round"/><path d="M3.8 13.6 H17.4 C19.2 13.6 20.4 14.8 20.4 16.2 C20.4 17.6 19.2 18.6 17.8 18.6 C16.7 18.6 15.9 18 15.6 17.2" stroke="#3B2820" stroke-width="2" stroke-linecap="round"/><path d="M5.4 17.4 H11.8" stroke="#76B69C" stroke-width="2" stroke-linecap="round"/></svg>`;
+  }
+  if (lighting === 'golden') return renderIcon('sunset', 15);
+  if (lighting === 'dusk' || lighting === 'night') return renderIcon('moon', 15);
+  return renderIcon('sun', 15);
+}
+
 function renderTopAwning() {
   const jar = getDreamJarStatus(state);
   const activeRoom = getActiveRoom(state);
@@ -1814,6 +2028,22 @@ function renderTopAwning() {
   const jarCount = jar.isAllMaxed ? 'Full' : jar.isReadyToBuild ? 'Ready!' : `${jar.totalCoins}/${jar.coinCost}`;
   const isPhone = isPhoneView(document.documentElement.dataset.view);
   const roomAction = isPhone ? 'toggle-mobile-room-menu' : 'open-house-map';
+  const activeWeather = resolveEffectiveRoomWeather(state);
+  const lighting = state.lighting || 'day';
+  const weatherLabelMap = {
+    rain: 'Rain',
+    snow: 'Snow',
+    autumn: 'Autumn',
+    breeze: 'Breeze',
+  };
+  const lightingLabelMap = {
+    day: 'Day',
+    golden: 'Golden',
+    dusk: 'Dusk',
+    night: 'Night',
+  };
+  const skyPillLabel = weatherLabelMap[activeWeather] || lightingLabelMap[lighting] || 'Day';
+  const weatherCls = activeWeather !== 'clear' ? ` is-${activeWeather}` : '';
 
   dom.topAwning.innerHTML = `
     <div class="awning-canopy awning-canopy--simple">
@@ -1831,6 +2061,19 @@ function renderTopAwning() {
       </button>
 
       <div class="top-hud-right">
+        <button
+          id="sky-weather-pill"
+          type="button"
+          class="sky-weather-pill${weatherCls}"
+          data-action="open-sky-weather"
+          data-auto="${Boolean(state.autoLighting)}"
+          aria-label="Sky and weather"
+          title="Sky &amp; Weather: ${escapeHtml(skyPillLabel)}"
+        >
+          <span class="sky-weather-pill__icon">${renderSkyWeatherPillIcon(activeWeather, lighting)}</span>
+          <span class="sky-weather-pill__label">${escapeHtml(skyPillLabel)}</span>
+        </button>
+
         <div id="coin-pill" class="coin-pill tabular" aria-label="Honey Coins: ${state.coins}">
           <span class="icon-wrap">${renderIcon('coin', 15)}</span>
           <span id="coin-count">${state.coins}</span>
@@ -2314,8 +2557,12 @@ function renderSettingsPopover() {
     return;
   }
   dom.settingsPopover.hidden = false;
+  const ambRaw = typeof sound.getAmbienceVolume === 'function'
+    ? sound.getAmbienceVolume()
+    : (state.settings?.ambienceVolume ?? 0.36);
   dom.settingsPopover.innerHTML = renderSettingsPopoverHtml(state, {
     isMuted: sound.isMuted(),
+    ambienceVolume: Math.round(Math.max(0, Math.min(1, Number(ambRaw))) * 100),
     isNativeIos: isNativeIosApp(),
     isStandalonePwa: isStandalonePwa(),
     powerLabel: powerGovernor.getStatusLabel(),
@@ -2798,7 +3045,7 @@ function syncDioramaViewportPalette(renderState) {
   if (!dom.dioramaViewport) return;
   const activeDest = getActiveDestination(renderState);
   if (activeDest) {
-    const mode = renderState.lighting || 'day';
+    const mode = renderState.lighting === 'night' ? 'dusk' : (renderState.lighting || 'day');
     const destPal = {
       dest_paris: {
         day: ['#72C8FF', '#FFF5E0', '#F7E5D0', '#DEC0A2'],
@@ -2865,10 +3112,10 @@ function syncDioramaViewportPalette(renderState) {
   const skyObj = SKY_VIEWS.find((s) => s.id === style.skyId) || SKY_VIEWS[0];
   const isGarden = renderState.activeRoomId === 'garden';
   const topWall = isGarden
-    ? (renderState.lighting === 'dusk' ? '#364166' : renderState.lighting === 'golden' ? '#F3B88D' : (skyObj?.primary || '#CDE8F8'))
+    ? (renderState.lighting === 'night' ? '#222B4A' : renderState.lighting === 'dusk' ? '#364166' : renderState.lighting === 'golden' ? '#F3B88D' : (skyObj?.primary || '#CDE8F8'))
     : (wallObj?.primary || '#FFF9F0');
   const lowWall = isGarden
-    ? (renderState.lighting === 'dusk' ? '#584B78' : (skyObj?.secondary || '#EBF6FC'))
+    ? (renderState.lighting === 'night' ? '#383B60' : renderState.lighting === 'dusk' ? '#584B78' : (skyObj?.secondary || '#EBF6FC'))
     : (wallObj?.secondary || '#FDF0DA');
   const topFloor = floorObj?.primary || '#D9A16C';
   const lowFloor = floorObj?.secondary || '#E2AE7B';
@@ -3754,31 +4001,146 @@ function renderPetsDrawer() {
   `;
 }
 
-function renderRewardsDrawer() {
+function renderUsDrawer() {
   ensureRewardsState(state);
-  const tab = state.ui.rewardsTab || 'coupons';
-  const trace = state.partnerTrace;
+  ensureLivingHomeState(state);
+  const subtab = ['today', 'gifts', 'memories'].includes(state.ui.usSubtab) ? state.ui.usSubtab : 'today';
+  const partnerOnline = Boolean(state.ui.netStatus.partnerOnline);
+  const partnerName = getPartnerDisplayName(state, state.activePov === 'her' ? 'you' : 'her');
+  const inviteUrl = buildPartnerInviteUrl(state.roomCode, state.activePov);
+  const cozy = computeHouseCozyLevel(state);
+  const trace = state.partnerTrace || {};
+  const unreadMailCount = countUnreadArrivedMail(state);
   const unreadGiftOrNote = Boolean(
     trace.unread ||
     (state.counterGift && !state.counterGift.opened && (state.counterGift.tapStage || 0) < 2)
   );
-  const activeVouchers = state.vouchers.filter((v) => !v.redeemed).length;
+  const giftsBadgeCount = unreadMailCount + (unreadGiftOrNote ? 1 : 0);
 
-  const tabs = [
-    { id: 'coupons',   label: 'Coupons',   icon: 'coupon',  badge: activeVouchers > 0 ? activeVouchers : 0 },
-    { id: 'gifts',     label: 'Gifts',     icon: 'giftWrap', badge: unreadGiftOrNote ? 1 : 0 },
-    { id: 'jukebox',   label: 'Jukebox',   icon: 'jukebox', badge: 0 },
-    { id: 'scrapbook', label: 'Scrapbook', icon: 'camera',  badge: state.scrapbook.length },
+  const subtabs = [
+    { id: 'today',    label: 'Today',          icon: 'heart',  badge: 0 },
+    { id: 'gifts',    label: 'Notes & Gifts',  icon: 'gift',   badge: giftsBadgeCount },
+    { id: 'memories', label: 'Memories',       icon: 'camera', badge: 0 },
   ];
 
   let bodyHtml = '';
 
-  if (tab === 'coupons') {
-    bodyHtml = renderVoucherBoardSection(state, renderIcon);
-  } else if (tab === 'gifts') {
+  if (subtab === 'today') {
+    const chatItemsHtml = state.chatLog.map((m) => `
+      <div class="chat-msg chat-msg--${escapeHtml(m.kind === 'system' ? 'system' : m.from)}">
+        <div class="chat-msg__head">
+          <span>${escapeHtml(m.name)}</span>
+          <span>${escapeHtml(m.timeLabel || '')}</span>
+        </div>
+        <div class="chat-msg__body">${escapeHtml(m.text)}</div>
+      </div>
+    `).join('');
+
+    bodyHtml = `
+      <div class="qol-stack">
+        <div class="house-cozy-level" aria-label="Shared House Cozy Level ${cozy.level}: ${escapeHtml(cozy.title)}">
+          <div class="house-cozy-level__head">
+            <span class="house-cozy-level__badge tabular">${renderIcon('rankCrown', 12)} House Lv.${cozy.level}</span>
+            <span class="house-cozy-level__title">${escapeHtml(cozy.title)}</span>
+            <span class="house-cozy-level__xp tabular">${cozy.xp}/${cozy.nextXp} XP</span>
+          </div>
+          <div class="house-cozy-level__track">
+            <span class="house-cozy-level__fill" style="transform:scaleX(${(Math.max(0, Math.min(100, cozy.pct)) / 100).toFixed(4)});"></span>
+          </div>
+        </div>
+
+        ${renderMoodAndNudgeSection(state, getPartnerDisplayName)}
+
+        <div class="coop-quick-grid">
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--blueberry" data-action="open-calendar">
+            ${renderIcon('calendar', 14)}
+            <span>Together Days</span>
+          </button>
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="open-question-jar">
+            ${renderIcon('questionJar', 14)}
+            <span>Daily Q</span>
+          </button>
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--matcha" data-action="open-spinner">
+            ${renderIcon('spinnerWheel', 14)}
+            <span>Spinner</span>
+          </button>
+          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--oat" data-action="open-sky-weather">
+            ${renderIcon('sun', 14)}
+            <span>Sky</span>
+          </button>
+        </div>
+
+        ${renderIdentityCardHtml()}
+
+        <div class="coop-pairing-stub perforated-ticket">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span style="font-family:var(--font-display); font-weight:700; font-size:14px;">Cloud Room ${escapeHtml(state.roomCode)}</span>
+                ${net?.rttMs > 0 ? `<span class="rtt-chip tabular" title="Live connection latency">${Math.round(net.rttMs)} ms</span>` : ''}
+              </div>
+              <div style="font-size:11px; color:var(--ink-soft);">Auto-saved on Cloudflare SQLite for both partners</div>
+            </div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--rose" data-action="invite-partner">
+                ${renderIcon('copy', 12)}
+                <span>Invite</span>
+              </button>
+              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--matcha" data-action="open-split-tab">
+                ${renderIcon('users', 12)}
+                <span>Split</span>
+              </button>
+              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="create-new-room">
+                ${renderIcon('sparkle', 12)}
+                <span>New Room</span>
+              </button>
+            </div>
+          </div>
+          <form id="coop-join-room-form" style="display:flex; gap:6px; margin-top:6px;">
+            <input id="coop-join-room-input" class="pet-rename-input" type="text" maxlength="8" placeholder="Join room code..." autocomplete="off" style="flex:1; text-transform:uppercase;">
+            <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--butter">Join</button>
+          </form>
+          <div style="font-size:10px; color:var(--ink-muted); word-break:break-all; margin-top:4px;">${escapeHtml(inviteUrl)}</div>
+        </div>
+
+        <div class="qol-section">
+          <div class="qol-section__head">
+            <h3 class="qol-section__title">${renderIcon('chat', 15)} Keepsake Chat Log</h3>
+          </div>
+          <div id="coop-chat-log" class="chat-log">${chatItemsHtml}</div>
+          <form id="drawer-chat-form" class="drawer-chat-form">
+            <input id="drawer-chat-input" class="pet-rename-input" type="text" maxlength="96" placeholder="Send a cozy note..." autocomplete="off" value="${escapeHtml(state.ui.draftChat || '')}">
+            <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--matcha">Send</button>
+          </form>
+        </div>
+      </div>
+    `;
+  } else if (subtab === 'gifts') {
     const traceTreat = COUNTER_TREATS.find((t) => t.id === trace.treatId) || COUNTER_TREATS[0];
     const fromName = getPartnerDisplayName(state, trace.from);
     const toName = state.activePov === 'you' ? (state.partnerName || 'Maya') : 'You';
+    const totalMail = Array.isArray(state.livingHome?.mail) ? state.livingHome.mail.length : 0;
+
+    const mailSlotBanner = `
+      <div class="qol-section" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div style="min-width:0; flex:1;">
+          <div class="qol-section__title" style="display:flex; align-items:center; gap:6px;">
+            ${renderIcon('notes', 15)}
+            <span>Dutch Door Mail Slot</span>
+            ${unreadMailCount > 0 ? `<span class="us-unread-badge tabular">${unreadMailCount} New</span>` : ''}
+          </div>
+          <div style="font-size:11.5px; color:var(--ink-soft); margin-top:2px;">
+            ${unreadMailCount > 0
+              ? `${unreadMailCount} wax-sealed letter${unreadMailCount === 1 ? '' : 's'} waiting at the door!`
+              : `${totalMail} keepsake letter${totalMail === 1 ? '' : 's'} delivered to your nook.`}
+          </div>
+        </div>
+        <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--butter" data-action="open-mail-slot">
+          ${renderIcon('send', 13)}
+          <span>${unreadMailCount > 0 ? 'Read Mail' : 'Write Letter'}</span>
+        </button>
+      </div>
+    `;
 
     const stickyNoteSection = `
       <div class="sticky-note-card">
@@ -3786,7 +4148,7 @@ function renderRewardsDrawer() {
         <div class="sticky-note-card__head">
           <div class="sticky-note-card__treat">${renderIcon(traceTreat.icon, 20)}</div>
           <div>
-            <div class="sticky-note-card__from">From ${escapeHtml(fromName)} · ${escapeHtml(traceTreat.name)}</div>
+            <div class="sticky-note-card__from">From ${escapeHtml(fromName)} | ${escapeHtml(traceTreat.name)}</div>
             <div class="sticky-note-card__time">${escapeHtml(trace.timestamp || 'On the counter')}</div>
           </div>
         </div>
@@ -3844,12 +4206,62 @@ function renderRewardsDrawer() {
       </div>
     `;
 
-    bodyHtml = `${stickyNoteSection}${renderGiftShopSection(state, renderIcon)}`;
-  } else if (tab === 'jukebox') {
-    bodyHtml = renderJukeboxSection(state, renderIcon);
+    bodyHtml = `
+      <div class="qol-stack">
+        ${mailSlotBanner}
+        ${stickyNoteSection}
+        ${renderVoucherBoardSection(state, renderIcon)}
+        ${renderGiftShopSection(state, renderIcon)}
+      </div>
+    `;
   } else {
+    const pinnedCount = Array.isArray(state.livingHome?.polaroids?.pinnedIds)
+      ? state.livingHome.polaroids.pinnedIds.length
+      : 0;
+    const stampsCount = Array.isArray(state.travel?.stamps) ? state.travel.stamps.length : 0;
+    const cachedExtra = minigameModuleCache.get('extra');
+    const plushieRenderer = typeof cachedExtra?.renderPlushieShelfItemSVG === 'function'
+      ? cachedExtra.renderPlushieShelfItemSVG
+      : null;
+
+    const wallPolaroidsCard = `
+      <div class="qol-section" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div style="min-width:0; flex:1;">
+          <div class="qol-section__title" style="display:flex; align-items:center; gap:6px;">
+            ${renderIcon('camera', 15)}
+            <span>Living Wall Polaroids</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--ink-soft); margin-top:2px;">
+            ${pinnedCount}/3 pinned on Bakery, Living, and Office walls.
+          </div>
+        </div>
+        <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--rose" data-action="open-wall-polaroids">
+          ${renderIcon('pin', 13)}
+          <span>Wall Gallery</span>
+        </button>
+      </div>
+    `;
+
+    const travelPassportCard = `
+      <div class="qol-section" style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <div style="min-width:0; flex:1;">
+          <div class="qol-section__title" style="display:flex; align-items:center; gap:6px;">
+            ${renderIcon('passport', 15)}
+            <span>Travel Passport</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--ink-soft); margin-top:2px;">
+            ${stampsCount}/${TRAVEL_DESTINATIONS.length} stamps | ${countOwnedDestinationSouvenirs(state)} souvenirs
+          </div>
+        </div>
+        <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--sky" data-action="open-travel-passport">
+          ${renderIcon('plane', 13)}
+          <span>Passport</span>
+        </button>
+      </div>
+    `;
+
     const plushieShelfHtml = `
-      <div class="section-label" style="margin-top:0;">
+      <div class="section-label" style="margin-top:4px;">
         <span>Claw Machine Plushie Shelf</span>
         <span class="tabular">${state.ownedPlushies.length}/${CLAW_PLUSHIES.length} Collected</span>
       </div>
@@ -3858,8 +4270,8 @@ function renderRewardsDrawer() {
           const owned = state.ownedPlushies.includes(plush.id);
           return `
             <span class="plushie-pill ${owned ? '' : 'is-locked'}" title="${escapeHtml(plush.name)}">
-              ${owned && typeof renderPlushieShelfItemSVG === 'function'
-                ? `<span class="icon-wrap" style="width:20px;height:20px;">${renderPlushieShelfItemSVG(plush.id, { size: 20 })}</span>`
+              ${owned && plushieRenderer
+                ? `<span class="icon-wrap" style="width:20px;height:20px;">${plushieRenderer(plush.id, { size: 20 })}</span>`
                 : `<span class="plushie-dot" style="background:${plush.primary};"></span>`}
               <span>${escapeHtml(plush.name)}</span>
             </span>
@@ -3869,6 +4281,10 @@ function renderRewardsDrawer() {
     `;
 
     const polaroidGridHtml = `
+      <div class="section-label" style="margin-top:4px;">
+        <span>Scrapbook Memories</span>
+        <span class="tabular">${state.scrapbook.length} Saved</span>
+      </div>
       <div class="scrapbook-grid">
         ${state.scrapbook.map((pol) => `
           <button type="button" class="polaroid-card" data-action="open-polaroid" data-polaroid-id="${escapeHtml(pol.id)}">
@@ -3881,140 +4297,60 @@ function renderRewardsDrawer() {
       </div>
     `;
 
-    bodyHtml = `${plushieShelfHtml}${polaroidGridHtml}`;
-  }
-
-  return `
-    <span class="washi-tape" aria-hidden="true"></span>
-    <div class="drawer-header">
-      <h2 class="drawer-title">
-        <span class="icon-wrap">${renderIcon('gift', 18)}</span>
-        <span>Rewards &amp; Surprises</span>
-      </h2>
-      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Rewards">
-        ${renderIcon('close', 15)}
-      </button>
-    </div>
-    <div class="drawer-subbar" role="tablist" aria-label="Rewards sections">
-      ${tabs.map((t) => `
-        <button
-          type="button"
-          class="filter-pill filter-pill--rewards ${tab === t.id ? 'is-active' : ''}"
-          data-action="set-rewards-tab"
-          data-tab="${t.id}"
-          role="tab"
-          aria-selected="${tab === t.id}"
-        >
-          ${renderIcon(t.icon, 13)}
-          <span>${escapeHtml(t.label)}</span>
-          ${t.badge ? `<span class="notes-tab-badge tabular">${t.badge}</span>` : ''}
-        </button>
-      `).join('')}
-    </div>
-    <div class="drawer-scroll">${bodyHtml}</div>
-  `;
-}
-
-function renderCoopDrawer() {
-  const partnerOnline = Boolean(state.ui.netStatus.partnerOnline);
-  const partnerName = getPartnerDisplayName(state, state.activePov === 'her' ? 'you' : 'her');
-  const inviteUrl = buildPartnerInviteUrl(state.roomCode, state.activePov);
-
-  const chatItemsHtml = state.chatLog.map((m) => `
-    <div class="chat-msg chat-msg--${escapeHtml(m.kind === 'system' ? 'system' : m.from)}">
-      <div class="chat-msg__head">
-        <span>${escapeHtml(m.name)}</span>
-        <span>${escapeHtml(m.timeLabel || '')}</span>
+    bodyHtml = `
+      <div class="qol-stack">
+        ${wallPolaroidsCard}
+        ${travelPassportCard}
+        ${renderJukeboxSection(state, renderIcon)}
+        ${plushieShelfHtml}
+        ${polaroidGridHtml}
       </div>
-      <div class="chat-msg__body">${escapeHtml(m.text)}</div>
-    </div>
-  `).join('');
+    `;
+  }
 
   return `
     <span class="washi-tape washi-tape--rose" aria-hidden="true"></span>
     <div class="drawer-header">
       <h2 class="drawer-title">
-        <span class="icon-wrap">${renderIcon('users', 18)}</span>
-        <span>Together</span>
+        <span class="icon-wrap">${renderIcon('heart', 18)}</span>
+        <span>Us</span>
       </h2>
       <span class="pantry-strip">
         <span class="presence-dot ${partnerOnline ? 'is-online' : state.botEnabled ? 'is-bot' : ''}"></span>
         <span>${partnerOnline ? `${escapeHtml(partnerName)} Live` : state.botEnabled ? 'Cozy Bot' : 'Solo'}</span>
       </span>
-      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Together">
+      <button type="button" class="cozy-btn cozy-btn--sm cozy-btn--oat drawer-close-btn" data-action="close-drawer" aria-label="Close Us">
         ${renderIcon('close', 15)}
       </button>
     </div>
 
-    <div class="drawer-scroll">
-      <div class="qol-stack">
-        ${renderIdentityCardHtml()}
-
-        <div class="coop-pairing-stub perforated-ticket">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <div>
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span style="font-family:var(--font-display); font-weight:700; font-size:14px;">Cloud Room ${escapeHtml(state.roomCode)}</span>
-                ${net?.rttMs > 0 ? `<span class="rtt-chip tabular" title="Live connection latency">${Math.round(net.rttMs)} ms</span>` : ''}
-              </div>
-              <div style="font-size:11px; color:var(--ink-soft);">Auto-saved on Cloudflare SQLite for both partners</div>
-            </div>
-            <div style="display:flex; gap:5px; flex-wrap:wrap;">
-              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--rose" data-action="invite-partner">
-                ${renderIcon('copy', 12)}
-                <span>Invite</span>
-              </button>
-              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--matcha" data-action="open-split-tab">
-                ${renderIcon('users', 12)}
-                <span>Split</span>
-              </button>
-              <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="create-new-room">
-                ${renderIcon('sparkle', 12)}
-                <span>New Room</span>
-              </button>
-            </div>
-          </div>
-          <form id="coop-join-room-form" style="display:flex; gap:6px; margin-top:6px;">
-            <input id="coop-join-room-input" class="pet-rename-input" type="text" maxlength="8" placeholder="Join room code..." autocomplete="off" style="flex:1; text-transform:uppercase;">
-            <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--butter">Join</button>
-          </form>
-          <div style="font-size:10px; color:var(--ink-muted); word-break:break-all; margin-top:4px;">${escapeHtml(inviteUrl)}</div>
-        </div>
-
-        <div class="coop-quick-grid">
-          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter" data-action="open-question-jar">
-            ${renderIcon('questionJar', 14)}
-            <span>Daily Q</span>
-          </button>
-          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--blueberry" data-action="open-calendar">
-            ${renderIcon('calendar', 14)}
-            <span>Days</span>
-          </button>
-          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--matcha" data-action="open-spinner">
-            ${renderIcon('spinnerWheel', 14)}
-            <span>Spinner</span>
-          </button>
-          <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--rose" data-action="open-drawer" data-drawer="rewards" title="Love Coupons, Gifts, Jukebox and Scrapbook">
-            ${renderIcon('gift', 14)}
-            <span>Rewards</span>
-          </button>
-        </div>
-
-        ${renderMoodAndNudgeSection(state, getPartnerDisplayName)}
-
-        <div class="qol-section">
-          <div class="qol-section__head">
-            <h3 class="qol-section__title">${renderIcon('chat', 15)} Keepsake Chat Log</h3>
-          </div>
-          <div id="coop-chat-log" class="chat-log">${chatItemsHtml}</div>
-          <form id="drawer-chat-form" class="drawer-chat-form">
-            <input id="drawer-chat-input" class="pet-rename-input" type="text" maxlength="96" placeholder="Send a cozy note..." autocomplete="off" value="${escapeHtml(state.ui.draftChat || '')}">
-            <button type="submit" class="cozy-btn cozy-btn--xs cozy-btn--matcha">Send</button>
-          </form>
-        </div>
-      </div>
+    <div class="us-subtabs" role="tablist" aria-label="Us sections">
+      ${subtabs.map((t) => `
+        <button
+          type="button"
+          class="us-subtab-pill ${subtab === t.id ? 'is-active' : ''}"
+          data-action="us-subtab"
+          data-subtab="${t.id}"
+          role="tab"
+          aria-selected="${subtab === t.id}"
+        >
+          ${renderIcon(t.icon, 13)}
+          <span>${escapeHtml(t.label)}</span>
+          ${t.badge > 0 ? `<span class="us-unread-badge tabular">${t.badge}</span>` : ''}
+        </button>
+      `).join('')}
     </div>
+
+    <div class="drawer-scroll">${bodyHtml}</div>
   `;
+}
+
+function renderCoopDrawer() {
+  return renderUsDrawer();
+}
+
+function renderRewardsDrawer() {
+  return renderUsDrawer();
 }
 
 function renderDrawerSheet() {
@@ -4032,12 +4368,10 @@ function renderDrawerSheet() {
     dom.drawerSheet.innerHTML = renderClosetDrawer();
   } else if (drawer === 'pets') {
     dom.drawerSheet.innerHTML = renderPetsDrawer();
-  } else if (drawer === 'rewards') {
-    dom.drawerSheet.innerHTML = renderRewardsDrawer();
   } else if (drawer === 'travel') {
     dom.drawerSheet.innerHTML = renderTravelDrawer();
-  } else if (drawer === 'coop') {
-    dom.drawerSheet.innerHTML = renderCoopDrawer();
+  } else if (drawer === 'coop' || drawer === 'rewards' || drawer === 'us') {
+    dom.drawerSheet.innerHTML = renderUsDrawer();
     const log = document.getElementById('coop-chat-log');
     if (log) log.scrollTop = log.scrollHeight;
   }
@@ -4064,24 +4398,33 @@ function renderPlayOverlay() {
     const spotlightId = getDailySpotlightGameId(getTodayKey());
     const favSet = new Set(Array.isArray(state.favoriteGames) ? state.favoriteGames : []);
     const rank = getCoupleRankInfo(state);
+    const cozy = computeHouseCozyLevel(state);
     const nextRankLv = rank.claimableLevels[0] || 0;
     const weekly = getWeeklyStampStatus(state);
     const replayId = getLastPlayedGameId();
     const replayCat = getGameCatalogItem(replayId);
-    const needsStarsCount = MINIGAME_ORDER.filter((gid) => Number(state.arcadeMeta?.stars?.[gid] || 0) < 3).length;
 
     const filterDefs = [
-      { id: 'all', label: 'All' },
-      { id: 'coop', label: 'Co-Op' },
-      { id: 'board', label: 'Brain' },
-      { id: 'puzzles', label: 'Puzzle' },
-      { id: 'arcade', label: 'Arcade' },
+      { id: 'all',         label: 'All' },
+      { id: 'coop',        label: 'Co-Op' },
+      { id: 'favorites',   label: 'Favs' },
+      { id: 'needs_stars', label: '3-Star' },
+      { id: 'puzzles',     label: 'Puzzles' },
+      { id: 'arcade',      label: 'Arcade' },
+      { id: 'kitchen',     label: 'Kitchen' },
+      { id: 'board',       label: 'Board' },
+      { id: 'cozy',        label: 'Cozy' },
     ];
     const filteredIds = MINIGAME_ORDER.filter((gid) => {
       if (activePlayFilter === 'all') return true;
-      if (activePlayFilter === 'coop') return true;
+      if (activePlayFilter === 'coop') {
+        const cat = getGameCatalogItem(gid);
+        return COOP_LIVE_GAME_SET.has(gid) || Boolean(cat?.coopLive || cat?.coop);
+      }
       if (activePlayFilter === 'favorites') return favSet.has(gid);
-      if (activePlayFilter === 'needs_stars') return Number(state.arcadeMeta?.stars?.[gid] || 0) < 3;
+      if (activePlayFilter === 'needs_stars' || activePlayFilter === '3star') {
+        return Number(state.arcadeMeta?.stars?.[gid] || 0) < 3;
+      }
       const cat = getGameCatalogItem(gid);
       const rawCat = String(cat.category || 'cozy').toLowerCase();
       if (activePlayFilter === 'puzzles' || activePlayFilter === 'puzzle') {
@@ -4191,14 +4534,19 @@ function renderPlayOverlay() {
     `;
 
     const rankBannerHtml = `
-      <div class="couple-rank-banner" aria-label="Couple Cozy Rank">
-        <span class="couple-rank-badge tabular">${renderIcon('rankCrown', 14)} Lv.${rank.level}</span>
-        <div class="couple-rank-mid">
-          <div class="couple-rank-title">
+      <div class="play-rank-banner couple-rank-banner" aria-label="Couple Cozy Rank and House Level">
+        <span class="play-rank-banner__badge couple-rank-badge tabular">${renderIcon('rankCrown', 14)} Lv.${rank.level}</span>
+        <div class="play-rank-banner__mid couple-rank-mid">
+          <div class="play-rank-banner__title couple-rank-title">
             <strong>${escapeHtml(rank.title)}</strong>
             <span class="tabular">${rank.progressXp}/${rank.spanXp} XP</span>
           </div>
-          <div class="couple-rank-bar"><span style="width:100%; transform-origin:left center; transform:scaleX(${(rank.pct / 100).toFixed(4)});"></span></div>
+          <div class="play-rank-banner__bar couple-rank-bar"><span class="play-rank-banner__fill" style="transform:scaleX(${(Math.max(0, Math.min(100, rank.pct)) / 100).toFixed(4)});"></span></div>
+          <div class="play-rank-banner__title" style="margin-top:2px; font-size:10.5px; color:#6B4D3E;">
+            <span>House Lv.${cozy.level} (${escapeHtml(cozy.title)})</span>
+            <span class="tabular">${cozy.xp}/${cozy.nextXp}</span>
+          </div>
+          <div class="play-rank-banner__bar"><span class="play-rank-banner__fill" style="transform:scaleX(${(Math.max(0, Math.min(100, cozy.pct)) / 100).toFixed(4)});"></span></div>
         </div>
         ${nextRankLv ? `
           <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--butter tabular" data-action="claim-rank-reward" data-rank-level="${nextRankLv}">
@@ -4221,8 +4569,10 @@ function renderPlayOverlay() {
           </button>
         </div>
         <div class="clipboard-paper">
+          ${rankBannerHtml}
+          ${quickStripHtml}
           ${renderArcadeMetaStrip(state)}
-          <div class="play-filter-bar" role="group" aria-label="Filter mini-games">${filterHtml}</div>
+          <div class="play-filter-strip play-filter-bar" role="group" aria-label="Filter mini-games">${filterHtml}</div>
           <div class="specials-grid">${cardsHtml}</div>
         </div>
       </div>
@@ -4235,6 +4585,38 @@ function renderPlayOverlay() {
     const cat = getGameCatalogItem(activeId);
     const det = MINIGAME_DETAILS[activeId];
     const coopLive = Boolean(state.ui.activeGameCoop?.enabled);
+
+    if (minigameLoadingGameId === activeId) {
+      dom.playOverlay.innerHTML = `
+        <div class="clipboard-board" style="height:100%;">
+          <div class="clipboard-paper" style="padding: 10px; overflow: hidden; height:100%; display:flex; flex-direction:column;">
+            <div class="minigame-stage">
+              <div class="minigame-hud">
+                <div class="minigame-hud__info">
+                  <span class="minigame-hud__title">
+                    <span>${escapeHtml(cat.name)}</span>
+                    ${coopLive ? `<span class="coop-live-badge">${renderIcon('heart', 11)}<span>Co-Op 2x</span></span>` : ''}
+                  </span>
+                  <span class="minigame-hud__status">Preparing cozy game board...</span>
+                </div>
+                <button type="button" class="cozy-btn cozy-btn--xs cozy-btn--oat" data-action="back-to-menu">
+                  <span>Menu</span>
+                </button>
+              </div>
+              <div class="minigame-canvas-wrap" style="display:flex; align-items:center; justify-content:center;">
+                <div class="mg-loading-card" role="status" aria-live="polite">
+                  <span class="mg-loading-spinner" aria-hidden="true"></span>
+                  <h3 class="mg-loading-card__title">Setting up ${escapeHtml(cat.name)}...</h3>
+                  <p class="mg-loading-card__sub">Warming up the cozy table for you!</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     const howToData = MINIGAME_HOWTO_CARDS?.[activeId];
     const howToHtml = gameHowToOpen && howToData
       ? renderHowToOverlayHtml(activeId, howToData)
@@ -4439,6 +4821,7 @@ function renderBottomDock() {
   const isSplit = isSplitStageView(view);
   const unreadReward = Boolean(
     state.partnerTrace.unread ||
+    countUnreadArrivedMail(state) > 0 ||
     (state.counterGift && !state.counterGift.opened && (state.counterGift.tapStage || 0) < 2)
   );
   const hasInvite = Boolean(state.ui.pendingInvite);
@@ -4984,11 +5367,52 @@ function bankPendingRewardIfAny({ silent = false } = {}) {
   return true;
 }
 
-function startMinigameEngine(id, coopMeta) {
+async function startMinigameEngine(id, coopMeta) {
+  const spec = MINIGAME_CHUNK_BY_ID[id];
+  if (!spec) {
+    showToast('Warming up the counter, try again!', { icon: getGameCatalogItem(id).icon });
+    state.ui.playPhase = 'menu';
+    renderPlayOverlay();
+    syncScenePauseState();
+    return;
+  }
+
+  const token = ++minigameLaunchToken;
+  let mod = minigameModuleCache.get(spec.key) || null;
+  if (!mod) {
+    minigameLoadingGameId = id;
+    renderPlayOverlay();
+    syncScenePauseState();
+    try {
+      mod = await loadMinigameModule(spec.key);
+    } catch (err) {
+      console.error('Mini-game chunk load error:', err);
+      if (token !== minigameLaunchToken) return;
+      minigameLoadingGameId = null;
+      showToast('Could not load that mini-game right now. Try again!', { icon: getGameCatalogItem(id).icon, tone: 'butter' });
+      state.ui.playPhase = 'menu';
+      renderPlayOverlay();
+      syncScenePauseState();
+      return;
+    }
+    if (
+      token !== minigameLaunchToken ||
+      state.ui.activeDrawer !== 'play' ||
+      state.ui.playPhase !== 'playing' ||
+      state.ui.activeGameId !== id
+    ) {
+      minigameLoadingGameId = null;
+      return;
+    }
+    minigameLoadingGameId = null;
+    renderPlayOverlay();
+  }
+
   const canvas = document.getElementById('minigame-canvas');
   if (!canvas) return;
 
   const otherRole = state.activePov === 'her' ? 'you' : 'her';
+  const myName = getPartnerDisplayName(state, state.activePov);
   const partnerName = getPartnerDisplayName(state, otherRole);
   const effectivePet = getEffectivePetState(state);
   const rec = getMinigameRecord(state, id);
@@ -4999,11 +5423,14 @@ function startMinigameEngine(id, coopMeta) {
   let coopOption = null;
   if (coopMeta?.enabled && net) {
     const sessionId = coopMeta.sessionId || `gs_${coopMeta.seed || Date.now()}`;
+    const isArcadeCursorGame = ARCADE_COOP_CURSOR_GAMES.has(id);
     coopOption = {
       enabled: true,
       role: coopMeta.role === 'guest' ? 'guest' : 'host',
       myWho: state.activePov,
+      myName,
       partnerName,
+      accentColor: state.activePov === 'her' ? '#E4728D' : '#F2A93B',
       seed: coopMeta.seed || Date.now(),
       send(pkt) {
         if (!pkt || !net) return;
@@ -5012,6 +5439,40 @@ function startMinigameEngine(id, coopMeta) {
       sendPacket(pkt) {
         if (!pkt || !net) return;
         net.sendGameSync({ ...pkt, gameId: id, sessionId });
+      },
+      sendCursor({ x, y, ts } = {}) {
+        if (!net) return;
+        net.sendGameSync({
+          type: 'arcade_cursor',
+          nx: x,
+          ny: y,
+          x,
+          y,
+          name: myName,
+          ts: ts || Date.now(),
+          gameId: id,
+          sessionId,
+        });
+      },
+      sendAssist({ kind = 'score', ts = Date.now(), pts = 1 } = {}) {
+        if (!net) return;
+        net.sendGameSync({
+          type: 'arcade_assist',
+          kind,
+          ts,
+          pts,
+          payload: { ts, pts },
+          gameId: id,
+          sessionId,
+        });
+      },
+      onPartnerCursor() {
+        // Rendered inside createArcadeRunner canvas overlay
+      },
+      onCoopAssist(info) {
+        if (isArcadeCursorGame && info?.bonus) {
+          sound.chime?.(5);
+        }
       },
       onEvent(handler) {
         if (typeof handler !== 'function' || !net) return () => {};
@@ -5151,38 +5612,17 @@ function startMinigameEngine(id, coopMeta) {
     },
   };
 
-  const starters = {
-    durian: startDurianGame,
-    tiles: startTileMatchGame,
-    pantry: startPantrySortGame,
-    teaMerge: startTeaMergeGame,
-    plushieClaw: startPlushieClawGame,
-    pancake: startPancakeGame,
-    blockBake: startBlockBakeGame,
-    bobaPop: startBobaPopGame,
-    bentoPack: startBentoPackGame,
-    kayaToast: startKayaToastGame,
-    matchaPour: startMatchaPourGame,
-    lanternFish: startLanternFishGame,
-    candySwap: startCandySwapGame,
-    paperGlide: startPaperGlideGame,
-    acornSling: startAcornSlingGame,
-    citrusSlice: startCitrusSliceGame,
-    cloudHop: startCloudHopGame,
-    mouseBoop: startMouseBoopGame,
-    memoryPair: startMemoryPairGame,
-    creekHop: startCreekHopGame,
-    pegDrop: startPegDropGame,
-    teacupChime: startTeacupChimeGame,
-    cozyChess: startCozyChessGame,
-    cozyWordle: startCozyWordleGame,
-    wordLinks: startWordLinksGame,
-    honeyHive: startHoneyHiveGame,
-    codeBrew: startCodeBrewGame,
-  };
+  const starterFn = mod?.[spec.exportName];
+  if (typeof starterFn !== 'function') {
+    showToast('Warming up the counter, try again!', { icon: getGameCatalogItem(id).icon });
+    state.ui.playPhase = 'menu';
+    renderPlayOverlay();
+    syncScenePauseState();
+    return;
+  }
 
   try {
-    activeGameHandle = starters[id](canvas, callbacks, coopOption || {});
+    activeGameHandle = starterFn(canvas, callbacks, coopOption || {});
     syncScenePauseState();
     renderIosInstallPill();
   } catch (err) {
@@ -5218,6 +5658,10 @@ function launchMinigame(gameId, coopMeta = null) {
   if (!hasSeen && MINIGAME_HOWTO_CARDS?.[id]) {
     gameHowToOpen = true;
     pendingGameLaunch = { id, coopMeta };
+    const preSpec = MINIGAME_CHUNK_BY_ID[id];
+    if (preSpec) {
+      loadMinigameModule(preSpec.key).catch(() => {});
+    }
     renderAll({ skipPlay: true });
     renderPlayOverlay();
     return;
@@ -5584,8 +6028,22 @@ function runSimulateHerVisit(btnEl) {
    Drawer Navigation & Action Dispatcher
    ========================================================================== */
 
+function mapRewardsTabToUsSubtab(tab) {
+  const t = String(tab || '').toLowerCase();
+  if (t === 'jukebox' || t === 'scrapbook' || t === 'memories' || t === 'polaroids') return 'memories';
+  if (t === 'today') return 'today';
+  return 'gifts';
+}
+
 function openDrawer(drawerId) {
-  if (state.ui.activeDrawer === 'play' && drawerId !== 'play') {
+  let targetDrawer = drawerId;
+  if (targetDrawer === 'rewards' || targetDrawer === 'us') {
+    if (targetDrawer === 'rewards') {
+      state.ui.usSubtab = mapRewardsTabToUsSubtab(state.ui.rewardsTab);
+    }
+    targetDrawer = 'coop';
+  }
+  if (state.ui.activeDrawer === 'play' && targetDrawer !== 'play') {
     destroyActiveGame();
     state.ui.playPhase = 'menu';
     state.ui.activeGameId = null;
@@ -5596,8 +6054,8 @@ function openDrawer(drawerId) {
   duetArcOpen = false;
   state.ui.preview = null;
   state.ui.sketchbookCollapsed = false;
-  state.ui.activeDrawer = drawerId;
-  if (drawerId === 'closet') {
+  state.ui.activeDrawer = targetDrawer;
+  if (targetDrawer === 'closet') {
     state.ui.closetWho = state.activePov;
   }
   renderAll();
@@ -5782,11 +6240,14 @@ async function handleAction(action, target) {
       welcomeDraft.invitedRoom = urlRoomParam ? keepCode : '';
       mobileRoomMenuOpen = false;
       ensureHouseState(state);
+      ensureLivingHomeState(state);
       ensureRewardsState(state);
       ensureCoupleQolState(state);
       sound.setJukeboxTrack?.('track_none');
       coopCtrl?.reset?.();
       petCtrl?.reset?.();
+      startAutoClockTimer();
+      syncRoomAmbience();
       sound.paper();
       applyResponsiveFormat({ fromUserSwitch: false });
       renderAll();
@@ -5850,14 +6311,21 @@ async function handleAction(action, target) {
     case 'cycle-lighting': {
       sound.woodClick();
       const idx = LIGHTING_CYCLE.indexOf(state.lighting);
+      state.autoLighting = false;
       state.lighting = LIGHTING_CYCLE[(idx + 1) % LIGHTING_CYCLE.length];
       persist({ sync: true });
       updateScreenAttributes();
       renderTopAwning();
       renderRoom();
+      syncRoomAmbience();
       if (state.ui.settingsOpen) renderSettingsPopover();
-      const names = { day: 'Morning Sunlight', golden: 'Golden Hour', dusk: 'Cozy Lantern Dusk' };
-      showToast(names[state.lighting], {
+      const names = {
+        day: 'Morning Sunlight',
+        golden: 'Golden Hour',
+        dusk: 'Cozy Lantern Dusk',
+        night: 'Starry Midnight',
+      };
+      showToast(names[state.lighting] || 'Morning Sunlight', {
         icon: state.lighting === 'day' ? 'sun' : state.lighting === 'golden' ? 'sunset' : 'moon',
         duration: 1600,
       });
@@ -5883,6 +6351,7 @@ async function handleAction(action, target) {
       const muted = sound.toggleMute();
       if (!muted) {
         sound.setJukeboxTrack?.(state.jukebox?.activeTrackId || 'track_lullaby');
+        syncRoomAmbience();
         sound.chime(4);
       }
       renderMutePlaque();
@@ -6034,8 +6503,11 @@ async function handleAction(action, target) {
       state.activePov = 'you';
       state.ui.closetWho = 'you';
       ensureHouseState(state);
+      ensureLivingHomeState(state);
       ensureRewardsState(state);
       ensureCoupleQolState(state);
+      startAutoClockTimer();
+      syncRoomAmbience();
       state.ui.settingsOpen = false;
       state.ui.roomCodeEditing = false;
       if (net) {
@@ -6088,6 +6560,42 @@ async function handleAction(action, target) {
     case 'room-prop': {
       if (state.ui.activeDrawer === 'decor') break;
       const propId = target.dataset.propId;
+      if ((propId === 'bakery_counter' || propId === 'bakery_kettle') && state.activeRoomId === 'bakery' && coopCtrl?.showPropChoicePill) {
+        sound.woodClick();
+        coopCtrl.showPropChoicePill(89, 274, [
+          { label: 'Espresso Bar', icon: 'matcha', onSelect: () => handleAction('open-bakery-bar', target) },
+          {
+            label: 'Play Matcha Pour',
+            icon: 'play',
+            onSelect: () => {
+              if (coopCtrl?.walkToFurnitureAndPlay) {
+                coopCtrl.walkToFurnitureAndPlay('bakery_kettle', 'matchaPour', (gid) => launchMinigame(gid));
+              } else {
+                launchMinigame('matchaPour');
+              }
+            },
+          },
+        ]);
+        break;
+      }
+      if ((propId === 'bath_towel_ladder' || propId === 'bath_boba') && state.activeRoomId === 'bath' && coopCtrl?.showPropChoicePill) {
+        sound.woodClick();
+        coopCtrl.showPropChoicePill(47, 320, [
+          { label: 'Vanity Routine', icon: 'sparkle', onSelect: () => handleAction('start-bath-vanity', target) },
+          {
+            label: 'Play Boba Pop',
+            icon: 'play',
+            onSelect: () => {
+              if (coopCtrl?.walkToFurnitureAndPlay) {
+                coopCtrl.walkToFurnitureAndPlay('bath_boba', 'bobaPop', (gid) => launchMinigame(gid));
+              } else {
+                launchMinigame('bobaPop');
+              }
+            },
+          },
+        ]);
+        break;
+      }
       if (propId) {
         coopCtrl?.triggerRoomProp?.(propId);
       }
@@ -6111,7 +6619,8 @@ async function handleAction(action, target) {
       }
       sound.pop();
       state.ui.rewardsTab = 'jukebox';
-      openDrawer('rewards');
+      state.ui.usSubtab = 'memories';
+      openDrawer('coop');
       break;
     }
 
@@ -6166,14 +6675,44 @@ async function handleAction(action, target) {
     case 'open-note': {
       sound.paper();
       state.ui.rewardsTab = 'gifts';
-      openDrawer('rewards');
+      state.ui.usSubtab = 'gifts';
+      openDrawer('coop');
       break;
     }
 
     case 'open-scrapbook': {
       sound.paper();
       state.ui.rewardsTab = 'scrapbook';
-      openDrawer('rewards');
+      state.ui.usSubtab = 'memories';
+      openDrawer('coop');
+      break;
+    }
+
+    case 'open-rewards': {
+      sound.paper();
+      const targetTab = target?.dataset?.tab || target?.dataset?.subtab || state.ui.rewardsTab || 'gifts';
+      state.ui.rewardsTab = targetTab;
+      state.ui.usSubtab = mapRewardsTabToUsSubtab(targetTab);
+      openDrawer('coop');
+      break;
+    }
+
+    case 'us-subtab': {
+      sound.paper();
+      const nextSub = target?.dataset?.subtab || target?.dataset?.tab || 'today';
+      state.ui.usSubtab = ['today', 'gifts', 'memories'].includes(nextSub) ? nextSub : 'today';
+      if (state.ui.activeDrawer !== 'coop') {
+        openDrawer('coop');
+      } else {
+        renderDrawerSheet();
+      }
+      break;
+    }
+
+    case 'open-travel-passport': {
+      sound.paper();
+      state.ui.travelTab = 'passport';
+      openDrawer('travel');
       break;
     }
 
@@ -6186,6 +6725,187 @@ async function handleAction(action, target) {
     case 'open-closet': {
       sound.paper();
       openDrawer('closet');
+      break;
+    }
+
+    /* --- v26 Living-Home Rituals & Room Interactions --- */
+    case 'open-sky-weather': {
+      sound.paper();
+      closeTransientOverlays({ except: 'houseFeatures', render: true });
+      if (typeof houseFeatures?.openSkyWeatherModal === 'function') {
+        houseFeatures.openSkyWeatherModal();
+      } else {
+        houseFeatures?.handleAction?.('open-sky-weather', target?.dataset || {}, target);
+      }
+      break;
+    }
+
+    case 'open-loft-sleep': {
+      if (state.ui.activeDrawer === 'decor') break;
+      sound.paper();
+      const loftMode = target?.dataset?.loftMode || 'bed';
+      if (typeof houseFeatures?.openLoftSleepModal === 'function') {
+        houseFeatures.openLoftSleepModal(loftMode);
+      } else {
+        houseFeatures?.handleAction?.('open-loft-sleep', { ...(target?.dataset || {}), loftMode }, target);
+      }
+      break;
+    }
+
+    case 'open-mail-slot': {
+      if (state.ui.activeDrawer === 'decor') break;
+      sound.playDoorBell?.() || sound.paper();
+      if (typeof houseFeatures?.openMailSlotModal === 'function') {
+        houseFeatures.openMailSlotModal();
+      } else {
+        houseFeatures?.handleAction?.('open-mail-slot', target?.dataset || {}, target);
+      }
+      break;
+    }
+
+    case 'open-bakery-bar': {
+      if (state.ui.activeDrawer === 'decor') break;
+      sound.paper();
+      if (typeof houseFeatures?.openBakeryBarModal === 'function') {
+        houseFeatures.openBakeryBarModal();
+      } else {
+        houseFeatures?.handleAction?.('open-bakery-bar', target?.dataset || {}, target);
+      }
+      break;
+    }
+
+    case 'open-shared-easel': {
+      if (state.ui.activeDrawer === 'decor') break;
+      sound.paper();
+      if (typeof houseFeatures?.openSharedEaselModal === 'function') {
+        houseFeatures.openSharedEaselModal();
+      } else {
+        houseFeatures?.handleAction?.('open-shared-easel', target?.dataset || {}, target);
+      }
+      break;
+    }
+
+    case 'open-wall-polaroids': {
+      if (state.ui.activeDrawer === 'decor') break;
+      sound.paper();
+      if (typeof houseFeatures?.openWallPolaroidsModal === 'function') {
+        houseFeatures.openWallPolaroidsModal();
+      } else {
+        houseFeatures?.handleAction?.('open-wall-polaroids', target?.dataset || {}, target);
+      }
+      break;
+    }
+
+    case 'refill-pet-bowl': {
+      if (state.ui.activeDrawer === 'decor') break;
+      const lh = ensureLivingHomeState(state);
+      const now = Date.now();
+      const neededRefill = (lh.pets.bowlFood < 100 || lh.pets.bowlWater < 100);
+      const canReward = neededRefill || (now - lastPetBowlRewardAt >= 60000);
+      lh.pets.bowlFood = 100;
+      lh.pets.bowlWater = 100;
+      lh.pets.bowlUpdatedAt = now;
+      state.petCare.hunger = Math.min(100, Number(state.petCare.hunger || 80) + 18);
+      if (canReward) {
+        lastPetBowlRewardAt = now;
+        state.coins = Math.max(0, Number(state.coins || 0)) + 5;
+        lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+        bumpElement('#coin-pill');
+        spawnComicPopWord('+5c!', { tone: 'butter' });
+      }
+      if (typeof sound.petChirp === 'function') sound.petChirp();
+      else if (typeof sound.chime === 'function') sound.chime(5);
+      else sound.pop?.();
+      coopCtrl?.spawnFxAt?.(356, 314, 'sparkles');
+      petCtrl?.feedCompanion?.(state.activePov);
+      persist({ sync: true });
+      net?.sendLivingHomeSync?.({ kind: 'pet_bowl', pets: { ...lh.pets }, rituals: { ...lh.rituals } });
+      renderHudCoins();
+      renderRoom();
+      if (state.ui.activeDrawer === 'pets' || state.ui.activeDrawer === 'coop') renderDrawerSheet();
+      showToast(
+        canReward
+          ? 'Refilled ceramic kibble and water bowls! +5 Honey Coins'
+          : 'Bowls are fresh and brimming! Your pet chirped happily.',
+        { icon: 'petBowl', tone: 'matcha', duration: 2200 }
+      );
+      break;
+    }
+
+    case 'eat-plated-meal': {
+      if (state.ui.activeDrawer === 'decor') break;
+      const lh = ensureLivingHomeState(state);
+      const plates = lh.kitchen.tablePlates;
+      if (!plates || Number(plates.servingsLeft || 0) <= 0) {
+        sound.woodClick();
+        showToast('Plates are clean! Cook a warm meal at the stove.', { icon: 'stovePot', tone: 'oat', duration: 2100 });
+        break;
+      }
+      const dishLabel = plates.label || 'Home-Cooked Meal';
+      plates.servingsLeft = Math.max(0, Number(plates.servingsLeft || 0) - 1);
+      const now = Date.now();
+      ensureHouseState(state);
+      state.house.kitchen.buffUntil = Math.max(Number(state.house.kitchen.buffUntil || 0), now + 30 * 60 * 1000);
+      state.house.kitchen.updatedAt = now;
+      lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+      if (typeof sound.playCrunch === 'function') sound.playCrunch();
+      else sound.pop?.();
+      coopCtrl?.spawnFxAt?.(240, 344, 'hearts');
+      coopCtrl?.triggerCoopAction?.('kitchen_taste', { silent: true });
+      persist({ sync: true });
+      net?.sendLivingHomeSync?.({ kind: 'table_plates', kitchen: { tablePlates: { ...plates } }, rituals: { ...lh.rituals } });
+      renderRoom();
+      if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+      showToast(`Shared ${dishLabel}! Well-Fed +15% Coins buff active!`, { icon: 'heart', tone: 'butter', duration: 2500 });
+      break;
+    }
+
+    case 'start-bath-vanity': {
+      if (state.ui.activeDrawer === 'decor') break;
+      bathVanityMode = bathVanityMode === 'vanity_brush' ? 'vanity_mask' : 'vanity_brush';
+      coopCtrl?.sitOnSeat?.('seat_bath_vanity', { silent: true, immediateBotJoin: true });
+      coopCtrl?.triggerCoopAction?.(bathVanityMode, { bothActors: true });
+      break;
+    }
+
+    case 'garden-pizza-bake': {
+      if (state.ui.activeDrawer === 'decor') break;
+      const lh = ensureLivingHomeState(state);
+      lh.rituals.ritualsDoneTotal = Number(lh.rituals.ritualsDoneTotal || 0) + 1;
+      if (typeof sound.playCrunch === 'function') sound.playCrunch();
+      else if (typeof sound.sizzle === 'function') sound.sizzle();
+      else sound.pop?.();
+      coopCtrl?.spawnFxAt?.(468, 304, 'hearts');
+      coopCtrl?.spawnFxAt?.(468, 294, 'sparkles');
+      coopCtrl?.showSpeechBubble?.(state.activePov, 'Fresh wood-fired pizza for two!', 2600);
+      persist({ sync: true });
+      net?.sendLivingHomeSync?.({ kind: 'ritual', rituals: { ...lh.rituals } });
+      if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+      showToast('Crispy artisan pizza right out of the brick oven!', { icon: 'heart', tone: 'butter', duration: 2400 });
+      break;
+    }
+
+    case 'living-pass-popcorn': {
+      if (state.ui.activeDrawer === 'decor') break;
+      coopCtrl?.triggerCoopAction?.('popcorn_toss', { bothActors: true });
+      break;
+    }
+
+    case 'living-blanket-wrap': {
+      if (state.ui.activeDrawer === 'decor') break;
+      coopCtrl?.triggerCoopAction?.('sofa_blanket', { bothActors: true });
+      break;
+    }
+
+    case 'office-shoulder-pat': {
+      if (state.ui.activeDrawer === 'decor') break;
+      coopCtrl?.triggerCoopAction?.('office_shoulder_pat', { bothActors: true });
+      break;
+    }
+
+    case 'kitchen-taste-test': {
+      if (state.ui.activeDrawer === 'decor') break;
+      coopCtrl?.triggerCoopAction?.('kitchen_taste', { bothActors: true });
       break;
     }
 
@@ -6214,6 +6934,12 @@ async function handleAction(action, target) {
         break;
       }
       houseFeatures?.handleAction?.(action, target?.dataset || {}, target);
+      if (action === 'toggle-cinema-dim') {
+        state.roomDim = Boolean(state.house?.living?.cinemaDim);
+        persist({ sync: true });
+      } else if (action === 'toggle-fireplace') {
+        syncRoomAmbience();
+      }
       syncDemandDrivenTickTimer();
       break;
     }
@@ -6279,6 +7005,8 @@ async function handleAction(action, target) {
         showToast(toastMsg, { icon: 'sparkle', tone: 'butter', duration: 2200 });
       }
       powerGovernor?.touchActivity?.();
+      persist({ sync: true });
+      syncRoomAmbience();
       net?.sendRoomInteract?.({ propId: `fx:${roomId}:${fxKey}`, value: nextVal, roomId });
       break;
     }
@@ -6792,10 +7520,13 @@ async function handleAction(action, target) {
       break;
     }
 
-    /* --- Rewards Panel: Love Coupons, Gift-Wrap, Sticky Notes, Jukebox & Scrapbook --- */
+    /* --- Rewards Panel Alias -> Unified Us Drawer --- */
     case 'set-rewards-tab': {
       sound.paper();
-      state.ui.rewardsTab = target.dataset.tab || 'coupons';
+      const tab = target.dataset.tab || 'coupons';
+      state.ui.rewardsTab = tab;
+      state.ui.usSubtab = mapRewardsTabToUsSubtab(tab);
+      state.ui.activeDrawer = 'coop';
       renderDrawerSheet();
       break;
     }
@@ -7367,6 +8098,52 @@ async function handleAction(action, target) {
       if (state.ui.activeDrawer === 'decor') break;
       const propId = target.dataset.propId;
       const gameId = target.dataset.gameId;
+      if ((propId === 'bakery_counter' || propId === 'bakery_kettle') && state.activeRoomId === 'bakery' && coopCtrl?.showPropChoicePill) {
+        sound.woodClick();
+        coopCtrl.showPropChoicePill(89, 274, [
+          {
+            label: 'Espresso Bar',
+            icon: 'matcha',
+            onSelect: () => handleAction('open-bakery-bar', target),
+          },
+          {
+            label: 'Play Matcha Pour',
+            icon: 'play',
+            onSelect: () => {
+              const targetGame = gameId || 'matchaPour';
+              if (coopCtrl?.walkToFurnitureAndPlay) {
+                coopCtrl.walkToFurnitureAndPlay(propId, targetGame, (gid) => launchMinigame(gid));
+              } else {
+                launchMinigame(targetGame);
+              }
+            },
+          },
+        ]);
+        break;
+      }
+      if ((propId === 'bath_towel_ladder' || propId === 'bath_boba') && state.activeRoomId === 'bath' && coopCtrl?.showPropChoicePill) {
+        sound.woodClick();
+        coopCtrl.showPropChoicePill(47, 320, [
+          {
+            label: 'Vanity Routine',
+            icon: 'sparkle',
+            onSelect: () => handleAction('start-bath-vanity', target),
+          },
+          {
+            label: 'Play Boba Pop',
+            icon: 'play',
+            onSelect: () => {
+              const targetGame = gameId || 'bobaPop';
+              if (coopCtrl?.walkToFurnitureAndPlay) {
+                coopCtrl.walkToFurnitureAndPlay(propId, targetGame, (gid) => launchMinigame(gid));
+              } else {
+                launchMinigame(targetGame);
+              }
+            },
+          },
+        ]);
+        break;
+      }
       if (!gameId) break;
       if (coopCtrl?.walkToFurnitureAndPlay) {
         coopCtrl.walkToFurnitureAndPlay(propId, gameId, (gid) => {
@@ -7424,6 +8201,7 @@ async function handleAction(action, target) {
       coopCtrl?.invalidateProjection?.();
       persist({ sync: true, immediate: true });
       syncDemandDrivenTickTimer();
+      syncRoomAmbience();
       renderAll();
       playFlightBoardingTransition(res.destination);
       spawnPetalConfetti(18);
@@ -7465,6 +8243,7 @@ async function handleAction(action, target) {
       coopCtrl?.invalidateProjection?.();
       persist({ sync: true, immediate: true });
       syncDemandDrivenTickTimer();
+      syncRoomAmbience();
       renderAll();
       showToast(prev ? `Flew home from ${prev.shortLabel}!` : 'Back home!', { icon: 'roomBakery', tone: 'oat', duration: 2100 });
       break;
@@ -7722,11 +8501,17 @@ async function handleAction(action, target) {
           clearAllAppTimers();
           state = imported;
           ensureHouseState(state);
+          ensureLivingHomeState(state);
           ensureRewardsState(state);
           ensureCoupleQolState(state);
           sound.setSfxVolume?.(state.settings?.sfxVolume ?? 0.85);
           sound.setMusicVolume?.(state.settings?.musicVolume ?? 0.7);
+          if (Number.isFinite(Number(state.settings?.ambienceVolume))) {
+            sound.setAmbienceVolume?.(Number(state.settings.ambienceVolume));
+          }
           sound.setJukeboxTrack?.(state.jukebox?.activeTrackId || 'track_none');
+          startAutoClockTimer();
+          syncRoomAmbience();
           powerGovernor.setUserMode(state.settings?.powerMode || 'auto');
           powerGovernor.setReducedMotion(Boolean(state.settings?.reducedMotion));
           powerGovernor.setHapticsEnabled(state.settings?.hapticsEnabled !== false);
@@ -7767,6 +8552,7 @@ async function handleAction(action, target) {
         welcomeDraft.invitedRoom = '';
       }
       ensureHouseState(state);
+      ensureLivingHomeState(state);
       ensureRewardsState(state);
       ensureCoupleQolState(state);
       welcomeDraft.step = 1;
@@ -7774,6 +8560,8 @@ async function handleAction(action, target) {
       welcomeDraft.look = null;
       coopCtrl?.reset?.();
       petCtrl?.reset?.();
+      startAutoClockTimer();
+      syncRoomAmbience();
       sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
       sound.bell();
       renderAll();
@@ -8386,6 +9174,7 @@ async function handleRoleClaimedResult(res) {
     }
     state.roomCode = targetCode;
     ensureHouseState(state);
+    ensureLivingHomeState(state);
     ensureRewardsState(state);
     ensureCoupleQolState(state);
     voiceCtrl?.onRoomChanged?.();
@@ -8447,9 +9236,11 @@ async function handleRoleClaimedResult(res) {
       state.activePov = role;
       state.ui.closetWho = role;
       ensureHouseState(state);
+      ensureLivingHomeState(state);
       ensureRewardsState(state);
       ensureCoupleQolState(state);
       sound.setJukeboxTrack?.(state.jukebox?.activeTrackId || 'track_none');
+      syncRoomAmbience();
       saveState(state);
       const nextKey = computeRoomVisualKey(state);
       syncDemandDrivenTickTimer();
@@ -8481,6 +9272,7 @@ document.addEventListener('click', (e) => {
       action === 'create-custom-voucher' ||
       action === 'set-sfx-volume' ||
       action === 'set-music-volume' ||
+      action === 'ambience-volume' ||
       action === 'toggle-reduced-motion' ||
       action === 'toggle-haptics' ||
       action === 'toggle-voice-noise-cancel' ||
@@ -8570,9 +9362,38 @@ document.addEventListener('click', (e) => {
   }
 });
 
+function handleAmbienceVolumeChange(rawVal) {
+  const pct = Math.max(0, Math.min(100, Number(rawVal)));
+  if (!Number.isFinite(pct)) return;
+  const v = pct / 100;
+  state.settings.ambienceVolume = v;
+  sound.setAmbienceVolume?.(v);
+  if (v > 0 && sound.isMuted()) {
+    sound.setMuted(false);
+    renderMutePlaque();
+    const muteBtn = document.querySelector('#settings-popover [data-action="toggle-mute"]');
+    if (muteBtn) {
+      muteBtn.setAttribute('aria-pressed', 'false');
+      muteBtn.innerHTML = `${renderIcon('soundOn', 15)}<span>Sound On</span>`;
+    }
+  }
+  if (v > 0) {
+    sound.unlock?.();
+    syncRoomAmbience();
+  }
+  const pctEl = document.querySelector('[data-role="ambience-vol-pct"]');
+  if (pctEl) pctEl.textContent = `${Math.round(pct)}%`;
+  persist();
+}
+
 document.addEventListener('input', (e) => {
   const id = e.target.id;
   const act = e.target.dataset?.action;
+  const inp = e.target.dataset?.input;
+  if (act === 'ambience-volume' || inp === 'ambience-volume') {
+    handleAmbienceVolumeChange(e.target.value);
+    return;
+  }
   if (act === 'set-sfx-volume') {
     const v = Math.max(0, Math.min(1, Number(e.target.value) / 100));
     state.settings.sfxVolume = v;
@@ -8646,6 +9467,11 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', (e) => {
   const act = e.target.dataset?.action;
+  const inp = e.target.dataset?.input;
+  if (act === 'ambience-volume' || inp === 'ambience-volume') {
+    handleAmbienceVolumeChange(e.target.value);
+    return;
+  }
   if (act === 'toggle-reduced-motion') {
     state.settings.reducedMotion = Boolean(e.target.checked);
     document.documentElement.classList.toggle('is-reduced-motion', state.settings.reducedMotion);
@@ -9059,6 +9885,102 @@ function resolveLiveServerOptions() {
   return {};
 }
 
+function mergeIncomingLivingHome(targetState, incoming) {
+  if (!targetState || !incoming || typeof incoming !== 'object') return false;
+  const cur = ensureLivingHomeState(targetState);
+  const src = incoming.livingHome && typeof incoming.livingHome === 'object' ? incoming.livingHome : incoming;
+  let touched = false;
+
+  if (incoming.lighting && LIGHTING_CYCLE.includes(incoming.lighting)) {
+    targetState.lighting = incoming.lighting;
+    touched = true;
+  }
+  if (typeof incoming.autoLighting === 'boolean') {
+    targetState.autoLighting = incoming.autoLighting;
+    touched = true;
+  }
+
+  if (src.weather && typeof src.weather === 'object') {
+    cur.weather = {
+      ...cur.weather,
+      ...src.weather,
+      cities: { ...(cur.weather?.cities || {}), ...(src.weather.cities || {}) },
+      cache: { ...(cur.weather?.cache || {}), ...(src.weather.cache || {}) },
+    };
+    touched = true;
+  }
+  if (Array.isArray(src.mail)) {
+    const byId = new Map();
+    for (const m of cur.mail) {
+      if (m && m.id) byId.set(m.id, m);
+    }
+    for (const m of src.mail) {
+      if (m && m.id) {
+        const prev = byId.get(m.id);
+        byId.set(m.id, prev ? { ...prev, ...m, openedAt: Math.max(Number(prev.openedAt || 0), Number(m.openedAt || 0)) } : m);
+      }
+    }
+    cur.mail = Array.from(byId.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 32);
+    touched = true;
+  }
+  if (src.loft && typeof src.loft === 'object') {
+    cur.loft = {
+      ...cur.loft,
+      ...src.loft,
+      sleeping: { ...(cur.loft?.sleeping || {}), ...(src.loft.sleeping || {}) },
+      tuckedBy: { ...(cur.loft?.tuckedBy || {}), ...(src.loft.tuckedBy || {}) },
+      wakeupNotes: { ...(cur.loft?.wakeupNotes || {}), ...(src.loft.wakeupNotes || {}) },
+      wishes: Array.isArray(src.loft.wishes) ? src.loft.wishes.slice(0, 12) : cur.loft.wishes,
+    };
+    touched = true;
+  }
+  if (src.kitchen && typeof src.kitchen === 'object') {
+    cur.kitchen = {
+      ...cur.kitchen,
+      ...src.kitchen,
+      pantry: { ...(cur.kitchen?.pantry || {}), ...(src.kitchen.pantry || {}) },
+      tablePlates: src.kitchen.tablePlates && typeof src.kitchen.tablePlates === 'object'
+        ? { ...(cur.kitchen?.tablePlates || {}), ...src.kitchen.tablePlates }
+        : cur.kitchen.tablePlates,
+    };
+    touched = true;
+  }
+  if (src.bakery && typeof src.bakery === 'object') {
+    cur.bakery = {
+      ...cur.bakery,
+      ...src.bakery,
+      carriedDrink: { ...(cur.bakery?.carriedDrink || {}), ...(src.bakery.carriedDrink || {}) },
+    };
+    touched = true;
+  }
+  if (src.pets && typeof src.pets === 'object') {
+    cur.pets = { ...cur.pets, ...src.pets };
+    touched = true;
+  }
+  if (src.office && typeof src.office === 'object') {
+    cur.office = { ...cur.office, ...src.office };
+    touched = true;
+  }
+  if (src.polaroids && typeof src.polaroids === 'object') {
+    cur.polaroids = {
+      ...cur.polaroids,
+      ...src.polaroids,
+      pinnedIds: Array.isArray(src.polaroids.pinnedIds) ? src.polaroids.pinnedIds.slice(0, 3) : cur.polaroids.pinnedIds,
+    };
+    touched = true;
+  }
+  if (src.rituals && typeof src.rituals === 'object') {
+    cur.rituals = {
+      ...cur.rituals,
+      ...src.rituals,
+      ritualsDoneTotal: Math.max(Number(cur.rituals?.ritualsDoneTotal || 0), Number(src.rituals.ritualsDoneTotal || 0)),
+    };
+    touched = true;
+  }
+  ensureLivingHomeState(targetState);
+  return touched;
+}
+
 function bootControllers() {
   net = new RoomNet({
     roomCode: state.roomCode,
@@ -9155,8 +10077,12 @@ function bootControllers() {
   net.on('snapshot', (snap) => {
     if (!snap) return;
     if (snap.roomState && typeof snap.roomState === 'object' && Object.keys(snap.roomState).length > 0) {
+      const localRoomId = state.activeRoomId;
       const prevKey = computeRoomVisualKey(state);
       applySyncSnapshot(state, snap.roomState);
+      if (localRoomId && ALL_HOUSE_ROOM_IDS.includes(localRoomId)) {
+        state.activeRoomId = localRoomId;
+      }
       if (Array.isArray(snap.recentChat) && snap.recentChat.length > 0) {
         const seenIds = new Set(state.chatLog.map((c) => c.id));
         for (const msg of snap.recentChat) {
@@ -9173,9 +10099,11 @@ function bootControllers() {
         }
       }
       ensureHouseState(state);
+      ensureLivingHomeState(state);
       ensureRewardsState(state);
       ensureCoupleQolState(state);
       sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
+      syncRoomAmbience();
       saveState(state);
       const nextKey = computeRoomVisualKey(state);
       syncDemandDrivenTickTimer();
@@ -9189,12 +10117,18 @@ function bootControllers() {
 
   net.on('hello', (msg) => {
     if (msg?.roomStateSummary && state.activePov === 'her') {
+      const localRoomId = state.activeRoomId;
       const prevKey = computeRoomVisualKey(state);
       applySyncSnapshot(state, msg.roomStateSummary);
+      if (localRoomId && ALL_HOUSE_ROOM_IDS.includes(localRoomId)) {
+        state.activeRoomId = localRoomId;
+      }
       ensureHouseState(state);
+      ensureLivingHomeState(state);
       ensureRewardsState(state);
       ensureCoupleQolState(state);
       sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
+      syncRoomAmbience();
       saveState(state);
       const nextKey = computeRoomVisualKey(state);
       syncDemandDrivenTickTimer();
@@ -9208,16 +10142,48 @@ function bootControllers() {
   net.on('state_sync', (msg) => {
     const patch = msg?.patch || msg?.state;
     if (!patch) return;
+    // Strictly preserve local state.activeRoomId so partners never yank each other between rooms!
+    const localRoomId = state.activeRoomId;
     const prevKey = computeRoomVisualKey(state);
     applySyncSnapshot(state, patch);
+    if (localRoomId && ALL_HOUSE_ROOM_IDS.includes(localRoomId)) {
+      state.activeRoomId = localRoomId;
+    }
     ensureHouseState(state);
+    ensureLivingHomeState(state);
     ensureRewardsState(state);
     ensureCoupleQolState(state);
     sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
+    syncRoomAmbience();
     saveState(state);
     const nextKey = computeRoomVisualKey(state);
     syncDemandDrivenTickTimer();
     renderAll({ skipPlay: isPlayingMinigameNow(), skipRoom: prevKey === nextKey });
+    houseFeatures?.refreshIfOpen?.();
+  });
+
+  net.on('living_home_sync', (msg) => {
+    const payload = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;
+    if (!payload || typeof payload !== 'object') return;
+    const localRoomId = state.activeRoomId;
+    const prevKey = computeRoomVisualKey(state);
+    const merged = mergeIncomingLivingHome(state, payload);
+    if (localRoomId && ALL_HOUSE_ROOM_IDS.includes(localRoomId)) {
+      state.activeRoomId = localRoomId;
+    }
+    houseFeatures?.handleRemoteEvent?.('living_home_sync', payload);
+    if (!merged) return;
+    saveState(state);
+    updateScreenAttributes();
+    renderTopAwning();
+    renderBottomDock();
+    syncRoomAmbience();
+    const nextKey = computeRoomVisualKey(state);
+    if (prevKey !== nextKey) {
+      renderRoom();
+    }
+    if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+    if (state.ui.settingsOpen) renderSettingsPopover();
     houseFeatures?.refreshIfOpen?.();
   });
 
@@ -9226,7 +10192,10 @@ function bootControllers() {
     net.on(houseEvt, (msg) => {
       const payload = msg?.payload && typeof msg.payload === 'object' ? msg.payload : msg;
       houseFeatures?.handleRemoteEvent?.(houseEvt, payload || {});
-      if (houseEvt === 'tv_sync') syncCinemaPowerState();
+      if (houseEvt === 'tv_sync') {
+        syncCinemaPowerState();
+        syncRoomAmbience();
+      }
       syncDemandDrivenTickTimer();
     });
   }
@@ -9244,9 +10213,11 @@ function bootControllers() {
     const roomFx = ensureRoomFxState(state, remoteRoomId);
     if (!Object.prototype.hasOwnProperty.call(roomFx, fxKey)) return;
     roomFx[fxKey] = Boolean(data.value);
+    saveState(state);
     if (state.activeRoomId === remoteRoomId) {
       const svg = dom.dioramaStage?.querySelector?.('.room-diorama-svg');
       if (svg) applyRoomFxToSvg(svg, remoteRoomId);
+      syncRoomAmbience();
     }
   });
 
@@ -9392,6 +10363,16 @@ function bootControllers() {
     onCoupleSelfie(info) {
       triggerSelfiePolaroid(info?.roomId || state.travel?.activeDestId || state.activeRoomId, 'Couple Selfie!');
     },
+    onRoomPresenceChange({ sameRoom, partnerRoomId } = {}) {
+      latestRoomPresence = {
+        sameRoom: sameRoom !== false,
+        partnerRoomId: partnerRoomId || '',
+      };
+      voiceCtrl?.setSpatialContext?.({
+        sameRoom: latestRoomPresence.sameRoom,
+        partnerRoomId: latestRoomPresence.partnerRoomId,
+      });
+    },
   });
 
   voiceCtrl = createRoomVoiceController({
@@ -9400,6 +10381,12 @@ function bootControllers() {
     sound,
     onStateChange(vs) {
       latestVoiceState = vs;
+      if (vs?.joined) {
+        voiceCtrl?.setSpatialContext?.({
+          sameRoom: latestRoomPresence.sameRoom,
+          partnerRoomId: latestRoomPresence.partnerRoomId,
+        });
+      }
       renderVoiceDockButton();
     },
     onSpeakingChange(who, active) {
@@ -9438,6 +10425,8 @@ function bootControllers() {
     getCoop: () => coopCtrl,
     getPetCtrl: () => petCtrl,
     getSound: () => sound,
+    net,
+    audio: sound,
     hostEl: dom.gameScreen || document.body,
     persist,
     renderAll: (opts) => renderAll(opts),
@@ -9445,6 +10434,7 @@ function bootControllers() {
     renderHud: () => {
       renderStudioHeader();
       renderTopAwning();
+      renderBottomDock();
       if (state.ui.jarPopoverOpen) renderJarPopover();
       if (state.ui.settingsOpen) renderSettingsPopover();
       if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
@@ -9455,6 +10445,43 @@ function bootControllers() {
     popWord: (word, opts) => spawnComicPopWord(word, opts || {}),
     sendChatMessage: (text) => submitLiveChat(text),
     onRoleClaimed: (res) => handleRoleClaimedResult(res),
+    onLivingHomeChange() {
+      ensureLivingHomeState(state);
+      persist({ sync: true });
+      updateScreenAttributes();
+      renderTopAwning();
+      renderRoom();
+      syncRoomAmbience();
+      renderBottomDock();
+      if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+      if (state.ui.settingsOpen) renderSettingsPopover();
+    },
+    onLightingChange(nextLighting) {
+      if (nextLighting && LIGHTING_CYCLE.includes(nextLighting)) {
+        state.lighting = nextLighting;
+      }
+      persist({ sync: true });
+      updateScreenAttributes();
+      renderTopAwning();
+      renderRoom();
+      syncRoomAmbience();
+      if (state.ui.settingsOpen) renderSettingsPopover();
+    },
+    onCarryDrink() {
+      ensureLivingHomeState(state);
+      persist({ sync: true });
+      renderHudCoins();
+      renderRoom({ force: true });
+      coopCtrl?.syncRoomDom?.();
+      if (state.ui.activeDrawer === 'coop') renderDrawerSheet();
+    },
+    onSnapPolaroid(opts = {}) {
+      return triggerSelfiePolaroid(
+        opts?.roomId || state.travel?.activeDestId || state.activeRoomId,
+        opts?.title || 'Living Home Memory',
+        { openModal: Boolean(opts?.openModal) }
+      );
+    },
     getTvScreenRect: () => coopCtrl?.getLivingTvScreenRect?.() || null,
     sitOnSofa: (seatId) => coopCtrl?.sitOnSeat?.(seatId || 'seat_living_sofa', { silent: true, forceSit: true }),
     triggerSofaCuddle: (kind) => coopCtrl?.triggerSofaCuddlePose?.(kind),
@@ -9592,8 +10619,15 @@ function bootControllers() {
     onLifecycle(payload) {
       const isBg = payload?.phase === 'background';
       coopCtrl?.setPaused?.(isBg);
-      if (isBg) stopDemandDrivenTickTimer();
-      else syncDemandDrivenTickTimer();
+      if (isBg) {
+        stopDemandDrivenTickTimer();
+        stopAutoClockTimer();
+      } else {
+        syncDemandDrivenTickTimer();
+        syncAutoClockLighting({ skipRender: false });
+        startAutoClockTimer();
+        syncRoomAmbience();
+      }
       syncScenePauseState();
     },
     onPowerChange() {
@@ -9611,7 +10645,11 @@ function bootControllers() {
 
 sound.setSfxVolume?.(state.settings?.sfxVolume ?? 0.85);
 sound.setMusicVolume?.(state.settings?.musicVolume ?? 0.7);
+if (Number.isFinite(Number(state.settings?.ambienceVolume))) {
+  sound.setAmbienceVolume?.(Number(state.settings.ambienceVolume));
+}
 ensureHouseState(state);
+ensureLivingHomeState(state);
 ensureRewardsState(state);
 ensureCoupleQolState(state);
 sound.setJukeboxTrack?.(state.jukebox.activeTrackId);
@@ -9619,8 +10657,11 @@ powerGovernor.setUserMode(state.settings?.powerMode || 'auto');
 powerGovernor.setReducedMotion(Boolean(state.settings?.reducedMotion));
 powerGovernor.setHapticsEnabled(state.settings?.hapticsEnabled !== false);
 
+syncAutoClockLighting({ skipRender: true });
 setupViewportListeners();
 bootControllers();
+startAutoClockTimer();
+syncRoomAmbience();
 applyResponsiveFormat({ fromUserSwitch: false });
 renderAll();
 

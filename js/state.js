@@ -29,8 +29,20 @@ export const STORAGE_KEY = 'second_home_v3';
 export const LEGACY_STORAGE_KEYS = ['honeycrumb_nook_v2', 'honeycrumb_nook_v1'];
 export const LEGACY_STORAGE_KEY = 'honeycrumb_nook_v2';
 
-export const LIGHTING_CYCLE = ['day', 'golden', 'dusk'];
+export const LIGHTING_CYCLE = ['day', 'golden', 'dusk', 'night'];
 export const FORMAT_MODES = ['auto', 'desktop', 'ipad', 'iphone'];
+
+export function resolveAutoLighting(date = new Date()) {
+  let d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) {
+    d = new Date();
+  }
+  const mins = d.getHours() * 60 + d.getMinutes();
+  if (mins >= 360 && mins < 990) return 'day';      // 06:00 - 16:29
+  if (mins >= 990 && mins < 1110) return 'golden';  // 16:30 - 18:29
+  if (mins >= 1110 && mins < 1230) return 'dusk';   // 18:30 - 20:29
+  return 'night';                                   // 20:30 - 05:59
+}
 
 export const ALL_HOUSE_ROOM_IDS = [
   'bakery',
@@ -1007,6 +1019,30 @@ export function createDefaultRoomFx() {
   return out;
 }
 
+function sanitizeRoomFx(rawRoomFx, fallbackRoomFx = null) {
+  const out = createDefaultRoomFx();
+  const applySource = (src) => {
+    if (!src || typeof src !== 'object') return;
+    for (const [rid, val] of Object.entries(src)) {
+      if (FORBIDDEN_KEYS.has(rid) || !val || typeof val !== 'object') continue;
+      if (!out[rid] || typeof out[rid] !== 'object') {
+        out[rid] = { ...(DEFAULT_ROOM_FX[rid] || {}) };
+      }
+      for (const [k, v] of Object.entries(val)) {
+        if (FORBIDDEN_KEYS.has(k) || typeof v !== 'boolean') continue;
+        out[rid][k] = v;
+      }
+    }
+  };
+  applySource(fallbackRoomFx);
+  applySource(rawRoomFx);
+  return out;
+}
+
+function mergeRoomFx(localFx, incomingFx) {
+  return sanitizeRoomFx(incomingFx, localFx);
+}
+
 export function ensureRoomFxState(s, roomId) {
   if (!s || typeof s !== 'object') {
     const all = createDefaultRoomFx();
@@ -1015,35 +1051,501 @@ export function ensureRoomFxState(s, roomId) {
   if (!s.ui || typeof s.ui !== 'object') {
     s.ui = createInitialUI();
   }
-  if (!s.ui.roomFx || typeof s.ui.roomFx !== 'object') {
-    s.ui.roomFx = createDefaultRoomFx();
-  } else {
-    for (const [rid, defaults] of Object.entries(DEFAULT_ROOM_FX)) {
-      if (!s.ui.roomFx[rid] || typeof s.ui.roomFx[rid] !== 'object') {
-        s.ui.roomFx[rid] = { ...defaults };
-      } else {
-        for (const [k, defVal] of Object.entries(defaults)) {
-          if (typeof s.ui.roomFx[rid][k] !== 'boolean') {
-            s.ui.roomFx[rid][k] = defVal;
-          }
+  if (!s.roomFx || typeof s.roomFx !== 'object') {
+    s.roomFx = (s.ui.roomFx && typeof s.ui.roomFx === 'object')
+      ? s.ui.roomFx
+      : createDefaultRoomFx();
+  }
+  for (const [rid, defaults] of Object.entries(DEFAULT_ROOM_FX)) {
+    if (!s.roomFx[rid] || typeof s.roomFx[rid] !== 'object') {
+      s.roomFx[rid] = { ...defaults };
+    } else {
+      for (const [k, defVal] of Object.entries(defaults)) {
+        if (typeof s.roomFx[rid][k] !== 'boolean') {
+          s.roomFx[rid][k] = defVal;
         }
       }
     }
   }
+  // Keep state.ui.roomFx mirrored to the exact same object reference for 100% backward compatibility
+  s.ui.roomFx = s.roomFx;
+
   if (roomId) {
     const fallbackDefaults = DEFAULT_ROOM_FX[roomId] || DEFAULT_ROOM_FX.bakery;
-    if (!s.ui.roomFx[roomId] || typeof s.ui.roomFx[roomId] !== 'object') {
-      s.ui.roomFx[roomId] = { ...fallbackDefaults };
+    if (!s.roomFx[roomId] || typeof s.roomFx[roomId] !== 'object') {
+      s.roomFx[roomId] = { ...fallbackDefaults };
     } else {
       for (const [k, defVal] of Object.entries(fallbackDefaults)) {
-        if (typeof s.ui.roomFx[roomId][k] !== 'boolean') {
-          s.ui.roomFx[roomId][k] = defVal;
+        if (typeof s.roomFx[roomId][k] !== 'boolean') {
+          s.roomFx[roomId][k] = defVal;
         }
       }
     }
-    return s.ui.roomFx[roomId];
+    return s.roomFx[roomId];
   }
-  return s.ui.roomFx;
+  return s.roomFx;
+}
+
+const VALID_WEATHER_CONDITIONS = new Set(['clear', 'rain', 'snow', 'autumn', 'breeze']);
+const DEFAULT_LIVING_PANTRY = {
+  berries: 3,
+  honey: 2,
+  matcha: 2,
+  flour: 3,
+  herbs: 2,
+  cream: 2,
+};
+
+function cleanLivingStr(val, maxLen = 80) {
+  if (typeof val !== 'string') return '';
+  return val
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[\x00-\x1F\x7F]+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function cleanLivingInt(val, min = 0, max = Number.MAX_SAFE_INTEGER, fallback = 0) {
+  if (val === null || val === undefined || val === '') return fallback;
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(n)));
+}
+
+function sanitizeWeatherCacheEntry(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const condition = VALID_WEATHER_CONDITIONS.has(raw.condition) ? raw.condition : 'clear';
+  const tempRaw = Number(raw.tempC);
+  return {
+    condition,
+    label: cleanLivingStr(raw.label, 48) || 'Clear Skies',
+    tempC: Number.isFinite(tempRaw) ? Math.max(-60, Math.min(60, Math.round(tempRaw))) : 21,
+    city: cleanLivingStr(raw.city, 64),
+    fetchedAt: cleanLivingInt(raw.fetchedAt, 0, Number.MAX_SAFE_INTEGER, 0),
+  };
+}
+
+function sanitizeCarriedDrink(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const kind = cleanLivingStr(raw.kind, 32);
+  if (!kind) return null;
+  return {
+    kind,
+    label: cleanLivingStr(raw.label, 48) || kind,
+    expiresAt: cleanLivingInt(raw.expiresAt, 0, Number.MAX_SAFE_INTEGER, 0),
+  };
+}
+
+function sanitizeMailItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  const id = cleanLivingStr(item.id, 64);
+  if (!id) return null;
+  const from = item.from === 'her' ? 'her' : 'you';
+  const to = item.to === 'you' || item.to === 'her' ? item.to : (from === 'you' ? 'her' : 'you');
+  return {
+    id,
+    from,
+    to,
+    title: cleanLivingStr(item.title, 80),
+    body: cleanLivingStr(item.body, 500),
+    sealColor: cleanLivingStr(item.sealColor, 24) || 'rose',
+    giftCoins: cleanLivingInt(item.giftCoins, 0, 5000, 0),
+    deliverAt: cleanLivingInt(item.deliverAt, 0, Number.MAX_SAFE_INTEGER, 0),
+    createdAt: cleanLivingInt(item.createdAt, 0, Number.MAX_SAFE_INTEGER, 0),
+    openedAt: cleanLivingInt(item.openedAt, 0, Number.MAX_SAFE_INTEGER, 0),
+  };
+}
+
+function sanitizeLoftWish(wish) {
+  if (typeof wish === 'string') {
+    const clean = cleanLivingStr(wish, 140);
+    return clean || null;
+  }
+  if (!wish || typeof wish !== 'object') return null;
+  const out = {};
+  for (const [k, v] of Object.entries(wish)) {
+    if (FORBIDDEN_KEYS.has(k)) continue;
+    if (typeof v === 'string') out[k] = cleanLivingStr(v, 140);
+    else if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === 'boolean') out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+export function createDefaultLivingHome() {
+  return {
+    weather: {
+      enabled: false,
+      mode: 'auto',
+      manual: 'clear',
+      cities: { you: '', her: '' },
+      cache: { you: null, her: null },
+    },
+    mail: [],
+    loft: {
+      bedMadeDate: '',
+      sleeping: { you: false, her: false },
+      tuckedBy: { you: '', her: '' },
+      wakeupNotes: { you: '', her: '' },
+      wishes: [],
+    },
+    kitchen: {
+      pantry: { ...DEFAULT_LIVING_PANTRY },
+      marketRestockDate: '',
+      tablePlates: { dishId: '', label: '', servingsLeft: 0, platedAt: 0 },
+    },
+    bakery: {
+      carriedDrink: { you: null, her: null },
+      morningToastDate: '',
+    },
+    pets: {
+      bowlFood: 100,
+      bowlWater: 100,
+      bowlUpdatedAt: 0,
+    },
+    office: {
+      canvasPixels: '',
+    },
+    polaroids: {
+      pinnedIds: [],
+    },
+    rituals: {
+      lastPlantMistDate: '',
+      lastLaundryFoldDate: '',
+      ritualsDoneTotal: 0,
+    },
+  };
+}
+
+function sanitizeLivingHome(raw) {
+  const base = createDefaultLivingHome();
+  if (!raw || typeof raw !== 'object') return base;
+
+  const rw = raw.weather && typeof raw.weather === 'object' ? raw.weather : {};
+  base.weather = {
+    enabled: Boolean(rw.enabled),
+    mode: rw.mode === 'manual' ? 'manual' : 'auto',
+    manual: VALID_WEATHER_CONDITIONS.has(rw.manual) ? rw.manual : 'clear',
+    cities: {
+      you: cleanLivingStr(rw.cities?.you, 64),
+      her: cleanLivingStr(rw.cities?.her, 64),
+    },
+    cache: {
+      you: sanitizeWeatherCacheEntry(rw.cache?.you),
+      her: sanitizeWeatherCacheEntry(rw.cache?.her),
+    },
+  };
+
+  if (Array.isArray(raw.mail)) {
+    const byId = new Map();
+    for (const item of raw.mail) {
+      const clean = sanitizeMailItem(item);
+      if (clean && !byId.has(clean.id)) {
+        byId.set(clean.id, clean);
+      }
+    }
+    base.mail = [...byId.values()].slice(0, 30);
+  }
+
+  const rl = raw.loft && typeof raw.loft === 'object' ? raw.loft : {};
+  const cleanWishes = [];
+  if (Array.isArray(rl.wishes)) {
+    for (const w of rl.wishes) {
+      const cw = sanitizeLoftWish(w);
+      if (cw !== null) cleanWishes.push(cw);
+      if (cleanWishes.length >= 30) break;
+    }
+  }
+  base.loft = {
+    bedMadeDate: cleanLivingStr(rl.bedMadeDate, 16),
+    sleeping: {
+      you: Boolean(rl.sleeping?.you),
+      her: Boolean(rl.sleeping?.her),
+    },
+    tuckedBy: {
+      you: cleanLivingStr(rl.tuckedBy?.you, 24),
+      her: cleanLivingStr(rl.tuckedBy?.her, 24),
+    },
+    wakeupNotes: {
+      you: cleanLivingStr(rl.wakeupNotes?.you, 160),
+      her: cleanLivingStr(rl.wakeupNotes?.her, 160),
+    },
+    wishes: cleanWishes,
+  };
+
+  const rk = raw.kitchen && typeof raw.kitchen === 'object' ? raw.kitchen : {};
+  const rawPantry = rk.pantry && typeof rk.pantry === 'object' ? rk.pantry : {};
+  const cleanPantry = {};
+  for (const [k, defVal] of Object.entries(DEFAULT_LIVING_PANTRY)) {
+    cleanPantry[k] = cleanLivingInt(rawPantry[k], 0, 99, defVal);
+  }
+  const rtp = rk.tablePlates && typeof rk.tablePlates === 'object' ? rk.tablePlates : {};
+  base.kitchen = {
+    pantry: cleanPantry,
+    marketRestockDate: cleanLivingStr(rk.marketRestockDate, 16),
+    tablePlates: {
+      dishId: cleanLivingStr(rtp.dishId, 48),
+      label: cleanLivingStr(rtp.label, 64),
+      servingsLeft: cleanLivingInt(rtp.servingsLeft, 0, 12, 0),
+      platedAt: cleanLivingInt(rtp.platedAt, 0, Number.MAX_SAFE_INTEGER, 0),
+    },
+  };
+
+  const rb = raw.bakery && typeof raw.bakery === 'object' ? raw.bakery : {};
+  base.bakery = {
+    carriedDrink: {
+      you: sanitizeCarriedDrink(rb.carriedDrink?.you),
+      her: sanitizeCarriedDrink(rb.carriedDrink?.her),
+    },
+    morningToastDate: cleanLivingStr(rb.morningToastDate, 16),
+  };
+
+  const rp = raw.pets && typeof raw.pets === 'object' ? raw.pets : {};
+  base.pets = {
+    bowlFood: cleanLivingInt(rp.bowlFood, 0, 100, 100),
+    bowlWater: cleanLivingInt(rp.bowlWater, 0, 100, 100),
+    bowlUpdatedAt: cleanLivingInt(rp.bowlUpdatedAt, 0, Number.MAX_SAFE_INTEGER, 0),
+  };
+
+  const ro = raw.office && typeof raw.office === 'object' ? raw.office : {};
+  const rawPixels = typeof ro.canvasPixels === 'string'
+    ? ro.canvasPixels.replace(/[^0-9a-fA-F.]/g, '').slice(0, 256)
+    : '';
+  base.office = {
+    canvasPixels: rawPixels,
+  };
+
+  const rpol = raw.polaroids && typeof raw.polaroids === 'object' ? raw.polaroids : {};
+  const pinnedIds = Array.isArray(rpol.pinnedIds)
+    ? [...new Set(rpol.pinnedIds.map((id) => cleanLivingStr(id, 64)).filter(Boolean))].slice(0, 3)
+    : [];
+  base.polaroids = { pinnedIds };
+
+  const rrit = raw.rituals && typeof raw.rituals === 'object' ? raw.rituals : {};
+  base.rituals = {
+    lastPlantMistDate: cleanLivingStr(rrit.lastPlantMistDate, 16),
+    lastLaundryFoldDate: cleanLivingStr(rrit.lastLaundryFoldDate, 16),
+    ritualsDoneTotal: cleanLivingInt(rrit.ritualsDoneTotal, 0, Number.MAX_SAFE_INTEGER, 0),
+  };
+
+  return base;
+}
+
+function maxDateKey(a, b) {
+  const sa = typeof a === 'string' ? a : '';
+  const sb = typeof b === 'string' ? b : '';
+  return sb > sa ? sb : sa;
+}
+
+function mergeLivingHome(localRaw, incomingRaw) {
+  const loc = sanitizeLivingHome(localRaw);
+  if (!incomingRaw || typeof incomingRaw !== 'object') return loc;
+  const inc = sanitizeLivingHome(incomingRaw);
+
+  const hasW = incomingRaw.weather && typeof incomingRaw.weather === 'object';
+  const mergeWeatherCache = (role) => {
+    const lc = loc.weather.cache[role];
+    const ic = inc.weather.cache[role];
+    if (!lc && !ic) return null;
+    if (!ic) return lc;
+    if (!lc) return ic;
+    return ic.fetchedAt >= lc.fetchedAt ? ic : lc;
+  };
+  const weather = {
+    enabled: hasW && typeof incomingRaw.weather.enabled === 'boolean' ? inc.weather.enabled : loc.weather.enabled,
+    mode: hasW && typeof incomingRaw.weather.mode === 'string' ? inc.weather.mode : loc.weather.mode,
+    manual: hasW && VALID_WEATHER_CONDITIONS.has(incomingRaw.weather.manual) ? inc.weather.manual : loc.weather.manual,
+    cities: {
+      you: hasW && incomingRaw.weather.cities && Object.prototype.hasOwnProperty.call(incomingRaw.weather.cities, 'you')
+        ? inc.weather.cities.you
+        : loc.weather.cities.you,
+      her: hasW && incomingRaw.weather.cities && Object.prototype.hasOwnProperty.call(incomingRaw.weather.cities, 'her')
+        ? inc.weather.cities.her
+        : loc.weather.cities.her,
+    },
+    cache: {
+      you: mergeWeatherCache('you'),
+      her: mergeWeatherCache('her'),
+    },
+  };
+
+  // Merge mail by id, keeping openedAt monotonic and capping to 30
+  const mailById = new Map();
+  const ingestMail = (list) => {
+    for (const item of list) {
+      const prev = mailById.get(item.id);
+      if (!prev) {
+        mailById.set(item.id, { ...item });
+      } else {
+        mailById.set(item.id, {
+          ...prev,
+          ...item,
+          openedAt: Math.max(prev.openedAt || 0, item.openedAt || 0),
+        });
+      }
+    }
+  };
+  ingestMail(loc.mail);
+  if (Array.isArray(incomingRaw.mail)) {
+    ingestMail(inc.mail);
+  }
+  const mail = [...mailById.values()]
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .slice(0, 30);
+
+  // Merge loft
+  const hasL = incomingRaw.loft && typeof incomingRaw.loft === 'object';
+  const wishMap = new Map();
+  const ingestWishes = (list) => {
+    for (const w of list) {
+      const key = typeof w === 'string'
+        ? `s:${w}`
+        : (w && typeof w.id === 'string' && w.id ? `o:${w.id}` : `j:${JSON.stringify(w)}`);
+      wishMap.set(key, typeof w === 'string' ? w : { ...w });
+    }
+  };
+  ingestWishes(loc.loft.wishes);
+  if (hasL && Array.isArray(incomingRaw.loft.wishes)) {
+    ingestWishes(inc.loft.wishes);
+  }
+  const loft = {
+    bedMadeDate: maxDateKey(loc.loft.bedMadeDate, hasL ? inc.loft.bedMadeDate : ''),
+    sleeping: {
+      you: hasL && incomingRaw.loft.sleeping && typeof incomingRaw.loft.sleeping.you === 'boolean'
+        ? inc.loft.sleeping.you
+        : loc.loft.sleeping.you,
+      her: hasL && incomingRaw.loft.sleeping && typeof incomingRaw.loft.sleeping.her === 'boolean'
+        ? inc.loft.sleeping.her
+        : loc.loft.sleeping.her,
+    },
+    tuckedBy: {
+      you: hasL && incomingRaw.loft.tuckedBy && Object.prototype.hasOwnProperty.call(incomingRaw.loft.tuckedBy, 'you')
+        ? inc.loft.tuckedBy.you
+        : loc.loft.tuckedBy.you,
+      her: hasL && incomingRaw.loft.tuckedBy && Object.prototype.hasOwnProperty.call(incomingRaw.loft.tuckedBy, 'her')
+        ? inc.loft.tuckedBy.her
+        : loc.loft.tuckedBy.her,
+    },
+    wakeupNotes: {
+      you: hasL && incomingRaw.loft.wakeupNotes && Object.prototype.hasOwnProperty.call(incomingRaw.loft.wakeupNotes, 'you')
+        ? inc.loft.wakeupNotes.you
+        : loc.loft.wakeupNotes.you,
+      her: hasL && incomingRaw.loft.wakeupNotes && Object.prototype.hasOwnProperty.call(incomingRaw.loft.wakeupNotes, 'her')
+        ? inc.loft.wakeupNotes.her
+        : loc.loft.wakeupNotes.her,
+    },
+    wishes: [...wishMap.values()].slice(0, 30),
+  };
+
+  // Merge kitchen
+  const hasK = incomingRaw.kitchen && typeof incomingRaw.kitchen === 'object';
+  const locTp = loc.kitchen.tablePlates;
+  const incTp = inc.kitchen.tablePlates;
+  let mergedPlates = locTp;
+  if (hasK && incomingRaw.kitchen.tablePlates && typeof incomingRaw.kitchen.tablePlates === 'object') {
+    if (incTp.platedAt > locTp.platedAt) {
+      mergedPlates = incTp;
+    } else if (incTp.platedAt === locTp.platedAt) {
+      mergedPlates = incTp.dishId === locTp.dishId
+        ? { ...incTp, servingsLeft: Math.min(locTp.servingsLeft, incTp.servingsLeft) }
+        : incTp;
+    } else if (incTp.platedAt === 0 && !incTp.dishId) {
+      mergedPlates = incTp;
+    }
+  }
+  const kitchen = {
+    pantry: hasK && incomingRaw.kitchen.pantry && typeof incomingRaw.kitchen.pantry === 'object'
+      ? { ...inc.kitchen.pantry }
+      : { ...loc.kitchen.pantry },
+    marketRestockDate: maxDateKey(loc.kitchen.marketRestockDate, hasK ? inc.kitchen.marketRestockDate : ''),
+    tablePlates: { ...mergedPlates },
+  };
+
+  // Merge bakery
+  const hasB = incomingRaw.bakery && typeof incomingRaw.bakery === 'object';
+  const bakery = {
+    carriedDrink: {
+      you: hasB && incomingRaw.bakery.carriedDrink && Object.prototype.hasOwnProperty.call(incomingRaw.bakery.carriedDrink, 'you')
+        ? inc.bakery.carriedDrink.you
+        : loc.bakery.carriedDrink.you,
+      her: hasB && incomingRaw.bakery.carriedDrink && Object.prototype.hasOwnProperty.call(incomingRaw.bakery.carriedDrink, 'her')
+        ? inc.bakery.carriedDrink.her
+        : loc.bakery.carriedDrink.her,
+    },
+    morningToastDate: maxDateKey(loc.bakery.morningToastDate, hasB ? inc.bakery.morningToastDate : ''),
+  };
+
+  // Merge pets bowls by bowlUpdatedAt
+  const hasP = incomingRaw.pets && typeof incomingRaw.pets === 'object';
+  let pets = { ...loc.pets };
+  if (hasP) {
+    if (inc.pets.bowlUpdatedAt > loc.pets.bowlUpdatedAt) {
+      pets = { ...inc.pets };
+    } else if (inc.pets.bowlUpdatedAt === loc.pets.bowlUpdatedAt) {
+      pets = {
+        bowlFood: Math.max(loc.pets.bowlFood, inc.pets.bowlFood),
+        bowlWater: Math.max(loc.pets.bowlWater, inc.pets.bowlWater),
+        bowlUpdatedAt: loc.pets.bowlUpdatedAt,
+      };
+    }
+  }
+
+  // Merge office gouache canvas
+  const hasO = incomingRaw.office && typeof incomingRaw.office === 'object';
+  const office = {
+    canvasPixels: hasO && typeof incomingRaw.office.canvasPixels === 'string'
+      ? inc.office.canvasPixels
+      : loc.office.canvasPixels,
+  };
+
+  // Merge pinned polaroids
+  const hasPol = incomingRaw.polaroids && typeof incomingRaw.polaroids === 'object';
+  const polaroids = {
+    pinnedIds: hasPol && Array.isArray(incomingRaw.polaroids.pinnedIds)
+      ? [...inc.polaroids.pinnedIds]
+      : [...loc.polaroids.pinnedIds],
+  };
+
+  // Merge rituals monotonically
+  const hasR = incomingRaw.rituals && typeof incomingRaw.rituals === 'object';
+  const rituals = {
+    lastPlantMistDate: maxDateKey(loc.rituals.lastPlantMistDate, hasR ? inc.rituals.lastPlantMistDate : ''),
+    lastLaundryFoldDate: maxDateKey(loc.rituals.lastLaundryFoldDate, hasR ? inc.rituals.lastLaundryFoldDate : ''),
+    ritualsDoneTotal: Math.max(loc.rituals.ritualsDoneTotal, hasR ? inc.rituals.ritualsDoneTotal : 0),
+  };
+
+  return {
+    weather,
+    mail,
+    loft,
+    kitchen,
+    bakery,
+    pets,
+    office,
+    polaroids,
+    rituals,
+  };
+}
+
+export function ensureLivingHomeState(state) {
+  if (!state || typeof state !== 'object') {
+    return createDefaultLivingHome();
+  }
+  const clean = sanitizeLivingHome(state.livingHome);
+  if (!state.livingHome || typeof state.livingHome !== 'object') {
+    state.livingHome = clean;
+  } else {
+    state.livingHome.weather = clean.weather;
+    state.livingHome.mail = clean.mail;
+    state.livingHome.loft = clean.loft;
+    state.livingHome.kitchen = clean.kitchen;
+    state.livingHome.bakery = clean.bakery;
+    state.livingHome.pets = clean.pets;
+    state.livingHome.office = clean.office;
+    state.livingHome.polaroids = clean.polaroids;
+    state.livingHome.rituals = clean.rituals;
+  }
+  return state.livingHome;
 }
 
 export function createInitialUI() {
@@ -1122,6 +1624,10 @@ export function createDefaultState() {
     petAccessories[pet.id] = 'pacc_none';
   }
 
+  const defaultRoomFx = createDefaultRoomFx();
+  const initialUi = createInitialUI();
+  initialUi.roomFx = defaultRoomFx;
+
   return {
     version: 3,
     activePov: 'you',
@@ -1137,7 +1643,10 @@ export function createDefaultState() {
     partnerBotEnabled: true,
     formatPref: 'auto',
     lighting: 'day',
+    autoLighting: true,
     roomDim: false,
+    roomFx: defaultRoomFx,
+    livingHome: createDefaultLivingHome(),
     settings: {
       sfxVolume: 0.85,
       musicVolume: 0.7,
@@ -1342,7 +1851,7 @@ export function createDefaultState() {
     ],
     minigames: createDefaultMinigames(),
     demoScenarioIndex: 0,
-    ui: createInitialUI(),
+    ui: initialUi,
   };
 }
 
@@ -1389,7 +1898,10 @@ function sanitizeLoadedState(raw) {
         : base.partnerBotEnabled,
     formatPref: FORMAT_MODES.includes(raw.formatPref) ? raw.formatPref : 'auto',
     lighting: LIGHTING_CYCLE.includes(raw.lighting) ? raw.lighting : 'day',
+    autoLighting: typeof raw.autoLighting === 'boolean' ? raw.autoLighting : true,
     roomDim: Boolean(raw.roomDim),
+    roomFx: sanitizeRoomFx(raw.roomFx || raw.ui?.roomFx),
+    livingHome: sanitizeLivingHome(raw.livingHome),
     settings: {
       sfxVolume: Number.isFinite(raw.settings?.sfxVolume ?? raw.settings?.sfxVol)
         ? Math.max(0, Math.min(1, raw.settings.sfxVolume ?? raw.settings.sfxVol))
@@ -1949,6 +2461,7 @@ function sanitizeLoadedState(raw) {
 
   merged.ui = createInitialUI();
   merged.ui.closetWho = merged.activePov;
+  merged.ui.roomFx = merged.roomFx;
 
   // Sanitize couple travel state & auto-clear expired trips (preserving claimedCitySets!)
   const rawTravel = raw.travel && typeof raw.travel === 'object' ? raw.travel : {};
@@ -2012,6 +2525,8 @@ const ROOM_BACKUP_THROTTLE_MS = 15000;
 export function saveState(state, { forceRoomBackup = false } = {}) {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
+      ensureRoomFxState(state);
+      ensureLivingHomeState(state);
       const { ui: _ignoredUi, ...persistable } = state;
       const encoded = JSON.stringify(persistable);
       window.localStorage.setItem(STORAGE_KEY, encoded);
@@ -2094,6 +2609,8 @@ export function clearSavedState() {
 }
 
 export function exportSavePayload(state) {
+  ensureRoomFxState(state);
+  ensureLivingHomeState(state);
   const { ui: _ignoredUi, ...persistable } = state;
   return JSON.stringify({
     app: 'second_home',
@@ -2268,9 +2785,12 @@ export function extractSyncSnapshot(state) {
 
   return {
     lighting: state.lighting,
+    autoLighting: typeof state.autoLighting === 'boolean' ? state.autoLighting : true,
+    roomDim: Boolean(state.roomDim),
+    roomFx: cloneValue(ensureRoomFxState(state)),
+    livingHome: cloneValue(ensureLivingHomeState(state)),
     coins: state.coins,
     materials: { ...state.materials },
-    activeRoomId: state.activeRoomId,
     unlockedRooms: [...new Set([...ALL_HOUSE_ROOM_IDS, ...(Array.isArray(state.unlockedRooms) ? state.unlockedRooms : [])])],
     house: state.house ? cloneValue(state.house) : createDefaultHouseState(),
     travel: state.travel ? cloneValue(state.travel) : {
@@ -2741,6 +3261,7 @@ export function applySyncSnapshot(state, incoming) {
   const keepBotEnabled = state.botEnabled;
   const keepPartnerBotEnabled = state.partnerBotEnabled;
   const keepFormatPref = state.formatPref;
+  const keepActiveRoomId = state.activeRoomId;
   const keepUi = state.ui;
   const keepChat = state.chatLog;
   const keepDemoIdx = state.demoScenarioIndex;
@@ -2794,10 +3315,23 @@ export function applySyncSnapshot(state, incoming) {
   };
 
   const mergedHouse = mergeHouseState(state.house, incoming.house);
+  const mergedRoomFx = mergeRoomFx(state.roomFx || state.ui?.roomFx, incoming.roomFx);
+  const mergedLivingHome = mergeLivingHome(state.livingHome, incoming.livingHome);
+  const nextAutoLighting = typeof incoming.autoLighting === 'boolean'
+    ? incoming.autoLighting
+    : (typeof state.autoLighting === 'boolean' ? state.autoLighting : true);
+  const nextRoomDim = typeof incoming.roomDim === 'boolean'
+    ? incoming.roomDim
+    : Boolean(state.roomDim);
 
   const merged = sanitizeLoadedState({
     ...state,
     ...incoming,
+    activeRoomId: keepActiveRoomId,
+    autoLighting: nextAutoLighting,
+    roomDim: nextRoomDim,
+    roomFx: mergedRoomFx,
+    livingHome: mergedLivingHome,
     unlockedRooms: unionUnlockedRooms,
     house: mergedHouse,
     ownedWalls: unionOwnedWalls,
@@ -2880,7 +3414,9 @@ export function applySyncSnapshot(state, incoming) {
 
   Object.assign(state, merged);
   state.ui = keepUi;
+  state.ui.roomFx = state.roomFx;
   ensureRoomFxState(state);
+  ensureLivingHomeState(state);
   return true;
 }
 
@@ -3697,6 +4233,87 @@ export function getCoupleRankInfo(state) {
     coinBonusPct,
     claimedLevels: claimed,
     claimableLevels,
+  };
+}
+
+const HOUSE_COZY_LEVELS = [
+  { level: 1, xp: 0, title: 'New Keys' },
+  { level: 2, xp: 80, title: 'Fresh Paint' },
+  { level: 3, xp: 180, title: 'Warm Hearth' },
+  { level: 4, xp: 320, title: 'Tea & Sunbeams' },
+  { level: 5, xp: 500, title: 'Sunlit Haven' },
+  { level: 6, xp: 720, title: 'Garden Keepers' },
+  { level: 7, xp: 980, title: 'Storybook Home' },
+  { level: 8, xp: 1300, title: 'Starlight Cottage' },
+  { level: 9, xp: 1680, title: 'Heirloom Nook' },
+  { level: 10, xp: 2100, title: 'Golden Sanctuary' },
+];
+
+export function computeHouseCozyLevel(state) {
+  let decorTiers = 0;
+  if (state?.spots && typeof state.spots === 'object') {
+    for (const spot of Object.values(state.spots)) {
+      if (spot && Number.isFinite(Number(spot.unlockedTier))) {
+        decorTiers += Math.max(0, Math.floor(Number(spot.unlockedTier)));
+      }
+    }
+  }
+
+  let rawStars = 0;
+  if (state?.arcadeMeta?.stars && typeof state.arcadeMeta.stars === 'object') {
+    for (const val of Object.values(state.arcadeMeta.stars)) {
+      if (Number.isFinite(Number(val)) && Number(val) > 0) {
+        rawStars += Math.min(3, Math.floor(Number(val)));
+      }
+    }
+  }
+  const gameStars = Math.min(81, rawStars);
+
+  const livingRituals = Math.max(0, Math.floor(Number(state?.livingHome?.rituals?.ritualsDoneTotal || 0)));
+  const sharedMeals = Math.max(0, Math.floor(Number(state?.house?.kitchen?.mealsShared || 0)));
+  const spaSoaks = Math.max(0, Math.floor(Number(state?.house?.bath?.soakCount || 0)));
+  const focusDone = Math.max(0, Math.floor(Number(state?.house?.office?.focusTimer?.completedCount || 0)));
+  const totalRituals = livingRituals + sharedMeals + spaSoaks + focusDone;
+
+  const gardenHarvests = Math.max(0, Math.floor(Number(state?.house?.garden?.harvestedCount || 0)));
+  const travelStamps = Array.isArray(state?.travel?.stamps) ? state.travel.stamps.length : 0;
+
+  const xp =
+    decorTiers * 15 +
+    gameStars * 10 +
+    totalRituals * 12 +
+    gardenHarvests * 12 +
+    travelStamps * 35;
+
+  let current = HOUSE_COZY_LEVELS[0];
+  let next = HOUSE_COZY_LEVELS[1];
+  for (let i = 0; i < HOUSE_COZY_LEVELS.length; i += 1) {
+    if (xp >= HOUSE_COZY_LEVELS[i].xp) {
+      current = HOUSE_COZY_LEVELS[i];
+      next = HOUSE_COZY_LEVELS[i + 1] || null;
+    } else {
+      break;
+    }
+  }
+
+  if (!next) {
+    return {
+      level: current.level,
+      title: current.title,
+      xp,
+      nextXp: current.xp,
+      pct: 100,
+    };
+  }
+
+  const span = Math.max(1, next.xp - current.xp);
+  const pct = Math.max(0, Math.min(100, Math.round(((xp - current.xp) / span) * 100)));
+  return {
+    level: current.level,
+    title: current.title,
+    xp,
+    nextXp: next.xp,
+    pct,
   };
 }
 

@@ -508,6 +508,10 @@ html[data-view="iphone"] .game-screen {
   background: linear-gradient(180deg, #5F6891 0%, #8E80A8 42%, #B8948A 100%);
 }
 
+.game-screen[data-lighting="night"] {
+  background: linear-gradient(180deg, #272E4A 0%, #3A3F66 44%, #4D455C 100%);
+}
+
 /* ==========================================================================
    Zero-Duplication Workspace Grid (Split-Stage vs Single-Column)
    ========================================================================== */
@@ -747,6 +751,10 @@ html[data-view="ipad-portrait"] .notebook-column > * {
 
 .game-screen[data-lighting="dusk"] .awning-canopy {
   background-image: repeating-linear-gradient(90deg, #F0DFCA 0 22px, #B47986 22px 44px);
+}
+
+.game-screen[data-lighting="night"] .awning-canopy {
+  background-image: repeating-linear-gradient(90deg, #4B4F70 0 22px, #6D5878 22px 44px);
 }
 
 .awning-scallops {
@@ -1158,6 +1166,10 @@ html[data-view="iphone"] .coop-invite-banner {
 }
 
 .game-screen[data-lighting="dusk"] .diorama-viewport {
+  filter: none;
+}
+
+.game-screen[data-lighting="night"] .diorama-viewport {
   filter: none;
 }
 
@@ -12234,16 +12246,39 @@ html[data-view="ipad-portrait"] .hf-cinema-side {
   translate: 0 -2px;
   scale: 1.022;
 }
-.room-diorama-svg rect.room-hitbox-rect,
-.room-diorama-svg rect.room-hitbox-rect:hover,
-.room-diorama-svg rect.room-hitbox-rect:focus,
-.room-diorama-svg rect.room-hitbox-rect:focus-visible,
-.room-diorama-svg [data-action]:focus,
+.room-diorama-svg rect.room-hitbox-rect {
+  outline: none;
+  stroke: none;
+  fill-opacity: 0;
+  transition: stroke-opacity 0.16s ease, fill-opacity 0.16s ease;
+}
+.room-diorama-svg rect.room-hitbox-rect:focus:not(:focus-visible),
+.room-diorama-svg [data-action]:focus:not(:focus-visible),
+.room-diorama-svg [role="button"]:focus:not(:focus-visible) {
+  outline: none;
+}
+@media (hover: hover) {
+  .room-diorama-svg rect.room-hitbox-rect:hover {
+    stroke: #FFF7D6;
+    stroke-width: 1.5px;
+    stroke-opacity: 0.68;
+    fill: #FFF8D8;
+    fill-opacity: 0.08;
+  }
+}
+.room-diorama-svg rect.room-hitbox-rect:focus-visible {
+  outline: 2px solid #FFF8D8;
+  outline-offset: 1px;
+  stroke: #FFE27A;
+  stroke-width: 2.2px;
+  stroke-opacity: 0.94;
+  fill: #FFF6C8;
+  fill-opacity: 0.1;
+}
 .room-diorama-svg [data-action]:focus-visible,
-.room-diorama-svg [role="button"]:focus,
 .room-diorama-svg [role="button"]:focus-visible {
-  outline: none !important;
-  stroke: none !important;
+  outline: 2px solid #FFE27A;
+  outline-offset: 2px;
 }
 
 html[data-motion="reduced"] #living-tv-player-portal,
@@ -12897,4 +12932,1202 @@ html[data-power-mode="saver"] .room-diorama-svg * {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ==========================================================================
+   SECOND HOME v26: Living-Home Polish, Sky Pill & Decluttered Comic UI
+   Zero blur, zero drop-shadow filters, GPU-only keyframes (transform/opacity/scale).
+   All comic cards/drawers use contain: layout style so offset shadows never clip.
+   ========================================================================== */
+
+/* 1. Gentle 1-time GPU Entry-Shimmer on Interactive Room Props (max 2 pulses) */
+@keyframes v26-discover-glint {
+  0% { opacity: 0; }
+  45% { opacity: 0.62; }
+  100% { opacity: 0; }
+}
+
+.room-diorama-svg rect.room-hitbox-rect.fx-discover-glint {
+  stroke: #FFF6C8;
+  stroke-width: 1.1px;
+  stroke-opacity: 0.28;
+  fill: #FFF8D8;
+  fill-opacity: 0.03;
+  opacity: 0;
+  animation: v26-discover-glint 1.05s ease-out 0.15s 1 forwards;
+}
+
+@media (hover: hover) {
+  .room-diorama-svg rect.room-hitbox-rect.fx-discover-glint:hover {
+    animation: none;
+    opacity: 1;
+    stroke: #FFF7D6;
+    stroke-width: 1.6px;
+    stroke-opacity: 0.72;
+    fill: #FFF8D8;
+    fill-opacity: 0.1;
+  }
+}
+
+.room-diorama-svg rect.room-hitbox-rect.fx-discover-glint:focus-visible {
+  animation: none;
+  opacity: 1;
+  outline: 2px solid #FFF8D8;
+  outline-offset: 1px;
+  stroke: #FFE27A;
+  stroke-width: 2.2px;
+  stroke-opacity: 0.96;
+  fill: #FFF6C8;
+  fill-opacity: 0.12;
+}
+
+html[data-idle-cool="true"] .room-diorama-svg .fx-discover-glint,
+html[data-power-mode="saver"] .room-diorama-svg .fx-discover-glint,
+html[data-power-mode="cool"] .room-diorama-svg .fx-discover-glint,
+#game-screen[data-scene-paused="true"] .room-diorama-svg .fx-discover-glint,
+html[data-motion="reduced"] .room-diorama-svg .fx-discover-glint {
+  animation: none !important;
+  animation-play-state: paused !important;
+  opacity: 1;
+  stroke-opacity: 0;
+  fill-opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-diorama-svg .fx-discover-glint {
+    animation: none !important;
+    opacity: 1;
+    stroke-opacity: 0;
+    fill-opacity: 0;
+  }
+}
+
+/* 2. Compact Top-HUD Sky/Weather Pill (fits single-row across all 12 formats) */
+.sky-weather-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #E8F4FD;
+  color: #3B2820;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 2.5px 0 #3B2820;
+  cursor: pointer;
+  pointer-events: auto;
+  contain: layout style;
+  transition: transform 0.14s var(--spring-soft), background-color 0.18s ease;
+}
+
+.sky-weather-pill:hover {
+  background: #DCEFFB;
+}
+
+.sky-weather-pill:active {
+  transform: translate3d(0, 1.5px, 0) scale(0.95);
+}
+
+.sky-weather-pill__label {
+  display: inline-block;
+  line-height: 1;
+}
+
+.sky-weather-pill__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.game-screen[data-lighting="day"] .sky-weather-pill {
+  background: #EAF6FF;
+}
+
+.game-screen[data-lighting="golden"] .sky-weather-pill {
+  background: #FFE8BF;
+}
+
+.game-screen[data-lighting="dusk"] .sky-weather-pill {
+  background: #E4D8F3;
+}
+
+.game-screen[data-lighting="night"] .sky-weather-pill {
+  background: #D6DAF2;
+  color: #2B243B;
+}
+
+.sky-weather-pill.is-rain {
+  background: #DCEAF7;
+}
+
+.sky-weather-pill.is-snow {
+  background: #EEF6FC;
+}
+
+.sky-weather-pill.is-autumn {
+  background: #FCE6CF;
+}
+
+.sky-weather-pill.is-breeze {
+  background: #E3F5EA;
+}
+
+.sky-weather-pill[data-auto="true"] {
+  background: #FFF9EE;
+}
+
+.qol-pebble-btn--sky {
+  background: #CFE8FA !important;
+  color: #3B2820 !important;
+}
+
+/* Slimmer top pill on tablets, phones & narrow viewports */
+@media (max-width: 960px) and (orientation: portrait) {
+  .sky-weather-pill {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 9px;
+    font-size: 11px;
+    gap: 4px;
+  }
+}
+
+html[data-view="ipad-portrait"] .sky-weather-pill {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 9px;
+  font-size: 11px;
+  gap: 4px;
+}
+
+html[data-view="iphone-landscape"] .sky-weather-pill {
+  min-height: 30px !important;
+  height: 30px !important;
+  padding: 0 8px !important;
+  font-size: 10.5px !important;
+  gap: 4px !important;
+}
+
+@media (max-width: 430px) {
+  .sky-weather-pill {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    gap: 0;
+  }
+  .sky-weather-pill__label {
+    display: none !important;
+  }
+}
+
+@media (max-width: 400px) {
+  html[data-view="iphone"] .sky-weather-pill {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
+}
+
+/* 3. Dual-Purpose Prop Choice Pill (.prop-choice-pill & .coop-prop-choice-pill) */
+@keyframes v26-choice-pop {
+  0% { opacity: 0; scale: 0.9; }
+  100% { opacity: 1; scale: 1; }
+}
+
+.prop-choice-pill,
+.coop-prop-choice-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 5px 6px;
+  border-radius: 18px;
+  border: 2px solid #3B2820;
+  background: #FFF9EE;
+  color: #3B2820;
+  box-shadow: 2.5px 3.5px 0 #3B2820;
+  pointer-events: auto;
+  z-index: 34;
+  contain: layout style;
+  transform-origin: center bottom;
+  animation: v26-choice-pop 0.18s var(--spring-soft) both;
+}
+
+.prop-choice-btn,
+.coop-prop-choice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #FFFDF7;
+  color: #3B2820;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  cursor: pointer;
+  transition: transform 0.12s var(--spring-soft), background-color 0.12s ease;
+}
+
+.prop-choice-btn:nth-child(2),
+.coop-prop-choice-btn:nth-child(2) {
+  background: #FFE6EB;
+}
+
+.prop-choice-btn:hover,
+.coop-prop-choice-btn:hover {
+  background: #FFE7B8;
+}
+
+.prop-choice-btn:active,
+.coop-prop-choice-btn:active {
+  transform: translate3d(1px, 1.5px, 0) scale(0.96);
+}
+
+.prop-choice-btn:focus-visible,
+.coop-prop-choice-btn:focus-visible {
+  outline: 2.5px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+/* 4. Unified 3-Tab Us Drawer & Shared House Cozy Level Bar */
+.us-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #F7ECDA;
+  box-shadow: 2px 2.5px 0 #3B2820;
+  contain: layout style;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.us-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.us-subtab-pill {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: #6B4D3E;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 0.12s var(--spring-soft), background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.us-subtab-pill:hover {
+  color: #3B2820;
+  background: rgba(255, 249, 238, 0.72);
+}
+
+.us-subtab-pill:active {
+  transform: scale(0.96);
+}
+
+.us-subtab-pill.is-active {
+  border-color: #3B2820;
+  background: #FFE06E;
+  color: #3B2820;
+  box-shadow: 1.5px 2px 0 #3B2820;
+}
+
+.us-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1.5px solid #3B2820;
+  background: #F49CB0;
+  color: #3B2820;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.house-cozy-level {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 2px solid #3B2820;
+  background: #FFF9EE;
+  box-shadow: 2px 3px 0 #3B2820;
+  contain: layout style;
+}
+
+.house-cozy-level__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.house-cozy-level__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1.8px solid #3B2820;
+  background: #FFE06E;
+  color: #3B2820;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.house-cozy-level__title {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #3B2820;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.house-cozy-level__xp {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #6B4D3E;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.house-cozy-level__track {
+  position: relative;
+  height: 11px;
+  width: 100%;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #F5E7D0;
+  overflow: hidden;
+}
+
+.house-cozy-level__fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #FFE06E 0%, #F7B58C 100%);
+  transform-origin: left center;
+  transition: transform 0.34s var(--spring-soft);
+}
+
+@media (max-width: 430px) {
+  .us-subtab-pill {
+    padding: 5px 7px;
+    font-size: 11px;
+    gap: 3px;
+  }
+}
+
+/* 5. Play Overlay Rank Banner, Quick Strip & Wrapped Filter Strip */
+.play-rank-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  border: 2px solid #3B2820;
+  background: #FFF7DE;
+  box-shadow: 2px 3px 0 #3B2820;
+  min-width: 0;
+  contain: layout style;
+}
+
+.play-rank-banner__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #F6CE65;
+  color: #3B2820;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.play-rank-banner__mid {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.play-rank-banner__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #3B2820;
+  min-width: 0;
+}
+
+.play-rank-banner__bar {
+  height: 8px;
+  border-radius: 999px;
+  border: 1.6px solid #3B2820;
+  background: #FFFDF7;
+  overflow: hidden;
+}
+
+.play-rank-banner__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #FFE06E 0%, #F7B58C 100%);
+  transform-origin: left center;
+  transition: transform 0.32s var(--spring-soft);
+}
+
+.play-filter-strip,
+.play-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+  margin: 6px 0 10px;
+  padding: 2px 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+
+.play-filter-strip .play-filter-pill,
+.play-filter-bar .play-filter-pill {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 430px) {
+  .play-filter-strip .play-filter-pill,
+  .play-filter-bar .play-filter-pill {
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 11px;
+  }
+}
+
+html[data-view="iphone-landscape"] .play-rank-banner,
+html[data-view="iphone-landscape"] .play-quick-strip {
+  padding: 6px 8px;
+  margin-bottom: 5px;
+}
+
+html[data-view="iphone-landscape"] .play-filter-strip,
+html[data-view="iphone-landscape"] .play-filter-bar {
+  margin: 4px 0 6px;
+  gap: 4px;
+}
+
+/* 6. Mini-Game Lazy Loading Spinner Card inside #play-overlay */
+@keyframes v26-spinner-turn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.mg-loading-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 290px;
+  margin: 28px auto;
+  padding: 22px 20px;
+  border-radius: 22px;
+  border: 2.5px solid #3B2820;
+  background: #FFF9EE;
+  color: #3B2820;
+  text-align: center;
+  box-shadow: 3.5px 4.5px 0 #3B2820;
+  contain: layout style;
+}
+
+.mg-loading-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 4px solid #F2E2C8;
+  border-top-color: #E47A56;
+  border-right-color: #F2C96B;
+  animation: v26-spinner-turn 0.85s linear infinite;
+}
+
+.mg-loading-card__title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: #3B2820;
+  margin: 0;
+}
+
+.mg-loading-card__sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: #7A5C4B;
+  margin: 0;
+}
+
+html[data-motion="reduced"] .mg-loading-spinner,
+html[data-power-mode="saver"] .mg-loading-spinner,
+html[data-power-mode="cool"] .mg-loading-spinner {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-loading-spinner {
+    animation: none !important;
+  }
+}
+
+/* 7. New v26 Living-Home Ritual Modals (inside .hf-modal-card) */
+
+/* 7a. Sky & Weather Modal */
+.sky-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 2px solid #3B2820;
+  background: #FFF9EE;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  contain: layout style;
+}
+
+.sky-lighting-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.sky-weather-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sky-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #FFFDF7;
+  color: #3B2820;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  cursor: pointer;
+  transition: transform 0.12s var(--spring-soft), background-color 0.14s ease;
+}
+
+.sky-mode-pill:active {
+  transform: translate3d(1px, 1.5px, 0) scale(0.96);
+}
+
+.sky-mode-pill.is-active {
+  background: #FFE06E;
+}
+
+.sky-mode-pill--day.is-active { background: #CFE8FA; }
+.sky-mode-pill--golden.is-active { background: #FFDFA0; }
+.sky-mode-pill--dusk.is-active { background: #DFCFF5; }
+.sky-mode-pill--night.is-active { background: #C8CEF0; }
+
+.sky-city-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sky-split-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 2px solid #3B2820;
+  background: linear-gradient(90deg, #E8F4FD 0%, #FFF7DE 100%);
+  color: #3B2820;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  contain: layout style;
+}
+
+@media (max-width: 430px) {
+  .sky-lighting-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sky-city-inputs {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 7b. Loft Sleep, Tuck-In & Wish Jar */
+.loft-night-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 2px solid #3B2820;
+  background: linear-gradient(180deg, #EDE7FA 0%, #DFD6F4 100%);
+  color: #3B2820;
+  box-shadow: 2px 3px 0 #3B2820;
+  contain: layout style;
+}
+
+.loft-sleep-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.loft-wakeup-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  border: 2px dashed #3B2820;
+  background: #FFF9E6;
+  color: #3B2820;
+  contain: layout style;
+}
+
+.loft-wish-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.loft-wish-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1.8px solid #3B2820;
+  background: #F6F1FC;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #3B2820;
+}
+
+.loft-wish-meta {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #6B5887;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 7c. Bakery Mail Slot Stationery & Espresso Bar 2-Cup Cards */
+.mail-letter-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px 14px 12px;
+  border-radius: 16px;
+  border: 2px solid #3B2820;
+  background-color: #FFFBF0;
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0 21px,
+    rgba(122, 92, 75, 0.12) 21px 22px
+  );
+  color: #3B2820;
+  box-shadow: 2px 3px 0 #3B2820;
+  contain: layout style;
+}
+
+.mail-letter-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mail-wax-seal {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #3B2820;
+  background: #E58195;
+  color: #FFFDF7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  flex-shrink: 0;
+  transform: rotate(-8deg);
+  box-shadow: 1px 1.5px 0 #3B2820;
+}
+
+.mail-wax-seal--blush { background: #E58195; }
+.mail-wax-seal--butter { background: #F2C96B; color: #3B2820; }
+.mail-wax-seal--sage { background: #8CB872; }
+.mail-wax-seal--lavender { background: #A98EC7; }
+
+.mail-timing-pills,
+.mail-gift-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mail-compose-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 2px dashed #8E6E5D;
+  background: #FFF7E8;
+  contain: layout style;
+}
+
+.bakery-bar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.bakery-drink-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  border: 2px solid #3B2820;
+  background: #FFF9EE;
+  color: #3B2820;
+  text-align: left;
+  box-shadow: 2px 3px 0 #3B2820;
+  cursor: pointer;
+  contain: layout style;
+  transition: transform 0.12s var(--spring-soft), background-color 0.14s ease;
+}
+
+.bakery-drink-card:hover {
+  background: #FEF1D4;
+}
+
+.bakery-drink-card:active {
+  transform: translate3d(1px, 2px, 0) scale(0.97);
+}
+
+.bakery-drink-card__title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  color: #3B2820;
+}
+
+.bakery-drink-card__sub {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #6B4D3E;
+}
+
+@media (max-width: 400px) {
+  .bakery-bar-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 7d. Shared 16x16 Gouache Studio Easel Grid */
+.easel-frame {
+  width: min(320px, 100%);
+  margin: 0 auto;
+  padding: 8px;
+  border-radius: 16px;
+  border: 2.5px solid #3B2820;
+  background: #E8D4B4;
+  box-shadow: 3px 4px 0 #3B2820;
+  contain: layout style;
+}
+
+.easel-grid {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 1px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  border: 2px solid #3B2820;
+  background: rgba(59, 40, 32, 0.18);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.easel-cell {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: #FFFDF7;
+  cursor: crosshair;
+}
+
+.easel-cell:focus-visible {
+  outline: 1.5px solid #3B2820;
+  outline-offset: -1px;
+}
+
+.easel-palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 2px solid #3B2820;
+  background: #FFF9EE;
+  box-shadow: 1.5px 2px 0 #3B2820;
+}
+
+.easel-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #3B2820;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 1px 1.5px 0 #3B2820;
+  transition: transform 0.12s var(--spring-soft);
+}
+
+.easel-swatch.is-active {
+  transform: scale(1.16);
+  outline: 2.5px solid #3B2820;
+  outline-offset: 2px;
+}
+
+.easel-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 7e. Living Wall Polaroid Picker (3-pin slot strip + thumbnail cards) */
+.polaroid-pin-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 2px solid #3B2820;
+  background: #F5E7D0;
+  box-shadow: 2px 2.5px 0 #3B2820;
+  contain: layout style;
+}
+
+.polaroid-pin-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 76px;
+  padding: 6px 6px 8px;
+  border-radius: 10px;
+  border: 2px dashed #8E6E5D;
+  background: rgba(255, 253, 247, 0.78);
+  color: #7A5C4B;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.polaroid-pin-slot.is-filled {
+  border-style: solid;
+  border-color: #3B2820;
+  background: #FFFDF7;
+  color: #3B2820;
+  box-shadow: 1.5px 2px 0 #3B2820;
+}
+
+.polaroid-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 9px;
+}
+
+.polaroid-thumb-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 7px 9px;
+  border-radius: 12px;
+  border: 2px solid #3B2820;
+  background: #FFFDF7;
+  color: #3B2820;
+  text-align: left;
+  box-shadow: 2px 3px 0 #3B2820;
+  cursor: pointer;
+  contain: layout style;
+  transition: transform 0.12s var(--spring-soft), background-color 0.14s ease;
+}
+
+.polaroid-thumb-card:active {
+  transform: translate3d(1px, 1.5px, 0) scale(0.97);
+}
+
+.polaroid-thumb-card.is-pinned {
+  background: #FFF5CC;
+  outline: 2.5px solid #E47A56;
+  outline-offset: 1px;
+}
+
+.polaroid-thumb-card__caption {
+  font-family: var(--font-hand);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #3B2820;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 7f. Kitchen Fridge Notes / Pantry Tabs & Ingredient Cards */
+.fridge-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fridge-tab-pill {
+  flex: 1 1 0;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: #FFF9EE;
+  color: #6B4D3E;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  cursor: pointer;
+}
+
+.fridge-tab-pill.is-active {
+  background: #CBE5B8;
+  color: #3B2820;
+}
+
+.fridge-pantry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.fridge-ingredient-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 8px;
+  border-radius: 14px;
+  border: 2px solid #3B2820;
+  background: #FFFDF7;
+  color: #3B2820;
+  text-align: center;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  contain: layout style;
+}
+
+.fridge-ingredient-card__name {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #3B2820;
+}
+
+.fridge-ingredient-card__qty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1.5px solid #3B2820;
+  background: #FFE06E;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.fridge-restock-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 2px solid #3B2820;
+  background: #EAF4E2;
+  box-shadow: 1.5px 2px 0 #3B2820;
+  contain: layout style;
+}
+
+/* 7g. Settings Room Ambience Slider (Comic Range Input Track & Thumb) */
+input[type="range"][data-action="ambience-volume"],
+input[type="range"][data-input="ambience-volume"],
+.ambience-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+  margin: 2px 0;
+}
+
+input[type="range"][data-action="ambience-volume"]::-webkit-slider-runnable-track,
+input[type="range"][data-input="ambience-volume"]::-webkit-slider-runnable-track,
+.ambience-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: linear-gradient(90deg, #CFE8FA 0%, #FFE06E 100%);
+}
+
+input[type="range"][data-action="ambience-volume"]::-webkit-slider-thumb,
+input[type="range"][data-input="ambience-volume"]::-webkit-slider-thumb,
+.ambience-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 50%;
+  border: 2.2px solid #3B2820;
+  background: #FFF9EE;
+  box-shadow: 0 2px 0 #3B2820;
+  transition: transform 0.12s var(--spring-soft);
+}
+
+input[type="range"][data-action="ambience-volume"]:active::-webkit-slider-thumb,
+input[type="range"][data-input="ambience-volume"]:active::-webkit-slider-thumb,
+.ambience-slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+  background: #FFE06E;
+}
+
+input[type="range"][data-action="ambience-volume"]::-moz-range-track,
+input[type="range"][data-input="ambience-volume"]::-moz-range-track,
+.ambience-slider::-moz-range-track {
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid #3B2820;
+  background: linear-gradient(90deg, #CFE8FA 0%, #FFE06E 100%);
+}
+
+input[type="range"][data-action="ambience-volume"]::-moz-range-thumb,
+input[type="range"][data-input="ambience-volume"]::-moz-range-thumb,
+.ambience-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.2px solid #3B2820;
+  background: #FFF9EE;
+  box-shadow: 0 2px 0 #3B2820;
+  transition: transform 0.12s var(--spring-soft);
+}
+
+input[type="range"][data-action="ambience-volume"]:focus-visible,
+input[type="range"][data-input="ambience-volume"]:focus-visible,
+.ambience-slider:focus-visible {
+  outline: 2.5px solid var(--terracotta);
+  outline-offset: 2px;
+  border-radius: 999px;
 }
